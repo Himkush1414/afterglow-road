@@ -2872,6 +2872,31 @@
 					"type": "int"
 				}
 			}
+		},
+		"tuning_interaction": {
+			"type": "object",
+			"fields": {
+				"reach_m": {
+					"type": "number",
+					"min": 0.1
+				},
+				"radius_desktop_m": {
+					"type": "number",
+					"min": 0.001
+				},
+				"radius_phone_m": {
+					"type": "number",
+					"min": 0.001
+				},
+				"aim_assist_min_m": {
+					"type": "number",
+					"min": 0.001
+				},
+				"aim_assist_max_m": {
+					"type": "number",
+					"min": 0.001
+				}
+			}
 		}
 	},
 	"files": {
@@ -3074,6 +3099,10 @@
 					},
 					"stamina": {
 						"type": "tuning_stamina",
+						"optional": true
+					},
+					"interaction": {
+						"type": "tuning_interaction",
 						"optional": true
 					}
 				}

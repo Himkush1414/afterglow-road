@@ -568,5 +568,12 @@
 		"low_mult": 0.5,
 		"min_mult": 0.125,
 		"tired_max": 70
+	},
+	"interaction": {
+		"reach_m": 2.5,
+		"radius_desktop_m": 0.06,
+		"radius_phone_m": 0.18,
+		"aim_assist_min_m": 0.06,
+		"aim_assist_max_m": 0.25
 	}
 }
