@@ -157,3 +157,27 @@ func test_blocked_and_disabled_clear_the_focus_once() -> void:
 	it.enabled = false
 	await _update()
 	check_eq(_focus(), null, "a disabled interactable is skipped")
+
+
+func test_focus_overlay_on_every_mesh_and_restored() -> void:
+	var body := _box(Vector3(0, 0, -1.0), Vector3(0.2, 0.2, 0.2), Interactable.PRIORITY_ITEM)
+	var a := MeshInstance3D.new()
+	var b := MeshInstance3D.new()
+	var own := StandardMaterial3D.new()
+	b.material_overlay = own
+	body.add_child(a)
+	a.add_child(b)
+	var it := Interactable.of(body)
+	for phone: bool in [false, true]:
+		Interactable.phone = phone
+		it.set_focused(true)
+		var want := Interactable.highlight_material()
+		check(a.material_overlay == want and b.material_overlay == want, "overlay on both meshes")
+		var shader := Interactable.PULSE_SHADER if phone else Interactable.RIM_SHADER
+		check(want.shader == shader, "phone %s: right shader" % phone)
+		it.set_focused(false)
+		check(a.material_overlay == null and b.material_overlay == own, "own overlays back")
+	Interactable.phone = OS.has_feature("mobile")
+	it.set_focused(true)
+	it.free()
+	check(b.material_overlay == own, "restored when the component goes")
