@@ -386,3 +386,29 @@ func test_no_mantle_onto_a_ledge_over_the_limit() -> void:
 	var at: Vector3 = r[1]
 	check_eq(r[0], 0, "no mantle")
 	check(at.y < 0.05 and at.z > 0.0, "back on the floor in front: %s" % at)
+
+
+func test_carry_limits() -> void:
+	# 10 §4.1: shoulder — jog, no sprint, no mantle; front — walk, no jump.
+	if not _ready_motor():
+		return
+	_motor.move = Vector2(0, -1)
+	_motor.sprint = true
+	_motor.carry_mode = PlayerMotor.Carry.SHOULDER
+	var v := _motor.target_velocity()
+	check_near(v.length(), float(_cfg.jog_ms), 1e-4, "shoulder: jog, no sprint")
+	check(not _motor.can_sprint() and _motor.can_jump(), "shoulder: sprint refused, jump allowed")
+	_motor.carry_mode = PlayerMotor.Carry.FRONT
+	v = _motor.target_velocity()
+	check_near(v.length(), float(_cfg.walk_ms), 1e-4, "front: walk speed")
+	check(not _motor.can_jump(), "front: no jump")
+	_motor.carry_mode = PlayerMotor.Carry.NONE
+	check_near(_motor.target_velocity().length(), float(_cfg.sprint_ms), 1e-4, "free: sprint")
+
+
+func test_no_mantle_while_carrying() -> void:
+	if not _ready_motor():
+		return
+	_motor.carry_mode = PlayerMotor.Carry.SHOULDER
+	var r := await _mantle(float(_cfg.mantle_max_m) - 0.1)
+	check_eq(r[0], 0, "no mantle on the shoulder carry")
