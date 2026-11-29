@@ -8,6 +8,9 @@ extends AnimationTree
 ## by horizontal speed (swim idle at 0, swim forward at the swim speed). Each frame it
 ## reads the motor's velocity in the view's frame, its stance and its state;
 ## the motor's jumped, landed and mantle_started signals start the one-shots.
+## Over it, the upper-body layer (10 §5, layer 2: UPPER_ROOT and every bone
+## below it) blends toward the held-close hold pose by `arm_retract` (10 §2
+## rule 6, set by PlayerBody from its wall cast).
 ## Clip names: the player clip library's (idle, walk_f, walk_b, walk_l, ...).
 
 const STAND := &"stand"
@@ -17,6 +20,11 @@ const AIR := &"air"
 const JUMP_LAND := &"jump_land"
 const MANTLE := &"mantle"
 const SWIM := &"swim"
+const LOCOMOTION := &"locomotion"
+const RETRACT := &"retract"
+const HELD_CLOSE := "hold_held_close"
+## First bone of the upper-body layer: the second spine bone (`spine_02`).
+const UPPER_ROOT := "Chest"
 const KEYS: Array[String] = [
 	"walk_ms",
 	"jog_ms",
@@ -31,6 +39,8 @@ const KEYS: Array[String] = [
 
 var errors: PackedStringArray = []
 var motor: PlayerMotor
+## 0 .. 1: how far the upper body blends toward the held-close pose.
+var arm_retract := 0.0
 
 var _playback: AnimationNodeStateMachinePlayback
 var _jumping := false
@@ -58,10 +68,14 @@ func setup(body: PlayerMotor, library: AnimationLibrary, rig_root: Node, cfg: Di
 	if has_animation_library(""):
 		remove_animation_library("")
 	add_animation_library("", library)
+	var skeletons := rig_root.find_children("*", "Skeleton3D", true, false)
+	if skeletons.is_empty():
+		errors.append("rig: no skeleton")
+		return false
 	root_node = get_path_to(rig_root)
-	tree_root = _build(cfg)
+	tree_root = _build_tree(cfg, skeletons[0] as Skeleton3D)
 	active = true
-	_playback = get("parameters/playback")
+	_playback = get("parameters/%s/playback" % LOCOMOTION)
 	_playback.start(STAND)
 	if not motor.jumped.is_connected(_on_jumped):
 		motor.jumped.connect(_on_jumped)
@@ -93,9 +107,10 @@ func _process(_delta: float) -> void:
 func update_state() -> void:
 	var v := motor.velocity.rotated(Vector3.UP, -motor.yaw)
 	var blend := Vector2(v.x, -v.z)  # x: right of the view, y: forward
-	set("parameters/%s/blend_position" % STAND, blend)
-	set("parameters/%s/blend_position" % CROUCH, blend)
-	set("parameters/%s/blend_position" % SWIM, blend.length())
+	set("parameters/%s/%s/blend_position" % [LOCOMOTION, STAND], blend)
+	set("parameters/%s/%s/blend_position" % [LOCOMOTION, CROUCH], blend)
+	set("parameters/%s/%s/blend_position" % [LOCOMOTION, SWIM], blend.length())
+	set("parameters/%s/blend_amount" % RETRACT, clampf(arm_retract, 0.0, 1.0))
 	var ground := CROUCH if motor.crouched else STAND
 	var current := _playback.get_current_node()
 	if motor.state == PlayerMotor.State.SWIMMING:
@@ -142,9 +157,40 @@ static func clip_names() -> Array[String]:
 		"mantle",
 		"swim_idle",
 		"swim_forward",
+		HELD_CLOSE,
 	]
 	for d: String in ["f", "b", "l", "r"]:
 		out.append_array(["walk_" + d, "jog_" + d, "crouch_walk_" + d])
+	return out
+
+
+## Locomotion, then the upper-body retract blend toward the held-close pose,
+## filtered to UPPER_ROOT and the bones below it in `skel`.
+func _build_tree(cfg: Dictionary, skel: Skeleton3D) -> AnimationNodeBlendTree:
+	var tree := AnimationNodeBlendTree.new()
+	tree.add_node(LOCOMOTION, _build(cfg))
+	tree.add_node(&"held_close", _clip(HELD_CLOSE))
+	var retract := AnimationNodeBlend2.new()
+	retract.filter_enabled = true
+	for bone in upper_bones(skel):
+		retract.set_filter_path(NodePath("%GeneralSkeleton:" + bone), true)
+	tree.add_node(RETRACT, retract)
+	tree.connect_node(RETRACT, 0, LOCOMOTION)
+	tree.connect_node(RETRACT, 1, &"held_close")
+	tree.connect_node(&"output", 0, RETRACT)
+	return tree
+
+
+## Names of UPPER_ROOT and every bone below it in `skel`.
+static func upper_bones(skel: Skeleton3D) -> PackedStringArray:
+	var out := PackedStringArray()
+	var root := skel.find_bone(UPPER_ROOT)
+	for b in skel.get_bone_count():
+		var p := b
+		while p >= 0 and p != root:
+			p = skel.get_bone_parent(p)
+		if root >= 0 and p == root:
+			out.append(skel.get_bone_name(b))
 	return out
 
 

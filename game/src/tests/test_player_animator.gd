@@ -2,9 +2,11 @@ extends TestCase
 ## PlayerAnimator on a synthetic rig: every clip turns the Hips bone by its
 ## own angle, so the pose shows which clip plays. Blend positions follow the
 ## motor's velocity in the view's frame; crouch, jump start, air, land and
-## mantle and swim states follow the motor.
+## mantle and swim states follow the motor. The held-close clip also turns
+## the Chest bone, which only the upper-body retract layer lets through.
 
 const DT := 1.0 / 60.0
+const CHEST_DEG := 40.0
 
 var _rig: Node3D
 var _skel: Skeleton3D
@@ -22,6 +24,8 @@ func before_each() -> void:
 	_skel.owner = _rig
 	_skel.unique_name_in_owner = true
 	_skel.add_bone("Hips")
+	_skel.add_bone("Chest")
+	_skel.set_bone_parent(1, 0)
 	_motor = PlayerMotor.new()
 	_rig.add_child(_motor)
 	_anim = PlayerAnimator.new()
@@ -47,6 +51,12 @@ func _library() -> AnimationLibrary:
 		var q := Quaternion(Vector3.UP, deg_to_rad(_angles[names[i]]))
 		a.rotation_track_insert_key(t, 0.0, q)
 		a.rotation_track_insert_key(t, a.length, q)
+		if names[i] == PlayerAnimator.HELD_CLOSE:
+			var c := a.add_track(Animation.TYPE_ROTATION_3D)
+			a.track_set_path(c, NodePath("%GeneralSkeleton:Chest"))
+			var cq := Quaternion(Vector3.RIGHT, deg_to_rad(CHEST_DEG))
+			a.rotation_track_insert_key(c, 0.0, cq)
+			a.rotation_track_insert_key(c, a.length, cq)
 		lib.add_animation(names[i], a)
 	return lib
 
@@ -161,3 +171,15 @@ func test_swim_state_blends_by_speed() -> void:
 	_motor.state = PlayerMotor.State.GROUNDED
 	_run(0.5)
 	check_eq(_anim.current_state(), PlayerAnimator.STAND, "back to stand out of the water")
+
+
+func test_retract_blends_the_upper_body_to_held_close() -> void:
+	if not _ready_rig():
+		return
+	check_eq(PlayerAnimator.upper_bones(_skel), PackedStringArray(["Chest"]), "upper bones")
+	for share: float in [0.0, 0.5, 1.0]:
+		_anim.arm_retract = share
+		_run(0.3)
+		var chest := rad_to_deg(_skel.get_bone_pose_rotation(1).get_angle())
+		check_near(chest, CHEST_DEG * share, 0.5, "retract %.1f: chest %.2f" % [share, chest])
+		check_near(_hips_deg(), _angles.idle, 0.1, "retract %.1f: hips stay idle" % share)
