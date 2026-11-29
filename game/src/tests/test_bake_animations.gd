@@ -94,15 +94,16 @@ func test_upper_body_comes_from_the_second_clip() -> void:
 	var rests := {
 		"Hips": {"parent": "", "rest": Quaternion.IDENTITY},
 		"Spine": {"parent": "Hips", "rest": Quaternion.IDENTITY},
-		"LeftUpperArm": {"parent": "Spine", "rest": Quaternion.IDENTITY},
+		"Chest": {"parent": "Spine", "rest": Quaternion.IDENTITY},
+		"LeftUpperArm": {"parent": "Chest", "rest": Quaternion.IDENTITY},
 		"LeftUpperLeg": {"parent": "Hips", "rest": Quaternion.IDENTITY},
 	}
 	var walk_turn := Quaternion(Vector3.RIGHT, 0.5)
 	var still_turn := Quaternion(Vector3.UP, 0.2)
-	var walk := _clip(["Hips", "Spine", "LeftUpperArm", "LeftUpperLeg"], walk_turn)
+	var walk := _clip(["Hips", "Spine", "Chest", "LeftUpperArm", "LeftUpperLeg"], walk_turn)
 	var still := _clip(["Hips", "LeftUpperArm", "LeftUpperLeg"], still_turn)
 	Bake.replace_upper(walk, still, rests)
-	for bone: String in ["Hips", "LeftUpperLeg"]:
+	for bone: String in ["Hips", "Spine", "LeftUpperLeg"]:
 		var t := walk.find_track(NodePath("%GeneralSkeleton:" + bone), Animation.TYPE_ROTATION_3D)
 		check(t >= 0, "%s kept" % bone)
 		check(
@@ -114,8 +115,8 @@ func test_upper_body_comes_from_the_second_clip() -> void:
 	)
 	check(arm >= 0, "arm track present")
 	check(walk.rotation_track_interpolate(arm, 0.0).is_equal_approx(still_turn), "arm from still")
-	var spine := walk.find_track(NodePath("%GeneralSkeleton:Spine"), Animation.TYPE_ROTATION_3D)
-	check(spine < 0, "spine track the still clip lacks is removed")
+	var chest := walk.find_track(NodePath("%GeneralSkeleton:Chest"), Animation.TYPE_ROTATION_3D)
+	check(chest < 0, "chest track the still clip lacks is removed")
 
 
 func _clip(bones: Array, turn: Quaternion) -> Animation:
