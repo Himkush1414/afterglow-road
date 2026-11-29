@@ -278,6 +278,8 @@ func update_retract() -> void:
 		if not space.intersect_shape(_cast_query, 1).is_empty():
 			free = 0.0
 	arm_retract = clampf(1.0 - free, 0.0, 1.0)
+	if animator != null:
+		animator.arm_retract = arm_retract
 
 
 ## Places the rig for this rendered frame, passes on the view pitch and
