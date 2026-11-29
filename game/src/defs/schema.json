@@ -1937,6 +1937,18 @@
 				"base_kg": {
 					"type": "number",
 					"min": 0.01
+				},
+				"item_expiry_gdays": {
+					"type": "number",
+					"min": 0.01
+				},
+				"home_radius_m": {
+					"type": "number",
+					"min": 0
+				},
+				"region_item_cap": {
+					"type": "int",
+					"min": 1
 				}
 			}
 		},
