@@ -1,7 +1,8 @@
 class_name Player
 extends Node3D
 ## One player (03 §6 "Players"): builds the motor, camera, body, hands,
-## stamina and the focus Interactor (run from the camera each tick) from
+## stamina, inventory (its load drives the motor) and the focus Interactor
+## (run from the camera each tick) from
 ## the content's tuning and customization data, and each physics tick
 ## (before the motor) turns the intents into the motor's
 ## wishes (18 §3.2): move, view yaw, walk, jump press and hold, crouch and
@@ -19,6 +20,7 @@ var body: PlayerBody
 var hands: PlayerHands
 var stamina: PlayerStamina
 var interactor: Interactor
+var inventory := Inventory.new()
 var errors: PackedStringArray = []
 var reads_input := true
 
@@ -75,14 +77,16 @@ func setup(look: Dictionary, cust: Dictionary) -> bool:
 	return _setup_helpers(look, cust)
 
 
-## Stamina, focus, appearance and hands, after the body exists.
+## Stamina, focus, inventory, appearance and hands, after the body exists.
 func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	var assist := float(Settings.get_value("controls", "aim_assist"))
 	var ok := stamina.setup(motor, ContentDB.tuning("stamina"))
 	ok = ok and interactor.setup(ContentDB.tuning("interaction"), OS.has_feature("mobile"), assist)
+	ok = ok and inventory.setup(ContentDB.tuning("inventory"))
 	if not ok:
-		errors.append_array(stamina.errors + interactor.errors)
+		errors.append_array(stamina.errors + interactor.errors + inventory.errors)
 		return false
+	inventory.changed.connect(_on_inventory_changed)
 	interactor.exclude = [motor.get_rid()]
 	for m: String in body.apply_appearance(look, cust):
 		Log.warn("appearance", "missing %s" % m)
@@ -90,6 +94,11 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 		return false
 	body.rig_changed.connect(_attach_hands)
 	return true
+
+
+## The movement rules follow the carried load (12 §5, 10 §4.1).
+func _on_inventory_changed() -> void:
+	motor.load_ratio = inventory.load_ratio()
 
 
 func _attach_hands() -> bool:

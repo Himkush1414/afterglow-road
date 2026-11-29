@@ -187,6 +187,7 @@ func _save_players() -> Variant:
 		entry["pos"] = [p.x, p.y, p.z]
 		entry["yaw"] = player.cam.yaw
 		entry["pitch"] = player.cam.pitch
+		entry["inventory"] = player.inventory.to_save()
 	return [entry]
 
 
@@ -239,6 +240,9 @@ func spawn_player() -> void:
 		player.cam.pitch = float(_saved_player.get("pitch", 0.0))
 	else:
 		player.motor.global_position = start_position()
+	var items: Variant = _saved_player.get("inventory")
+	if items is Array:
+		player.inventory.load_save(items, ContentDB.item)
 	player.motor.water = water
 	player.cam.current = true
 	if prompt == null:
