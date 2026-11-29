@@ -600,6 +600,8 @@
 			10,
 			50
 		],
-		"hold_max_kg": 10
+		"hold_max_kg": 10,
+		"place_slope_deg": 30,
+		"place_step_deg": 15
 	}
 }

@@ -18,6 +18,7 @@ const SHADERS: Array[String] = [
 	"res://shaders/focus_pulse.gdshader",
 	"res://shaders/focus_rim.gdshader",
 	"res://shaders/foliage.gdshader",
+	"res://shaders/ghost.gdshader",
 	"res://shaders/grass.gdshader",
 	"res://shaders/impostor.gdshader",
 	"res://shaders/mirror.gdshader",
