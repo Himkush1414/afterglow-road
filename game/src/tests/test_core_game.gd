@@ -56,6 +56,7 @@ func test_continue_restores_the_saved_state() -> void:
 		p.motor.global_position = moved
 		p.cam.yaw = 1.25
 		_fill(p.inventory)
+		p.select_belt(0)
 	var saved_items: Array = Game.current.player.inventory.to_save() if Game.current.player else []
 	var next_id := Ids.next()
 	check_eq(SaveGame.save_slot("slot_2"), OK)
@@ -69,6 +70,8 @@ func test_continue_restores_the_saved_state() -> void:
 		check(p.motor.global_position.distance_to(moved) < 0.5, "position restored")
 		check_near(p.cam.yaw, 1.25, 1e-4, "view restored")
 		check_eq(p.inventory.to_save(), saved_items, "T-12-9: every slot and its state restored")
+		var want_held := 0 if saved_items[0] != null else -1
+		check_eq(p.held_slot, want_held, "held belt slot restored")
 		check(not saved_items.all(func(x: Variant) -> bool: return x == null), "slots were filled")
 		# an older save without an inventory still restores its position
 		var game := Game.current

@@ -24,6 +24,10 @@ var hands: PlayerHands
 var stamina: PlayerStamina
 var interactor: Interactor
 var inventory := Inventory.new()
+## The stack in the right hand and its inventory slot (-1: not from the
+## inventory), or null.
+var held_stack: ItemStack
+var held_slot := -1
 var errors: PackedStringArray = []
 var reads_input := true
 
@@ -92,6 +96,7 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 		errors.append_array(stamina.errors + interactor.errors + inventory.errors)
 		return false
 	inventory.changed.connect(_on_inventory_changed)
+	inventory.changed.connect(_check_held)
 	interactor.exclude = [motor.get_rid()]
 	for m: String in body.apply_appearance(look, cust):
 		Log.warn("appearance", "missing %s" % m)
@@ -116,8 +121,78 @@ func _exit_tree() -> void:
 
 
 func _on_intent(intent: StringName, kind: StringName) -> void:
-	if reads_input and intent == &"interact" and kind == &"tap":
+	if not reads_input:
+		return
+	if intent == &"interact" and kind == &"tap":
 		take_focused()
+	elif kind == &"press" and String(intent).begins_with("belt_"):
+		match intent:
+			&"belt_next":
+				step_belt(1)
+			&"belt_prev":
+				step_belt(-1)
+			_:
+				select_belt(int(String(intent).trim_prefix("belt_")) - 1)
+
+
+## Selects belt slot `n` (12 §5): its item goes into the right hand;
+## selecting the held slot again empties the hands. An item held from the
+## world keeps the hands busy ("hands full").
+func select_belt(n: int) -> void:
+	if n < 0 or n >= inventory.belt_slots:
+		return
+	if n == held_slot:
+		release_held()
+		return
+	if held_stack != null and held_slot < 0:
+		message.emit("msg.hands_full")
+		return
+	var s: ItemStack = inventory.slots[n]
+	if s == null:
+		release_held()
+		return
+	hold_stack(s, n)
+
+
+## Steps the held belt slot by `dir` (wrapping).
+func step_belt(dir: int) -> void:
+	var count := inventory.belt_slots
+	if count <= 0:
+		return
+	var from := held_slot if held_slot >= 0 else (-1 if dir > 0 else count)
+	select_belt(posmod(from + dir, count))
+
+
+## Puts `stack` (from inventory slot `slot`, or -1) in the right hand with
+## its held pose; false when the hands refuse the pose.
+func hold_stack(stack: ItemStack, slot: int) -> bool:
+	release_held()
+	var pose := String(stack.def.held_pose)
+	if not (ContentDB.tuning("hands").get("held_offsets", {}) as Dictionary).has(pose):
+		pose = "small_1h"
+	var visual := WorldItem.visual_of(stack.def)
+	if not hands.hold(visual, pose):
+		visual.free()
+		errors.append_array(hands.errors)
+		return false
+	held_stack = stack
+	held_slot = slot
+	return true
+
+
+## Empties the right hand (the held stack stays where it is).
+func release_held() -> void:
+	var visual := hands.release() if hands else null
+	if visual != null:
+		visual.queue_free()
+	held_stack = null
+	held_slot = -1
+
+
+## Lets go when the held slot no longer holds the held stack.
+func _check_held() -> void:
+	if held_slot >= 0 and inventory.slots[held_slot] != held_stack:
+		release_held()
 
 
 ## Starts taking the focused loose item (12 §3 "Take"): the hand reaches,
