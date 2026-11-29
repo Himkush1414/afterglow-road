@@ -575,5 +575,11 @@
 		"radius_phone_m": 0.18,
 		"aim_assist_min_m": 0.06,
 		"aim_assist_max_m": 0.25
+	},
+	"inventory": {
+		"backpack_kg": 30,
+		"base_slots": 8,
+		"belt_slots": 6,
+		"base_kg": 12
 	}
 }

@@ -1925,6 +1925,18 @@
 				"backpack_kg": {
 					"type": "number",
 					"min": 0.01
+				},
+				"base_slots": {
+					"type": "int",
+					"min": 1
+				},
+				"belt_slots": {
+					"type": "int",
+					"min": 1
+				},
+				"base_kg": {
+					"type": "number",
+					"min": 0.01
 				}
 			}
 		},
