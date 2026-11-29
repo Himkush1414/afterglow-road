@@ -24,6 +24,7 @@ var body: PlayerBody
 var hands: PlayerHands
 var stamina: PlayerStamina
 var interactor: Interactor
+var placement := Placement.new()
 var inventory := Inventory.new()
 ## The stack in the right hand and its inventory slot (-1: not from the
 ## inventory), or null.
@@ -77,6 +78,7 @@ func setup(look: Dictionary, cust: Dictionary) -> bool:
 	add_child(stamina)
 	interactor = Interactor.new()
 	add_child(interactor)
+	add_child(placement)
 	var movement := ContentDB.tuning("movement")
 	if not motor.setup(movement) or not cam.setup(motor, ContentDB.tuning("camera")):
 		errors.append_array(motor.errors + cam.errors)
@@ -109,6 +111,7 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	inventory.changed.connect(_on_inventory_changed)
 	inventory.changed.connect(_check_held)
 	interactor.exclude = [motor.get_rid()]
+	placement.exclude = [motor.get_rid()]
 	for m: String in body.apply_appearance(look, cust):
 		Log.warn("appearance", "missing %s" % m)
 	if not _attach_hands():
@@ -129,6 +132,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if InputRouter.intent.is_connected(_on_intent):
 		InputRouter.intent.disconnect(_on_intent)
+	if placing():
+		InputRouter.placing = false
 
 
 func _on_intent(intent: StringName, kind: StringName) -> void:
@@ -145,6 +150,12 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	elif intent == &"drop" and kind == &"release" and _charge_s >= 0.0:
 		throw_held(_charge_s)
 		_charge_s = -1.0
+	elif intent == &"secondary" and kind == &"press":
+		toggle_placement()
+	elif placing() and intent == &"primary" and kind == &"press":
+		confirm_placement()
+	elif placing() and kind == &"press" and intent in [&"rotate_cw", &"rotate_ccw"]:
+		placement.rotate_steps(1 if intent == &"rotate_cw" else -1)
 	elif kind == &"press" and String(intent).begins_with("belt_"):
 		match intent:
 			&"belt_next":
@@ -211,6 +222,8 @@ func release_held() -> void:
 	held_slot = -1
 	if motor != null:
 		motor.carry_mode = PlayerMotor.Carry.NONE
+	if placing():
+		cancel_placement()  # nothing left to place
 
 
 ## Whether `item` is carried on the shoulder instead of held (12 §3).
@@ -271,6 +284,45 @@ func _release_to_world() -> WorldItem:
 	w.setup(s)
 	w.by_player = true
 	w.dropped_gmin = clock_now.call()
+	return w
+
+
+## Whether the placement ghost is shown.
+func placing() -> bool:
+	return placement.ghost != null
+
+
+## Secondary (12 §4): enters placement with a held item, or cancels it.
+func toggle_placement() -> void:
+	if placing():
+		cancel_placement()
+	elif held_stack != null:
+		placement.water = motor.water
+		placement.start(held_stack.def, ContentDB.tuning("handling"), interactor.reach_m)
+		interactor.blocked = true
+		interactor.update(get_world_3d().direct_space_state, Vector3.ZERO, Vector3.DOWN)
+		InputRouter.placing = true
+
+
+func cancel_placement() -> void:
+	placement.stop()
+	interactor.blocked = false
+	InputRouter.placing = false
+
+
+## Primary while placing: a valid pose puts the held stack there as a loose
+## item at rest; an invalid one reports its reason. Returns the item or null.
+func confirm_placement() -> WorldItem:
+	if not placing():
+		return null
+	if not placement.valid:
+		message.emit(placement.reason, {})
+		return null
+	var at := placement.pose
+	cancel_placement()
+	var w := _release_to_world()
+	place_item.call(w, at)
+	w.sleeping = true
 	return w
 
 
@@ -345,7 +397,10 @@ func _physics_process(delta: float) -> void:
 		_charge_s += delta  # throw hold time (the hold intent came at HOLD_SECONDS)
 	if reads_input and motor != null:
 		apply_intents()
-	if interactor != null and interactor.reach_m > 0.0:
+	if placing():
+		var space := get_world_3d().direct_space_state
+		placement.update(space, cam.global_position, -cam.global_basis.z)
+	elif interactor != null and interactor.reach_m > 0.0:
 		update_focus()
 
 
