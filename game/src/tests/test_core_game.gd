@@ -55,6 +55,8 @@ func test_continue_restores_the_saved_state() -> void:
 		moved.y = Game.current.world.height_at(moved.x, moved.z) + 0.05
 		p.motor.global_position = moved
 		p.cam.yaw = 1.25
+		_fill(p.inventory)
+	var saved_items: Array = Game.current.player.inventory.to_save() if Game.current.player else []
 	var next_id := Ids.next()
 	check_eq(SaveGame.save_slot("slot_2"), OK)
 	await App.show_title()
@@ -66,6 +68,14 @@ func test_continue_restores_the_saved_state() -> void:
 		var p := Game.current.player
 		check(p.motor.global_position.distance_to(moved) < 0.5, "position restored")
 		check_near(p.cam.yaw, 1.25, 1e-4, "view restored")
+		check_eq(p.inventory.to_save(), saved_items, "T-12-9: every slot and its state restored")
+		check(not saved_items.all(func(x: Variant) -> bool: return x == null), "slots were filled")
+		# an older save without an inventory still restores its position
+		var game := Game.current
+		var at := game.world.world_to_map(moved)
+		game._saved_player = {"pos": [at.x, at.y, at.z]}
+		game.spawn_player()
+		check(game.player.motor.global_position.distance_to(moved) < 0.01, "no inventory: position")
 	check_eq(SaveGame.active_slot, "slot_2")
 
 
@@ -109,3 +119,36 @@ func _check_player(game: Game) -> void:
 		absf(p.motor.global_position.y - ground) < 0.3,
 		"stands on the terrain: y %.2f ground %.2f" % [p.motor.global_position.y, ground]
 	)
+
+
+## Fills `inv` with one stack per kind the content has (tool with worn
+## durability, perishable, water container with water, garment variant,
+## plain stack) so the save round trip covers every per-stack field.
+func _fill(inv: Inventory) -> void:
+	var picked := {}
+	for id: String in ContentDB.ids("items"):
+		var d: ItemDef = ContentDB.item(StringName(id))
+		var kind := ""
+		if d.tool != null:
+			kind = "tool"
+		elif ItemStack.holds_water(d):
+			kind = "water"
+		elif ItemStack.is_perishable(d):
+			kind = "food"
+		elif d.category == &"clothing":
+			kind = "garment"
+		elif ItemStack.stackable(d):
+			kind = "plain"
+		if kind == "" or picked.has(kind):
+			continue
+		picked[kind] = true
+		var s := ItemStack.of(d, mini(3, d.stack) if ItemStack.stackable(d) else 1, 123.5)
+		match kind:
+			"tool":
+				s.dur = maxi(1, s.dur - 7)
+			"water":
+				s.liters = 0.75
+				s.clean = true
+			"garment":
+				s.variant = 2
+		inv.take(s, false)
