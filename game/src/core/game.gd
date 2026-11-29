@@ -23,6 +23,7 @@ var grass_field: GrassField
 ## The local player (Q-146), spawned by start_new / start_continue.
 var player: Player
 var prompt: InteractionPrompt
+var toasts: Toasts
 var terrain_collision: TerrainCollision
 var trunk_colliders: TrunkColliders
 ## The saved player state read by the players section, used at spawn.
@@ -274,6 +275,12 @@ func spawn_player() -> void:
 		$UI.add_child(prompt)
 		$UI.move_child(prompt, 0)  # under the pause menu
 	prompt.follow(player.interactor)
+	if toasts == null:
+		toasts = Toasts.new()
+		toasts.name = "Toasts"
+		$UI.add_child(toasts)
+		$UI.move_child(toasts, 0)
+	player.message.connect(toasts.show_key)
 	streamer.track(player.motor)
 	terrain_collision.track(player.motor)
 	trunk_colliders.track(player.motor)
