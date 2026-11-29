@@ -183,3 +183,24 @@ func test_retract_blends_the_upper_body_to_held_close() -> void:
 		var chest := rad_to_deg(_skel.get_bone_pose_rotation(1).get_angle())
 		check_near(chest, CHEST_DEG * share, 0.5, "retract %.1f: chest %.2f" % [share, chest])
 		check_near(_hips_deg(), _angles.idle, 0.1, "retract %.1f: hips stay idle" % share)
+
+
+func test_carry_states_follow_the_motor() -> void:
+	if not _ready_rig():
+		return
+	var walk := float(ContentDB.tuning("movement").walk_ms)
+	_motor.carry_mode = PlayerMotor.Carry.SHOULDER
+	_run(0.5)
+	check_eq(_anim.current_state(), PlayerAnimator.CARRY_SHOULDER, "shoulder carry state")
+	check_near(_hips_deg(), _angles.carry_shoulder_idle, 0.1, "carry idle at rest")
+	_motor.velocity = Vector3(0, 0, -walk)
+	_run(0.5)
+	check_near(_hips_deg(), _angles.carry_shoulder_walk, 0.1, "carry walk at walk speed")
+	_motor.carry_mode = PlayerMotor.Carry.FRONT
+	_motor.velocity = Vector3.ZERO
+	_run(0.5)
+	check_eq(_anim.current_state(), PlayerAnimator.CARRY_FRONT, "front carry state")
+	check_near(_hips_deg(), _angles.carry_front_idle, 0.1, "front idle")
+	_motor.carry_mode = PlayerMotor.Carry.NONE
+	_run(0.5)
+	check_eq(_anim.current_state(), PlayerAnimator.STAND, "back to stand")

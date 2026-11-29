@@ -4,8 +4,10 @@ extends AnimationTree
 ## of stand and crouch blend spaces (sideways speed x, forward speed y, in
 ## m/s, with the clips placed at the motor's own gait speeds from the
 ## "movement" tuning group), the jump one-shots (start, air, land) and the
-## mantle one-shot, stretched to the motor's mantle time, and a swim blend
-## by horizontal speed (swim idle at 0, swim forward at the swim speed). Each frame it
+## mantle one-shot, stretched to the motor's mantle time, a swim blend by
+## horizontal speed (swim idle at 0, swim forward at the swim speed), and
+## shoulder / front carry blends (carry idle at 0, carry walk at the walk
+## speed) while the motor carries. Each frame it
 ## reads the motor's velocity in the view's frame, its stance and its state;
 ## the motor's jumped, landed and mantle_started signals start the one-shots.
 ## Over it, the upper-body layer (10 §5, layer 2: UPPER_ROOT and every bone
@@ -20,6 +22,8 @@ const AIR := &"air"
 const JUMP_LAND := &"jump_land"
 const MANTLE := &"mantle"
 const SWIM := &"swim"
+const CARRY_SHOULDER := &"carry_shoulder"
+const CARRY_FRONT := &"carry_front"
 const LOCOMOTION := &"locomotion"
 const RETRACT := &"retract"
 const HELD_CLOSE := "hold_held_close"
@@ -110,8 +114,14 @@ func update_state() -> void:
 	set("parameters/%s/%s/blend_position" % [LOCOMOTION, STAND], blend)
 	set("parameters/%s/%s/blend_position" % [LOCOMOTION, CROUCH], blend)
 	set("parameters/%s/%s/blend_position" % [LOCOMOTION, SWIM], blend.length())
+	for carry: StringName in [CARRY_SHOULDER, CARRY_FRONT]:
+		set("parameters/%s/%s/blend_position" % [LOCOMOTION, carry], blend.length())
 	set("parameters/%s/blend_amount" % RETRACT, clampf(arm_retract, 0.0, 1.0))
 	var ground := CROUCH if motor.crouched else STAND
+	if motor.carry_mode == PlayerMotor.Carry.SHOULDER:
+		ground = CARRY_SHOULDER
+	elif motor.carry_mode == PlayerMotor.Carry.FRONT:
+		ground = CARRY_FRONT
 	var current := _playback.get_current_node()
 	if motor.state == PlayerMotor.State.SWIMMING:
 		_jumping = false
@@ -158,6 +168,10 @@ static func clip_names() -> Array[String]:
 		"swim_idle",
 		"swim_forward",
 		HELD_CLOSE,
+		"carry_shoulder_idle",
+		"carry_shoulder_walk",
+		"carry_front_idle",
+		"carry_front_walk",
 	]
 	for d: String in ["f", "b", "l", "r"]:
 		out.append_array(["walk_" + d, "jog_" + d, "crouch_walk_" + d])
@@ -240,6 +254,15 @@ func _build(cfg: Dictionary) -> AnimationNodeStateMachine:
 	swim.add_blend_point(_clip("swim_idle"), 0.0, -1, &"swim_idle")
 	swim.add_blend_point(_clip("swim_forward"), float(cfg.swim_ms), -1, &"swim_forward")
 	sm.add_node(SWIM, swim)
+	for carry: StringName in [CARRY_SHOULDER, CARRY_FRONT]:
+		var space := AnimationNodeBlendSpace1D.new()
+		space.min_space = 0.0
+		space.max_space = walk
+		var idle_clip := String(carry) + "_idle"
+		var walk_clip := String(carry) + "_walk"
+		space.add_blend_point(_clip(idle_clip), 0.0, -1, StringName(idle_clip))
+		space.add_blend_point(_clip(walk_clip), walk, -1, StringName(walk_clip))
+		sm.add_node(carry, space)
 	var blend := float(cfg.anim_blend_s)
 	for pair: Array in [
 		[STAND, CROUCH],
@@ -263,6 +286,23 @@ func _build(cfg: Dictionary) -> AnimationNodeStateMachine:
 		[MANTLE, SWIM],
 		[SWIM, STAND],
 		[SWIM, CROUCH],
+		[STAND, CARRY_SHOULDER],
+		[CARRY_SHOULDER, STAND],
+		[STAND, CARRY_FRONT],
+		[CARRY_FRONT, STAND],
+		[CROUCH, CARRY_SHOULDER],
+		[CARRY_SHOULDER, CROUCH],
+		[CROUCH, CARRY_FRONT],
+		[CARRY_FRONT, CROUCH],
+		[CARRY_SHOULDER, CARRY_FRONT],
+		[CARRY_FRONT, CARRY_SHOULDER],
+		[CARRY_SHOULDER, JUMP_START],
+		[CARRY_SHOULDER, AIR],
+		[CARRY_FRONT, AIR],
+		[CARRY_SHOULDER, SWIM],
+		[CARRY_FRONT, SWIM],
+		[SWIM, CARRY_SHOULDER],
+		[SWIM, CARRY_FRONT],
 	]:
 		sm.add_transition(pair[0], pair[1], _transition(blend, false))
 	sm.add_transition(JUMP_START, AIR, _transition(blend, true))
