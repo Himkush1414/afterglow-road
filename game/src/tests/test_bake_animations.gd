@@ -88,3 +88,41 @@ func test_markers_are_written_and_checked() -> void:
 	errors.clear()
 	Check._check_markers("clip", late, {"hit": 0.9}, 30.0, errors)
 	check(errors.size() == 1, "a marker past the end fails: %s" % errors)
+
+
+func test_upper_body_comes_from_the_second_clip() -> void:
+	var rests := {
+		"Hips": {"parent": "", "rest": Quaternion.IDENTITY},
+		"Spine": {"parent": "Hips", "rest": Quaternion.IDENTITY},
+		"LeftUpperArm": {"parent": "Spine", "rest": Quaternion.IDENTITY},
+		"LeftUpperLeg": {"parent": "Hips", "rest": Quaternion.IDENTITY},
+	}
+	var walk_turn := Quaternion(Vector3.RIGHT, 0.5)
+	var still_turn := Quaternion(Vector3.UP, 0.2)
+	var walk := _clip(["Hips", "Spine", "LeftUpperArm", "LeftUpperLeg"], walk_turn)
+	var still := _clip(["Hips", "LeftUpperArm", "LeftUpperLeg"], still_turn)
+	Bake.replace_upper(walk, still, rests)
+	for bone: String in ["Hips", "LeftUpperLeg"]:
+		var t := walk.find_track(NodePath("%GeneralSkeleton:" + bone), Animation.TYPE_ROTATION_3D)
+		check(t >= 0, "%s kept" % bone)
+		check(
+			walk.rotation_track_interpolate(t, 0.0).is_equal_approx(walk_turn),
+			"%s from walk" % bone
+		)
+	var arm := walk.find_track(
+		NodePath("%GeneralSkeleton:LeftUpperArm"), Animation.TYPE_ROTATION_3D
+	)
+	check(arm >= 0, "arm track present")
+	check(walk.rotation_track_interpolate(arm, 0.0).is_equal_approx(still_turn), "arm from still")
+	var spine := walk.find_track(NodePath("%GeneralSkeleton:Spine"), Animation.TYPE_ROTATION_3D)
+	check(spine < 0, "spine track the still clip lacks is removed")
+
+
+func _clip(bones: Array, turn: Quaternion) -> Animation:
+	var anim := Animation.new()
+	anim.length = 1.0 / 30.0
+	for bone: String in bones:
+		var t := anim.add_track(Animation.TYPE_ROTATION_3D)
+		anim.track_set_path(t, NodePath("%GeneralSkeleton:" + bone))
+		anim.rotation_track_insert_key(t, 0.0, turn)
+	return anim
