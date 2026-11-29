@@ -189,6 +189,7 @@ func _save_players() -> Variant:
 		entry["yaw"] = player.cam.yaw
 		entry["pitch"] = player.cam.pitch
 		entry["inventory"] = player.inventory.to_save()
+		entry["held_slot"] = player.held_slot
 	return [entry]
 
 
@@ -253,6 +254,9 @@ func spawn_player() -> void:
 	var items: Variant = _saved_player.get("inventory")
 	if items is Array:
 		player.inventory.load_save(items, ContentDB.item)
+	var held := int(_saved_player.get("held_slot", -1))
+	if held >= 0:
+		player.select_belt(held)
 	player.motor.water = water
 	player.cam.current = true
 	if prompt == null:
