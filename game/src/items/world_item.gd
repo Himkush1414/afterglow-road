@@ -1,0 +1,121 @@
+class_name WorldItem
+extends RigidBody3D
+## One item stack lying loose in the world (12 §3, §10): an interactable
+## (item name, take, hold in hands; item focus priority) with mass from the
+## stack's weight. It shows the item's world scene when the item has one and
+## a plain stand-in box otherwise; a stack of more than one shows a pile of
+## 2–5 copies. Saved as in the region format (04 §3.3 `items`), positions in
+## map coordinates (D-20).
+
+## Stand-in box edge for items without a world scene, metres.
+const STAND_IN_M := 0.12
+const PILE_MIN := 2
+const PILE_MAX := 5
+
+var stack: ItemStack
+var uid := 0
+var dropped_gmin := 0.0
+var by_player := false
+var interactable := Interactable.new()
+
+var _shape := CollisionShape3D.new()
+
+
+## Builds the body for `item_stack` (uid from Ids when 0).
+func setup(item_stack: ItemStack, item_uid := 0) -> void:
+	stack = item_stack
+	uid = item_uid if item_uid != 0 else Ids.next()
+	mass = maxf(0.01, stack.weight_kg())
+	interactable.name_key = stack.def.name_key
+	interactable.primary_key = "prompt.take"
+	interactable.hold_key = "prompt.hold_item"
+	interactable.priority = Interactable.PRIORITY_ITEM
+	add_child(interactable)
+	_build_visual()
+
+
+## Copies shown for the stack: 1, or 2–5 for a pile.
+func copies() -> int:
+	return 1 if stack.n <= 1 else clampi(stack.n, PILE_MIN, PILE_MAX)
+
+
+func _build_visual() -> void:
+	var scene: PackedScene = null
+	if stack.def.world_scene != "" and ResourceLoader.exists(stack.def.world_scene):
+		scene = load(stack.def.world_scene) as PackedScene
+	var box := AABB()
+	for i in copies():
+		var copy: Node3D
+		if scene != null:
+			copy = scene.instantiate() as Node3D
+		else:
+			var mi := MeshInstance3D.new()
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3.ONE * STAND_IN_M
+			mi.mesh = mesh
+			copy = mi
+		# a pile: copies side by side, every other one on top
+		copy.position = Vector3((i % 2) * STAND_IN_M, (i / 2) * STAND_IN_M * 0.5, 0.0)
+		add_child(copy)
+		box = box.merge(_bounds(copy)) if i > 0 else _bounds(copy)
+	var shape := BoxShape3D.new()
+	shape.size = box.size.max(Vector3.ONE * 0.02)
+	_shape.shape = shape
+	_shape.position = box.get_center()
+	add_child(_shape)
+
+
+## Bounds of the meshes of `copy` in this body's space.
+static func _bounds(copy: Node3D) -> AABB:
+	var out := AABB(copy.position, Vector3.ZERO)
+	var first := true
+	var meshes: Array = copy.find_children("*", "MeshInstance3D", true, false)
+	if copy is MeshInstance3D:
+		meshes.push_front(copy)
+	for m: MeshInstance3D in meshes:
+		if m.mesh == null:
+			continue
+		var xf := copy.transform
+		var n: Node3D = m
+		var rel := Transform3D.IDENTITY
+		while n != copy:
+			rel = n.transform * rel
+			n = n.get_parent() as Node3D
+		var box := (xf * rel) * m.mesh.get_aabb()
+		out = box if first else out.merge(box)
+		first = false
+	return out
+
+
+## The region save entry; `to_map` turns an engine position into a map one.
+func to_save(to_map: Callable) -> Dictionary:
+	var xf := global_transform
+	xf.origin = to_map.call(xf.origin)
+	return {
+		"uid": uid,
+		"stack": stack.to_save(),
+		"xform": xf,
+		"dropped_gmin": dropped_gmin,
+		"by_player": by_player,
+	}
+
+
+## A new WorldItem from a region save entry (not yet in the tree; place it
+## with `transform_of`), or null for an unknown item.
+static func from_save(d: Dictionary, lookup: Callable) -> WorldItem:
+	var s := ItemStack.from_save(d.get("stack", {}), lookup)
+	if s == null:
+		return null
+	var w := WorldItem.new()
+	w.setup(s, int(d.get("uid", 0)))
+	w.dropped_gmin = float(d.get("dropped_gmin", 0.0))
+	w.by_player = bool(d.get("by_player", false))
+	return w
+
+
+## The engine transform of a save entry; `to_node` turns a map position
+## into an engine one.
+static func transform_of(d: Dictionary, to_node: Callable) -> Transform3D:
+	var xf: Transform3D = d.get("xform", Transform3D.IDENTITY)
+	xf.origin = to_node.call(xf.origin)
+	return xf
