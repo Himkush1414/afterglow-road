@@ -584,5 +584,21 @@
 		"item_expiry_gdays": 7,
 		"home_radius_m": 64,
 		"region_item_cap": 256
+	},
+	"handling": {
+		"throw_min_ms": 4,
+		"throw_max_ms": 14,
+		"throw_full_s": 1.2,
+		"throw_ref_kg": 2,
+		"throw_mass_min": 0.3,
+		"throw_up_deg": 8,
+		"drop_ahead_m": 0.8,
+		"drop_ms": 1,
+		"impact_hp_per_j": 0.2,
+		"impact_sound_j": [
+			1,
+			10,
+			50
+		]
 	}
 }

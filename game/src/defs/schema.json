@@ -2921,6 +2921,55 @@
 					"min": 0.001
 				}
 			}
+		},
+		"tuning_handling": {
+			"type": "object",
+			"fields": {
+				"throw_min_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"throw_max_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"throw_full_s": {
+					"type": "number",
+					"min": 0.01
+				},
+				"throw_ref_kg": {
+					"type": "number",
+					"min": 0.01
+				},
+				"throw_mass_min": {
+					"type": "number",
+					"min": 0
+				},
+				"throw_up_deg": {
+					"type": "number",
+					"min": -90
+				},
+				"drop_ahead_m": {
+					"type": "number",
+					"min": 0
+				},
+				"drop_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"impact_hp_per_j": {
+					"type": "number",
+					"min": 0
+				},
+				"impact_sound_j": {
+					"type": "list",
+					"of": {
+						"type": "number",
+						"min": 0
+					},
+					"min_len": 3
+				}
+			}
 		}
 	},
 	"files": {
@@ -3127,6 +3176,10 @@
 					},
 					"interaction": {
 						"type": "tuning_interaction",
+						"optional": true
+					},
+					"handling": {
+						"type": "tuning_handling",
 						"optional": true
 					}
 				}
