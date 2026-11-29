@@ -97,7 +97,7 @@ func _build_visual() -> void:
 		# a pile: copies side by side, every other one on top
 		copy.position = Vector3((i % 2) * STAND_IN_M, (i / 2) * STAND_IN_M * 0.5, 0.0)
 		add_child(copy)
-		box = box.merge(_bounds(copy)) if i > 0 else _bounds(copy)
+		box = box.merge(bounds_of(copy)) if i > 0 else bounds_of(copy)
 	var shape := BoxShape3D.new()
 	shape.size = box.size.max(Vector3.ONE * 0.02)
 	_shape.shape = shape
@@ -122,7 +122,7 @@ static func stand_in() -> MeshInstance3D:
 
 
 ## Bounds of the meshes of `copy` in this body's space.
-static func _bounds(copy: Node3D) -> AABB:
+static func bounds_of(copy: Node3D) -> AABB:
 	var out := AABB(copy.position, Vector3.ZERO)
 	var first := true
 	var meshes: Array = copy.find_children("*", "MeshInstance3D", true, false)

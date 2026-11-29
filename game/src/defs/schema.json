@@ -2972,6 +2972,14 @@
 				"hold_max_kg": {
 					"type": "number",
 					"min": 0
+				},
+				"place_slope_deg": {
+					"type": "number",
+					"min": 0
+				},
+				"place_step_deg": {
+					"type": "number",
+					"min": 0.1
 				}
 			}
 		}
