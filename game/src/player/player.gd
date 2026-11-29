@@ -11,6 +11,9 @@ extends Node3D
 ## toggle_sprint (a toggled sprint ends when the move input stops).
 ## `reads_input` off: the owner sets the motor's wishes (tests, cutscenes).
 
+## A message for the HUD (a ui.csv key such as "msg.no_room").
+signal message(key: String)
+
 ## Before the motor's own physics tick.
 const PHYSICS_PRIORITY := -10
 
@@ -29,6 +32,8 @@ var _crouch_hold_latched := false
 var _sprint_latched := false
 ## Intents held at the last apply_intents (press edges).
 var _was := {}
+## The loose item a reach is going for.
+var _taking: WorldItem
 
 
 func _init() -> void:
@@ -99,6 +104,53 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 ## The movement rules follow the carried load (12 §5, 10 §4.1).
 func _on_inventory_changed() -> void:
 	motor.load_ratio = inventory.load_ratio()
+
+
+func _ready() -> void:
+	InputRouter.intent.connect(_on_intent)
+
+
+func _exit_tree() -> void:
+	if InputRouter.intent.is_connected(_on_intent):
+		InputRouter.intent.disconnect(_on_intent)
+
+
+func _on_intent(intent: StringName, kind: StringName) -> void:
+	if reads_input and intent == &"interact" and kind == &"tap":
+		take_focused()
+
+
+## Starts taking the focused loose item (12 §3 "Take"): the hand reaches,
+## and at contact the stack goes into the inventory. False when nothing
+## takeable is focused, a reach is running or the load forbids it.
+func take_focused() -> bool:
+	var it := interactor.focused if interactor else null
+	if it == null or not it.get_parent() is WorldItem or hands.is_reaching():
+		return false
+	if not motor.can_pick_up():
+		message.emit("msg.too_heavy")
+		return false
+	_taking = it.get_parent() as WorldItem
+	if not hands.reach(_taking.global_position):
+		_taking = null
+		return false
+	hands.reached.connect(_finish_take, CONNECT_ONE_SHOT)
+	return true
+
+
+func _finish_take() -> void:
+	var w := _taking
+	_taking = null
+	if not is_instance_valid(w) or w.is_queued_for_deletion():
+		message.emit("msg.gone")
+		return
+	match inventory.take(w.stack, hands.held == null):
+		Inventory.Take.STORED:
+			w.queue_free()
+		Inventory.Take.IN_HANDS:
+			w.refresh()  # the rest stays on the ground until held items exist
+		Inventory.Take.NO_ROOM:
+			message.emit("msg.no_room")
 
 
 func _attach_hands() -> bool:

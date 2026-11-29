@@ -34,6 +34,17 @@ func setup(item_stack: ItemStack, item_uid := 0) -> void:
 	_build_visual()
 
 
+## Rebuilds the copies, collision and mass after the stack changed.
+func refresh() -> void:
+	for c in get_children():
+		if c != interactable:
+			remove_child(c)
+			c.queue_free()
+	_shape = CollisionShape3D.new()
+	mass = maxf(0.01, stack.weight_kg())
+	_build_visual()
+
+
 ## Copies shown for the stack: 1, or 2–5 for a pile.
 func copies() -> int:
 	return 1 if stack.n <= 1 else clampi(stack.n, PILE_MIN, PILE_MAX)
