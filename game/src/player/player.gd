@@ -1,8 +1,9 @@
 class_name Player
 extends Node3D
-## One player (03 §6 "Players"): builds the motor, camera, body, hands and
-## stamina from the content's tuning and customization data, and each
-## physics tick (before the motor) turns the intents into the motor's
+## One player (03 §6 "Players"): builds the motor, camera, body, hands,
+## stamina and the focus Interactor (run from the camera each tick) from
+## the content's tuning and customization data, and each physics tick
+## (before the motor) turns the intents into the motor's
 ## wishes (18 §3.2): move, view yaw, walk, jump press and hold, crouch and
 ## sprint. `crouch` toggles; `crouch_hold` holds, or toggles with the
 ## controls setting toggle_crouch; `sprint` holds, or toggles with
@@ -17,6 +18,7 @@ var cam: PlayerCamera
 var body: PlayerBody
 var hands: PlayerHands
 var stamina: PlayerStamina
+var interactor: Interactor
 var errors: PackedStringArray = []
 var reads_input := true
 
@@ -51,6 +53,8 @@ func setup(look: Dictionary, cust: Dictionary) -> bool:
 	add_child(hands)
 	stamina = PlayerStamina.new()
 	add_child(stamina)
+	interactor = Interactor.new()
+	add_child(interactor)
 	var movement := ContentDB.tuning("movement")
 	if not motor.setup(movement) or not cam.setup(motor, ContentDB.tuning("camera")):
 		errors.append_array(motor.errors + cam.errors)
@@ -68,9 +72,18 @@ func setup(look: Dictionary, cust: Dictionary) -> bool:
 	if not ok:
 		errors.append_array(body.errors)
 		return false
-	if not stamina.setup(motor, ContentDB.tuning("stamina")):
-		errors.append_array(stamina.errors)
+	return _setup_helpers(look, cust)
+
+
+## Stamina, focus, appearance and hands, after the body exists.
+func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
+	var assist := float(Settings.get_value("controls", "aim_assist"))
+	var ok := stamina.setup(motor, ContentDB.tuning("stamina"))
+	ok = ok and interactor.setup(ContentDB.tuning("interaction"), OS.has_feature("mobile"), assist)
+	if not ok:
+		errors.append_array(stamina.errors + interactor.errors)
 		return false
+	interactor.exclude = [motor.get_rid()]
 	for m: String in body.apply_appearance(look, cust):
 		Log.warn("appearance", "missing %s" % m)
 	if not _attach_hands():
@@ -89,6 +102,14 @@ func _attach_hands() -> bool:
 func _physics_process(_delta: float) -> void:
 	if reads_input and motor != null:
 		apply_intents()
+	if interactor != null and interactor.reach_m > 0.0:
+		update_focus()
+
+
+## Picks the focus from the camera (physics state: call in a physics tick).
+func update_focus() -> void:
+	var space := get_world_3d().direct_space_state
+	interactor.update(space, cam.global_position, -cam.global_basis.z)
 
 
 ## Sets the motor's wishes from the intents (see the file comment).
