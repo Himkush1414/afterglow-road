@@ -8,6 +8,8 @@ const SCENE := "res://scenes/game.tscn"
 const SLOTS: Array[String] = ["slot_1", "slot_2", "slot_3"]
 const CONSOLE_SCENE := "res://ui/debug_console.tscn"
 const PERF_SCENE := "res://ui/perf_overlay.tscn"
+## The player is placed this far above the terrain and settles onto it.
+const SPAWN_LIFT_M := 0.05
 
 static var current: Game
 
@@ -18,6 +20,12 @@ var player_look := {}
 
 ## Ground cover; configured only when the content has "grass" tuning.
 var grass_field: GrassField
+## The local player (Q-146), spawned by start_new / start_continue.
+var player: Player
+var terrain_collision: TerrainCollision
+var trunk_colliders: TrunkColliders
+## The saved player state read by the players section, used at spawn.
+var _saved_player := {}
 
 @onready var clock: GameClock = $Clock
 @onready var weather: Weather = $Weather
@@ -128,6 +136,14 @@ func _ready() -> void:
 			float(mult) if mult != null else 1.0
 		)
 		_setup_grass()
+		terrain_collision = TerrainCollision.new()
+		terrain_collision.name = "TerrainCollision"
+		add_child(terrain_collision)
+		terrain_collision.setup(world)
+		trunk_colliders = TrunkColliders.new()
+		trunk_colliders.name = "TrunkColliders"
+		add_child(trunk_colliders)
+		trunk_colliders.setup(tree_field, world, trees)
 		weather.terrain = terrain
 		wind.world = world
 		rain.world = world
@@ -160,7 +176,13 @@ func _process(delta: float) -> void:
 
 
 func _save_players() -> Variant:
-	return [{"appearance": player_look.duplicate(true)}]
+	var entry := {"appearance": player_look.duplicate(true)}
+	if player != null and player.motor != null:
+		var p := world.world_to_map(player.motor.global_position)
+		entry["pos"] = [p.x, p.y, p.z]
+		entry["yaw"] = player.cam.yaw
+		entry["pitch"] = player.cam.pitch
+	return [entry]
 
 
 ## Accepts the saved players section (SaveGame loaders return true).
@@ -170,6 +192,7 @@ func _load_players(data: Variant) -> bool:
 		(first as Dictionary).get("appearance", {}) if first is Dictionary else {}
 	)
 	player_look = _checked_look(look)
+	_saved_player = (first as Dictionary).duplicate(true) if first is Dictionary else {}
 	return true
 
 
@@ -183,6 +206,56 @@ func _checked_look(look: Dictionary) -> Dictionary:
 	for w: String in r[1]:
 		Log.warn("appearance", w)
 	return r[0]
+
+
+## Builds the player with player_look and places it at its saved position
+## and view, or at the start place; tracks it in the streamer and the
+## collision builders. Does nothing without body scenes in the content.
+func spawn_player() -> void:
+	if terrain_collision == null:
+		Log.error("player", "no world: no player")
+		return
+	var cust: Variant = ContentDB.file_data("customization.json")
+	if not cust is Dictionary or (cust as Dictionary).get("body_scenes", {}).is_empty():
+		Log.warn("player", "content has no body scenes: no player")
+		return
+	if player != null:
+		player.queue_free()
+	player = Player.new()
+	player.name = "Player"
+	$Players.add_child(player)
+	if not player.setup(player_look, cust):
+		Log.error("player", "; ".join(player.errors))
+		return
+	var pos: Variant = _saved_player.get("pos")
+	if pos is Array and (pos as Array).size() == 3:
+		player.motor.global_position = world.map_to_world(Vector3(pos[0], pos[1], pos[2]))
+		player.cam.yaw = float(_saved_player.get("yaw", 0.0))
+		player.cam.pitch = float(_saved_player.get("pitch", 0.0))
+	else:
+		player.motor.global_position = start_position()
+	player.motor.water = water
+	player.cam.current = true
+	streamer.track(player.motor)
+	terrain_collision.track(player.motor)
+	trunk_colliders.track(player.motor)
+
+
+## Engine position of the start place: the place the loop's journey starts
+## from (tuning "loop" travel.from) in world/pois.json, on the terrain;
+## the map centre when it is not found.
+func start_position() -> Vector3:
+	var id := String((ContentDB.tuning("loop").get("travel", {}) as Dictionary).get("from", ""))
+	var doc: Variant = JSON.parse_string(world.read_text("pois.json"))
+	var at := Vector3(world.size_m * 0.5, 0.0, world.size_m * 0.5)
+	if doc is Dictionary:
+		for p: Dictionary in (doc as Dictionary).get("pois", []):
+			if String(p.get("id", "")) == id:
+				at = Vector3(float(p.x), 0.0, float(p.z))
+				break
+	var node := world.map_to_world(at)
+	node.y = world.height_at(node.x, node.z) + SPAWN_LIFT_M
+	return node
 
 
 static func clock_of() -> GameClock:
@@ -204,6 +277,8 @@ func start_new(new_slot: String, look: Dictionary = {}) -> Error:
 	Ids.set_counter(Ids.FIRST_DYNAMIC)
 	clock.new_game()
 	weather.new_game(clock.now_gmin)
+	_saved_player = {}
+	spawn_player()
 	return SaveGame.save_slot(slot)
 
 
@@ -214,7 +289,10 @@ func start_continue(new_slot: String) -> Error:
 	if meta is Dictionary:
 		Rng.save_seed = int(meta.get("save_seed", 0))
 		play_seconds = float(meta.get("play_seconds", 0.0))
-	return SaveGame.load_slot(slot)
+	var err := SaveGame.load_slot(slot)
+	if err == OK:
+		spawn_player()
+	return err
 
 
 func _begin(new_slot: String) -> void:

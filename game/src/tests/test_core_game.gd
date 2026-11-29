@@ -38,6 +38,7 @@ func test_new_game_enters_the_world_and_saves() -> void:
 	check(game.rain.world == game.world, "rain reads the world's tree cover")
 	check(game.lightning.is_configured(), "lightning configured")
 	check(game.weather.lightning == game.lightning, "weather drives the lightning")
+	await _check_player(game)
 	var meta: Dictionary = SaveGame.read_meta("slot_1")
 	check_eq([int(meta.day), meta.difficulty], [1, "standard"])
 	check_eq(Game.newest_slot(), "slot_1")
@@ -47,6 +48,13 @@ func test_new_game_enters_the_world_and_saves() -> void:
 func test_continue_restores_the_saved_state() -> void:
 	await App.start_game("slot_2", true)
 	Game.clock_of().set_now(5000.0)
+	var moved := Vector3.ZERO
+	if Game.current.player != null:
+		var p := Game.current.player
+		moved = p.motor.global_position + Vector3(3.0, 0.0, -2.0)
+		moved.y = Game.current.world.height_at(moved.x, moved.z) + 0.05
+		p.motor.global_position = moved
+		p.cam.yaw = 1.25
 	var next_id := Ids.next()
 	check_eq(SaveGame.save_slot("slot_2"), OK)
 	await App.show_title()
@@ -54,6 +62,10 @@ func test_continue_restores_the_saved_state() -> void:
 	check_eq(await App.start_game("slot_2", false), OK)
 	check_near(Game.clock_of().now_gmin, 5000.0, 1.0, "clock restored")
 	check_eq(Ids.counter(), next_id + 1, "ids counter restored")
+	if Game.current.player != null:
+		var p := Game.current.player
+		check(p.motor.global_position.distance_to(moved) < 0.5, "position restored")
+		check_near(p.cam.yaw, 1.25, 1e-4, "view restored")
 	check_eq(SaveGame.active_slot, "slot_2")
 
 
@@ -71,3 +83,27 @@ func _wipe(dir: String) -> void:
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(f))
 	DirAccess.remove_absolute(dir)
+
+
+## The player stands at the start place with its camera current (skipped
+## when the content has no body scenes).
+func _check_player(game: Game) -> void:
+	var cust: Variant = ContentDB.file_data("customization.json")
+	if not cust is Dictionary or (cust as Dictionary).get("body_scenes", {}).is_empty():
+		check(game.player == null, "no player without body scenes")
+		return
+	var p := game.player
+	if not check(p != null and p.motor != null, "player spawned"):
+		return
+	var start := game.start_position()
+	var flat := Vector2(p.motor.global_position.x - start.x, p.motor.global_position.z - start.z)
+	check(flat.length() < 0.01, "at the start place: %s vs %s" % [p.motor.global_position, start])
+	check(p.cam.current, "player camera is current")
+	check(p.motor.water == game.water, "player reads the water")
+	for i in 30:
+		await tree.physics_frame
+	var ground := game.world.height_at(p.motor.global_position.x, p.motor.global_position.z)
+	check(
+		absf(p.motor.global_position.y - ground) < 0.3,
+		"stands on the terrain: y %.2f ground %.2f" % [p.motor.global_position.y, ground]
+	)
