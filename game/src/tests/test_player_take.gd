@@ -111,3 +111,47 @@ func test_refusals() -> void:
 	w.queue_free()
 	_finish_reach()
 	check_eq(_messages.back(), "msg.gone", "gone during the reach")
+
+
+func test_take_in_hands_and_remainder_to_hands() -> void:
+	if not await _ready_player():
+		return
+	var w := await _item_in_front(3)
+	check(_player.take_focused(true), "take in hands started")
+	_finish_reach()
+	check(_player.held_stack != null and _player.held_stack.n == 3, "whole stack in the hands")
+	check_eq(_player.held_slot, -1, "not from the inventory")
+	check_eq(_player.inventory.count_of(&"stone"), 0, "not in the bag")
+	check(w.is_queued_for_deletion(), "gone from the world")
+	var w2 := await _item_in_front(1)
+	check(not _player.take_focused(true), "hands full refused at once")
+	check_eq(_messages.back(), "msg.hands_full", "hands full message")
+	_player.release_held()
+	for i in _player.inventory.slots.size():
+		_player.inventory.slots[i] = ItemStack.of(_axe)
+	_player.inventory.slots[7] = ItemStack.of(_stone, 4)
+	w2.stack.n = 3
+	w2.refresh()
+	_player.take_focused()
+	_finish_reach()
+	check_eq(_player.inventory.slots[7].n, 5, "what fits goes into the bag")
+	check(_player.held_stack != null and _player.held_stack.n == 2, "the rest in the empty hands")
+	check(w2.is_queued_for_deletion(), "nothing left on the ground")
+
+
+func test_too_heavy_for_the_hands() -> void:
+	if not await _ready_player():
+		return
+	var heavy := _def("block", 1, float(ContentDB.tuning("handling").hold_max_kg) + 1.0)
+	var w := WorldItem.new()
+	w.setup(ItemStack.of(heavy, 1))
+	w.freeze = true
+	_root.add_child(w)
+	w.global_position = _player.cam.global_position + Vector3(0, 0, -0.8)
+	await tree.physics_frame
+	await tree.physics_frame
+	_player.update_focus()
+	_player.take_focused(true)
+	_finish_reach()
+	check_eq(_messages.back(), "msg.too_heavy", "over the hold limit")
+	check(_player.held_stack == null and not w.is_queued_for_deletion(), "stays on the ground")

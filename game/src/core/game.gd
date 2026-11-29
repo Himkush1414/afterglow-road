@@ -190,6 +190,8 @@ func _save_players() -> Variant:
 		entry["pitch"] = player.cam.pitch
 		entry["inventory"] = player.inventory.to_save()
 		entry["held_slot"] = player.held_slot
+		var from_world := player.held_stack != null and player.held_slot < 0
+		entry["held_stack"] = player.held_stack.to_save() if from_world else null
 	return [entry]
 
 
@@ -255,8 +257,13 @@ func spawn_player() -> void:
 	if items is Array:
 		player.inventory.load_save(items, ContentDB.item)
 	var held := int(_saved_player.get("held_slot", -1))
+	var held_stack: Variant = _saved_player.get("held_stack")
 	if held >= 0:
 		player.select_belt(held)
+	elif held_stack is Dictionary:
+		var s := ItemStack.from_save(held_stack, ContentDB.item)
+		if s != null:
+			player.hold_stack(s, -1)
 	player.motor.water = water
 	player.cam.current = true
 	if prompt == null:

@@ -79,6 +79,20 @@ func test_continue_restores_the_saved_state() -> void:
 		game._saved_player = {"pos": [at.x, at.y, at.z]}
 		game.spawn_player()
 		check(game.player.motor.global_position.distance_to(moved) < 0.01, "no inventory: position")
+		# a stack held from the world comes back into the hands
+		var first: ItemStack = null
+		for x: Variant in game.player.inventory.slots:
+			if x != null:
+				first = x
+				break
+		if first != null:
+			game.player.hold_stack(first.duplicate_stack(), -1)
+			var saved: Array = game._save_players()
+			game._saved_player = saved[0]
+			game.spawn_player()
+			var h := game.player.held_stack
+			check(h != null and game.player.held_slot == -1, "held stack restored to the hands")
+			check(h != null and h.to_save() == first.to_save(), "same stack")
 	check_eq(SaveGame.active_slot, "slot_2")
 
 

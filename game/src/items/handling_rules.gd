@@ -16,6 +16,7 @@ const KEYS: Array[String] = [
 	"drop_ms",
 	"impact_hp_per_j",
 	"impact_sound_j",
+	"hold_max_kg",
 ]
 
 

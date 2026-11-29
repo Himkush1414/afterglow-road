@@ -2968,6 +2968,10 @@
 						"min": 0
 					},
 					"min_len": 3
+				},
+				"hold_max_kg": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		}

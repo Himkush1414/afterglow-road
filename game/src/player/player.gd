@@ -125,6 +125,8 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 		return
 	if intent == &"interact" and kind == &"tap":
 		take_focused()
+	elif intent == &"interact" and kind == &"hold":
+		take_focused(true)
 	elif kind == &"press" and String(intent).begins_with("belt_"):
 		match intent:
 			&"belt_next":
@@ -195,35 +197,49 @@ func _check_held() -> void:
 		release_held()
 
 
-## Starts taking the focused loose item (12 §3 "Take"): the hand reaches,
-## and at contact the stack goes into the inventory. False when nothing
-## takeable is focused, a reach is running or the load forbids it.
-func take_focused() -> bool:
+## Starts taking the focused loose item (12 §3): the hand reaches, and at
+## contact the stack goes into the inventory ("Take"; a remainder that does
+## not fit goes to empty hands) or, with `into_hands`, into the hands
+## ("Take in hands", up to the hold limit). False when nothing takeable is
+## focused, a reach is running, the load forbids it or the hands are full.
+func take_focused(into_hands := false) -> bool:
 	var it := interactor.focused if interactor else null
 	if it == null or not it.get_parent() is WorldItem or hands.is_reaching():
 		return false
-	if not motor.can_pick_up():
+	if into_hands and hands.held != null:
+		message.emit("msg.hands_full")
+		return false
+	if not into_hands and not motor.can_pick_up():
 		message.emit("msg.too_heavy")
 		return false
 	_taking = it.get_parent() as WorldItem
 	if not hands.reach(_taking.global_position):
 		_taking = null
 		return false
-	hands.reached.connect(_finish_take, CONNECT_ONE_SHOT)
+	hands.reached.connect(_finish_take.bind(into_hands), CONNECT_ONE_SHOT)
 	return true
 
 
-func _finish_take() -> void:
+func _finish_take(into_hands: bool) -> void:
 	var w := _taking
 	_taking = null
 	if not is_instance_valid(w) or w.is_queued_for_deletion():
 		message.emit("msg.gone")
 		return
+	if into_hands:
+		if hands.held != null:
+			message.emit("msg.hands_full")
+		elif w.stack.weight_kg() > float(ContentDB.tuning("handling").get("hold_max_kg", INF)):
+			message.emit("msg.too_heavy")
+		elif hold_stack(w.stack, -1):
+			w.queue_free()
+		return
 	match inventory.take(w.stack, hands.held == null):
 		Inventory.Take.STORED:
 			w.queue_free()
 		Inventory.Take.IN_HANDS:
-			w.refresh()  # the rest stays on the ground until held items exist
+			if hold_stack(w.stack, -1):  # what did not fit goes to the empty hands
+				w.queue_free()
 		Inventory.Take.NO_ROOM:
 			message.emit("msg.no_room")
 
