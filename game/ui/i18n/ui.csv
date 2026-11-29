@@ -632,3 +632,29 @@ licences.engine,Engine,
 licences.parts,Third-party parts of the engine,
 licences.assets,"Pictures, models and sounds",
 licences.fonts,Typefaces,
+glyph.mouse.1,Left click,mouse button 1
+glyph.mouse.2,Right click,mouse button 2
+glyph.mouse.3,Middle click,mouse button 3
+glyph.mouse.4,Wheel up,mouse button 4
+glyph.mouse.5,Wheel down,mouse button 5
+glyph.mouse.n,Mouse {n},other mouse buttons
+glyph.pad.0,A,gamepad bottom face button
+glyph.pad.1,B,gamepad right face button
+glyph.pad.2,X,gamepad left face button
+glyph.pad.3,Y,gamepad top face button
+glyph.pad.4,View,gamepad back/select button
+glyph.pad.6,Menu,gamepad start button
+glyph.pad.7,LS,left stick press
+glyph.pad.8,RS,right stick press
+glyph.pad.9,LB,left shoulder
+glyph.pad.10,RB,right shoulder
+glyph.pad.11,D-pad up,
+glyph.pad.12,D-pad down,
+glyph.pad.13,D-pad left,
+glyph.pad.14,D-pad right,
+glyph.axis.0,Left stick,left stick across
+glyph.axis.1,Left stick,left stick up/down
+glyph.axis.2,Right stick,right stick across
+glyph.axis.3,Right stick,right stick up/down
+glyph.axis.4,LT,left trigger
+glyph.axis.5,RT,right trigger
