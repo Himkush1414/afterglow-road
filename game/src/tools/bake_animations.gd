@@ -9,7 +9,7 @@ extends SceneTree
 ## (imported, retargeted onto the profile skeleton): the window (default
 ## the whole clip) is stretched over the clip, `cycles` times for loops.
 ## "reverse": true plays it backwards (a backward walk from a forward one).
-## "upper_from": "<clip>" takes the upper body (the spine and every bone
+## "upper_from": "<clip>" takes the upper body (UPPER_ROOT and every bone
 ## below it) from that clip of the same source, resampled to the same frames
 ## over its whole length; hips and legs stay from "from" (22 §5 carry clips).
 ## "pose_keys": "<set>" adds the key poses of preset["pose_sets"][set]
@@ -35,8 +35,9 @@ const TRACK_TYPES: Array[int] = [
 	Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D
 ]
 
-## Root of the upper body that "upper_from" swaps.
-const UPPER_ROOT := "Spine"
+## Root of the upper body that "upper_from" swaps: the second spine bone,
+## where the upper-body layer starts (10 §5, `spine_02`).
+const UPPER_ROOT := "Chest"
 
 var _scenes: Array[Node] = []
 
