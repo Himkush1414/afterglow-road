@@ -29,6 +29,7 @@ signal swim_started
 signal swim_ended
 
 enum State { GROUNDED, AIRBORNE, MANTLING, SWIMMING }
+enum Carry { NONE, SHOULDER, FRONT }
 
 ## Shortest horizontal probe of the step-up test, metres (10 §4.2).
 const STEP_PROBE_MIN_M := 0.05
@@ -104,6 +105,9 @@ var sprint_allowed := true
 ## above 1 the speed falls by load_slope per unit and sprint is refused,
 ## above load_no_jump_ratio jumping too (10 §4.1).
 var load_ratio := 0.0
+## What the player carries (10 §4.1): shoulder (log) — jog, no sprint, no
+## mantle; front (furniture) — walk speed at most, no jump, no mantle.
+var carry_mode := Carry.NONE
 ## True when the last tick moved at sprint speed.
 var sprinting := false
 ## Water query: an object with depth_at(pos) and surface_y(pos) (Water), or
@@ -215,7 +219,8 @@ func tick(delta: float) -> void:
 	_jump_buffer_s = maxf(0.0, _jump_buffer_s - delta)
 	var grounded := is_grounded()
 	_coyote_s = float(_cfg.coyote_s) if grounded else maxf(0.0, _coyote_s - delta)
-	if (_jump_buffer_s > 0.0 or (jump_held and not grounded)) and _start_mantle():
+	var may_mantle := carry_mode == Carry.NONE
+	if may_mantle and (_jump_buffer_s > 0.0 or (jump_held and not grounded)) and _start_mantle():
 		return
 	var jump := (
 		_jump_buffer_s > 0.0 and (grounded or _coyote_s > 0.0) and not crouched and can_jump()
@@ -361,6 +366,8 @@ func target_velocity() -> Vector3:
 		sprinting = true
 	elif walk:
 		speed = float(_cfg.walk_ms)
+	if carry_mode == Carry.FRONT:
+		speed = minf(speed, float(_cfg.walk_ms))
 	if is_wading():
 		if speed > float(_cfg.jog_ms):
 			speed = float(_cfg.jog_ms)  # no sprint in water
@@ -379,14 +386,15 @@ func load_speed_factor() -> float:
 	return 1.0 - float(_cfg.load_slope) * (r - 1.0)
 
 
-## Sprinting allowed by stamina and load (r <= 1).
+## Sprinting allowed by stamina, load (r <= 1) and carrying (none).
 func can_sprint() -> bool:
-	return sprint_allowed and load_ratio <= 1.0
+	return sprint_allowed and load_ratio <= 1.0 and carry_mode == Carry.NONE
 
 
-## Jumping allowed by stamina and load.
+## Jumping allowed by stamina, load and carrying (not in front).
 func can_jump() -> bool:
-	return jump_allowed and load_ratio <= float(_cfg.load_no_jump_ratio)
+	var carry_ok := carry_mode != Carry.FRONT
+	return jump_allowed and carry_ok and load_ratio <= float(_cfg.load_no_jump_ratio)
 
 
 ## Whether more can be picked up: below the top load ratio.
