@@ -22,6 +22,7 @@ var player_look := {}
 var grass_field: GrassField
 ## The local player (Q-146), spawned by start_new / start_continue.
 var player: Player
+var prompt: InteractionPrompt
 var terrain_collision: TerrainCollision
 var trunk_colliders: TrunkColliders
 ## The saved player state read by the players section, used at spawn.
@@ -240,6 +241,12 @@ func spawn_player() -> void:
 		player.motor.global_position = start_position()
 	player.motor.water = water
 	player.cam.current = true
+	if prompt == null:
+		prompt = InteractionPrompt.new()
+		prompt.name = "InteractionPrompt"
+		$UI.add_child(prompt)
+		$UI.move_child(prompt, 0)  # under the pause menu
+	prompt.follow(player.interactor)
 	streamer.track(player.motor)
 	terrain_collision.track(player.motor)
 	trunk_colliders.track(player.motor)
