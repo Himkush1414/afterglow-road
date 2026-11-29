@@ -31,6 +31,14 @@ var held_slot := -1
 var errors: PackedStringArray = []
 var reads_input := true
 
+## Places a new loose item (WorldItem, transform) in the world; the Game
+## routes it into its region, by default it joins this node's parent.
+var place_item: Callable = func(w: WorldItem, at: Transform3D) -> void:
+	get_parent().add_child(w)
+	w.global_transform = at
+## Game minutes now, for drop times.
+var clock_now: Callable = func() -> float: return 0.0
+
 var _crouch_latched := false
 var _crouch_hold_latched := false
 var _sprint_latched := false
@@ -38,6 +46,8 @@ var _sprint_latched := false
 var _was := {}
 ## The loose item a reach is going for.
 var _taking: WorldItem
+## Seconds the drop intent has been held for a throw (-1: not charging).
+var _charge_s := -1.0
 
 
 func _init() -> void:
@@ -127,6 +137,13 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 		take_focused()
 	elif intent == &"interact" and kind == &"hold":
 		take_focused(true)
+	elif intent == &"drop" and kind == &"tap":
+		drop_held()
+	elif intent == &"drop" and kind == &"hold" and held_stack != null:
+		_charge_s = InputRouter.HOLD_SECONDS
+	elif intent == &"drop" and kind == &"release" and _charge_s >= 0.0:
+		throw_held(_charge_s)
+		_charge_s = -1.0
 	elif kind == &"press" and String(intent).begins_with("belt_"):
 		match intent:
 			&"belt_next":
@@ -191,6 +208,58 @@ func release_held() -> void:
 	held_slot = -1
 
 
+## Sets the held stack down (12 §3 "Drop held"): ahead of the chest with a
+## small forward speed, as a player-dropped loose item; a belt item leaves
+## its slot. Returns the new loose item or null.
+func drop_held() -> WorldItem:
+	var cfg := ContentDB.tuning("handling")
+	if held_stack == null or not HandlingRules.missing(cfg).is_empty():
+		return null
+	var start := HandlingRules.drop_start(chest_position(), -cam.global_basis.z, cfg)
+	var w := _release_to_world()
+	place_item.call(w, Transform3D(Basis(Vector3.UP, cam.yaw), start[0]))
+	w.linear_velocity = start[1]
+	return w
+
+
+## Throws the held stack after a hold of `hold_s` seconds (12 §3 "Throw").
+func throw_held(hold_s: float) -> WorldItem:
+	var cfg := ContentDB.tuning("handling")
+	if held_stack == null or not HandlingRules.missing(cfg).is_empty():
+		return null
+	var forward := -cam.global_basis.z
+	var start := HandlingRules.drop_start(chest_position(), forward, cfg)
+	var w := _release_to_world()
+	place_item.call(w, Transform3D(Basis(Vector3.UP, cam.yaw), start[0]))
+	var speed := HandlingRules.throw_speed(hold_s, w.mass, cfg)
+	w.throw(HandlingRules.throw_direction(forward, cfg) * speed, cfg)
+	return w
+
+
+## The chest bone's position, or a point below the eye without a body.
+func chest_position() -> Vector3:
+	var skel := body.skeleton if body else null
+	var bone := skel.find_bone("Chest") if skel else -1
+	if bone < 0:
+		return cam.global_position
+	return skel.global_transform * skel.get_bone_global_pose(bone).origin
+
+
+## The held stack as a new player-dropped loose item (not yet placed); the
+## hands are emptied and a belt stack leaves its slot.
+func _release_to_world() -> WorldItem:
+	var s := held_stack
+	var slot := held_slot
+	release_held()
+	if slot >= 0:
+		inventory.remove(slot)
+	var w := WorldItem.new()
+	w.setup(s)
+	w.by_player = true
+	w.dropped_gmin = clock_now.call()
+	return w
+
+
 ## Lets go when the held slot no longer holds the held stack.
 func _check_held() -> void:
 	if held_slot >= 0 and inventory.slots[held_slot] != held_stack:
@@ -251,7 +320,9 @@ func _attach_hands() -> bool:
 	return true
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if _charge_s >= 0.0:
+		_charge_s += delta  # throw hold time (the hold intent came at HOLD_SECONDS)
 	if reads_input and motor != null:
 		apply_intents()
 	if interactor != null and interactor.reach_m > 0.0:
