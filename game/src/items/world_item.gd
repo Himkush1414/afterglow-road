@@ -7,6 +7,10 @@ extends RigidBody3D
 ## 2–5 copies. Saved as in the region format (04 §3.3 `items`), positions in
 ## map coordinates (D-20).
 
+## First hit after a throw: energy (J), damage (HP), sound class
+## (HandlingRules.Sound) and what was hit.
+signal impacted(energy_j: float, damage: float, sound: int, target: Node)
+
 ## Stand-in box edge for items without a world scene, metres.
 const STAND_IN_M := 0.12
 const PILE_MIN := 2
@@ -19,6 +23,9 @@ var by_player := false
 var interactable := Interactable.new()
 
 var _shape := CollisionShape3D.new()
+var _thrown := false
+var _speed := 0.0
+var _handling := {}
 
 
 ## Builds the body for `item_stack` (uid from Ids when 0).
@@ -32,6 +39,36 @@ func setup(item_stack: ItemStack, item_uid := 0) -> void:
 	interactable.priority = Interactable.PRIORITY_ITEM
 	add_child(interactable)
 	_build_visual()
+
+
+## Sends the item flying at `velocity`; its first contact is an impact
+## (07 §3.3) with numbers from `handling` (the "handling" tuning group).
+func throw(velocity: Vector3, handling: Dictionary) -> void:
+	_handling = handling
+	linear_velocity = velocity
+	_speed = velocity.length()
+	_thrown = true
+	contact_monitor = true
+	max_contacts_reported = 1
+	if not body_entered.is_connected(_on_body_entered):
+		body_entered.connect(_on_body_entered)
+
+
+func _physics_process(_delta: float) -> void:
+	if _thrown:
+		_speed = linear_velocity.length()  # speed just before a contact
+
+
+func _on_body_entered(target: Node) -> void:
+	if not _thrown:
+		return
+	_thrown = false
+	set_deferred(&"contact_monitor", false)  # not allowed inside the contact callback
+	var energy := HandlingRules.impact_energy(mass, _speed)
+	var damage := HandlingRules.impact_damage(energy, _handling)
+	if target.has_method(&"take_impact"):
+		target.call(&"take_impact", damage, self)
+	impacted.emit(energy, damage, HandlingRules.impact_sound(energy, _handling), target)
 
 
 ## Rebuilds the copies, collision and mass after the stack changed.

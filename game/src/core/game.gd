@@ -265,6 +265,8 @@ func spawn_player() -> void:
 		if s != null:
 			player.hold_stack(s, -1)
 	player.motor.water = water
+	player.place_item = streamer.place_item
+	player.clock_now = func() -> float: return clock.now_gmin
 	player.cam.current = true
 	if prompt == null:
 		prompt = InteractionPrompt.new()
