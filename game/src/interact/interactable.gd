@@ -3,7 +3,9 @@ extends Node
 ## Marks its parent collision object as something the player can focus and
 ## use (12 §2, 07 §3): the text keys of its name and actions, its focus
 ## priority and whether it can be focused now. The Interactor finds it
-## through the parent's metadata.
+## through the parent's metadata. While focused, every mesh under the parent
+## draws the focus overlay (desktop: rim; phone: pulse, Q-148); the meshes'
+## own overlays come back afterwards.
 
 ## The focus state changed (outline and similar react to it).
 signal focus_changed(focused: bool)
@@ -14,6 +16,12 @@ const PRIORITY_SURFACE := 0
 const PRIORITY_ITEM := 1
 const PRIORITY_FIRE := 2
 const META := &"interactable"
+const RIM_SHADER := preload("res://shaders/focus_rim.gdshader")
+const PULSE_SHADER := preload("res://shaders/focus_pulse.gdshader")
+
+## Phone highlight (pulse) instead of the desktop rim.
+static var phone := OS.has_feature("mobile")
+static var _materials := {}
 
 ## Text key of the object's name.
 @export var name_key := ""
@@ -26,21 +34,50 @@ const META := &"interactable"
 
 var focused := false
 
+## MeshInstance3D -> its overlay before the focus, while focused.
+var _saved := {}
+
 
 func _enter_tree() -> void:
 	get_parent().set_meta(META, self)
 
 
 func _exit_tree() -> void:
+	_restore()
 	if get_parent().get_meta(META, null) == self:
 		get_parent().remove_meta(META)
 
 
-## Sets the focus state; emits focus_changed when it changes.
+## Sets the focus state and the overlay; emits focus_changed when it changes.
 func set_focused(on: bool) -> void:
-	if on != focused:
-		focused = on
-		focus_changed.emit(on)
+	if on == focused:
+		return
+	focused = on
+	if on:
+		var mat := highlight_material()
+		for m: MeshInstance3D in get_parent().find_children("*", "MeshInstance3D", true, false):
+			_saved[m] = m.material_overlay
+			m.material_overlay = mat
+	else:
+		_restore()
+	focus_changed.emit(on)
+
+
+## The shared overlay material for this platform.
+static func highlight_material() -> ShaderMaterial:
+	var key := "pulse" if phone else "rim"
+	if not _materials.has(key):
+		var mat := ShaderMaterial.new()
+		mat.shader = PULSE_SHADER if phone else RIM_SHADER
+		_materials[key] = mat
+	return _materials[key]
+
+
+func _restore() -> void:
+	for m: MeshInstance3D in _saved:
+		if is_instance_valid(m):
+			m.material_overlay = _saved[m]
+	_saved.clear()
 
 
 ## The Interactable of `collider`, or null.
