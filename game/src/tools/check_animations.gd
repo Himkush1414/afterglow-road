@@ -1,9 +1,11 @@
 extends SceneTree
 ## Checks the player clip library of one content tree against its clip
-## preset <root>/assetgen/animations.json (22 §7 T-22-6, frame counts and
-## loops): every clip exists with its frame count ± 2 at the preset fps and
-## its loop flag; every track targets the profile skeleton
-## (%GeneralSkeleton); and every clip plays on each imported body
+## preset <root>/assetgen/animations.json (22 §7 T-22-6, frame counts,
+## loops and markers): every clip exists with its frame count ± 2 at the
+## preset fps and its loop flag; every marker of the preset ("markers":
+## {"<name>": seconds}) lies inside the clip and within half a frame of its
+## time; every track targets the profile skeleton (%GeneralSkeleton); and
+## every clip plays on each imported body
 ## <root>/assets/models/character/body_*.glb: posed half way, some bone
 ## turns at least 2° from its rest and every bone pose is finite.
 ## Usage: godot --headless -s res://src/tools/check_animations.gd -- <res:// root>
@@ -68,10 +70,28 @@ func _check_clips(library: AnimationLibrary, preset: Dictionary, errors: PackedS
 		var loops := anim.loop_mode != Animation.LOOP_NONE
 		if loops != bool(spec.get("loop", false)):
 			errors.append("%s: loop %s, want %s" % [id, loops, spec.get("loop", false)])
+		_check_markers(id, anim, spec.get("markers", {}), fps, errors)
 		for t in anim.get_track_count():
 			if not String(anim.track_get_path(t)).begins_with(SKELETON + ":"):
 				errors.append("%s: track %s is not on the skeleton" % [id, anim.track_get_path(t)])
 				break
+
+
+## Errors for the preset markers `markers` of clip `id` (see the file comment).
+static func _check_markers(
+	id: String, anim: Animation, markers: Dictionary, fps: float, errors: PackedStringArray
+) -> void:
+	for name: String in markers:
+		if not anim.has_marker(StringName(name)):
+			errors.append("%s: no marker %s" % [id, name])
+			continue
+		var at := anim.get_marker_time(StringName(name))
+		if at < 0.0 or at > anim.length:
+			errors.append("%s: marker %s at %.3f s is outside the clip" % [id, name, at])
+		elif absf(at - float(markers[name])) > 0.5 / fps:
+			errors.append(
+				"%s: marker %s at %.3f s, want %.3f s" % [id, name, at, float(markers[name])]
+			)
 
 
 func _check_plays(body_path: String, library: AnimationLibrary, errors: PackedStringArray) -> void:

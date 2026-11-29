@@ -64,3 +64,27 @@ func test_key_rotates_about_the_body_axes_of_the_base_pose() -> void:
 	Bake.add_pose_keys(anim, pose_set, false, rests)
 	var arm := Bake.base_global(anim, rests, "LeftUpperArm", 0.0) * Vector3.RIGHT
 	check_near(arm.distance_to(Vector3.BACK), 0.0, 1e-4, "keyed: arm forward (+z) %s" % arm)
+
+
+func test_markers_are_written_and_checked() -> void:
+	const Check := preload("res://src/tools/check_animations.gd")
+	var anim := Animation.new()
+	anim.length = 1.1
+	check(Bake.add_markers(anim, {"sound": 0.3, "hit": 0.45}), "distinct times accepted")
+	check(anim.has_marker(&"hit") and anim.has_marker(&"sound"), "both markers written")
+	check_near(anim.get_marker_time(&"hit"), 0.45, 1e-6, "hit time")
+	var shared := Animation.new()
+	shared.length = 1.1
+	check(not Bake.add_markers(shared, {"sound": 0.45, "hit": 0.45}), "a shared time is refused")
+	check(shared.get_marker_names().is_empty(), "nothing written when refused")
+	var errors := PackedStringArray()
+	Check._check_markers("clip", anim, {"sound": 0.3, "hit": 0.45}, 30.0, errors)
+	check(errors.is_empty(), "matching markers pass: %s" % errors)
+	Check._check_markers("clip", anim, {"hit": 0.5, "cue": 0.1}, 30.0, errors)
+	check(errors.size() == 2, "a moved and a missing marker fail: %s" % errors)
+	var late := Animation.new()
+	late.length = 0.5
+	late.add_marker(&"hit", 0.9)
+	errors.clear()
+	Check._check_markers("clip", late, {"hit": 0.9}, 30.0, errors)
+	check(errors.size() == 1, "a marker past the end fails: %s" % errors)

@@ -20,7 +20,9 @@ extends SceneTree
 ## splined (Catmull-Rom; looping for loops, clamped at both ends with the
 ## last frame on the last key otherwise) over the clip and applied on top of it;
 ## "mirror": true swaps Left/Right bones and mirrors across the body's
-## middle plane. Writes an AnimationLibrary. Usage:
+## middle plane. "markers": {"<name>": seconds} adds named time markers
+## (22 §5, 10: a swing's `hit` and `sound`), each at its own time (the
+## engine keeps one marker per time). Writes an AnimationLibrary. Usage:
 ##   godot --headless -s res://src/tools/bake_animations.gd -- <res:// root>
 ## Prints each clip, then RESULT PASS / FAIL.
 
@@ -77,6 +79,10 @@ func _run() -> void:
 			add_pose_keys(
 				anim, sets[spec.pose_keys], bool(spec.get("mirror", false)), _rests(player)
 			)
+		if not add_markers(anim, spec.get("markers", {})):
+			print("%s: two markers share a time" % id)
+			ok = false
+			continue
 		library.add_animation(id, anim)
 		print("%s: %d frames from %s/%s" % [id, int(spec.frames), src, spec.from])
 	var out := args[0].path_join(String(preset.get("library", "")))
@@ -144,6 +150,20 @@ static func resample(src: Animation, spec: Dictionary, fps: float) -> Animation:
 				Animation.TYPE_SCALE_3D:
 					out.scale_track_insert_key(dst, time, src.scale_track_interpolate(t, at))
 	return out
+
+
+## Adds each `markers` entry ({"<name>": seconds}) to `anim`; false (and
+## nothing added) when two share a time, since a marker added at the time of
+## another replaces it.
+static func add_markers(anim: Animation, markers: Dictionary) -> bool:
+	var times := {}
+	for name: String in markers:
+		times[float(markers[name])] = true
+	if times.size() != markers.size():
+		return false
+	for name: String in markers:
+		anim.add_marker(StringName(name), float(markers[name]))
+	return true
 
 
 ## `anim` played backwards: a loop's key at time τ moves to (length - τ)
