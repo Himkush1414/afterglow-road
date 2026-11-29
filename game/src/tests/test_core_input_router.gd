@@ -195,3 +195,20 @@ func test_keys_typed_into_a_text_field_are_not_intents() -> void:
 	check(seen.has("interact:tap"), "without focus the key is an intent: %s" % [seen])
 	InputRouter.intent.disconnect(on_intent)
 	field.queue_free()
+
+
+func test_glyph_text_names_the_binding_for_the_device() -> void:
+	_r.handle_event(_r.event_from_id("key:%d" % KEY_W))
+	var space := OS.get_keycode_string(KEY_SPACE)  # headless: no layout mapping
+	check(not space.is_empty(), "the engine names the key")
+	check_eq(_r.glyph_text(&"jump"), space, "key by its name")
+	check_eq(_r.glyph_text(&"primary"), tr("glyph.mouse.1"), "mouse button text")
+	check(tr("glyph.mouse.1") != "glyph.mouse.1", "mouse glyph text is loaded")
+	_r.handle_event(_r.event_from_id("pad:%d" % JOY_BUTTON_Y))
+	check_eq(_r.glyph_text(&"jump"), tr("glyph.pad.%d" % JOY_BUTTON_A), "pad text, same event")
+	check(tr("glyph.pad.0") != "glyph.pad.0", "pad glyph text is loaded")
+	check_eq(_r.glyph_text(&"primary"), tr("glyph.axis.%d" % JOY_AXIS_TRIGGER_RIGHT), "axis text")
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	_r.handle_event(touch)
+	check_eq(_r.glyph_text(&"jump"), "", "no glyph on touch")

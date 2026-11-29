@@ -24,6 +24,9 @@ const KEYBOARD_MOUSE := 0
 const GAMEPAD := 1
 ## Must stay bound in both families (18 §13).
 const REQUIRED: Array[StringName] = [&"interact", &"primary", &"pause"]
+## Display servers that map a physical key to the current layout's key;
+## elsewhere a key is named by its physical (US layout) position.
+const LAYOUT_SERVERS: Array[String] = ["Windows", "macOS", "X11", "Wayland"]
 ## UI-only intent: shares inputs with gameplay intents by design, so it never
 ## conflicts and never loses a binding to a rebind.
 const UI_ONLY: Array[StringName] = [&"back"]
@@ -200,6 +203,32 @@ func glyph(name: StringName) -> String:
 	var family := GAMEPAD if device == Device.GAMEPAD else KEYBOARD_MOUSE
 	var ids := bindings(name, family)
 	return ids[0] if not ids.is_empty() else ""
+
+
+## Text of glyph(name) for a prompt: a key by the engine's name for the
+## key in the current layout (LAYOUT_SERVERS), mouse buttons, gamepad
+## buttons and axes by the "glyph.*" interface text; "" on touch (the
+## touch button shows the action word) or when the intent is unbound.
+func glyph_text(name: StringName) -> String:
+	var id := glyph(name)
+	var parts := id.split(":")
+	if parts.size() < 2:
+		return ""
+	match parts[0]:
+		"key":
+			var code := int(parts[1]) as Key
+			if DisplayServer.get_name() in LAYOUT_SERVERS:
+				code = DisplayServer.keyboard_get_keycode_from_physical(code)
+			return OS.get_keycode_string(code)
+		"mouse":
+			var key := "glyph.mouse." + parts[1]
+			var text := tr(key)
+			return tr("glyph.mouse.n").format({"n": parts[1]}) if text == key else text
+		"pad", "axis":
+			var key := "glyph.%s.%s" % [parts[0], parts[1]]
+			var text := tr(key)
+			return "" if text == key else text
+	return ""
 
 
 func id_from_event(event: InputEvent) -> String:
