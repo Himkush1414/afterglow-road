@@ -1,0 +1,128 @@
+class_name Player
+extends Node3D
+## One player (03 §6 "Players"): builds the motor, camera, body, hands and
+## stamina from the content's tuning and customization data, and each
+## physics tick (before the motor) turns the intents into the motor's
+## wishes (18 §3.2): move, view yaw, walk, jump press and hold, crouch and
+## sprint. `crouch` toggles; `crouch_hold` holds, or toggles with the
+## controls setting toggle_crouch; `sprint` holds, or toggles with
+## toggle_sprint (a toggled sprint ends when the move input stops).
+## `reads_input` off: the owner sets the motor's wishes (tests, cutscenes).
+
+## Before the motor's own physics tick.
+const PHYSICS_PRIORITY := -10
+
+var motor: PlayerMotor
+var cam: PlayerCamera
+var body: PlayerBody
+var hands: PlayerHands
+var stamina: PlayerStamina
+var errors: PackedStringArray = []
+var reads_input := true
+
+var _crouch_latched := false
+var _crouch_hold_latched := false
+var _sprint_latched := false
+## Intents held at the last apply_intents (press edges).
+var _was := {}
+
+
+func _init() -> void:
+	process_physics_priority = PHYSICS_PRIORITY
+
+
+## Builds the parts with appearance `look` (already validated) and the
+## customization data `cust`; false with `errors`.
+func setup(look: Dictionary, cust: Dictionary) -> bool:
+	errors.clear()
+	var scenes: Dictionary = cust.get("body_scenes", {})
+	var scene := load(String(scenes.get(look.get("body", ""), ""))) as PackedScene
+	var clips := load(String(cust.get("clip_library", ""))) as AnimationLibrary
+	if scene == null or clips == null:
+		errors.append("player: body scene or clip library missing")
+		return false
+	motor = PlayerMotor.new()
+	add_child(motor)
+	cam = PlayerCamera.new()
+	add_child(cam)
+	body = PlayerBody.new()
+	add_child(body)
+	hands = PlayerHands.new()
+	add_child(hands)
+	stamina = PlayerStamina.new()
+	add_child(stamina)
+	var movement := ContentDB.tuning("movement")
+	if not motor.setup(movement) or not cam.setup(motor, ContentDB.tuning("camera")):
+		errors.append_array(motor.errors + cam.errors)
+		return false
+	var ok := body.setup(
+		motor,
+		cam,
+		scene,
+		clips,
+		movement,
+		ContentDB.tuning("body"),
+		cust.get("head_segments", []),
+		cust.get("head_meshes", [])
+	)
+	if not ok:
+		errors.append_array(body.errors)
+		return false
+	if not stamina.setup(motor, ContentDB.tuning("stamina")):
+		errors.append_array(stamina.errors)
+		return false
+	for m: String in body.apply_appearance(look, cust):
+		Log.warn("appearance", "missing %s" % m)
+	if not _attach_hands():
+		return false
+	body.rig_changed.connect(_attach_hands)
+	return true
+
+
+func _attach_hands() -> bool:
+	if not hands.setup(body.skeleton, ContentDB.tuning("hands")):
+		errors.append_array(hands.errors)
+		return false
+	return true
+
+
+func _physics_process(_delta: float) -> void:
+	if reads_input and motor != null:
+		apply_intents()
+
+
+## Sets the motor's wishes from the intents (see the file comment).
+func apply_intents() -> void:
+	var move := InputRouter.move_vector()
+	motor.move = move
+	motor.yaw = cam.yaw
+	motor.walk = Input.is_action_pressed(&"walk")
+	motor.jump_held = Input.is_action_pressed(&"jump")
+	if _pressed(&"jump"):
+		motor.press_jump()
+	if _pressed(&"crouch"):
+		_crouch_latched = not _crouch_latched
+	var hold := Input.is_action_pressed(&"crouch_hold")
+	var hold_pressed := _pressed(&"crouch_hold")
+	if Settings.get_value("controls", "toggle_crouch") == true:
+		if hold_pressed:
+			_crouch_hold_latched = not _crouch_hold_latched
+		hold = _crouch_hold_latched
+	motor.crouch = _crouch_latched or hold
+	var sprint := Input.is_action_pressed(&"sprint")
+	var sprint_pressed := _pressed(&"sprint")
+	if Settings.get_value("controls", "toggle_sprint") == true:
+		if sprint_pressed:
+			_sprint_latched = not _sprint_latched
+		if move == Vector2.ZERO:
+			_sprint_latched = false
+		sprint = _sprint_latched
+	motor.sprint = sprint
+
+
+## Whether `action` went down since the last call for it.
+func _pressed(action: StringName) -> bool:
+	var down := Input.is_action_pressed(action)
+	var edge := down and not bool(_was.get(action, false))
+	_was[action] = down
+	return edge
