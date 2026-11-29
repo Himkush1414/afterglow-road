@@ -55,7 +55,7 @@ func _ready_player() -> bool:
 		return false
 	_player.motor.process_mode = Node.PROCESS_MODE_DISABLED
 	_player.cam.reads_input = false
-	_player.message.connect(func(k: String) -> void: _messages.append(k))
+	_player.message.connect(func(k: String, _a: Dictionary) -> void: _messages.append(k))
 	for i in 3:
 		await tree.process_frame
 	return true
@@ -87,6 +87,7 @@ func test_take_stores_and_removes_the_item() -> void:
 	check(not _player.take_focused(), "one take at a time")
 	_finish_reach()
 	check_eq(_player.inventory.count_of(&"stone"), 3, "in the inventory")
+	check(_messages.has("msg.gain"), "a gain toast is reported")
 	check(w.is_queued_for_deletion(), "gone from the world")
 	check(_player.motor.load_ratio > 0.0, "load follows")
 

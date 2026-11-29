@@ -57,7 +57,7 @@ func test_log_carry() -> void:
 		return
 	_player.motor.process_mode = Node.PROCESS_MODE_DISABLED
 	_player.cam.reads_input = false
-	_player.message.connect(func(k: String) -> void: _messages.append(k))
+	_player.message.connect(func(k: String, _a: Dictionary) -> void: _messages.append(k))
 	for i in 3:
 		await tree.process_frame
 	_player.inventory.slots[0] = ItemStack.of(_axe)

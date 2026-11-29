@@ -54,7 +54,7 @@ func _ready_player() -> bool:
 	_root.add_child(_player)
 	if not check(_player.setup(Appearance.default_of(cust), cust), ", ".join(_player.errors)):
 		return false
-	_player.message.connect(func(k: String) -> void: _messages.append(k))
+	_player.message.connect(func(k: String, _a: Dictionary) -> void: _messages.append(k))
 	_player.inventory.slots[0] = ItemStack.of(_axe)
 	_player.inventory.slots[1] = ItemStack.of(_stick, 5)
 	return true

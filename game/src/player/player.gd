@@ -11,8 +11,9 @@ extends Node3D
 ## toggle_sprint (a toggled sprint ends when the move input stops).
 ## `reads_input` off: the owner sets the motor's wishes (tests, cutscenes).
 
-## A message for the HUD (a ui.csv key such as "msg.no_room").
-signal message(key: String)
+## A message for the HUD: a ui.csv key such as "msg.no_room" and the
+## values of its placeholders.
+signal message(key: String, args: Dictionary)
 
 ## Before the motor's own physics tick.
 const PHYSICS_PRIORITY := -10
@@ -164,7 +165,7 @@ func select_belt(n: int) -> void:
 		release_held()
 		return
 	if held_stack != null and held_slot < 0:
-		message.emit("msg.hands_full")
+		message.emit("msg.hands_full", {})
 		return
 	var s: ItemStack = inventory.slots[n]
 	if s == null:
@@ -293,10 +294,10 @@ func take_focused(into_hands := false) -> bool:
 		if held_slot >= 0:
 			release_held()  # the held tool is stowed while carrying
 	if into_hands and hands.held != null:
-		message.emit("msg.hands_full")
+		message.emit("msg.hands_full", {})
 		return false
 	if not into_hands and not motor.can_pick_up():
-		message.emit("msg.too_heavy")
+		message.emit("msg.too_heavy", {})
 		return false
 	_taking = it.get_parent() as WorldItem
 	if not hands.reach(_taking.global_position):
@@ -310,24 +311,26 @@ func _finish_take(into_hands: bool) -> void:
 	var w := _taking
 	_taking = null
 	if not is_instance_valid(w) or w.is_queued_for_deletion():
-		message.emit("msg.gone")
+		message.emit("msg.gone", {})
 		return
 	if into_hands:
 		if hands.held != null:
-			message.emit("msg.hands_full")
+			message.emit("msg.hands_full", {})
 		elif not is_carry_item(w.stack.def) and w.stack.weight_kg() > _hold_max_kg():
-			message.emit("msg.too_heavy")
+			message.emit("msg.too_heavy", {})
 		elif hold_stack(w.stack, -1):
 			w.queue_free()
 		return
+	var taken := w.stack.n
 	match inventory.take(w.stack, hands.held == null):
 		Inventory.Take.STORED:
+			message.emit("msg.gain", {"n": taken, "item": tr(w.stack.def.name_key)})
 			w.queue_free()
 		Inventory.Take.IN_HANDS:
 			if hold_stack(w.stack, -1):  # what did not fit goes to the empty hands
 				w.queue_free()
 		Inventory.Take.NO_ROOM:
-			message.emit("msg.no_room")
+			message.emit("msg.no_room", {})
 
 
 func _attach_hands() -> bool:
