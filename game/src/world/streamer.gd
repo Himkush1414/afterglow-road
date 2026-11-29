@@ -13,6 +13,9 @@ const UNLOAD_M := 448.0
 const DEFAULT_BUDGET_MS := 2.0
 
 var budget_ms := DEFAULT_BUDGET_MS
+## Applied to loose-item entries on region load and save (the Game sets
+## ItemRules with its clock); identity by default.
+var item_filter: Callable = func(entries: Array) -> Array: return entries
 
 var _world: WorldData
 var _per_side := 0
@@ -66,6 +69,36 @@ func deltas() -> Dictionary:
 	return out
 
 
+## Puts a new loose item into the region at its position: a loaded region
+## takes the node; otherwise it joins that region's kept change set and the
+## node is freed.
+func place_item(w: WorldItem, at: Transform3D) -> void:
+	var r := _world.region_of(at.origin)
+	var region: Region = _regions.get(r)
+	if region != null:
+		w.transform = at
+		region.add_item(w)
+		return
+	var d: Dictionary = _kept.get(r, {})
+	var entries: Array = d.get("items", [])
+	entries.append(_entry_of(w, at))
+	d["items"] = entries
+	_kept[r] = d
+	w.free()
+
+
+func _entry_of(w: WorldItem, at: Transform3D) -> Dictionary:
+	var xf := at
+	xf.origin = _world.world_to_map(at.origin)
+	return {
+		"uid": w.uid,
+		"stack": w.stack.to_save(),
+		"xform": xf,
+		"dropped_gmin": w.dropped_gmin,
+		"by_player": w.by_player,
+	}
+
+
 ## Distance in the map plane from map point `m` to the box of `region`.
 func distance_to_region(m: Vector2, region: Vector2i) -> float:
 	var lo := Vector2(region) * WorldData.REGION_M
@@ -107,6 +140,7 @@ func update() -> void:
 
 func _request(r: Vector2i) -> void:
 	var region := Region.new(r)
+	region.item_filter = item_filter
 	add_child(region)
 	var delta: Dictionary = _kept.get(r, {})
 	_kept.erase(r)

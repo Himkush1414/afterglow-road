@@ -153,3 +153,32 @@ func test_the_game_saves_streamer_deltas() -> void:
 	var game := Game.current
 	if check(game != null, "game running"):
 		check_eq(SaveGame.region_source.call(), game.streamer.deltas(), "region source")
+
+
+func test_place_item_into_loaded_or_kept_region() -> void:
+	if not _load(WorldData.default_dir()):
+		return
+	var m := _middle()
+	_inside(m)
+	_streamer.update()
+	while _streamer.state_of(m) != Region.State.ACTIVE:
+		_streamer.update()
+	var stone: ItemDef = null
+	for id: String in ContentDB.ids("items"):
+		stone = ContentDB.item(StringName(id))
+		break
+	var w := WorldItem.new()
+	w.setup(ItemStack.of(stone, 1))
+	var at := Transform3D(Basis.IDENTITY, _body.global_position + Vector3(1, 0, 1))
+	_streamer.place_item(w, at)
+	check(w.get_parent() == _streamer.region_node(m).items_root, "loaded region holds it")
+	check(w.global_position.is_equal_approx(at.origin), "placed where asked")
+	var far := Vector2i(0, 0) if m != Vector2i(0, 0) else Vector2i(1, 1)
+	if _streamer.state_of(far) == Region.State.UNLOADED:
+		var mp := (Vector3(far.x, 0.0, far.y) + Vector3(0.5, 0.0, 0.5)) * WorldData.REGION_M
+		var w2 := WorldItem.new()
+		w2.setup(ItemStack.of(stone, 1), 909)
+		_streamer.place_item(w2, Transform3D(Basis.IDENTITY, _world.map_to_world(mp)))
+		var kept: Array = (_streamer.deltas().get(far, {}) as Dictionary).get("items", [])
+		check(kept.size() == 1 and kept[0].uid == 909, "unloaded region keeps the entry")
+		check((kept[0].xform as Transform3D).origin.is_equal_approx(mp), "entry in map coordinates")

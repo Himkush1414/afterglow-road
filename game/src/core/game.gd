@@ -110,6 +110,7 @@ func _ready() -> void:
 		elif terrain.is_ready():
 			water.build(terrain.height_texture())
 		streamer.setup(world)
+		streamer.item_filter = _filter_items
 		var trees: Array = ContentDB.ids("trees").map(
 			func(id: String) -> Dictionary: return ContentDB.entry("trees", id)
 		)
@@ -212,6 +213,15 @@ func _checked_look(look: Dictionary) -> Dictionary:
 	for w: String in r[1]:
 		Log.warn("appearance", w)
 	return r[0]
+
+
+## Loose-item rules for region loads and saves (Q-150); homes come with the
+## build system.
+func _filter_items(entries: Array) -> Array:
+	var cfg := ContentDB.tuning("inventory")
+	if not ItemRules.KEYS.all(func(k: String) -> bool: return cfg.has(k)):
+		return entries
+	return ItemRules.apply(entries, clock.now_gmin, [], cfg)
 
 
 ## Builds the player with player_look and places it at its saved position

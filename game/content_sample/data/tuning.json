@@ -580,6 +580,9 @@
 		"backpack_kg": 30,
 		"base_slots": 8,
 		"belt_slots": 6,
-		"base_kg": 12
+		"base_kg": 12,
+		"item_expiry_gdays": 7,
+		"home_radius_m": 64,
+		"region_item_cap": 256
 	}
 }

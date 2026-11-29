@@ -14,10 +14,19 @@ const CELL_M := 64.0
 const CLIFF_LAYERS := (1 << 1) | (1 << 8)
 
 var coord := Vector2i.ZERO
+## Loose items of the region (WorldItem children).
+var items_root := Node3D.new()
+## Applied to the saved item entries on load and save (ItemRules via the
+## Streamer); identity by default.
+var item_filter: Callable = func(entries: Array) -> Array: return entries
+## StringName -> ItemDef for loading items.
+var item_lookup: Callable = ContentDB.item
 var state := State.UNLOADED
 ## The region file's objects: {kind: {type id: [[sid, x, y, z, yaw, ...], ...]}}
 var objects := {}
 var _delta := {}
+## The loaded change set had an item list (so an empty one must be saved).
+var _had_items := false
 var _steps: Array[Callable] = []
 var _world: WorldData
 var _kit: RockKit
@@ -26,6 +35,8 @@ var _kit: RockKit
 func _init(region: Vector2i = Vector2i.ZERO) -> void:
 	coord = region
 	name = "Region_%d_%d" % [region.x, region.y]
+	items_root.name = "Items"
+	add_child(items_root)
 
 
 ## Starts loading with the saved `delta`; the work is done by load_step().
@@ -48,13 +59,48 @@ func load_step() -> bool:
 	return state == State.ACTIVE
 
 
-## The change set to save for this region (empty while nothing changed).
+## The change set to save for this region (empty while nothing changed);
+## "items" holds the loose items still in the region, filtered.
 func delta() -> Dictionary:
-	return _delta.duplicate(true)
+	var d := _delta.duplicate(true)
+	var entries: Array = []
+	for w: Node in items_root.get_children():
+		if w is WorldItem and not w.is_queued_for_deletion():
+			entries.append((w as WorldItem).to_save(_to_map))
+	entries = item_filter.call(entries)
+	if not entries.is_empty() or _had_items:
+		d["items"] = entries  # an emptied list must still overwrite the old save
+	return d
+
+
+## Adds a loose item (its global transform is kept).
+func add_item(w: WorldItem) -> void:
+	_had_items = true
+	var xf := w.global_transform if w.is_inside_tree() else w.transform
+	if w.get_parent() != null:
+		w.get_parent().remove_child(w)
+	items_root.add_child(w)
+	w.global_transform = xf
 
 
 func _apply_delta() -> void:
-	pass
+	for e: Variant in item_filter.call(_delta.get("items", [])):
+		if not e is Dictionary:
+			continue
+		var w := WorldItem.from_save(e, item_lookup)
+		if w != null:
+			items_root.add_child(w)
+			w.global_transform = WorldItem.transform_of(e, _to_node)
+	_had_items = _delta.has("items")
+	_delta.erase("items")  # live in items_root from now on
+
+
+func _to_map(v: Vector3) -> Vector3:
+	return _world.world_to_map(v) if _world else v
+
+
+func _to_node(v: Vector3) -> Vector3:
+	return _world.map_to_world(v) if _world else v
 
 
 func _read_file() -> void:
