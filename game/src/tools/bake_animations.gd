@@ -9,6 +9,9 @@ extends SceneTree
 ## (imported, retargeted onto the profile skeleton): the window (default
 ## the whole clip) is stretched over the clip, `cycles` times for loops.
 ## "reverse": true plays it backwards (a backward walk from a forward one).
+## "upper_from": "<clip>" takes the upper body (the spine and every bone
+## below it) from that clip of the same source, resampled to the same frames
+## over its whole length; hips and legs stay from "from" (22 §5 carry clips).
 ## "pose_keys": "<set>" adds the key poses of preset["pose_sets"][set]
 ## (written fallback for clips the sources lack, 02 §3 A-08):
 ##   {"keys": [{"t": share, "bones": {"<profile bone>": [x, y, z] degrees},
@@ -31,6 +34,9 @@ const SOURCE_DIR := "assets/anim"
 const TRACK_TYPES: Array[int] = [
 	Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D
 ]
+
+## Root of the upper body that "upper_from" swaps.
+const UPPER_ROOT := "Spine"
 
 var _scenes: Array[Node] = []
 
@@ -70,6 +76,15 @@ func _run() -> void:
 		var anim := resample(player.get_animation(String(spec.from)), spec, fps)
 		if bool(spec.get("reverse", false)):
 			anim = reversed(anim)
+		if spec.has("upper_from"):
+			var upper_id := String(spec.upper_from)
+			if not player.has_animation(upper_id):
+				print("%s: no clip %s in %s" % [id, upper_id, src])
+				ok = false
+				continue
+			var upper_spec := {"frames": spec.frames, "loop": spec.get("loop", false)}
+			var upper := resample(player.get_animation(upper_id), upper_spec, fps)
+			replace_upper(anim, upper, _rests(player))
 		if spec.has("pose_keys"):
 			var sets: Dictionary = preset.get("pose_sets", {})
 			if not sets.has(spec.pose_keys):
@@ -164,6 +179,31 @@ static func add_markers(anim: Animation, markers: Dictionary) -> bool:
 	for name: String in markers:
 		anim.add_marker(StringName(name), float(markers[name]))
 	return true
+
+
+## Tracks of `anim` on UPPER_ROOT and the bones below it (by `rests`, see
+## _rests) replaced by those of `upper`; tracks `upper` lacks are removed.
+static func replace_upper(anim: Animation, upper: Animation, rests: Dictionary) -> void:
+	for t in range(anim.get_track_count() - 1, -1, -1):
+		if _is_upper(_bone_of(anim.track_get_path(t)), rests):
+			anim.remove_track(t)
+	for t in upper.get_track_count():
+		if _is_upper(_bone_of(upper.track_get_path(t)), rests):
+			upper.copy_track(t, anim)
+
+
+static func _bone_of(path: NodePath) -> String:
+	return String(path.get_concatenated_subnames())
+
+
+## Whether `bone` is UPPER_ROOT or below it.
+static func _is_upper(bone: String, rests: Dictionary) -> bool:
+	var b := bone
+	while b != "" and rests.has(b):
+		if b == UPPER_ROOT:
+			return true
+		b = rests[b].parent
+	return false
 
 
 ## `anim` played backwards: a loop's key at time τ moves to (length - τ)
