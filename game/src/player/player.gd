@@ -186,6 +186,7 @@ func step_belt(dir: int) -> void:
 ## its held pose; false when the hands refuse the pose.
 func hold_stack(stack: ItemStack, slot: int) -> bool:
 	release_held()
+	var carry := is_carry_item(stack.def)
 	var pose := String(stack.def.held_pose)
 	if not (ContentDB.tuning("hands").get("held_offsets", {}) as Dictionary).has(pose):
 		pose = "small_1h"
@@ -196,6 +197,7 @@ func hold_stack(stack: ItemStack, slot: int) -> bool:
 		return false
 	held_stack = stack
 	held_slot = slot
+	motor.carry_mode = PlayerMotor.Carry.SHOULDER if carry else PlayerMotor.Carry.NONE
 	return true
 
 
@@ -206,6 +208,17 @@ func release_held() -> void:
 		visual.queue_free()
 	held_stack = null
 	held_slot = -1
+	if motor != null:
+		motor.carry_mode = PlayerMotor.Carry.NONE
+
+
+## Whether `item` is carried on the shoulder instead of held (12 §3).
+static func is_carry_item(item: ItemDef) -> bool:
+	return item.hold == &"carry"
+
+
+func _hold_max_kg() -> float:
+	return float(ContentDB.tuning("handling").get("hold_max_kg", INF))
 
 
 ## Sets the held stack down (12 §3 "Drop held"): ahead of the chest with a
@@ -275,6 +288,10 @@ func take_focused(into_hands := false) -> bool:
 	var it := interactor.focused if interactor else null
 	if it == null or not it.get_parent() is WorldItem or hands.is_reaching():
 		return false
+	if is_carry_item((it.get_parent() as WorldItem).stack.def):
+		into_hands = true  # carried, never in the bag (12 §3 "Carry")
+		if held_slot >= 0:
+			release_held()  # the held tool is stowed while carrying
 	if into_hands and hands.held != null:
 		message.emit("msg.hands_full")
 		return false
@@ -298,7 +315,7 @@ func _finish_take(into_hands: bool) -> void:
 	if into_hands:
 		if hands.held != null:
 			message.emit("msg.hands_full")
-		elif w.stack.weight_kg() > float(ContentDB.tuning("handling").get("hold_max_kg", INF)):
+		elif not is_carry_item(w.stack.def) and w.stack.weight_kg() > _hold_max_kg():
 			message.emit("msg.too_heavy")
 		elif hold_stack(w.stack, -1):
 			w.queue_free()
