@@ -149,6 +149,10 @@ func _ready() -> void:
 		rain.world = world
 		sky_dome.find_glow_target(world)
 		SaveGame.region_source = streamer.deltas
+	var capture := MouseCapture.new()
+	capture.name = "MouseCapture"
+	capture.game = self
+	add_child(capture)
 	if App.is_dev():
 		var console: DebugConsole = (load(CONSOLE_SCENE) as PackedScene).instantiate()
 		var perf: PerfOverlay = (load(PERF_SCENE) as PackedScene).instantiate()

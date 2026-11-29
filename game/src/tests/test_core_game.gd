@@ -99,6 +99,8 @@ func _check_player(game: Game) -> void:
 	var flat := Vector2(p.motor.global_position.x - start.x, p.motor.global_position.z - start.z)
 	check(flat.length() < 0.01, "at the start place: %s vs %s" % [p.motor.global_position, start])
 	check(p.cam.current, "player camera is current")
+	var capture := game.get_node_or_null("MouseCapture") as MouseCapture
+	check(capture != null and capture.game == game, "mouse capture follows the game")
 	check(p.motor.water == game.water, "player reads the water")
 	for i in 30:
 		await tree.physics_frame
