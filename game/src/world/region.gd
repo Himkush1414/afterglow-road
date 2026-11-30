@@ -24,6 +24,8 @@ var item_lookup: Callable = ContentDB.item
 var state := State.UNLOADED
 ## The region file's objects: {kind: {type id: [[sid, x, y, z, yaw, ...], ...]}}
 var objects := {}
+## Object id -> ItemContainer handed out by container().
+var containers := {}
 var _delta := {}
 ## The loaded change set had an item list (so an empty one must be saved).
 var _had_items := false
@@ -70,7 +72,28 @@ func delta() -> Dictionary:
 	entries = item_filter.call(entries)
 	if not entries.is_empty() or _had_items:
 		d["items"] = entries  # an emptied list must still overwrite the old save
+	var saved: Dictionary = d.get("containers", {})
+	for sid: int in containers:
+		if (containers[sid] as ItemContainer).opened:
+			saved[sid] = (containers[sid] as ItemContainer).to_save()
+	if not saved.is_empty():
+		d["containers"] = saved
 	return d
+
+
+## The container of object `sid` (07 §2.5 rule 4): restored from this
+## region's saved contents when it was opened before (it never rolls
+## again), else new and closed. The region saves it once opened.
+func container(sid: int, capacity: int, table: StringName = &"") -> ItemContainer:
+	if containers.has(sid):
+		return containers[sid]
+	var c := ItemContainer.new()
+	c.setup(sid, capacity, table)
+	var saved: Dictionary = _delta.get("containers", {})
+	if saved.has(sid):
+		c.load_save(saved[sid], item_lookup)
+	containers[sid] = c
+	return c
 
 
 ## Adds a loose item (its global transform is kept).
