@@ -25,6 +25,7 @@ var player: Player
 var prompt: InteractionPrompt
 var toasts: Toasts
 var inventory_ui: InventoryUi
+var bag_button: BagButton
 var terrain_collision: TerrainCollision
 var trunk_colliders: TrunkColliders
 ## The saved player state read by the players section, used at spawn.
@@ -283,6 +284,11 @@ func spawn_player() -> void:
 		$UI.add_child(toasts)
 		$UI.move_child(toasts, 0)
 	player.message.connect(toasts.show_key)
+	if bag_button == null:
+		bag_button = BagButton.new()
+		bag_button.name = "BagButton"
+		$UI.add_child(bag_button)
+		$UI.move_child(bag_button, 0)  # under the panels
 	if inventory_ui == null:
 		inventory_ui = InventoryUi.new()
 		inventory_ui.name = "InventoryUi"
