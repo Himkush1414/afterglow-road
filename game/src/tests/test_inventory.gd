@@ -1,6 +1,6 @@
 extends TestCase
 ## Inventory (12 §3, §5): T-12-1, T-12-2, T-12-3, T-12-4 (load ratio and
-## speed factor), remove, move, save.
+## speed factor), remove, move, save, sort.
 
 var _inv: Inventory
 var _stick := _def("stick", "resource", 20, 0.2, false)
@@ -116,6 +116,41 @@ func test_t_12_4_load_ratio_and_speed() -> void:
 		motor.load_ratio = 1.5
 		check(not motor.can_pick_up(), "refused at r >= 1.5")
 	motor.free()
+
+
+func test_sort_orders_the_bag_and_keeps_the_belt() -> void:
+	var inv := Inventory.new()
+	check(inv.setup({"base_slots": 10, "belt_slots": 2, "base_kg": 12}), ", ".join(inv.errors))
+	var berry := _def("berry", "food", 10, 0.05, false)
+	var axe_a := ItemStack.of(_axe)
+	var axe_b := ItemStack.of(_axe)
+	var belt_stick := ItemStack.of(_stick, 3)
+	inv.slots = [belt_stick, null, ItemStack.of(_stone), null, ItemStack.of(berry)]
+	inv.slots += [axe_a, ItemStack.of(_stick, 2), axe_b, null, null]
+	var changes := [0]
+	inv.changed.connect(func() -> void: changes[0] += 1)
+	inv.sort(func(d: ItemDef) -> String: return String(d.id))
+	check(inv.slots[0] == belt_stick and inv.slots[1] == null, "belt untouched")
+	var ids: Array = inv.slots.slice(2).map(
+		func(x: Variant) -> String: return String((x as ItemStack).def.id) if x != null else ""
+	)
+	check_eq(ids, ["axe", "axe", "berry", "stick", "stone", "", "", ""], "category, then name")
+	check(inv.slots[2] == axe_a and inv.slots[3] == axe_b, "equals keep their order")
+	check_eq(inv.slots[5].n, 2, "stacks not merged")
+	check_eq(changes[0], 1, "one change")
+
+
+func test_sort_is_stable_for_many_equals() -> void:
+	var inv := Inventory.new()
+	check(inv.setup({"base_slots": 64, "belt_slots": 0, "base_kg": 12}), ", ".join(inv.errors))
+	var axes: Array = []
+	for i in 64:
+		var s := ItemStack.of(_axe if i % 2 == 0 else _stone)
+		inv.slots[i] = s
+		if i % 2 == 0:
+			axes.append(s)
+	inv.sort(func(d: ItemDef) -> String: return String(d.id))
+	check(inv.slots.slice(0, 32) == axes, "equal stacks keep their previous order")
 
 
 func test_remove_move_and_save() -> void:

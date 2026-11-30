@@ -7,7 +7,8 @@ extends Control
 ## the world visible behind a 40% dim (18 §10). Styled as 18 §11.
 ## Moving (12 §9): drag a stack onto a slot, or tap a stack (it is selected
 ## in the accent colour) and then the target slot; Inventory.move merges or
-## swaps. A tap on the selected slot clears the selection.
+## swaps. A tap on the selected slot clears the selection. `Sort` orders
+## the bag by Inventory.sort with the shown names.
 
 const KIND := &"inventory"
 const COLUMNS := 4
@@ -27,6 +28,7 @@ var belt_row: HBoxContainer
 var grid: GridContainer
 var load_label: Label
 var load_bar: ProgressBar
+var sort_button: Button
 ## Slot buttons in inventory order (belt first).
 var slot_buttons: Array[Button] = []
 ## Selected slot, or -1.
@@ -81,6 +83,11 @@ func _init() -> void:
 	load_row.add_child(load_bar)
 	load_label = _label("")
 	load_row.add_child(load_label)
+	sort_button = Button.new()
+	sort_button.text = "inv.sort"
+	sort_button.add_theme_font_size_override(&"font_size", FONT_SIZE)
+	sort_button.pressed.connect(sort)
+	load_row.add_child(sort_button)
 	hide()
 
 
@@ -184,6 +191,12 @@ func press_slot(i: int) -> void:
 	elif inventory.slots[i] != null:
 		selected = i
 	refresh()
+
+
+## Sorts the bag by category, then by the shown name (12 §5).
+func sort() -> void:
+	selected = -1
+	inventory.sort(func(d: ItemDef) -> String: return tr(d.name_key))
 
 
 func _style_slot(b: Button, is_selected: bool) -> void:
