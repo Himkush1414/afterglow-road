@@ -37,6 +37,14 @@ static func is_perishable(item: ItemDef) -> bool:
 	return float(item.effect.get("spoil_gh", 0.0)) > 0.0
 
 
+## Game minutes until this stack spoils at `now_gmin` (<= 0: spoiled);
+## INF when the item does not spoil.
+func fresh_left_gmin(now_gmin: float) -> float:
+	if not is_perishable(def):
+		return INF
+	return t0 + float(def.effect.spoil_gh) * 60.0 - now_gmin
+
+
 ## Whether the item holds water (a container with litres).
 static func holds_water(item: ItemDef) -> bool:
 	return item.effect.get("kind", "") == "container" and item.effect.has("liters")

@@ -12,6 +12,9 @@ extends Control
 ## grid shows the ItemTooltip of the hovered slot, else of the selected one.
 ## Holding a stack of two or more opens the SplitBox when a slot is free
 ## (Q-158); a drag cancels the hold; back closes the slider first.
+## The action bar shows, for the selected stack, the ItemActions it allows
+## that have a handler (Q-159: register_action; the panel handles split
+## and empty itself); right-click runs the first of them.
 
 const KIND := &"inventory"
 const COLUMNS := 4
@@ -34,6 +37,11 @@ var load_bar: ProgressBar
 var sort_button: Button
 var tip_label: Label
 var split_box: SplitBox
+var action_bar: HBoxContainer
+## Action -> its bar button.
+var action_buttons := {}
+## Action -> Callable(slot: int) that performs it.
+var handlers := {}
 ## Slot buttons in inventory order (belt first).
 var slot_buttons: Array[Button] = []
 ## Selected slot, or -1.
@@ -89,6 +97,19 @@ func _init() -> void:
 	tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip_label.custom_minimum_size = Vector2(COLUMNS * (SLOT_PX + GAP_PX), 0.0)
 	column.add_child(tip_label)
+	action_bar = HBoxContainer.new()
+	action_bar.add_theme_constant_override(&"separation", GAP_PX)
+	column.add_child(action_bar)
+	for a: StringName in ItemActions.ORDER:
+		var b := Button.new()
+		b.text = "action." + String(a)
+		b.add_theme_font_size_override(&"font_size", FONT_SIZE)
+		b.pressed.connect(func() -> void: run_action(a, selected))
+		b.hide()
+		action_bar.add_child(b)
+		action_buttons[a] = b
+	register_action(&"split", func(i: int) -> void: begin_split(i))
+	register_action(&"empty", _pour_out)
 	split_box = SplitBox.new()
 	split_box.confirmed.connect(_on_split_confirmed)
 	split_box.cancelled.connect(func() -> void: split_slot = -1)
@@ -206,6 +227,7 @@ func _build_slots() -> void:
 		b.button_down.connect(_on_slot_down.bind(i))
 		b.button_up.connect(func() -> void: _hold_slot = -1)
 		b.mouse_entered.connect(hover_slot.bind(i))
+		b.gui_input.connect(_on_slot_gui_input.bind(i))
 		b.mouse_exited.connect(hover_slot.bind(-1))
 		b.set_drag_forwarding(_drag_from.bind(i), _can_drop_on.bind(i), _drop_on.bind(i))
 		(belt_row if i < inventory.belt_slots else grid).add_child(b)
@@ -223,6 +245,51 @@ func _show_tip() -> void:
 	var i := hovered if over and inventory.slots[hovered] != null else selected
 	var s: ItemStack = inventory.slots[i] if i >= 0 else null
 	tip_label.text = "\n".join(ItemTooltip.lines(s, clock_now.call())) if s != null else ""
+	var shown := shown_actions(selected)
+	for a: StringName in action_buttons:
+		(action_buttons[a] as Button).visible = a in shown
+
+
+## `handler` (Callable(slot: int)) performs action `a` from now on.
+func register_action(a: StringName, handler: Callable) -> void:
+	handlers[a] = handler
+
+
+## Actions shown for slot `i`: allowed by the item, with a handler; a split
+## only while a slot is free. Empty for an empty or no slot.
+func shown_actions(i: int) -> Array[StringName]:
+	var out: Array[StringName] = []
+	if i < 0 or i >= inventory.slots.size() or inventory.slots[i] == null:
+		return out
+	for a in ItemActions.allowed(inventory.slots[i], clock_now.call()):
+		if handlers.has(a) and (a != &"split" or inventory.has_free_slot()):
+			out.append(a)
+	return out
+
+
+## Performs action `a` on slot `i` when it is shown for it.
+func run_action(a: StringName, i: int) -> void:
+	if a in shown_actions(i):
+		(handlers[a] as Callable).call(i)
+		refresh()
+
+
+func _pour_out(i: int) -> void:
+	var s: ItemStack = inventory.slots[i]
+	s.liters = 0.0
+	s.clean = false
+	inventory.changed.emit()
+
+
+## Right-click on slot `i` runs its first shown action (18 §6).
+func _on_slot_gui_input(event: InputEvent, i: int) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or mb.button_index != MOUSE_BUTTON_RIGHT or not mb.pressed:
+		return
+	var shown := shown_actions(i)
+	if not shown.is_empty():
+		run_action(shown[0], i)
+	accept_event()
 
 
 ## Tap on slot `i`: selects a stack, moves the selection there, or clears it.
