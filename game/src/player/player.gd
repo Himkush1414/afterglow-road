@@ -14,6 +14,8 @@ extends Node3D
 ## A message for the HUD: a ui.csv key such as "msg.no_room" and the
 ## values of its placeholders.
 signal message(key: String, args: Dictionary)
+## Interact on a focused container (open_focused); the game shows its panel.
+signal container_opened(container: ItemContainer)
 
 ## Before the motor's own physics tick.
 const PHYSICS_PRIORITY := -10
@@ -202,7 +204,8 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	if not reads_input or not UiState.playing():
 		return
 	if intent == &"interact" and kind == &"tap":
-		take_focused()
+		if not take_focused():
+			open_focused()
 	elif intent == &"interact" and kind == &"hold":
 		take_focused(true)
 	elif intent == &"drop" and kind == &"tap":
@@ -421,6 +424,16 @@ func _check_held() -> void:
 ## not fit goes to empty hands) or, with `into_hands`, into the hands
 ## ("Take in hands", up to the hold limit). False when nothing takeable is
 ## focused, a reach is running, the load forbids it or the hands are full.
+## Opens the focused object's container (07 §2.5): emits container_opened.
+## False when nothing with a container is focused.
+func open_focused() -> bool:
+	var it := interactor.focused if interactor else null
+	if it == null or not it.get_parent().has_method(&"item_container"):
+		return false
+	container_opened.emit(it.get_parent().call(&"item_container"))
+	return true
+
+
 func take_focused(into_hands := false) -> bool:
 	var it := interactor.focused if interactor else null
 	if it == null or not it.get_parent() is WorldItem or hands.is_reaching():

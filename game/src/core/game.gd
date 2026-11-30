@@ -26,6 +26,7 @@ var prompt: InteractionPrompt
 var toasts: Toasts
 var inventory_ui: InventoryUi
 var bag_button: BagButton
+var container_ui: ContainerUi
 var terrain_collision: TerrainCollision
 var trunk_colliders: TrunkColliders
 ## The saved player state read by the players section, used at spawn.
@@ -303,6 +304,14 @@ func spawn_player() -> void:
 	inventory_ui.register_action(&"equip", func(i: int) -> void: player.equip_slot(i))
 	inventory_ui.register_action(&"unequip", func(slot: StringName) -> void: player.unequip(slot))
 	inventory_ui.follow(player.inventory, player.equipment)
+	if container_ui == null:
+		container_ui = ContainerUi.new()
+		container_ui.name = "ContainerUi"
+		$UI.add_child(container_ui)
+		$UI.move_child(container_ui, $UI/PauseMenu.get_index())  # under the pause menu
+	player.container_opened.connect(
+		func(c: ItemContainer) -> void: container_ui.open_for(c, player.inventory)
+	)
 	streamer.track(player.motor)
 	terrain_collision.track(player.motor)
 	trunk_colliders.track(player.motor)
