@@ -1,7 +1,7 @@
 extends TestCase
 ## Bag panel (12 §9, 18 §6, Q-154): layout of the centre column, refresh on
-## change, opening and closing by intent, and in the game: Esc closes the
-## panel without opening the pause menu.
+## change, opening and closing by intent, moving by tap and by drag, and in
+## the game: Esc closes the panel without opening the pause menu.
 
 const ITEMS := preload("res://src/tests/test_inventory.gd")
 const DIR := "user://tests/inventory_ui_saves"
@@ -9,6 +9,7 @@ const DIR := "user://tests/inventory_ui_saves"
 var _inv: Inventory
 var _ui: InventoryUi
 var _stick := ITEMS._def("stick", "resource", 20, 0.2, false)
+var _stone := ITEMS._def("stone", "resource", 5, 1.0, false)
 
 
 func before_each() -> void:
@@ -45,6 +46,90 @@ func test_refreshes_when_the_inventory_changes() -> void:
 	check_near(_ui.load_bar.value, 5.0 / 12.0, 1e-6, "bar shows the ratio")
 	_inv.remove(7)
 	check_eq(_ui.slot_buttons[7].text, "", "emptied slot")
+
+
+func test_tap_selects_then_moves() -> void:
+	_inv.slots[6] = ItemStack.of(_stick, 5)
+	_inv.slots[7] = ItemStack.of(_stone, 2)
+	_inv.slots[0] = ItemStack.of(_stick, 3)
+	_ui.refresh()
+	_ui.press_slot(2)
+	check_eq(_ui.selected, -1, "an empty slot is not selected")
+	_ui.press_slot(6)
+	check_eq(_ui.selected, 6, "stack selected")
+	check(_ui.slot_buttons[6].get_theme_stylebox(&"normal") == _ui._selected_style, "accent")
+	_ui.press_slot(6)
+	check_eq(_ui.selected, -1, "tap again clears")
+	_ui.press_slot(6)
+	_ui.press_slot(2)
+	check(_inv.slots[6] == null and _inv.slots[2].n == 5, "moved into an empty slot")
+	check_eq(_ui.selected, -1, "selection cleared after the move")
+	check(_ui.slot_buttons[2].get_theme_stylebox(&"normal") == _ui._slot_style, "plain again")
+	_ui.press_slot(2)
+	_ui.press_slot(0)
+	check(_inv.slots[2] == null and _inv.slots[0].n == 8, "merged into the same item")
+	_ui.press_slot(0)
+	_ui.press_slot(7)
+	check(_inv.slots[0].def == _stone and _inv.slots[7].def == _stick, "swapped")
+
+
+func test_drag_and_drop_moves() -> void:
+	_inv.slots[6] = ItemStack.of(_stone, 2)
+	_ui.refresh()
+	check(_ui._drag_from(Vector2.ZERO, 3) == null, "nothing to drag from an empty slot")
+	var data: Variant = _ui._drag_from(Vector2.ZERO, 6)
+	check_eq(data, {"slot": 6}, "drag data")
+	check(not _ui._can_drop_on(Vector2.ZERO, data, 6), "not onto itself")
+	check(not _ui._can_drop_on(Vector2.ZERO, "other", 1), "foreign data refused")
+	check(_ui._can_drop_on(Vector2.ZERO, data, 1), "onto another slot")
+	_ui._drop_on(Vector2.ZERO, data, 1)
+	check(_inv.slots[6] == null and _inv.slots[1].def == _stone, "dropped onto the belt")
+
+
+func test_mouse_click_and_drag_through_the_viewport() -> void:
+	_inv.slots[6] = ItemStack.of(_stone, 2)
+	_ui.open()
+	await tree.process_frame
+	await tree.process_frame  # layout
+	var at6 := _ui.slot_buttons[6].get_global_rect().get_center()
+	var at1 := _ui.slot_buttons[1].get_global_rect().get_center()
+	_mouse(at6, true)
+	_mouse(at6, false)
+	check_eq(_ui.selected, 6, "a click selects")
+	_ui.press_slot(6)
+	_mouse(at6, true)
+	for k in 6:
+		_motion(at6.lerp(at1, (k + 1) / 6.0), (at1 - at6) / 6.0)
+	_mouse(at1, false)
+	check(_inv.slots[6] == null and _inv.slots[1] != null, "a drag moves the stack")
+	check_eq(_ui.selected, -1, "a drag does not select")
+
+
+func _mouse(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	e.position = at
+	e.global_position = at
+	tree.root.push_input(e, true)  # viewport coordinates (the window is stretched)
+
+
+func _motion(at: Vector2, step: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	e.relative = step  # the drag threshold counts relative motion
+	e.position = at
+	e.global_position = at
+	tree.root.push_input(e, true)  # viewport coordinates (the window is stretched)
+
+
+func test_closing_clears_the_selection() -> void:
+	_inv.slots[6] = ItemStack.of(_stone, 1)
+	_ui.open()
+	_ui.press_slot(6)
+	_ui.close()
+	check_eq(_ui.selected, -1, "cleared")
 
 
 func test_inventory_intent_opens_and_closes() -> void:
