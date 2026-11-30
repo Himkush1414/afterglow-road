@@ -30,6 +30,9 @@ var errors: PackedStringArray = []
 var slots: Array = []
 var belt_slots := 0
 var capacity_kg := 0.0
+## Size and capacity without a bag.
+var base_slots := 0
+var base_kg := 0.0
 
 
 ## Reads `cfg` (the "inventory" tuning group); false with `errors`.
@@ -41,10 +44,33 @@ func setup(cfg: Dictionary) -> bool:
 	if not errors.is_empty():
 		return false
 	slots.clear()
-	slots.resize(int(cfg.base_slots))
+	base_slots = int(cfg.base_slots)
+	base_kg = float(cfg.base_kg)
+	slots.resize(base_slots)
 	belt_slots = int(cfg.belt_slots)
-	capacity_kg = float(cfg.base_kg)
+	capacity_kg = base_kg
 	return true
+
+
+## Size base + `extra_slots`, capacity base + `extra_kg` (a worn bag, 12 §5).
+## When it shrinks, stacks past the new size move into free slots below it
+## (tools to the belt first); the rest is returned for the owner to drop.
+func resize(extra_slots: int, extra_kg: float) -> Array[ItemStack]:
+	capacity_kg = base_kg + extra_kg
+	var size := base_slots + extra_slots
+	var cut := slots.slice(size) if size < slots.size() else []
+	slots.resize(size)
+	var overflow: Array[ItemStack] = []
+	for s: Variant in cut:
+		if s == null:
+			continue
+		var i := _free_slot((s as ItemStack).def.tool != null)
+		if i >= 0:
+			slots[i] = s
+		else:
+			overflow.append(s)
+	changed.emit()
+	return overflow
 
 
 ## Takes `stack` (12 §3): returns STORED (all of it is in the slots),

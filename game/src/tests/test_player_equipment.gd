@@ -1,7 +1,7 @@
 extends TestCase
 ## Player equipment (12 §5, Q-161): wearing from a slot swaps the old item
 ## into it, taking off goes to the bag or drops at the feet, the load
-## counts what is worn.
+## counts what is worn; a worn bag sets size and capacity (T-12-8).
 
 const EQ := preload("res://src/tests/test_equipment.gd")
 
@@ -10,6 +10,7 @@ var _player: Player
 var _hat := EQ._worn("hat", "clothing", "head", 0.5)
 var _cap := EQ._worn("cap", "clothing", "head", 0.25)
 var _stone := EQ._worn("stone", "resource", "", 1.0)
+var _pack := EQ._worn("pack", "bag", "back", 1.0)
 
 
 func before_each() -> void:
@@ -68,3 +69,26 @@ func test_take_off_to_the_bag_or_the_feet() -> void:
 	check(w != null and w.is_inside_tree() and w.stack.def == _hat, "no room: dropped")
 	check(w != null and w.by_player, "as a player drop")
 	check(_player.unequip(&"feet") == null, "nothing worn there")
+
+
+func test_t_12_8_backpack_off_with_20_stacks() -> void:
+	if not await _ready_player():
+		return
+	_pack.effect["slots_add"] = 16
+	_pack.effect["kg_add"] = 18.0
+	var base := _player.inventory.slots.size()
+	_player.inventory.slots[6] = ItemStack.of(_pack)
+	_player.equip_slot(6)
+	check_eq(_player.inventory.slots.size(), base + 16, "the backpack adds 16 slots")
+	for i in 20:
+		_player.inventory.slots[i] = ItemStack.of(_stone)
+	_player.inventory.changed.emit()
+	_player.unequip(&"back")
+	var kept := _player.inventory.slots.filter(func(x: Variant) -> bool: return x != null)
+	check_eq(_player.inventory.slots.size(), base, "back to the base size")
+	check_eq(kept.size(), 8, "8 stacks stay")
+	var dropped := _root.find_children("*", "WorldItem", true, false)
+	var stones := dropped.filter(func(w: WorldItem) -> bool: return w.stack.def == _stone)
+	check_eq(stones.size(), 12, "12 stacks drop")
+	var packs := dropped.filter(func(w: WorldItem) -> bool: return w.stack.def == _pack)
+	check_eq(packs.size(), 1, "the full bag cannot hold the backpack: it drops too")

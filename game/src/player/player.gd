@@ -111,7 +111,7 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 		return false
 	inventory.changed.connect(_on_inventory_changed)
 	inventory.changed.connect(_check_held)
-	equipment.changed.connect(_on_inventory_changed)
+	equipment.changed.connect(_apply_bag)
 	interactor.exclude = [motor.get_rid()]
 	placement.exclude = [motor.get_rid()]
 	for m: String in body.apply_appearance(look, cust):
@@ -126,6 +126,21 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 ## inventory and the worn items over the capacity.
 func _on_inventory_changed() -> void:
 	motor.load_ratio = load_ratio()
+
+
+## The bag on the back sets the inventory's size and capacity (12 §5);
+## what no longer fits drops at the feet.
+func _apply_bag() -> void:
+	var bag: ItemStack = equipment.worn[&"back"]
+	var e := bag.def.effect if bag != null else {}
+	var overflow := inventory.resize(int(e.get("slots_add", 0)), float(e.get("kg_add", 0.0)))
+	var cfg := ContentDB.tuning("handling")
+	for s in overflow:
+		if HandlingRules.missing(cfg).is_empty():
+			_drop(_to_world(s), cfg)
+		else:  # no drop numbers: set it down at the chest, never lose it
+			place_item.call(_to_world(s), Transform3D(Basis(), chest_position()))
+	_on_inventory_changed()
 
 
 func load_ratio() -> float:
@@ -383,7 +398,9 @@ func confirm_placement() -> WorldItem:
 
 ## Lets go when the held slot no longer holds the held stack.
 func _check_held() -> void:
-	if held_slot >= 0 and inventory.slots[held_slot] != held_stack:
+	if held_slot < 0:
+		return
+	if held_slot >= inventory.slots.size() or inventory.slots[held_slot] != held_stack:
 		release_held()
 
 
