@@ -242,8 +242,23 @@ func drop_held() -> WorldItem:
 	var cfg := ContentDB.tuning("handling")
 	if held_stack == null or not HandlingRules.missing(cfg).is_empty():
 		return null
+	return _drop(_release_to_world(), cfg)
+
+
+## Drops the whole stack of inventory slot `i` like a held drop (12 §3,
+## the bag's Drop action); the hands empty when it is the held slot. Null
+## when the slot is empty or the handling numbers are missing.
+func drop_slot(i: int) -> WorldItem:
+	var cfg := ContentDB.tuning("handling")
+	var bad := i < 0 or i >= inventory.slots.size() or inventory.slots[i] == null
+	if bad or not HandlingRules.missing(cfg).is_empty():
+		return null
+	return _drop(_to_world(inventory.remove(i)), cfg)  # the held slot: _check_held empties the hands
+
+
+## Places `w` ahead of the chest with the drop speed.
+func _drop(w: WorldItem, cfg: Dictionary) -> WorldItem:
 	var start := HandlingRules.drop_start(chest_position(), -cam.global_basis.z, cfg)
-	var w := _release_to_world()
 	place_item.call(w, Transform3D(Basis(Vector3.UP, cam.yaw), start[0]))
 	w.linear_velocity = start[1]
 	return w
@@ -280,6 +295,11 @@ func _release_to_world() -> WorldItem:
 	release_held()
 	if slot >= 0:
 		inventory.remove(slot)
+	return _to_world(s)
+
+
+## A loose item for `s`, dropped by the player now.
+func _to_world(s: ItemStack) -> WorldItem:
 	var w := WorldItem.new()
 	w.setup(s)
 	w.by_player = true

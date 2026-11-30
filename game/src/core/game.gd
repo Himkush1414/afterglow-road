@@ -289,6 +289,7 @@ func spawn_player() -> void:
 		$UI.add_child(inventory_ui)
 		$UI.move_child(inventory_ui, $UI/PauseMenu.get_index())  # under the pause menu
 	inventory_ui.clock_now = player.clock_now
+	inventory_ui.register_action(&"drop", func(i: int) -> void: player.drop_slot(i))
 	inventory_ui.follow(player.inventory)
 	streamer.track(player.motor)
 	terrain_collision.track(player.motor)
