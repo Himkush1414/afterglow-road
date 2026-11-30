@@ -1,6 +1,6 @@
 extends TestCase
 ## Inventory (12 §3, §5): T-12-1, T-12-2, T-12-3, T-12-4 (load ratio and
-## speed factor), remove, move, save, sort.
+## speed factor), remove, move, save, sort, split.
 
 var _inv: Inventory
 var _stick := _def("stick", "resource", 20, 0.2, false)
@@ -151,6 +151,21 @@ func test_sort_is_stable_for_many_equals() -> void:
 			axes.append(s)
 	inv.sort(func(d: ItemDef) -> String: return String(d.id))
 	check(inv.slots.slice(0, 32) == axes, "equal stacks keep their previous order")
+
+
+func test_split_off_to_the_first_free_slot() -> void:
+	_inv.slots[6] = ItemStack.of(_stick, 5)
+	check_eq(_inv.split_off(6, 2), 7, "into the free bag slot")
+	check(_inv.slots[6].n == 3 and _inv.slots[7].n == 2, "3 and 2")
+	check_eq(_inv.split_off(6, 0), -1, "nothing for 0")
+	check_eq(_inv.split_off(6, 3), -1, "not the whole stack")
+	check_eq(_inv.split_off(0, 1), -1, "nothing from an empty slot")
+	check_eq(_inv.split_off(6, 1), 0, "bag full: the belt next")
+	for i in 6:
+		_inv.slots[i] = ItemStack.of(_stone)
+	check(not _inv.has_free_slot(), "all slots used")
+	check_eq(_inv.split_off(7, 1), -1, "no free slot")
+	check_eq(_inv.slots[7].n, 2, "unchanged")
 
 
 func test_remove_move_and_save() -> void:

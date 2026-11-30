@@ -110,6 +110,24 @@ func remove(i: int, count := -1) -> ItemStack:
 	return part
 
 
+## Whether a slot is free (where a split part would go).
+func has_free_slot() -> bool:
+	return _free_slot(false) >= 0
+
+
+## Moves `count` units of slot `i` into the first free slot (bag first,
+## then the belt; Q-158). Returns that slot, or -1 when nothing moved (no
+## free slot, or `count` not between 1 and n - 1).
+func split_off(i: int, count: int) -> int:
+	var s: ItemStack = slots[i]
+	var to := _free_slot(false)
+	if s == null or to < 0 or count < 1 or count >= s.n:
+		return -1
+	slots[to] = s.split(count)
+	changed.emit()
+	return to
+
+
 ## Moves slot `from` onto `to`: merges what fits into the same item, else
 ## swaps the two slots.
 func move(from: int, to: int) -> void:
