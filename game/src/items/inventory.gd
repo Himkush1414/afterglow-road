@@ -198,6 +198,22 @@ static func _sorts_before(a: Array, b: Array) -> bool:
 	return false
 
 
+## Moves what fits of slot `i` into `to` by its take rules (stacks first);
+## the rest stays in slot `i` (Q-164). True when anything moved.
+func give(i: int, to: Inventory) -> bool:
+	var s: ItemStack = slots[i]
+	if s == null:
+		return false
+	var before := s.n
+	to.take(s, true)  # leaves the remainder in s
+	if s.n == before:
+		return false
+	if s.n == 0:
+		slots[i] = null
+	changed.emit()
+	return true
+
+
 ## Units of item `id` across all slots.
 func count_of(id: StringName) -> int:
 	var total := 0

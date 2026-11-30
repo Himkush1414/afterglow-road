@@ -273,11 +273,15 @@ static func kg_text(x: float) -> String:
 
 ## Slot caption: the item name, and the count when more than one.
 func slot_text(s: ItemStack) -> String:
+	return stack_text(s)
+
+
+static func stack_text(s: ItemStack) -> String:
 	if s == null:
 		return ""
-	var text := tr(s.def.name_key)
+	var text := TranslationServer.translate(s.def.name_key)
 	if s.n > 1:
-		text += "\n" + tr("fmt.count").format({"n": s.n})
+		text += "\n" + TranslationServer.translate("fmt.count").format({"n": s.n})
 	return text
 
 
