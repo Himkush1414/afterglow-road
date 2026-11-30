@@ -37,6 +37,8 @@ var slot_buttons: Array[Button] = []
 var selected := -1
 ## Slot under the pointer, or -1.
 var hovered := -1
+## Game minute now, for the tooltip's freshness (set by the game).
+var clock_now: Callable = func() -> float: return 0.0
 
 var _slot_style := _slot_box(Color(TEXT, 0.2))
 var _selected_style := _slot_box(ACCENT)
@@ -202,7 +204,7 @@ func _show_tip() -> void:
 	var over := hovered >= 0 and hovered < inventory.slots.size()
 	var i := hovered if over and inventory.slots[hovered] != null else selected
 	var s: ItemStack = inventory.slots[i] if i >= 0 else null
-	tip_label.text = "\n".join(ItemTooltip.lines(s)) if s != null else ""
+	tip_label.text = "\n".join(ItemTooltip.lines(s, clock_now.call())) if s != null else ""
 
 
 ## Tap on slot `i`: selects a stack, moves the selection there, or clears it.
