@@ -1,8 +1,12 @@
 extends Control
 ## Pause menu (18 §2): Resume, Save, Quit to title. Opens on the pause
 ## intent, closes on back or pause; pauses the scene tree (and so the game
-## clock) while open. Quit to title saves first. Further entries arrive
-## with their steps.
+## clock) while open. Opened over a panel (focus loss) it restores the
+## panel's mode on close and the tree stays paused (Q-154). Quit to title
+## saves first. Further entries arrive with their steps.
+
+## UiState mode and panel under the menu.
+var _under: Array = [UiState.Mode.GAME, &""]
 
 @onready var resume_button: Button = %Resume
 @onready var save_button: Button = %Save
@@ -20,6 +24,10 @@ func _ready() -> void:
 
 
 func open() -> void:
+	if visible:
+		return
+	_under = [UiState.mode, UiState.panel]
+	UiState.set_mode(UiState.Mode.MENU)
 	status.text = ""
 	show()
 	get_tree().paused = true
@@ -27,17 +35,22 @@ func open() -> void:
 
 
 func close() -> void:
+	if not visible:
+		return
 	hide()
-	get_tree().paused = false
+	UiState.set_mode(_under[0], _under[1])
+	get_tree().paused = not UiState.playing()
 
 
 func _on_intent(name: StringName, kind: StringName) -> void:
 	if kind != &"press":
 		return
-	if name == &"pause" and not visible:
+	if name == &"pause" and not visible and UiState.playing():
 		open()
+		InputRouter.consume()  # Esc is also back: it must not close the menu again
 	elif (name == &"pause" or name == &"back") and visible:
 		close()
+		InputRouter.consume()
 
 
 func _save() -> void:
