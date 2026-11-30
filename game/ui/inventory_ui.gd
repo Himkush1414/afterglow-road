@@ -5,6 +5,9 @@ extends Control
 ## intent during play and closes on inventory or back (Q-154); while open
 ## the UI state is PANEL(KIND) and the tree is paused (single-player), with
 ## the world visible behind a 40% dim (18 §10). Styled as 18 §11.
+## Moving (12 §9): drag a stack onto a slot, or tap a stack (it is selected
+## in the accent colour) and then the target slot; Inventory.move merges or
+## swaps. A tap on the selected slot clears the selection.
 
 const KIND := &"inventory"
 const COLUMNS := 4
@@ -16,6 +19,8 @@ const FONT_SIZE := 14
 const DIM := Color(0.0, 0.0, 0.0, 0.4)
 const PANEL_BG := Color(0.078, 0.086, 0.102, 0.8)  # #14161A at 80%
 const TEXT := Color(0.949, 0.929, 0.894)  # #F2EDE4
+const ACCENT := Color(0.910, 0.514, 0.227)  # ember #E8833A
+const RULE_PX := 1
 
 var inventory: Inventory
 var belt_row: HBoxContainer
@@ -24,6 +29,11 @@ var load_label: Label
 var load_bar: ProgressBar
 ## Slot buttons in inventory order (belt first).
 var slot_buttons: Array[Button] = []
+## Selected slot, or -1.
+var selected := -1
+
+var _slot_style := _slot_box(Color(TEXT, 0.2))
+var _selected_style := _slot_box(ACCENT)
 
 
 func _init() -> void:
@@ -107,6 +117,7 @@ func close() -> void:
 	if not visible:
 		return
 	hide()
+	selected = -1
 	if UiState.panel == KIND:
 		UiState.set_mode(UiState.Mode.GAME)
 		get_tree().paused = false
@@ -119,8 +130,11 @@ func refresh() -> void:
 		return
 	if slot_buttons.size() != inventory.slots.size():
 		_build_slots()
+	if selected >= 0 and (selected >= inventory.slots.size() or inventory.slots[selected] == null):
+		selected = -1
 	for i in slot_buttons.size():
 		slot_buttons[i].text = slot_text(inventory.slots[i])
+		_style_slot(slot_buttons[i], i == selected)
 	load_bar.value = inventory.load_ratio()
 	var kg := {"kg": _kg(inventory.weight_kg()), "cap": _kg(inventory.capacity_kg)}
 	load_label.text = tr("inv.load_value").format(kg)
@@ -153,8 +167,58 @@ func _build_slots() -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.add_theme_font_size_override(&"font_size", FONT_SIZE)
 		b.add_theme_color_override(&"font_color", TEXT)
+		b.pressed.connect(press_slot.bind(i))
+		b.set_drag_forwarding(_drag_from.bind(i), _can_drop_on.bind(i), _drop_on.bind(i))
 		(belt_row if i < inventory.belt_slots else grid).add_child(b)
 		slot_buttons.append(b)
+
+
+## Tap on slot `i`: selects a stack, moves the selection there, or clears it.
+func press_slot(i: int) -> void:
+	if selected == i:
+		selected = -1
+	elif selected >= 0:
+		var from := selected
+		selected = -1
+		inventory.move(from, i)
+	elif inventory.slots[i] != null:
+		selected = i
+	refresh()
+
+
+func _style_slot(b: Button, is_selected: bool) -> void:
+	var style := _selected_style if is_selected else _slot_style
+	for state: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+		b.add_theme_stylebox_override(state, style)
+
+
+static func _slot_box(border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(TEXT, 0.06)
+	style.border_color = border
+	style.set_border_width_all(RULE_PX)
+	style.set_corner_radius_all(CORNER_PX)
+	return style
+
+
+## Drag data for slot `i`: {"slot": i}, or null when it is empty.
+func _drag_from(_at: Vector2, i: int) -> Variant:
+	if inventory.slots[i] == null:
+		return null
+	if get_viewport().gui_is_dragging():  # a real drag (not a direct call)
+		var preview := _label("")
+		preview.text = slot_text(inventory.slots[i])
+		set_drag_preview(preview)
+	return {"slot": i}
+
+
+func _can_drop_on(_at: Vector2, data: Variant, i: int) -> bool:
+	return data is Dictionary and int((data as Dictionary).get("slot", i)) != i
+
+
+func _drop_on(_at: Vector2, data: Variant, i: int) -> void:
+	selected = -1
+	inventory.move(int((data as Dictionary).slot), i)
 
 
 func _label(key: String) -> Label:
