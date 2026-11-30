@@ -112,6 +112,7 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	inventory.changed.connect(_on_inventory_changed)
 	inventory.changed.connect(_check_held)
 	equipment.changed.connect(_apply_bag)
+	equipment.changed.connect(_show_worn)
 	interactor.exclude = [motor.get_rid()]
 	placement.exclude = [motor.get_rid()]
 	for m: String in body.apply_appearance(look, cust):
@@ -119,7 +120,18 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	if not _attach_hands():
 		return false
 	body.rig_changed.connect(_attach_hands)
+	_show_worn()
 	return true
+
+
+## The worn clothing on the body (11 §4): garment id -> colour variant.
+func _show_worn() -> void:
+	var worn := {}
+	for slot: StringName in Equipment.SLOTS:
+		var s: ItemStack = equipment.worn[slot]
+		if s != null and s.def.category == &"clothing":
+			worn[String(s.def.id)] = s.variant
+	body.set_worn(worn)
 
 
 ## The movement rules follow the carried load (12 §5, 10 §4.1): the

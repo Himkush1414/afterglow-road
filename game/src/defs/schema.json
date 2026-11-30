@@ -3004,6 +3004,17 @@
 						},
 						"optional": true
 					},
+					"garment_colours": {
+						"type": "map",
+						"values": {
+							"type": "list",
+							"of": {
+								"type": "string"
+							},
+							"min_len": 1
+						},
+						"optional": true
+					},
 					"builds": {
 						"type": "map",
 						"values": {
