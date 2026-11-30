@@ -73,7 +73,11 @@ func _notification(what: int) -> void:
 
 
 func go_back() -> void:
-	var name := &"pause" if UiState.playing() else &"back"
+	press(&"pause" if UiState.playing() else &"back")
+
+
+## Sends a press and a release of intent `name` (touch buttons, gestures).
+func press(name: StringName) -> void:
 	intent.emit(name, &"press")
 	intent.emit(name, &"release")
 

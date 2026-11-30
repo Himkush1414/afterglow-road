@@ -242,6 +242,12 @@ func test_in_game_escape_closes_only_the_panel() -> void:
 		check(ui.get_index() < menu.get_index(), "drawn under the pause menu")
 		check(ui.inventory == Game.current.player.inventory, "shows the player's bag")
 		check(ui.handlers.has(&"drop"), "the game handles Drop")
+		var bag: BagButton = Game.current.bag_button
+		check(bag.get_index() < ui.get_index(), "the bag button is under the panel")
+		bag.pressed.emit()
+		check(ui.visible, "the bag button opens the panel")
+		InputRouter.intent.emit(&"back", &"press")
+		check(not ui.visible, "back closes it")
 		InputRouter.intent.emit(&"inventory", &"press")
 		check(ui.visible, "opened")
 		var e: InputEvent = InputRouter.event_from_id("key:%d" % KEY_ESCAPE)
