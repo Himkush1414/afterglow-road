@@ -54,6 +54,11 @@ var _cfg := {}
 var _head_segments: Array = []
 var _head_meshes: Array = []
 var _rig_path := ""
+## Base-outfit garment ids (customization outfit), from the last appearance.
+var _outfit_ids: Array = []
+## Wearable garment id -> its colours; worn garment id -> colour variant.
+var _garment_colours := {}
+var _worn := {}
 
 
 ## Builds the rig from `rig_scene` (a body scene holding %GeneralSkeleton)
@@ -226,8 +231,47 @@ func apply_appearance(look: Dictionary, cust: Dictionary) -> PackedStringArray:
 		missing.append("mesh %s" % hair_mesh)
 	if String(look.facial_hair) != Appearance.NONE and not names.has(beard_mesh):
 		missing.append("mesh %s" % beard_mesh)
-	_hide_covered_skin(garments.keys())
+	_outfit_ids = garments.keys()
+	_garment_colours = cust.get("garment_colours", {})
+	_apply_worn()
 	return missing
+
+
+## Shows the worn garments (11 §4, Q-162): `worn` maps a garment id to its
+## colour variant. The wearable ids and their colours come with the
+## appearance (customization `garment_colours`). Meshes <id>_<segment> of a
+## worn id are shown and tinted (variant out of range: the first colour),
+## those of other wearable ids hidden; a base-outfit mesh on a segment a
+## worn garment covers is hidden, and so is the skin under every shown
+## garment.
+func set_worn(worn: Dictionary) -> void:
+	_worn = worn.duplicate()
+	_apply_worn()
+
+
+func _apply_worn() -> void:
+	var covered := {}
+	for i in _meshes.size():
+		var n := String(_meshes[i].name)
+		for id: String in _garment_colours:
+			if not n.begins_with(id + "_"):
+				continue
+			_meshes[i].visible = _worn.has(id)
+			if _worn.has(id):
+				covered[n.substr(id.length() + 1)] = true
+				var list: Array = _garment_colours[id]
+				var v := int(_worn[id])
+				var tint := Color.from_string(
+					String(list[v if v >= 0 and v < list.size() else 0]), Color.WHITE
+				)
+				for mat: ShaderMaterial in _materials[i]:
+					mat.set_shader_parameter("albedo", tint)
+	for m in _meshes:
+		var n := String(m.name)
+		for g: String in _outfit_ids:
+			if n.begins_with(g + "_"):
+				m.visible = not covered.has(n.substr(g.length() + 1))
+	_hide_covered_skin(_outfit_ids + _garment_colours.keys())
 
 
 ## Skin segments under a visible garment mesh <garment>_<segment> are hidden
