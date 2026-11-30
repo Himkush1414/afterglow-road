@@ -73,6 +73,7 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	UiState.reset()
 	SaveGame.active_slot = ""
 	for name: String in ["clock", "ids", "weather", "players"]:
 		SaveGame.unregister_section(name)

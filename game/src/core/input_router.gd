@@ -40,6 +40,7 @@ var device := Device.KEYBOARD_MOUSE
 var _bindings := {}  # intent -> [keyboard/mouse ids, gamepad ids], current
 var _held := {}  # tap/hold intent -> seconds held, or -1 once reported as hold
 var _look_delta := Vector2.ZERO
+var _consumed := false  # the event being handled sends no more intents
 
 
 func _ready() -> void:
@@ -129,6 +130,7 @@ func reset_bindings() -> void:
 
 ## Device detection, tap/hold timing, wheel-to-rotate and look deltas.
 func handle_event(event: InputEvent) -> void:
+	_consumed = false
 	_detect_device(event)
 	if event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
 		_look_delta += (event as InputEventMouseMotion).relative * _look_scale()
@@ -144,17 +146,25 @@ func handle_event(event: InputEvent) -> void:
 		elif event.is_action_released(name) and _held.has(name):
 			var held_time: float = _held[name]
 			_held.erase(name)
-			if held_time >= 0.0:
-				intent.emit(name, &"tap")
-			else:
-				intent.emit(name, &"release")
+			_send(name, &"tap" if held_time >= 0.0 else &"release")
 	for name: StringName in _bindings:
 		if name in TAP_HOLD:
 			continue
 		if event.is_action_pressed(name):
-			intent.emit(name, &"press")
+			_send(name, &"press")
 		elif event.is_action_released(name):
-			intent.emit(name, &"release")
+			_send(name, &"release")
+
+
+## Called by an intent handler: the input event being handled sends no
+## further intents (one press closes one UI layer, Q-154).
+func consume() -> void:
+	_consumed = true
+
+
+func _send(name: StringName, kind: StringName) -> void:
+	if not _consumed:
+		intent.emit(name, kind)
 
 
 ## Reports holds once they last HOLD_SECONDS. A gamepad journal hold is map.

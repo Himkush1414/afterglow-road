@@ -137,7 +137,7 @@ func _exit_tree() -> void:
 
 
 func _on_intent(intent: StringName, kind: StringName) -> void:
-	if not reads_input:
+	if not reads_input or not UiState.playing():
 		return
 	if intent == &"interact" and kind == &"tap":
 		take_focused()
