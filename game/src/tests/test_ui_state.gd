@@ -1,7 +1,8 @@
 extends TestCase
 ## UI state (18 §10, Q-154): pause opens the menu only in play, one Esc press
 ## closes one layer, the menu restores the mode under it, the player ignores
-## intents outside play, and leaving the game resets the state.
+## intents outside play, leaving the game resets the state, and the Android
+## back gesture pauses in play and is back otherwise (Q-160).
 
 const DIR := "user://tests/ui_state_saves"
 
@@ -72,6 +73,21 @@ func test_player_ignores_intents_outside_play() -> void:
 	UiState.set_mode(UiState.Mode.GAME)
 	InputRouter.intent.emit(&"belt_1", &"press")
 	check_eq(player.held_slot, 0, "belt selected in play")
+
+
+func test_back_gesture_pauses_then_closes() -> void:
+	check(not tree.quit_on_go_back, "the gesture does not quit")
+	tree.root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(_menu.visible, "in play the gesture opens the pause menu")
+	check([&"pause", &"press"] in _sent and not [&"back", &"press"] in _sent, "sent as pause")
+	_sent.clear()
+	tree.root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(not _menu.visible and UiState.playing(), "over the menu it closes it")
+	check([&"back", &"press"] in _sent, "sent as back")
+	UiState.set_mode(UiState.Mode.PANEL, &"inventory")
+	_sent.clear()
+	InputRouter.go_back()
+	check_eq(_sent, [[&"back", &"press"], [&"back", &"release"]], "over a panel: back")
 
 
 func test_leaving_the_game_resets() -> void:

@@ -65,6 +65,19 @@ func _typing(event: InputEvent) -> bool:
 	return text_field and not event.is_action(&"console")
 
 
+## The Android back gesture (18 §13, Q-160): pause while playing, else
+## back (closes the top panel). The project does not quit on it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_back()
+
+
+func go_back() -> void:
+	var name := &"pause" if UiState.playing() else &"back"
+	intent.emit(name, &"press")
+	intent.emit(name, &"release")
+
+
 func _process(delta: float) -> void:
 	advance(delta)
 
