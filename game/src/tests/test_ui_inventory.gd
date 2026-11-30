@@ -262,6 +262,54 @@ func test_in_game_escape_closes_only_the_panel() -> void:
 	_wipe(DIR)
 
 
+## T-18-2 (inventory part): the panel opens and closes with keyboard only,
+## gamepad only and touch only, from real input events.
+func test_t_18_2_every_device_alone() -> void:
+	_ui.free()
+	_wipe(DIR)
+	SaveGame.saves_dir = DIR
+	await App.start_game("slot_1", true)
+	var ui: InventoryUi = Game.current.inventory_ui
+	if Game.current.player != null:  # content without body scenes (the sample) has no panel
+		for pair: Array in [
+			["key:%d" % KEY_TAB, "key:%d" % KEY_ESCAPE],
+			["pad:%d" % JOY_BUTTON_BACK, "pad:%d" % JOY_BUTTON_B],
+		]:
+			_tap_id(pair[0])
+			check(ui.visible, "%s opens" % pair[0])
+			_tap_id(pair[1])
+			check(not ui.visible and UiState.playing(), "%s closes" % pair[1])
+		var frames := 0
+		while App.loading.visible and frames < 120:  # the fading loading screen takes touches
+			await tree.process_frame
+			frames += 1
+		var bag: BagButton = Game.current.bag_button
+		var at := tree.root.get_final_transform() * bag.get_global_rect().get_center()
+		for down: bool in [true, false]:
+			var t := InputEventScreenTouch.new()
+			t.pressed = down
+			t.position = at
+			Input.parse_input_event(t)
+			Input.flush_buffered_events()
+		check_eq(InputRouter.device, InputRouter.Device.TOUCH, "touch is the device")
+		check(bag.visible, "the bag button shows on touch")
+		check(ui.visible, "a touch on the bag button opens")
+		tree.root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		check(not ui.visible and UiState.playing(), "the back gesture closes")
+		InputRouter.device = InputRouter.Device.KEYBOARD_MOUSE
+	await App.show_title()
+	SaveGame.saves_dir = SaveGame.SAVES_DIR
+	_wipe(DIR)
+
+
+func _tap_id(id: String) -> void:
+	var e: InputEvent = InputRouter.event_from_id(id)
+	InputRouter.handle_event(e)
+	var up: InputEvent = e.duplicate()
+	up.set("pressed", false)
+	InputRouter.handle_event(up)
+
+
 func _wipe(dir: String) -> void:
 	if not DirAccess.dir_exists_absolute(dir):
 		return
