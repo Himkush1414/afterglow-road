@@ -61,6 +61,8 @@ func test_continue_restores_the_saved_state() -> void:
 			var d: ItemDef = ContentDB.item(StringName(id))
 			if Equipment.slot_of(d) != &"" and p.equipment.worn[Equipment.slot_of(d)] == null:
 				p.equipment.equip(ItemStack.of(d))
+		var last := p.inventory.slots.size() - 1  # past the base size when a bag is worn
+		p.inventory.slots[last] = p.inventory.slots[0].duplicate_stack()
 	var saved_items: Array = Game.current.player.inventory.to_save() if Game.current.player else []
 	var saved_worn: Dictionary = (
 		Game.current.player.equipment.to_save() if Game.current.player else {}

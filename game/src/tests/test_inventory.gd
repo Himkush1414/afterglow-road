@@ -1,6 +1,6 @@
 extends TestCase
 ## Inventory (12 §3, §5): T-12-1, T-12-2, T-12-3, T-12-4 (load ratio and
-## speed factor), remove, move, save, sort, split.
+## speed factor), remove, move, save, sort, split, resize for a bag.
 
 var _inv: Inventory
 var _stick := _def("stick", "resource", 20, 0.2, false)
@@ -166,6 +166,25 @@ func test_split_off_to_the_first_free_slot() -> void:
 	check(not _inv.has_free_slot(), "all slots used")
 	check_eq(_inv.split_off(7, 1), -1, "no free slot")
 	check_eq(_inv.slots[7].n, 2, "unchanged")
+
+
+func test_resize_grows_and_shrinks_into_free_slots() -> void:
+	check(_inv.resize(16, 18.0).is_empty(), "growing drops nothing")
+	check_eq(_inv.slots.size(), 24, "8 + 16 slots")
+	check_near(_inv.capacity_kg, 30.0, 1e-6, "12 + 18 kg")
+	_inv.slots[20] = ItemStack.of(_stone)
+	_inv.slots[21] = ItemStack.of(_axe)
+	_inv.slots[6] = ItemStack.of(_stick)
+	var over := _inv.resize(0, 0.0)
+	check(over.is_empty(), "room below: nothing over")
+	check_eq(_inv.slots.size(), 8, "back to 8")
+	check_near(_inv.capacity_kg, 12.0, 1e-6, "back to 12 kg")
+	check(_inv.slots[0].def == _axe, "a tool moves to the belt")
+	check(_inv.slots[7].def == _stone, "the rest to the free bag slot")
+	_inv.resize(16, 18.0)
+	for i in 24:
+		_inv.slots[i] = ItemStack.of(_stone)
+	check_eq(_inv.resize(0, 0.0).size(), 16, "no room: 16 over")
 
 
 func test_remove_move_and_save() -> void:
