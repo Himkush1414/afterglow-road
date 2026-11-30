@@ -46,7 +46,7 @@ static func lines(s: ItemStack, now_gmin := 0.0) -> PackedStringArray:
 		out.append(_tr("tip.burns").format({"min": roundi(d.fuel_gmin)}))
 		out.append(_tr("tip.fuel." + String(d.fuel_class).to_lower()))
 	if ItemStack.is_perishable(d):
-		out.append(_keeps(s.t0 + float(e.spoil_gh) * 60.0 - now_gmin))
+		out.append(_keeps(s.fresh_left_gmin(now_gmin)))
 	elif d.category == &"food":
 		out.append(_tr("tip.keeps.never"))
 	var hunger := float(e.get("hunger", 0.0))
