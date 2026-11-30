@@ -154,13 +154,18 @@ func split_off(i: int, count: int) -> int:
 	return to
 
 
-## Moves slot `from` onto `to`: merges what fits into the same item, else
-## swaps the two slots.
+## Moves slot `from` onto `to`: a water container holding water onto
+## another one pours (WaterRules.pour); else merges what fits into the same
+## item, else swaps the two slots.
 func move(from: int, to: int) -> void:
 	if from == to or slots[from] == null:
 		return
 	var a: ItemStack = slots[from]
 	var b: ItemStack = slots[to]
+	if b != null and a.liters > 0.0 and WaterRules.capacity(b) > 0.0:
+		if WaterRules.pour(a, b) > 0.0:  # water onto a water container: pour (12 §6)
+			changed.emit()
+		return
 	if b != null and b.room_for(a) > 0:
 		b.merge(a)
 		if a.n == 0:

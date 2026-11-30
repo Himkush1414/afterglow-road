@@ -1919,6 +1919,24 @@
 				}
 			}
 		},
+		"tuning_drink": {
+			"type": "object",
+			"fields": {
+				"liters": {
+					"type": "number",
+					"min": 0.01
+				},
+				"thirst": {
+					"type": "number",
+					"min": 0
+				},
+				"dirty_illness": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				}
+			}
+		},
 		"tuning_inventory": {
 			"type": "object",
 			"fields": {
@@ -3159,6 +3177,10 @@
 					},
 					"camera": {
 						"type": "tuning_camera",
+						"optional": true
+					},
+					"drink": {
+						"type": "tuning_drink",
 						"optional": true
 					},
 					"inventory": {
