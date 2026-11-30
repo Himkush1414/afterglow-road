@@ -1,8 +1,8 @@
 extends TestCase
 ## Bag panel (12 §9, 18 §6, Q-154): layout of the centre column, refresh on
 ## change, opening and closing by intent, moving by tap and by drag,
-## splitting by hold, the equipment column, and in the game: Esc closes the
-## panel without opening the pause menu.
+## splitting by hold, the equipment column, the phone tabs, and in the
+## game: Esc closes the panel without opening the pause menu.
 
 const ITEMS := preload("res://src/tests/test_inventory.gd")
 const DIR := "user://tests/inventory_ui_saves"
@@ -34,6 +34,7 @@ func test_belt_row_bag_grid_and_load() -> void:
 	check_eq(_ui.belt_row.get_child_count(), 6, "belt row")
 	check_eq(_ui.grid.get_child_count(), 2, "bag grid holds the rest")
 	check_eq(_ui.grid.columns, 4, "four columns")
+	check(not _ui.tab_row.visible, "the desktop platform has no tabs")
 	check_eq(_ui.load_label.text, "0 / 12 kg", "empty load")
 	check(_ui.slot_buttons.all(func(b: Button) -> bool: return b.text == ""), "all empty")
 
@@ -232,6 +233,23 @@ func test_gear_column_selects_and_takes_off() -> void:
 	_ui.press_worn(&"head")
 	_ui.press_slot(6)
 	check_eq(_ui.selected_worn, &"", "a bag tap clears the worn selection")
+
+
+func test_desktop_columns_and_phone_tabs() -> void:
+	_ui.set_phone(false)
+	check(not _ui.tab_row.visible, "desktop: no tabs")
+	check(_ui.gear.visible and _ui.grid.visible, "desktop: both columns")
+	_ui.set_phone(true)
+	check(_ui.tab_row.visible, "phone: tabs")
+	check(_ui.grid.visible and not _ui.gear.visible, "the bag tab first")
+	(_ui.tab_buttons[&"gear"] as Button).pressed.emit()
+	check(_ui.gear.visible and not _ui.grid.visible, "gear tab")
+	check(not _ui.load_bar.get_parent().visible, "no load row on the gear tab")
+	check(_ui.belt_row.visible, "the belt stays visible")
+	check(_ui.tab_buttons[&"gear"].get_theme_stylebox(&"normal") == _ui._selected_style, "marked")
+	(_ui.tab_buttons[&"bag"] as Button).pressed.emit()
+	check(_ui.grid.visible and not _ui.gear.visible, "back to the bag")
+	check_eq((_ui.tab_buttons[&"gear"] as Button).text, "inv.tab.gear", "keyed text")
 
 
 func test_closing_clears_the_selection() -> void:
