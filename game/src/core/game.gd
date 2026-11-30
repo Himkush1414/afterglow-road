@@ -193,6 +193,7 @@ func _save_players() -> Variant:
 		entry["yaw"] = player.cam.yaw
 		entry["pitch"] = player.cam.pitch
 		entry["inventory"] = player.inventory.to_save()
+		entry["equipment"] = player.equipment.to_save()
 		entry["held_slot"] = player.held_slot
 		var from_world := player.held_stack != null and player.held_slot < 0
 		entry["held_stack"] = player.held_stack.to_save() if from_world else null
@@ -257,6 +258,9 @@ func spawn_player() -> void:
 		player.cam.pitch = float(_saved_player.get("pitch", 0.0))
 	else:
 		player.motor.global_position = start_position()
+	var worn: Variant = _saved_player.get("equipment")
+	if worn is Dictionary:  # before the inventory: a worn bag sets its size (Q-161)
+		player.equipment.load_save(worn, ContentDB.item)
 	var items: Variant = _saved_player.get("inventory")
 	if items is Array:
 		player.inventory.load_save(items, ContentDB.item)
@@ -296,6 +300,7 @@ func spawn_player() -> void:
 		$UI.move_child(inventory_ui, $UI/PauseMenu.get_index())  # under the pause menu
 	inventory_ui.clock_now = player.clock_now
 	inventory_ui.register_action(&"drop", func(i: int) -> void: player.drop_slot(i))
+	inventory_ui.register_action(&"equip", func(i: int) -> void: player.equip_slot(i))
 	inventory_ui.follow(player.inventory)
 	streamer.track(player.motor)
 	terrain_collision.track(player.motor)
