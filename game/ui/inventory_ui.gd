@@ -18,6 +18,8 @@ extends Control
 ## the GearColumn shows the worn items: tapping one selects it (the bag
 ## selection clears, and the other way round), shows its tooltip and offers
 ## Take off (the "unequip" handler, Callable(slot: StringName)).
+## Phone layout (18 §6, Q-160): a tab row (Bag, Gear) switches between the
+## bag parts and the worn slots; the belt row stays visible.
 
 const KIND := &"inventory"
 const COLUMNS := 4
@@ -46,6 +48,11 @@ var unequip_button: Button
 var equipment: Equipment
 ## Selected worn slot, or "".
 var selected_worn := &""
+var tab_row: HBoxContainer
+## Tab id -> its button.
+var tab_buttons := {}
+var phone := false
+var tab := &"bag"
 ## Action -> its bar button.
 var action_buttons := {}
 ## Action -> Callable(slot: int) that performs it.
@@ -64,6 +71,7 @@ var split_slot := -1
 var _hold_slot := -1  # slot pressed and not yet released, or -1
 var _hold_s := 0.0
 var _hold_fired := false  # the release after a hold is not a tap
+var _bag_parts: Array[Control] = []  # hidden on the phone gear tab
 
 var _slot_style := _slot_box(Color(TEXT, 0.2))
 var _selected_style := _slot_box(ACCENT)
@@ -88,9 +96,22 @@ func _init() -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	add_child(panel)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override(&"separation", GAP_PX)
+	panel.add_child(rows)
+	tab_row = HBoxContainer.new()
+	tab_row.add_theme_constant_override(&"separation", GAP_PX)
+	rows.add_child(tab_row)
+	for t: StringName in [&"bag", &"gear"]:
+		var tb := Button.new()
+		tb.text = "inv.tab." + String(t)
+		tb.add_theme_font_size_override(&"font_size", FONT_SIZE)
+		tb.pressed.connect(show_tab.bind(t))
+		tab_row.add_child(tb)
+		tab_buttons[t] = tb
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override(&"separation", PAD_PX)
-	panel.add_child(columns)
+	rows.add_child(columns)
 	gear = GearColumn.new()
 	gear.add_theme_constant_override(&"separation", GAP_PX)
 	gear.slot_pressed.connect(press_worn)
@@ -102,7 +123,8 @@ func _init() -> void:
 	belt_row = HBoxContainer.new()
 	belt_row.add_theme_constant_override(&"separation", GAP_PX)
 	column.add_child(belt_row)
-	column.add_child(_label("inv.tab.bag"))
+	var bag_title := _label("inv.tab.bag")
+	column.add_child(bag_title)
 	grid = GridContainer.new()
 	grid.columns = COLUMNS
 	grid.add_theme_constant_override(&"h_separation", GAP_PX)
@@ -138,6 +160,7 @@ func _init() -> void:
 	var load_row := HBoxContainer.new()
 	load_row.add_theme_constant_override(&"separation", GAP_PX)
 	column.add_child(load_row)
+	_bag_parts = [bag_title, grid, load_row]
 	load_row.add_child(_label("inv.load"))
 	load_bar = ProgressBar.new()
 	load_bar.show_percentage = false
@@ -153,7 +176,26 @@ func _init() -> void:
 	sort_button.add_theme_font_size_override(&"font_size", FONT_SIZE)
 	sort_button.pressed.connect(sort)
 	load_row.add_child(sort_button)
+	set_phone(OS.has_feature("mobile"))
 	hide()
+
+
+## Tabs on a phone, side-by-side columns otherwise.
+func set_phone(on: bool) -> void:
+	phone = on
+	show_tab(tab)
+
+
+## Shows tab `t` ("bag" or "gear"); on desktop both columns stay visible.
+func show_tab(t: StringName) -> void:
+	tab = t
+	tab_row.visible = phone
+	gear.visible = not phone or t == &"gear"
+	for c in _bag_parts:
+		c.visible = not phone or t == &"bag"
+	for id: StringName in tab_buttons:
+		var style := _selected_style if phone and id == t else _slot_style
+		(tab_buttons[id] as Button).add_theme_stylebox_override(&"normal", style)
 
 
 func _ready() -> void:
