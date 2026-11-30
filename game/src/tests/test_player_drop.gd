@@ -1,7 +1,8 @@
 extends TestCase
 ## Drop and throw the held item (12 §3, 07 §3.3): drop ahead of the chest at
 ## the drop speed, belt stack leaves its slot, throw speed and direction,
-## first impact reported with ½mv² and passed to a target.
+## first impact reported with ½mv² and passed to a target; dropping a bag
+## slot (the bag's Drop action) the same way.
 
 var _root: Node3D
 var _player: Player
@@ -81,6 +82,28 @@ func test_drop_from_the_belt() -> void:
 	check_near(w.linear_velocity.length(), float(cfg.drop_ms), 1e-3, "drop speed")
 	check(w.by_player and w.dropped_gmin == 321.0 and w.stack.n == 2, "player drop data")
 	check(_player.drop_held() == null, "nothing held: nothing dropped")
+
+
+func test_drop_a_bag_slot_and_the_held_slot() -> void:
+	if not await _ready_player():
+		return
+	var cfg := ContentDB.tuning("handling")
+	_player.inventory.slots[6] = ItemStack.of(_stone, 3)
+	_player.inventory.slots[0] = ItemStack.of(_stone, 1)
+	_player.select_belt(0)
+	var chest := _player.chest_position()
+	var w := _player.drop_slot(6)
+	check(w != null and w.is_inside_tree(), "placed in the world")
+	check(_player.inventory.slots[6] == null and w.stack.n == 3, "the whole stack left the bag")
+	check(_player.held_slot == 0, "the hands keep the belt item")
+	var ahead := w.global_position - chest
+	check_near(Vector2(ahead.x, ahead.z).length(), float(cfg.drop_ahead_m), 1e-3, "ahead")
+	check_near(w.linear_velocity.length(), float(cfg.drop_ms), 1e-3, "drop speed")
+	check(w.by_player and w.dropped_gmin == 321.0, "player drop data")
+	var held := _player.drop_slot(0)
+	check(held != null and _player.held_stack == null, "dropping the held slot empties the hands")
+	check(_player.hands.held == null, "no visual left in the hand")
+	check(_player.drop_slot(6) == null and _player.drop_slot(99) == null, "nothing to drop")
 
 
 func test_throw_speed_direction_and_impact() -> void:
