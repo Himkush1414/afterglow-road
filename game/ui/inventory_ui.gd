@@ -14,7 +14,10 @@ extends Control
 ## (Q-158); a drag cancels the hold; back closes the slider first.
 ## The action bar shows, for the selected stack, the ItemActions it allows
 ## that have a handler (Q-159: register_action; the panel handles split
-## and empty itself); right-click runs the first of them.
+## and empty itself); right-click runs the first of them. Left of the bag
+## the GearColumn shows the worn items: tapping one selects it (the bag
+## selection clears, and the other way round), shows its tooltip and offers
+## Take off (the "unequip" handler, Callable(slot: StringName)).
 
 const KIND := &"inventory"
 const COLUMNS := 4
@@ -38,6 +41,11 @@ var sort_button: Button
 var tip_label: Label
 var split_box: SplitBox
 var action_bar: HBoxContainer
+var gear: GearColumn
+var unequip_button: Button
+var equipment: Equipment
+## Selected worn slot, or "".
+var selected_worn := &""
 ## Action -> its bar button.
 var action_buttons := {}
 ## Action -> Callable(slot: int) that performs it.
@@ -80,9 +88,16 @@ func _init() -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	add_child(panel)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override(&"separation", PAD_PX)
+	panel.add_child(columns)
+	gear = GearColumn.new()
+	gear.add_theme_constant_override(&"separation", GAP_PX)
+	gear.slot_pressed.connect(press_worn)
+	columns.add_child(gear)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", GAP_PX)
-	panel.add_child(column)
+	columns.add_child(column)
 	column.add_child(_label("inv.belt"))
 	belt_row = HBoxContainer.new()
 	belt_row.add_theme_constant_override(&"separation", GAP_PX)
@@ -108,6 +123,12 @@ func _init() -> void:
 		b.hide()
 		action_bar.add_child(b)
 		action_buttons[a] = b
+	unequip_button = Button.new()
+	unequip_button.text = "action.unequip"
+	unequip_button.add_theme_font_size_override(&"font_size", FONT_SIZE)
+	unequip_button.pressed.connect(take_off)
+	unequip_button.hide()
+	action_bar.add_child(unequip_button)
 	register_action(&"split", func(i: int) -> void: begin_split(i))
 	register_action(&"empty", _pour_out)
 	split_box = SplitBox.new()
@@ -146,12 +167,18 @@ func _exit_tree() -> void:
 		close()
 
 
-## Shows `inv` (the local player's inventory) from now on.
-func follow(inv: Inventory) -> void:
+## Shows `inv` (the local player's inventory) and `eq` (what is worn)
+## from now on.
+func follow(inv: Inventory, eq: Equipment = null) -> void:
 	if inventory != null and inventory.changed.is_connected(refresh):
 		inventory.changed.disconnect(refresh)
+	if equipment != null and equipment.changed.is_connected(refresh):
+		equipment.changed.disconnect(refresh)
 	inventory = inv
+	equipment = eq
 	inventory.changed.connect(refresh)
+	if equipment != null:
+		equipment.changed.connect(refresh)
 	refresh()
 
 
@@ -169,6 +196,7 @@ func close() -> void:
 		return
 	hide()
 	selected = -1
+	selected_worn = &""
 	hovered = -1
 	if split_box.visible:
 		split_box.cancel()
@@ -244,6 +272,10 @@ func _show_tip() -> void:
 	var over := hovered >= 0 and hovered < inventory.slots.size()
 	var i := hovered if over and inventory.slots[hovered] != null else selected
 	var s: ItemStack = inventory.slots[i] if i >= 0 else null
+	if s == null and _worn_stack() != null:
+		s = _worn_stack()
+	unequip_button.visible = _worn_stack() != null and handlers.has(&"unequip")
+	gear.show_worn(equipment, selected_worn, _slot_style, _selected_style)
 	tip_label.text = "\n".join(ItemTooltip.lines(s, clock_now.call())) if s != null else ""
 	var shown := shown_actions(selected)
 	for a: StringName in action_buttons:
@@ -294,6 +326,7 @@ func _on_slot_gui_input(event: InputEvent, i: int) -> void:
 
 ## Tap on slot `i`: selects a stack, moves the selection there, or clears it.
 func press_slot(i: int) -> void:
+	selected_worn = &""
 	if selected == i:
 		selected = -1
 	elif selected >= 0:
@@ -303,6 +336,29 @@ func press_slot(i: int) -> void:
 	elif inventory.slots[i] != null:
 		selected = i
 	refresh()
+
+
+## Tap on worn slot `slot`: selects it (or clears it when tapped again or
+## empty); the bag selection clears.
+func press_worn(slot: StringName) -> void:
+	selected = -1
+	var worn := equipment != null and equipment.worn.get(slot) != null
+	selected_worn = slot if worn and selected_worn != slot else &""
+	refresh()
+
+
+## Takes off the selected worn item through the "unequip" handler.
+func take_off() -> void:
+	if _worn_stack() == null or not handlers.has(&"unequip"):
+		return
+	var slot := selected_worn
+	selected_worn = &""
+	(handlers[&"unequip"] as Callable).call(slot)
+	refresh()
+
+
+func _worn_stack() -> ItemStack:
+	return equipment.worn.get(selected_worn) if equipment != null and selected_worn != &"" else null
 
 
 ## Opens the split slider for slot `i`: only for a stack of two or more

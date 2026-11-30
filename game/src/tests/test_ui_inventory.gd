@@ -1,8 +1,8 @@
 extends TestCase
 ## Bag panel (12 §9, 18 §6, Q-154): layout of the centre column, refresh on
 ## change, opening and closing by intent, moving by tap and by drag,
-## splitting by hold, and in the game: Esc closes the panel without opening
-## the pause menu.
+## splitting by hold, the equipment column, and in the game: Esc closes the
+## panel without opening the pause menu.
 
 const ITEMS := preload("res://src/tests/test_inventory.gd")
 const DIR := "user://tests/inventory_ui_saves"
@@ -201,6 +201,39 @@ func test_mouse_hold_through_the_viewport() -> void:
 	check_eq(_ui.selected, -1, "and does not select")
 
 
+func test_gear_column_selects_and_takes_off() -> void:
+	var eq := Equipment.new()
+	_ui.follow(_inv, eq)
+	var hat_def := preload("res://src/tests/test_equipment.gd")._worn("hat", "clothing", "head")
+	hat_def.name_key = "inv.sort"  # shown "Sort"
+	var head: Button = _ui.gear.buttons[&"head"]
+	check_eq(_ui.gear.buttons.size(), 7, "seven worn slots")
+	check_eq(head.text, "Head", "slot name only while nothing is worn")
+	eq.equip(ItemStack.of(hat_def))
+	check_eq(head.text, "Head\nSort", "refreshed on an equipment change")
+	_inv.slots[6] = ItemStack.of(_stone)
+	_ui.press_slot(6)
+	_ui.press_worn(&"feet")
+	check_eq(_ui.selected_worn, &"", "an empty worn slot is not selected")
+	check_eq(_ui.selected, -1, "the bag selection clears")
+	_ui.press_worn(&"head")
+	check_eq(_ui.selected_worn, &"head", "worn slot selected")
+	check(_ui.tip_label.text.begins_with("Sort\n"), "its tooltip")
+	check(head.get_theme_stylebox(&"normal") == _ui._selected_style, "drawn selected")
+	check(not _ui.unequip_button.visible, "no Take off without a handler")
+	var taken: Array = []
+	_ui.register_action(&"unequip", func(slot: StringName) -> void: taken.append(slot))
+	_ui.refresh()
+	check(_ui.unequip_button.visible, "Take off offered")
+	check_eq(_ui.unequip_button.text, "action.unequip", "keyed text")
+	_ui.unequip_button.pressed.emit()
+	check_eq(taken, [&"head"], "the handler gets the slot")
+	check_eq(_ui.selected_worn, &"", "selection cleared")
+	_ui.press_worn(&"head")
+	_ui.press_slot(6)
+	check_eq(_ui.selected_worn, &"", "a bag tap clears the worn selection")
+
+
 func test_closing_clears_the_selection() -> void:
 	_inv.slots[6] = ItemStack.of(_stone, 1)
 	_ui.open()
@@ -242,6 +275,8 @@ func test_in_game_escape_closes_only_the_panel() -> void:
 		check(ui.get_index() < menu.get_index(), "drawn under the pause menu")
 		check(ui.inventory == Game.current.player.inventory, "shows the player's bag")
 		check(ui.handlers.has(&"drop"), "the game handles Drop")
+		check(ui.handlers.has(&"unequip"), "the game handles Take off")
+		check(ui.equipment == Game.current.player.equipment, "shows what the player wears")
 		var bag: BagButton = Game.current.bag_button
 		check(bag.get_index() < ui.get_index(), "the bag button is under the panel")
 		bag.pressed.emit()
