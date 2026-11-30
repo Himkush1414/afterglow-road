@@ -12,6 +12,18 @@ signal changed
 enum Take { STORED, IN_HANDS, NO_ROOM }
 
 const KEYS: Array[String] = ["base_slots", "belt_slots", "base_kg"]
+## Category order of the sort (12 §5).
+const SORT_ORDER: Array[StringName] = [
+	&"tool",
+	&"placeable",
+	&"container",
+	&"food",
+	&"consumable",
+	&"clothing",
+	&"bag",
+	&"build_material",
+	&"resource",
+]
 
 var errors: PackedStringArray = []
 ## ItemStack or null per slot.
@@ -113,6 +125,33 @@ func move(from: int, to: int) -> void:
 		slots[from] = b
 		slots[to] = a
 	changed.emit()
+
+
+## Sorts the slots after the belt (12 §5, Q-155): by SORT_ORDER, then by
+## `name_of.call(def)` (the shown name), keeping the previous order of
+## equals; empty slots last. The belt is untouched; stacks are not merged.
+func sort(name_of: Callable) -> void:
+	var keyed: Array = []
+	for i in range(belt_slots, slots.size()):
+		var s: ItemStack = slots[i]
+		if s != null:
+			var cat := SORT_ORDER.find(s.def.category)
+			keyed.append(
+				[cat if cat >= 0 else SORT_ORDER.size(), String(name_of.call(s.def)), i, s]
+			)
+	keyed.sort_custom(_sorts_before)
+	for k in range(belt_slots, slots.size()):
+		var j := k - belt_slots
+		slots[k] = keyed[j][3] if j < keyed.size() else null
+	changed.emit()
+
+
+## [category, name, slot] order (the slot keeps the sort stable).
+static func _sorts_before(a: Array, b: Array) -> bool:
+	for k in 3:
+		if a[k] != b[k]:
+			return a[k] < b[k]
+	return false
 
 
 ## Units of item `id` across all slots.

@@ -124,6 +124,20 @@ func _motion(at: Vector2, step: Vector2) -> void:
 	tree.root.push_input(e, true)  # viewport coordinates (the window is stretched)
 
 
+func test_sort_button_sorts_by_the_shown_name() -> void:
+	var a := ITEMS._def("aa_a", "resource", 5, 1.0, false)
+	var b := ITEMS._def("zz_b", "resource", 5, 1.0, false)
+	a.name_key = "inv.sort"  # shown "Sort"
+	b.name_key = "inv.load"  # shown "Load": first by shown name, last by id
+	_inv.slots[6] = ItemStack.of(a)
+	_inv.slots[7] = ItemStack.of(b)
+	_ui.press_slot(6)
+	_ui.sort_button.pressed.emit()
+	check(_inv.slots[6].def == b and _inv.slots[7].def == a, "ordered by the shown name")
+	check_eq(_ui.selected, -1, "selection cleared")
+	check_eq(_ui.sort_button.text, "inv.sort", "keyed text")
+
+
 func test_closing_clears_the_selection() -> void:
 	_inv.slots[6] = ItemStack.of(_stone, 1)
 	_ui.open()
