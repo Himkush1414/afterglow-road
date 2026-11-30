@@ -26,6 +26,7 @@ var stamina: PlayerStamina
 var interactor: Interactor
 var placement := Placement.new()
 var inventory := Inventory.new()
+var equipment := Equipment.new()
 ## The stack in the right hand and its inventory slot (-1: not from the
 ## inventory), or null.
 var held_stack: ItemStack
@@ -110,6 +111,7 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 		return false
 	inventory.changed.connect(_on_inventory_changed)
 	inventory.changed.connect(_check_held)
+	equipment.changed.connect(_on_inventory_changed)
 	interactor.exclude = [motor.get_rid()]
 	placement.exclude = [motor.get_rid()]
 	for m: String in body.apply_appearance(look, cust):
@@ -120,9 +122,42 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	return true
 
 
-## The movement rules follow the carried load (12 §5, 10 §4.1).
+## The movement rules follow the carried load (12 §5, 10 §4.1): the
+## inventory and the worn items over the capacity.
 func _on_inventory_changed() -> void:
-	motor.load_ratio = inventory.load_ratio()
+	motor.load_ratio = load_ratio()
+
+
+func load_ratio() -> float:
+	var cap := inventory.capacity_kg
+	return (inventory.weight_kg() + equipment.weight_kg()) / cap if cap > 0.0 else 0.0
+
+
+## Wears the item of inventory slot `i` (12 §5, Q-161); what was worn in
+## its slot goes into slot `i`. False when the slot holds nothing wearable.
+func equip_slot(i: int) -> bool:
+	var s: ItemStack = inventory.slots[i] if i >= 0 and i < inventory.slots.size() else null
+	if s == null or Equipment.slot_of(s.def) == &"":
+		return false
+	inventory.remove(i)
+	var old := equipment.equip(s)
+	if old != null:
+		inventory.slots[i] = old
+		inventory.changed.emit()
+	return true
+
+
+## Takes off what is worn in `slot` into the inventory; when it does not
+## fit it drops at the feet (Q-161). Returns the drop, or null.
+func unequip(slot: StringName) -> WorldItem:
+	var s := equipment.unequip(slot)
+	if s == null or inventory.take(s, false) == Inventory.Take.STORED:
+		return null
+	var cfg := ContentDB.tuning("handling")
+	if not HandlingRules.missing(cfg).is_empty():
+		equipment.equip(s)  # nowhere to put it: it stays worn
+		return null
+	return _drop(_to_world(s), cfg)
 
 
 func _ready() -> void:
