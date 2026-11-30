@@ -16,6 +16,12 @@ extends Node3D
 signal message(key: String, args: Dictionary)
 ## Interact on a focused container (open_focused); the game shows its panel.
 signal container_opened(container: ItemContainer)
+## A drink (12 §6): thirst gained and the chance of stomach illness; the
+## vitals apply them (Q-165).
+signal drank(thirst: float, illness_chance: float)
+
+## Steps of the view ray when looking for water within reach, metres.
+const WATER_STEP_M := 0.1
 
 ## Before the motor's own physics tick.
 const PHYSICS_PRIORITY := -10
@@ -204,10 +210,11 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	if not reads_input or not UiState.playing():
 		return
 	if intent == &"interact" and kind == &"tap":
-		if not take_focused():
-			open_focused()
+		if not take_focused() and not open_focused():
+			_drink_from_water()
 	elif intent == &"interact" and kind == &"hold":
-		take_focused(true)
+		if not take_focused(true):
+			_fill_held()
 	elif intent == &"drop" and kind == &"tap":
 		drop_held()
 	elif intent == &"drop" and kind == &"hold" and held_stack != null:
@@ -219,6 +226,8 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 		toggle_placement()
 	elif placing() and intent == &"primary" and kind == &"press":
 		confirm_placement()
+	elif intent == &"primary" and kind == &"press":
+		_drink_held()
 	elif placing() and kind == &"press" and intent in [&"rotate_cw", &"rotate_ccw"]:
 		placement.rotate_steps(1 if intent == &"rotate_cw" else -1)
 	elif kind == &"press" and String(intent).begins_with("belt_"):
@@ -424,6 +433,58 @@ func _check_held() -> void:
 ## not fit goes to empty hands) or, with `into_hands`, into the hands
 ## ("Take in hands", up to the hold limit). False when nothing takeable is
 ## focused, a reach is running, the load forbids it or the hands are full.
+## The first point of fresh water (not the sea) on the view ray within
+## reach, or null (Q-165).
+func _fresh_water_ahead() -> Variant:
+	var w: Object = motor.water if motor else null
+	if w == null or interactor == null:
+		return null
+	var from := cam.global_position
+	var dir := -cam.global_basis.z
+	var t := 0.0
+	while t <= interactor.reach_m:
+		var p := from + dir * t
+		var kind: StringName = w.call(&"kind_at", p)
+		if kind != &"" and kind != &"sea" and p.y <= float(w.call(&"surface_y", p)):
+			return p
+		t += WATER_STEP_M
+	return null
+
+
+## Drinks once from the held water container (12 §6). False when nothing
+## to drink is held.
+func _drink_held() -> bool:
+	if held_stack == null:
+		return false
+	var d := WaterRules.drink(held_stack, ContentDB.tuning("drink"))
+	if d.is_empty():
+		return false
+	inventory.changed.emit()  # the weight changed
+	drank.emit(d.thirst, d.illness_chance)
+	return true
+
+
+## Fills the held water container with unboiled water from fresh water
+## ahead (12 §6 "Fill"). False when there is none or nothing to fill.
+func _fill_held() -> bool:
+	if held_stack == null or WaterRules.capacity(held_stack) <= 0.0:
+		return false
+	if _fresh_water_ahead() == null:
+		return false
+	WaterRules.fill(held_stack, false)
+	inventory.changed.emit()
+	return true
+
+
+## With empty hands, one unboiled drink straight from fresh water ahead.
+func _drink_from_water() -> bool:
+	var cfg := ContentDB.tuning("drink")
+	if held_stack != null or cfg.is_empty() or _fresh_water_ahead() == null:
+		return false
+	drank.emit(float(cfg.thirst), float(cfg.dirty_illness))
+	return true
+
+
 ## Opens the focused object's container (07 §2.5): emits container_opened.
 ## False when nothing with a container is focused.
 func open_focused() -> bool:
