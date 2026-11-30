@@ -1,7 +1,8 @@
 extends TestCase
 ## Focus prompt and reticle (12 §2): texts from the focused interactable,
 ## hold line only with a hold action, hidden without focus, glyph follows
-## the device; the player's interactor focuses what its camera looks at.
+## the device; hidden outside play, even while paused; the player's
+## interactor focuses what its camera looks at.
 
 var _prompt: InteractionPrompt
 var _root: Node3D
@@ -18,6 +19,11 @@ func after_each() -> void:
 	_prompt.free()
 	_root.free()
 	InputRouter.device = InputRouter.Device.KEYBOARD_MOUSE
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await tree.process_frame
 
 
 func _interactable(hold: String) -> Interactable:
@@ -44,6 +50,21 @@ func test_texts_and_visibility() -> void:
 	check(not _prompt.hold_label.is_visible_in_tree(), "no hold line without a hold action")
 	_prompt.show_focus(null)
 	check(not _prompt.name_label.is_visible_in_tree(), "hidden without focus")
+	it.free()
+
+
+func test_hidden_outside_play_even_while_paused() -> void:
+	var it := _interactable("")
+	_prompt.show_focus(it)
+	UiState.set_mode(UiState.Mode.PANEL, &"inventory")
+	tree.paused = true
+	await _frames(2)  # process_frame comes before the nodes' _process
+	check(not _prompt.name_label.is_visible_in_tree(), "hidden under a panel")
+	UiState.set_mode(UiState.Mode.GAME)
+	tree.paused = false
+	await _frames(2)
+	check(_prompt.name_label.is_visible_in_tree(), "back with the focus in play")
+	UiState.reset()
 	it.free()
 
 
