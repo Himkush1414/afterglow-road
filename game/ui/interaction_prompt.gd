@@ -4,7 +4,8 @@ extends Control
 ## becomes a ring while something is in focus, and below it (+60 px) the
 ## focused object's name (14 px), the primary action with the interact
 ## glyph (16 px) and, when the object has one, the hold line. Follows an
-## Interactor's focus and InputRouter's device switches.
+## Interactor's focus and InputRouter's device switches. Hidden outside
+## play (UiState); it runs while paused to notice that.
 
 const OFFSET_Y := 60.0
 const NAME_SIZE := 14
@@ -26,6 +27,7 @@ var _interactor: Interactor
 
 
 func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -41,6 +43,10 @@ func _init() -> void:
 
 func _ready() -> void:
 	InputRouter.device_changed.connect(_on_device_changed)
+
+
+func _process(_delta: float) -> void:
+	visible = UiState.playing()
 
 
 func _exit_tree() -> void:
