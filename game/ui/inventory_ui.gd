@@ -8,7 +8,8 @@ extends Control
 ## Moving (12 §9): drag a stack onto a slot, or tap a stack (it is selected
 ## in the accent colour) and then the target slot; Inventory.move merges or
 ## swaps. A tap on the selected slot clears the selection. `Sort` orders
-## the bag by Inventory.sort with the shown names.
+## the bag by Inventory.sort with the shown names. An info box under the
+## grid shows the ItemTooltip of the hovered slot, else of the selected one.
 
 const KIND := &"inventory"
 const COLUMNS := 4
@@ -29,10 +30,13 @@ var grid: GridContainer
 var load_label: Label
 var load_bar: ProgressBar
 var sort_button: Button
+var tip_label: Label
 ## Slot buttons in inventory order (belt first).
 var slot_buttons: Array[Button] = []
 ## Selected slot, or -1.
 var selected := -1
+## Slot under the pointer, or -1.
+var hovered := -1
 
 var _slot_style := _slot_box(Color(TEXT, 0.2))
 var _selected_style := _slot_box(ACCENT)
@@ -70,6 +74,10 @@ func _init() -> void:
 	grid.add_theme_constant_override(&"h_separation", GAP_PX)
 	grid.add_theme_constant_override(&"v_separation", GAP_PX)
 	column.add_child(grid)
+	tip_label = _label("")
+	tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip_label.custom_minimum_size = Vector2(COLUMNS * (SLOT_PX + GAP_PX), 0.0)
+	column.add_child(tip_label)
 	var load_row := HBoxContainer.new()
 	load_row.add_theme_constant_override(&"separation", GAP_PX)
 	column.add_child(load_row)
@@ -125,6 +133,7 @@ func close() -> void:
 		return
 	hide()
 	selected = -1
+	hovered = -1
 	if UiState.panel == KIND:
 		UiState.set_mode(UiState.Mode.GAME)
 		get_tree().paused = false
@@ -143,12 +152,13 @@ func refresh() -> void:
 		slot_buttons[i].text = slot_text(inventory.slots[i])
 		_style_slot(slot_buttons[i], i == selected)
 	load_bar.value = inventory.load_ratio()
-	var kg := {"kg": _kg(inventory.weight_kg()), "cap": _kg(inventory.capacity_kg)}
+	var kg := {"kg": kg_text(inventory.weight_kg()), "cap": kg_text(inventory.capacity_kg)}
 	load_label.text = tr("inv.load_value").format(kg)
+	_show_tip()
 
 
 ## Kilograms with one decimal, "5" rather than "5.0".
-static func _kg(x: float) -> String:
+static func kg_text(x: float) -> String:
 	return ("%.1f" % x).trim_suffix(".0")
 
 
@@ -175,9 +185,24 @@ func _build_slots() -> void:
 		b.add_theme_font_size_override(&"font_size", FONT_SIZE)
 		b.add_theme_color_override(&"font_color", TEXT)
 		b.pressed.connect(press_slot.bind(i))
+		b.mouse_entered.connect(hover_slot.bind(i))
+		b.mouse_exited.connect(hover_slot.bind(-1))
 		b.set_drag_forwarding(_drag_from.bind(i), _can_drop_on.bind(i), _drop_on.bind(i))
 		(belt_row if i < inventory.belt_slots else grid).add_child(b)
 		slot_buttons.append(b)
+
+
+## The pointer is over slot `i` (-1: over none).
+func hover_slot(i: int) -> void:
+	hovered = i
+	_show_tip()
+
+
+func _show_tip() -> void:
+	var over := hovered >= 0 and hovered < inventory.slots.size()
+	var i := hovered if over and inventory.slots[hovered] != null else selected
+	var s: ItemStack = inventory.slots[i] if i >= 0 else null
+	tip_label.text = "\n".join(ItemTooltip.lines(s)) if s != null else ""
 
 
 ## Tap on slot `i`: selects a stack, moves the selection there, or clears it.
