@@ -301,7 +301,8 @@ func spawn_player() -> void:
 	inventory_ui.clock_now = player.clock_now
 	inventory_ui.register_action(&"drop", func(i: int) -> void: player.drop_slot(i))
 	inventory_ui.register_action(&"equip", func(i: int) -> void: player.equip_slot(i))
-	inventory_ui.follow(player.inventory)
+	inventory_ui.register_action(&"unequip", func(slot: StringName) -> void: player.unequip(slot))
+	inventory_ui.follow(player.inventory, player.equipment)
 	streamer.track(player.motor)
 	terrain_collision.track(player.motor)
 	trunk_colliders.track(player.motor)
