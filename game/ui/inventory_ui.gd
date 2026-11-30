@@ -10,6 +10,8 @@ extends Control
 ## swaps. A tap on the selected slot clears the selection. `Sort` orders
 ## the bag by Inventory.sort with the shown names. An info box under the
 ## grid shows the ItemTooltip of the hovered slot, else of the selected one.
+## Holding a stack of two or more opens the SplitBox when a slot is free
+## (Q-158); a drag cancels the hold; back closes the slider first.
 
 const KIND := &"inventory"
 const COLUMNS := 4
@@ -31,6 +33,7 @@ var load_label: Label
 var load_bar: ProgressBar
 var sort_button: Button
 var tip_label: Label
+var split_box: SplitBox
 ## Slot buttons in inventory order (belt first).
 var slot_buttons: Array[Button] = []
 ## Selected slot, or -1.
@@ -39,6 +42,12 @@ var selected := -1
 var hovered := -1
 ## Game minute now, for the tooltip's freshness (set by the game).
 var clock_now: Callable = func() -> float: return 0.0
+## Slot being split, or -1.
+var split_slot := -1
+
+var _hold_slot := -1  # slot pressed and not yet released, or -1
+var _hold_s := 0.0
+var _hold_fired := false  # the release after a hold is not a tap
 
 var _slot_style := _slot_box(Color(TEXT, 0.2))
 var _selected_style := _slot_box(ACCENT)
@@ -80,6 +89,10 @@ func _init() -> void:
 	tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip_label.custom_minimum_size = Vector2(COLUMNS * (SLOT_PX + GAP_PX), 0.0)
 	column.add_child(tip_label)
+	split_box = SplitBox.new()
+	split_box.confirmed.connect(_on_split_confirmed)
+	split_box.cancelled.connect(func() -> void: split_slot = -1)
+	column.add_child(split_box)
 	var load_row := HBoxContainer.new()
 	load_row.add_theme_constant_override(&"separation", GAP_PX)
 	column.add_child(load_row)
@@ -136,6 +149,9 @@ func close() -> void:
 	hide()
 	selected = -1
 	hovered = -1
+	if split_box.visible:
+		split_box.cancel()
+	_hold_slot = -1
 	if UiState.panel == KIND:
 		UiState.set_mode(UiState.Mode.GAME)
 		get_tree().paused = false
@@ -186,7 +202,9 @@ func _build_slots() -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.add_theme_font_size_override(&"font_size", FONT_SIZE)
 		b.add_theme_color_override(&"font_color", TEXT)
-		b.pressed.connect(press_slot.bind(i))
+		b.pressed.connect(_on_slot_pressed.bind(i))
+		b.button_down.connect(_on_slot_down.bind(i))
+		b.button_up.connect(func() -> void: _hold_slot = -1)
 		b.mouse_entered.connect(hover_slot.bind(i))
 		b.mouse_exited.connect(hover_slot.bind(-1))
 		b.set_drag_forwarding(_drag_from.bind(i), _can_drop_on.bind(i), _drop_on.bind(i))
@@ -220,6 +238,51 @@ func press_slot(i: int) -> void:
 	refresh()
 
 
+## Opens the split slider for slot `i`: only for a stack of two or more
+## and while a slot is free. Returns whether it opened.
+func begin_split(i: int) -> bool:
+	var s: ItemStack = inventory.slots[i]
+	if s == null or s.n < 2 or not inventory.has_free_slot():
+		return false
+	split_slot = i
+	split_box.ask(s.n)
+	return true
+
+
+func _process(delta: float) -> void:
+	advance_hold(delta)
+
+
+## Counts a held slot press; at InputRouter.HOLD_SECONDS it becomes a split.
+func advance_hold(delta: float) -> void:
+	if _hold_slot < 0:
+		return
+	_hold_s += delta
+	if _hold_s >= InputRouter.HOLD_SECONDS:
+		_hold_fired = begin_split(_hold_slot)
+		_hold_slot = -1
+
+
+func _on_slot_down(i: int) -> void:
+	_hold_slot = i
+	_hold_s = 0.0
+	_hold_fired = false
+
+
+func _on_slot_pressed(i: int) -> void:
+	if _hold_fired:
+		_hold_fired = false
+		return
+	press_slot(i)
+
+
+func _on_split_confirmed(count: int) -> void:
+	var from := split_slot
+	split_slot = -1
+	selected = -1
+	inventory.split_off(from, count)
+
+
 ## Sorts the bag by category, then by the shown name (12 §5).
 func sort() -> void:
 	selected = -1
@@ -243,6 +306,7 @@ static func _slot_box(border: Color) -> StyleBoxFlat:
 
 ## Drag data for slot `i`: {"slot": i}, or null when it is empty.
 func _drag_from(_at: Vector2, i: int) -> Variant:
+	_hold_slot = -1  # a drag is not a hold
 	if inventory.slots[i] == null:
 		return null
 	if get_viewport().gui_is_dragging():  # a real drag (not a direct call)
@@ -274,5 +338,7 @@ func _on_intent(name: StringName, kind: StringName) -> void:
 		return
 	if name == &"inventory" and UiState.playing():
 		open()
+	elif name == &"back" and split_box.visible:
+		split_box.cancel()
 	elif name in [&"inventory", &"back"] and visible and UiState.panel == KIND:
 		close()

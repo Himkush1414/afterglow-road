@@ -1,7 +1,8 @@
 extends TestCase
 ## Bag panel (12 §9, 18 §6, Q-154): layout of the centre column, refresh on
-## change, opening and closing by intent, moving by tap and by drag, and in
-## the game: Esc closes the panel without opening the pause menu.
+## change, opening and closing by intent, moving by tap and by drag,
+## splitting by hold, and in the game: Esc closes the panel without opening
+## the pause menu.
 
 const ITEMS := preload("res://src/tests/test_inventory.gd")
 const DIR := "user://tests/inventory_ui_saves"
@@ -138,6 +139,66 @@ func test_sort_button_sorts_by_the_shown_name() -> void:
 	check(_inv.slots[6].def == b and _inv.slots[7].def == a, "ordered by the shown name")
 	check_eq(_ui.selected, -1, "selection cleared")
 	check_eq(_ui.sort_button.text, "inv.sort", "keyed text")
+
+
+func test_hold_opens_the_split_and_ok_splits() -> void:
+	_inv.slots[6] = ItemStack.of(_stick, 5)
+	_ui.open()
+	_ui._on_slot_down(6)
+	_ui.advance_hold(InputRouter.HOLD_SECONDS * 0.5)
+	check(not _ui.split_box.visible, "not before the hold time")
+	_ui.advance_hold(InputRouter.HOLD_SECONDS * 0.6)
+	check(_ui.split_box.visible, "open after the hold time")
+	check_eq(_ui.split_box.slider.max_value, 4.0, "up to n - 1")
+	check_eq(_ui.split_box.slider.value, 2.0, "starts at half")
+	check_eq(_ui.split_box.count_label.text, "×2", "count shown")
+	_ui._on_slot_pressed(6)
+	check_eq(_ui.selected, -1, "the release after a hold is not a tap")
+	_ui.split_box.slider.value = 3
+	_ui.split_box.ok_button.pressed.emit()
+	check(_inv.slots[6].n == 2 and _inv.slots[7].n == 3, "3 moved to the free slot")
+	check(not _ui.split_box.visible and _ui.split_slot == -1, "closed")
+
+
+func test_split_not_offered_and_drag_cancels() -> void:
+	_inv.slots[6] = ItemStack.of(_stone, 1)
+	check(not _ui.begin_split(6), "not for a single item")
+	_inv.slots[7] = ItemStack.of(_stick, 4)
+	_ui._on_slot_down(7)
+	_ui._drag_from(Vector2.ZERO, 7)
+	_ui.advance_hold(1.0)
+	check(not _ui.split_box.visible, "a drag cancels the hold")
+	for i in 6:
+		_inv.slots[i] = ItemStack.of(_stone)
+	_ui._on_slot_down(7)
+	_ui.advance_hold(1.0)
+	check(not _ui.split_box.visible, "not offered without a free slot")
+	_ui._on_slot_pressed(7)
+	check_eq(_ui.selected, 7, "then the release is a tap")
+
+
+func test_back_closes_the_slider_first() -> void:
+	_inv.slots[6] = ItemStack.of(_stick, 4)
+	_ui.open()
+	_ui.begin_split(6)
+	InputRouter.intent.emit(&"back", &"press")
+	check(not _ui.split_box.visible and _ui.visible, "slider closed, panel open")
+	check_eq(_inv.slots[6].n, 4, "nothing split")
+	InputRouter.intent.emit(&"back", &"press")
+	check(not _ui.visible, "second back closes the panel")
+
+
+func test_mouse_hold_through_the_viewport() -> void:
+	_inv.slots[6] = ItemStack.of(_stick, 4)
+	_ui.open()
+	await tree.process_frame
+	await tree.process_frame
+	var at6 := _ui.slot_buttons[6].get_global_rect().get_center()
+	_mouse(at6, true)
+	_ui.advance_hold(InputRouter.HOLD_SECONDS)
+	_mouse(at6, false)
+	check(_ui.split_box.visible, "a held press opens the slider")
+	check_eq(_ui.selected, -1, "and does not select")
 
 
 func test_closing_clears_the_selection() -> void:
