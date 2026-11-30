@@ -93,6 +93,8 @@ func test_mouse_click_and_drag_through_the_viewport() -> void:
 	await tree.process_frame  # layout
 	var at6 := _ui.slot_buttons[6].get_global_rect().get_center()
 	var at1 := _ui.slot_buttons[1].get_global_rect().get_center()
+	_motion(at6, Vector2.ZERO)
+	check_eq(_ui.hovered, 6, "the pointer hovers the slot")
 	_mouse(at6, true)
 	_mouse(at6, false)
 	check_eq(_ui.selected, 6, "a click selects")
