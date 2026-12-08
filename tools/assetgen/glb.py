@@ -65,6 +65,33 @@ def meshes(path):
     return out
 
 
+INDEX_FORMATS = {5121: "B", 5123: "H", 5125: "I"}
+
+
+def sort_triangles(path):
+    """Rewrites every primitive's index list in place with its triangles in
+    sorted order (each triangle and its winding unchanged), so the same mesh
+    gives the same bytes: Blender's exporter does not always keep one order."""
+    with open(path, "rb") as f:
+        data = bytearray(f.read())
+    doc = read_json(path)
+    size = struct.unpack_from("<I", data, 12)[0]
+    binary = 20 + size + 8  # the BIN chunk's data
+    acc, views = doc["accessors"], doc.get("bufferViews", [])
+    for mesh in doc.get("meshes", []):
+        for prim in mesh["primitives"]:
+            if "indices" not in prim:
+                continue
+            a = acc[prim["indices"]]
+            fmt = f"<{a['count']}{INDEX_FORMATS[a['componentType']]}"
+            at = binary + views[a["bufferView"]].get("byteOffset", 0) + a.get("byteOffset", 0)
+            ix = struct.unpack_from(fmt, data, at)
+            tris = sorted(ix[i : i + 3] for i in range(0, len(ix), 3))
+            struct.pack_into(fmt, data, at, *[v for t in tris for v in t])
+    with open(path, "wb") as f:
+        f.write(data)
+
+
 def check(preset, directory):
     """Errors for missing files or meshes over their triangle budget."""
     errors = []
