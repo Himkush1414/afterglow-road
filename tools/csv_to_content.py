@@ -8,7 +8,11 @@ Writes materials.json, items.json (with the pseudo-items of units.csv as
 and, when animals.csv exists, animals.json; other files in the output folder are
 left alone. Columns map 1:1 to JSON fields except where a rule below says
 otherwise (trees.json `models` lists the model files of a tree type,
-tree_<id>_<n> for n = 1..variants). Exit code 1 with one line per problem when a table is invalid.
+tree_<id>_<n> for n = 1..variants; an item's `world_scene` and `icon` are
+the res:// paths of assets/models/items/item_<id>_1.glb and
+assets/icons/items/item_<id>.png in the content tree holding the output
+folder, relative to the folder with project.godot, or "" when the file or
+project is missing). Exit code 1 with one line per problem when a table is invalid.
 """
 import csv
 import re
@@ -88,7 +92,18 @@ def placed_pieces(pieces):
     return out
 
 
-def items(rows, effects, tool_classes, pieces, units, problems):
+def res_path(tree, rel):
+    """res:// path of tree/rel when that file exists inside a Godot project, else ""."""
+    path = (tree / rel).resolve()
+    if not path.is_file():
+        return ""
+    for project in path.parents:
+        if (project / "project.godot").is_file():
+            return "res://" + path.relative_to(project).as_posix()
+    return ""
+
+
+def items(rows, effects, tool_classes, pieces, units, problems, tree):
     by_effect = {e["id"]: e for e in effects}
     swing = {t["class"]: t for t in tool_classes}
     placed = placed_pieces(pieces)
@@ -132,8 +147,8 @@ def items(rows, effects, tool_classes, pieces, units, problems):
                 "fuel": fuel,
                 "effect": effect,
                 "place": place,
-                "world_scene": "",
-                "icon": "",
+                "world_scene": res_path(tree, f"assets/models/items/item_{r['id']}_1.glb"),
+                "icon": res_path(tree, f"assets/icons/items/item_{r['id']}.png"),
                 "held_pose": held_pose(r, tool),
             }
         )
@@ -412,6 +427,7 @@ def main():
                 read(csv_dir, "build_pieces.csv", required=False),
                 read(csv_dir, "units.csv", required=False),
                 problems,
+                out_dir.parent,
             ),
             "build_pieces.json": pieces(read(csv_dir, "build_pieces.csv"), problems),
             "recipes.json": recipes(read(csv_dir, "recipes.csv"), problems),

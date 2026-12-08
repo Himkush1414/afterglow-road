@@ -11,8 +11,10 @@ pass() { printf '  ok    %s\n' "$1"; }
 fail() { printf '  FAIL  %s\n' "$1"; failures=$((failures + 1)); }
 
 csv="${sandbox}/csv"
-out="${sandbox}/out"
-mkdir -p "${csv}" "${out}"
+out="${sandbox}/project/tree/data"
+mkdir -p "${csv}" "${out}" "${sandbox}/project/tree/assets/models/items" "${sandbox}/project/tree/assets/icons/items"
+touch "${sandbox}/project/project.godot" "${sandbox}/project/tree/assets/models/items/item_thing_a_1.glb" \
+	"${sandbox}/project/tree/assets/icons/items/item_tool_a.png"
 cat >"${csv}/materials.csv" <<'T'
 id,density_kg_m3,flammable,ignite_s,burn_gmin_per_kg,chop,mine,cut,hammer,dig,impact_break_j,footstep,impact_sound,hit_particles
 mat_a,500,1,5,10,1.0,0.5,0.5,0.5,0,0,step_a,sound_a,fx_a
@@ -98,7 +100,12 @@ check "loot table" "lt==[{'id':'loot_a','rolls':2,'entries':[{'item':'thing_a','
 check "placeable deploys its piece" "by['kit_a']['place']=={'piece':'piece_a'}"
 check "poses" "[by[k]['held_pose'] for k in ('thing_a','tool_a','kit_a')]==['small_1h','tool_2h','carry_front']"
 check "name key" "by['tool_a']['name_key']=='item.tool_a'"
+check "asset paths when the files exist" "[(by[k]['world_scene'],by[k]['icon']) for k in ('thing_a','tool_a','kit_a')]==[('res://tree/assets/models/items/item_thing_a_1.glb',''),('','res://tree/assets/icons/items/item_tool_a.png'),('','')]"
 if grep -q kept "${out}/other.json"; then pass "other files left alone"; else fail "other files left alone"; fi
+rm "${sandbox}/project/project.godot"
+python3 "${tool}" "${csv}" "${out}" >/dev/null
+check "no asset paths outside a project" "by['thing_a']['world_scene']=='' and by['tool_a']['icon']==''"
+touch "${sandbox}/project/project.godot"
 
 printf 'thing_b,food,1,\n' >>"${csv}/item_effects.csv"
 rm "${out}/items.json"
