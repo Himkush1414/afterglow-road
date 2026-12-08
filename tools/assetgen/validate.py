@@ -31,7 +31,8 @@ Engine side (unless --no-engine): the imported models are checked headless
 by res://src/tools/check_tree_models.gd, the bodies (T-22-5) by
 res://src/tools/check_character.gd, and the player clips (T-22-6, when
 <content>/assetgen/animations.json exists) by
-res://src/tools/check_animations.gd.
+res://src/tools/check_animations.gd, and the item meshes (T-22-4, when
+<content>/assetgen/items.json exists) by res://src/tools/check_item_models.gd.
 Prints each error, then RESULT PASS / FAIL; exit code 0 / 1.
 """
 import argparse
@@ -260,6 +261,8 @@ def engine_check(content):
         scripts.append("res://src/tools/check_character.gd")
     if os.path.exists(os.path.join(content, "assetgen", "animations.json")):
         scripts.append("res://src/tools/check_animations.gd")
+    if os.path.exists(os.path.join(content, "assetgen", "items.json")):
+        scripts.append("res://src/tools/check_item_models.gd")
     code = 0
     for script in scripts:
         cmd = [str(ROOT / "tools" / "godot.sh"), "--headless", "-s", script, "--", f"res://{rel}"]
