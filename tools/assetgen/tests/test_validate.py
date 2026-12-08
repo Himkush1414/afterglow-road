@@ -14,9 +14,9 @@ BUDGETS = [100, 50, 20]
 MATERIALS = ["bark", "leaves", "billboard", "cut", "ground_cover"]
 
 
-def _write_glb(path, meshes):
-    """meshes: [(name, [(material, triangles, has_colour)])]."""
-    doc = {"asset": {"version": "2.0"}, "materials": [{"name": n} for n in MATERIALS], "meshes": [], "accessors": []}
+def _write_glb(path, meshes, nodes=()):
+    """meshes: [(name, [(material, triangles, has_colour)])]; nodes: names."""
+    doc = {"asset": {"version": "2.0"}, "materials": [{"name": n} for n in MATERIALS], "meshes": [], "accessors": [], "nodes": [{"name": n} for n in nodes]}
     for name, prims in meshes:
         out = []
         for material, tris, colour in prims:
@@ -169,6 +169,52 @@ class StumpTest(unittest.TestCase):
             for fragment in ("306 triangles (budget 300)", "stump_stump_2.glb: missing", "stump_cap_1 stump_cap_1: surfaces ['bark'], expected ['bark', 'cut']"):
                 self.assertTrue(any(fragment in e for e in errors), (fragment, errors))
             self.assertEqual(len(errors), 3, errors)
+
+class ItemTest(unittest.TestCase):
+    def _content(self, d):
+        os.makedirs(os.path.join(d, "assetgen"))
+        os.makedirs(os.path.join(d, "data"))
+        os.makedirs(os.path.join(d, validate.ITEM_DIR))
+        with open(os.path.join(d, "assetgen", "items.json"), "w") as f:
+            json.dump({"category": "item", "budgets": {"resource": 200, "tool": 800}, "items": [{"id": i} for i in ("a", "b", "c")]}, f)
+        with open(os.path.join(d, "data", "items.json"), "w") as f:
+            json.dump({"items": [
+                {"id": "a", "category": "resource", "hold": "1h"},
+                {"id": "b", "category": "tool", "hold": "2h"},
+                {"id": "c", "category": "resource", "hold": "carry"},
+            ]}, f)
+        return os.path.join(d, validate.ITEM_DIR)
+
+    def test_no_preset_no_check(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(validate.check_items(d), [])
+
+    def test_complete_items_pass_and_faults_are_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            models = self._content(d)
+            _write_glb(os.path.join(models, "item_a_1.glb"), [("a", [("bark", 150, True), ("cut", 50, True)])], ["grip_r", "a"])
+            _write_glb(os.path.join(models, "item_b_1.glb"), [("b", [("bark", 800, True)])], ["grip_l", "grip_r", "b"])
+            _write_glb(os.path.join(models, "item_c_1.glb"), [("c", [("bark", 10, True)])], ["grip_r", "c"])
+            self.assertEqual(validate.check_items(d), [])
+            _write_glb(os.path.join(models, "item_a_1.glb"), [("a", [("bark", 150, True), ("cut", 51, False)])], ["a"])
+            _write_glb(os.path.join(models, "item_b_1.glb"), [("b", [("bark", 100, True)])], ["grip_r", "b"])
+            os.remove(os.path.join(models, "item_c_1.glb"))
+            errors = validate.check_items(d)
+            for fragment in ("item_a_1.glb: 201 triangles (budget 200)", "item_a_1.glb a: a surface without vertex colour",
+                             "item_a_1.glb: no grip_r marker", "item_b_1.glb: no grip_l marker", "item_c_1.glb: missing"):
+                self.assertTrue(any(fragment in e for e in errors), (fragment, errors))
+            self.assertEqual(len(errors), 5, errors)
+
+    def test_preset_gaps_are_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            models = self._content(d)
+            with open(os.path.join(d, "assetgen", "items.json"), "w") as f:
+                json.dump({"category": "item", "budgets": {"resource": 200}, "items": [{"id": "a"}, {"id": "b"}]}, f)
+            for i in "ab":
+                _write_glb(os.path.join(models, f"item_{i}_1.glb"), [(i, [("bark", 10, True)])], ["grip_r", "grip_l"])
+            errors = validate.check_items(d)
+            self.assertEqual(errors, ["b: no budget for category 'tool'", "c: no entry in the item preset"])
+
 
 class GroundCoverTest(unittest.TestCase):
     def _content(self, d):

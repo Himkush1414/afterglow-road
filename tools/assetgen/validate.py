@@ -22,6 +22,11 @@ Player bodies (22 §4), when <content>/assetgen/character.json exists: a
 with a "skin" group, skin_albedo.png and skin_nra.png of its size in
 <content>/assets/textures/character/; every skin tone in
 <content>/data/customization.json a #rrggbb colour.
+Item meshes (22 §3, T-22-4), when <content>/assetgen/items.json exists:
+every item of <content>/data/items.json has a preset entry and a
+<content>/assets/models/items/<category>_<id>_1.glb within the triangle
+budget the preset gives its category, with vertex colour (COLOR_0) on every
+surface, a grip_r node and, for two-handed items (hold "2h"), a grip_l node.
 Engine side (unless --no-engine): the imported models are checked headless
 by res://src/tools/check_tree_models.gd, the bodies (T-22-5) by
 res://src/tools/check_character.gd, and the player clips (T-22-6, when
@@ -49,6 +54,7 @@ COVER_MODEL_DIR = os.path.join("assets", "models", "ground_cover")
 COVER_TEXTURE_DIR = os.path.join("assets", "textures", "ground_cover")
 COVER_SURFACES = ["ground_cover"]
 TEXTURE_DIR = os.path.join("assets", "texture_sets", "trees")
+ITEM_DIR = os.path.join("assets", "models", "items")
 TIMEOUT_S = 300
 
 
@@ -311,6 +317,41 @@ def check_ground_cover(content):
     return errors
 
 
+def check_items(content):
+    """Errors of the item meshes ([] without an item preset)."""
+    preset_path = os.path.join(content, "assetgen", "items.json")
+    if not os.path.exists(preset_path):
+        return []
+    with open(preset_path, encoding="utf-8") as f:
+        preset = json.load(f)
+    with open(os.path.join(content, "data", "items.json"), encoding="utf-8") as f:
+        items = json.load(f)["items"]
+    specs = {spec["id"] for spec in preset["items"]}
+    errors = []
+    for item in items:
+        if item["id"] not in specs:
+            errors.append(f"{item['id']}: no entry in the item preset")
+            continue
+        path = os.path.join(content, ITEM_DIR, f"{preset['category']}_{item['id']}_1.glb")
+        if not os.path.exists(path):
+            errors.append(f"{path}: missing")
+            continue
+        budget = preset["budgets"].get(item["category"])
+        tris = glb.stats(path)["triangles"]
+        if budget is None:
+            errors.append(f"{item['id']}: no budget for category '{item['category']}'")
+        elif tris > budget:
+            errors.append(f"{path}: {tris} triangles (budget {budget})")
+        for mesh, entry in glb.meshes(path).items():
+            if any("COLOR_0" not in p["attributes"] for p in entry["primitives"]):
+                errors.append(f"{path} {mesh}: a surface without vertex colour")
+        nodes = glb.node_names(path)
+        for marker in ["grip_r"] + (["grip_l"] if item["hold"] == "2h" else []):
+            if marker not in nodes:
+                errors.append(f"{path}: no {marker} marker")
+    return errors
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="validate the assets of a content tree")
     ap.add_argument("content")
@@ -321,6 +362,7 @@ def main(argv=None):
         + check_stumps(a.content)
         + check_ground_cover(a.content)
         + check_character(a.content)
+        + check_items(a.content)
     )
     for e in errors:
         print(f"  ERROR {e}")

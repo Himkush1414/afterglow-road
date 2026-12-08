@@ -65,6 +65,11 @@ def meshes(path):
     return out
 
 
+def node_names(path):
+    """The names of every node of the file, in file order."""
+    return [n.get("name", "") for n in read_json(path).get("nodes", [])]
+
+
 INDEX_FORMATS = {5121: "B", 5123: "H", 5125: "I"}
 
 
