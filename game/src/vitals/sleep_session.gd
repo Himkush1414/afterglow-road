@@ -7,6 +7,8 @@ extends RefCounted
 ## reason, then signals woke(reason) ("" when slept to the end).
 
 signal woke(reason: String)
+## A sleep started.
+signal started
 
 var rules := SleepRules.new()
 var active := false
@@ -44,6 +46,7 @@ func begin(p: Player, clock: GameClock, kind: String, enclosure: float, gmin: fl
 	p.motor.sprint = false
 	p.motor.jump_held = false
 	clock.time_scale = rules.time_mult()
+	started.emit()
 	return ""
 
 
