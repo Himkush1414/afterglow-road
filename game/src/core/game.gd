@@ -286,6 +286,7 @@ func spawn_player() -> void:
 	player.motor.water = water
 	player.place_item = streamer.place_item
 	player.clock_now = func() -> float: return clock.now_gmin
+	player.vitals.gmin_real_s = clock.gmin_real_s()
 	player.climate_at = climate_at
 	player.cam.current = true
 	if prompt == null:
@@ -313,6 +314,10 @@ func spawn_player() -> void:
 	inventory_ui.clock_now = player.clock_now
 	inventory_ui.register_action(&"drop", func(i: int) -> void: player.drop_slot(i))
 	inventory_ui.register_action(&"equip", func(i: int) -> void: player.equip_slot(i))
+	var consume := func(i: int) -> void:
+		player.consumer.use_slot(player.inventory, i, clock.now_gmin)
+	inventory_ui.register_action(&"eat", consume)
+	inventory_ui.register_action(&"use", consume)
 	inventory_ui.register_action(&"unequip", func(slot: StringName) -> void: player.unequip(slot))
 	inventory_ui.follow(player.inventory, player.equipment)
 	if container_ui == null:

@@ -3193,6 +3193,12 @@
 					"values": {
 						"type": "effect_def"
 					}
+				},
+				"illness": {
+					"type": "string"
+				},
+				"heal": {
+					"type": "string"
 				}
 			}
 		},

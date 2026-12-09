@@ -159,6 +159,7 @@ func _check_player(game: Game) -> void:
 	var capture := game.get_node_or_null("MouseCapture") as MouseCapture
 	check(capture != null and capture.game == game, "mouse capture follows the game")
 	check(p.motor.water == game.water, "player reads the water")
+	_check_eating(game, p)
 	check(p.climate_at.is_valid(), "player has a climate source")
 	var at := p.motor.global_position
 	var e: Dictionary = p.climate_at.call(at)
@@ -185,6 +186,29 @@ func _check_player(game: Game) -> void:
 		absf(p.motor.global_position.y - ground) < 0.3,
 		"stands on the terrain: y %.2f ground %.2f" % [p.motor.global_position.y, ground]
 	)
+
+
+## The bag's eat action consumes one food item through the player's vitals
+## (13 §9, Q-172); "use" has the same handler.
+func _check_eating(game: Game, p: Player) -> void:
+	var handlers := game.inventory_ui.handlers
+	check(handlers.has(&"eat") and handlers.has(&"use"), "eat and use are handled")
+	var food: ItemDef = null
+	for id: String in ContentDB.ids("items"):
+		var d: ItemDef = ContentDB.item(StringName(id))
+		if d.effect.get("kind", "") == "food" and float(d.effect.get("hunger", 0.0)) > 0.0:
+			food = d
+			break
+	if food == null or not handlers.has(&"eat"):
+		return
+	var slot := p.inventory.slots.size() - 1
+	var before: Variant = p.inventory.slots[slot]
+	p.inventory.slots[slot] = ItemStack.of(food, 1, game.clock.now_gmin)
+	p.vitals.hunger = 0.0
+	(handlers[&"eat"] as Callable).call(slot)
+	check(p.inventory.slots[slot] == null, "the food is eaten")
+	check_near(p.vitals.hunger, float(food.effect.hunger), 1e-6, "its hunger reaches the vitals")
+	p.inventory.slots[slot] = before
 
 
 ## Fills `inv` with one stack per kind the content has (tool with worn

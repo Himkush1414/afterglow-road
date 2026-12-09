@@ -35,6 +35,9 @@ var body: PlayerBody
 var hands: PlayerHands
 var stamina: PlayerStamina
 var vitals := Vitals.new()
+## Status effects on the vitals (13 §5) and eating, drinking and healing.
+var effects := StatusEffects.new()
+var consumer := Consumer.new()
 var thermal := Thermal.new()
 var interactor: Interactor
 var placement := Placement.new()
@@ -130,16 +133,31 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	var ok := stamina.setup(motor, ContentDB.tuning("stamina"))
 	ok = ok and vitals.setup(ContentDB.tuning("vitals"))
 	ok = ok and thermal.setup(ContentDB.tuning("thermal"))
+	ok = ok and effects.setup(ContentDB.tuning("effects"))
+	if ok and not consumer.setup(vitals, effects, ContentDB.tuning("effects")):
+		errors.append("effects: missing illness or heal")
+		return false
 	ok = ok and interactor.setup(ContentDB.tuning("interaction"), OS.has_feature("mobile"), assist)
 	ok = ok and inventory.setup(ContentDB.tuning("inventory"))
 	if not ok:
 		errors.append_array(
-			stamina.errors + vitals.errors + thermal.errors + interactor.errors + inventory.errors
+			(
+				stamina.errors
+				+ vitals.errors
+				+ thermal.errors
+				+ effects.errors
+				+ interactor.errors
+				+ inventory.errors
+			)
 		)
 		return false
 	motor.landed.connect(func(_impact_ms: float, hp: float) -> void: vitals.hurt(hp))
 	stamina.drown_damage.connect(vitals.hurt)
-	drank.connect(func(thirst: float, _illness: float) -> void: vitals.add("thirst", thirst))
+	vitals.effects = effects
+	drank.connect(
+		func(thirst: float, illness: float) -> void:
+			consumer.drink(thirst, illness, clock_now.call())
+	)
 	inventory.changed.connect(_on_inventory_changed)
 	inventory.changed.connect(_check_held)
 	equipment.changed.connect(_apply_bag)
@@ -593,6 +611,7 @@ func _tick_vitals() -> void:
 	_feed_thermal()
 	vitals.sprinting = motor.sprinting
 	vitals.run_to(clock_now.call())
+	effects.expire(clock_now.call())
 	stamina.apply_vitals(vitals.hunger, vitals.thirst, vitals.warmth, vitals.rest)
 
 
