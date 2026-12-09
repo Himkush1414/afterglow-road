@@ -159,6 +159,25 @@ func _check_player(game: Game) -> void:
 	var capture := game.get_node_or_null("MouseCapture") as MouseCapture
 	check(capture != null and capture.game == game, "mouse capture follows the game")
 	check(p.motor.water == game.water, "player reads the water")
+	check(p.climate_at.is_valid(), "player has a climate source")
+	var at := p.motor.global_position
+	var e: Dictionary = p.climate_at.call(at)
+	check_near(float(e.hours), game.clock.clock_hours(), 1e-6, "clock hour")
+	var w := game.weather.params(game.clock.now_gmin)
+	var off := p.thermal.weather_offset_c(float(e.hours), w.temp_day_c, w.temp_night_c)
+	check_near(float(e.weather_offset_c), off, 1e-6, "weather offset blended")
+	check_near(float(e.height_m), at.y - game.water.sea_level, 1e-6, "height above the sea")
+	var wind_eff := game.wind.speed_at(at) * game.wind.exposure_at(at)
+	check_near(float(e.wind_eff_ms), wind_eff, 1e-4, "wind speed times exposure")
+	check_near(float(e.rain_on), 0.0, 1e-6, "no rain on day 1")
+	if game.rain.is_configured():
+		var dry := game.rain.intensity
+		game.rain.intensity = 0.5
+		var wet: Dictionary = p.climate_at.call(at)
+		var want := 0.5 * game.rain.exposure_at(at)
+		check_near(float(wet.rain_on), want, 1e-6, "rain intensity times exposure")
+		check(want > 0.0, "the start place is open to the rain")
+		game.rain.intensity = dry
 	for i in 30:
 		await tree.physics_frame
 	var ground := game.world.height_at(p.motor.global_position.x, p.motor.global_position.z)

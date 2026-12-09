@@ -286,6 +286,7 @@ func spawn_player() -> void:
 	player.motor.water = water
 	player.place_item = streamer.place_item
 	player.clock_now = func() -> float: return clock.now_gmin
+	player.climate_at = climate_at
 	player.cam.current = true
 	if prompt == null:
 		prompt = InteractionPrompt.new()
@@ -418,6 +419,32 @@ func _weather_command(args: PackedStringArray) -> String:
 	if args.size() != 1 or not weather.force(args[0], clock.now_gmin):
 		return "usage: weather <%s>" % "|".join(weather.state_ids())
 	return "weather set to %s" % args[0]
+
+
+## The climate at engine position `pos` for the player's thermal model
+## (13 §4.1, 08 §4.2, §4.4, §5, Q-170): clock hour, the weather's day and
+## night offsets blended for it, height above sea level, wind speed ×
+## exposure, rain intensity × rain exposure. Unconfigured parts count as
+## calm, dry and no offset.
+func climate_at(pos: Vector3) -> Dictionary:
+	var hours := clock.clock_hours()
+	var offset := 0.0
+	if weather.is_configured() and player != null:
+		var p := weather.params(clock.now_gmin)
+		offset = player.thermal.weather_offset_c(hours, p.temp_day_c, p.temp_night_c)
+	var wind_eff := 0.0
+	if wind.is_configured():
+		wind_eff = wind.speed_at(pos) * wind.exposure_at(pos)
+	var rain_on := 0.0
+	if rain.is_configured() and rain.intensity > 0.0:
+		rain_on = rain.intensity * rain.exposure_at(pos)
+	return {
+		"hours": hours,
+		"weather_offset_c": offset,
+		"height_m": pos.y - (water.sea_level if water != null else 0.0),
+		"wind_eff_ms": wind_eff,
+		"rain_on": rain_on,
+	}
 
 
 ## `vitals <name> <v>`: sets one vital or stamina, clamped to its range.
