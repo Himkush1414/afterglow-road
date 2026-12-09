@@ -109,12 +109,12 @@ func close() -> void:
 
 func refresh() -> void:
 	for i in left_buttons.size():
-		left_buttons[i].text = InventoryUi.stack_text(container.items.slots[i])
+		InventoryUi.show_stack(left_buttons[i], container.items.slots[i])
 	if right_buttons.size() != inventory.slots.size():
 		_build()
 		return
 	for i in right_buttons.size():
-		right_buttons[i].text = InventoryUi.stack_text(inventory.slots[i])
+		InventoryUi.show_stack(right_buttons[i], inventory.slots[i])
 
 
 ## Moves what fits of container slot `i` into the bag.

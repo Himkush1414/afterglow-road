@@ -50,6 +50,40 @@ func test_refreshes_when_the_inventory_changes() -> void:
 	check_eq(_ui.slot_buttons[7].text, "", "emptied slot")
 
 
+func test_slots_show_the_icon_and_the_count() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	var path := DIR + "/icon.res"
+	var image := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	check_eq(ResourceSaver.save(ImageTexture.create_from_image(image), path), OK, "icon saved")
+	var with_icon := ITEMS._def("rope", "resource", 20, 0.2, false)
+	with_icon.icon = path
+	var missing := ITEMS._def("cord", "resource", 20, 0.2, false)
+	missing.icon = DIR + "/no_such_icon.res"
+	_inv.slots[0] = ItemStack.of(with_icon, 3)
+	_inv.slots[1] = ItemStack.of(with_icon, 1)
+	_inv.slots[6] = ItemStack.of(missing, 2)
+	_inv.slots[7] = ItemStack.of(_stick, 1)
+	_ui.refresh()
+	var b := _ui.slot_buttons
+	check(b[0].icon != null and b[0].icon.get_size() == Vector2(8, 8), "icon shown")
+	check_eq(b[0].text, "×3", "icon and count only")
+	check_eq(b[1].text, "", "a single item: icon only")
+	check(b[6].icon == null, "missing file: no icon")
+	check_eq(
+		b[6].text,
+		TranslationServer.translate(&"item.cord") + "\n×2",
+		"missing file: name and count"
+	)
+	check(
+		b[7].icon == null and b[7].text == TranslationServer.translate(&"item.stick"),
+		"no icon: name"
+	)
+	_inv.slots[0] = null
+	_ui.refresh()
+	check(b[0].icon == null and b[0].text == "", "emptied slot clears the icon")
+	DirAccess.remove_absolute(path)
+
+
 func test_tap_selects_then_moves() -> void:
 	_inv.slots[6] = ItemStack.of(_stick, 5)
 	_inv.slots[7] = ItemStack.of(_stone, 2)

@@ -258,7 +258,7 @@ func refresh() -> void:
 	if selected >= 0 and (selected >= inventory.slots.size() or inventory.slots[selected] == null):
 		selected = -1
 	for i in slot_buttons.size():
-		slot_buttons[i].text = slot_text(inventory.slots[i])
+		show_stack(slot_buttons[i], inventory.slots[i])
 		_style_slot(slot_buttons[i], i == selected)
 	load_bar.value = inventory.load_ratio()
 	var kg := {"kg": kg_text(inventory.weight_kg()), "cap": kg_text(inventory.capacity_kg)}
@@ -281,8 +281,32 @@ static func stack_text(s: ItemStack) -> String:
 		return ""
 	var text := TranslationServer.translate(s.def.name_key)
 	if s.n > 1:
-		text += "\n" + TranslationServer.translate("fmt.count").format({"n": s.n})
+		text += "\n" + count_text(s)
 	return text
+
+
+static func count_text(s: ItemStack) -> String:
+	return TranslationServer.translate("fmt.count").format({"n": s.n})
+
+
+## The item's icon, or null when it has none or the file is missing.
+static func icon_of(s: ItemStack) -> Texture2D:
+	if s == null or s.def.icon == "" or not ResourceLoader.exists(s.def.icon):
+		return null
+	return load(s.def.icon) as Texture2D
+
+
+## Fills a slot button (Q-167): the icon and the count line when the item
+## has an icon, otherwise the name and count text.
+static func show_stack(b: Button, s: ItemStack) -> void:
+	b.icon = icon_of(s)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	if b.icon == null:
+		b.text = stack_text(s)
+	else:
+		b.text = count_text(s) if s.n > 1 else ""
 
 
 func _build_slots() -> void:
