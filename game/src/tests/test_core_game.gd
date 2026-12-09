@@ -69,6 +69,8 @@ func test_continue_restores_the_saved_state() -> void:
 		p.respawn = {"kind": "bedroll", "uid": 5, "pos": moved}
 		p.wake_deaths = 1
 		p.wake_gmin = 4321.0
+		var first: ItemDef = ContentDB.item(StringName(ContentDB.ids("items")[0]))
+		Game.current._add_pack(77, moved, [ItemStack.of(first, 1, 5000.0)])
 		var ill := str(ContentDB.tuning("effects").illness)
 		p.effects.apply(ill, Game.clock_of().now_gmin, 600.0)
 		p.effects.roll(0.5)
@@ -101,6 +103,12 @@ func test_continue_restores_the_saved_state() -> void:
 		check(not saved_effects.is_empty(), "an effect was running")
 		check_eq(p.effects.rolls, 1, "roll counter restored")
 		check_eq(p.wake_deaths, 1, "death-loop count restored")
+		var kept := Game.current.packs.filter(func(k: DroppedPack) -> bool: return k.uid == 77)
+		check_eq(kept.size(), 1, "the pack restored")
+		if kept.size() == 1:
+			var k: DroppedPack = kept[0]
+			check(k.global_position.distance_to(moved) < 0.01, "at its place")
+			check(k.item_container().items.slots[0] != null, "with its contents")
 		check_near(p.wake_gmin, 4321.0, 1e-6, "last wake restored")
 		check_eq(p.respawn.get("kind"), "bedroll", "respawn kind restored")
 		check_eq(p.respawn.get("uid"), 5, "respawn id restored")
@@ -213,10 +221,28 @@ func _check_death(game: Game, p: Player) -> void:
 	var r := game.death.rules
 	p.effects.apply(str(ContentDB.tuning("effects").illness), game.clock.now_gmin, 600.0)
 	var died_at := game.clock.now_gmin
+	var thing: ItemDef = ContentDB.item(StringName(ContentDB.ids("items")[0]))
+	p.inventory.slots[1] = ItemStack.of(thing, 1, died_at)
+	var death_pos := p.motor.global_position
+	var packs_before := game.packs.size()
 	p.vitals.health = 0.0
 	for i in 2:  # the signal comes before the nodes' physics step
 		await tree.physics_frame
 	check(game.death.active() and not p.reads_input, "collapsed, no input")
+	if r.drop != "keep":
+		check_eq(game.packs.size(), packs_before + 1, "a pack is left")
+		var pack: DroppedPack = game.packs[-1]
+		var flat_d := Vector2(
+			pack.global_position.x - death_pos.x, pack.global_position.z - death_pos.z
+		)
+		check(flat_d.length() < 0.01, "at the place of death")
+		var held: Array = pack.item_container().items.slots
+		check(held.size() >= 1 and (held[0] as ItemStack).def == thing, "holding the bag's stack")
+		check(p.inventory.slots.all(func(x: Variant) -> bool: return x == null), "the bag is empty")
+		for i in r.max_packs():
+			game._add_pack(Ids.next(), death_pos, [ItemStack.of(thing, 1, died_at)])
+		check_eq(game.packs.size(), r.max_packs(), "at most the pack limit")
+		check(not is_instance_valid(pack) or pack.is_queued_for_deletion(), "the oldest went")
 	game.death.tick(r.collapse_s())
 	check(game.death_fade.visible, "fading to white")
 	game.death.tick(r.fade_s())
