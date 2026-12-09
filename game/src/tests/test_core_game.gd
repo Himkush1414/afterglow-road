@@ -263,8 +263,29 @@ func _check_death(game: Game, p: Player) -> void:
 		await tree.physics_frame
 	game.death.tick(r.collapse_s())
 	game.death.tick(r.fade_s())
-	check(p.motor.global_position.distance_to(bed) < 0.2, "at the respawn point")
 	check_eq(p.wake_deaths, 2, "second death within the window")
+	check(game.wake_choice.visible and tree.paused, "T-27-6: the way-home choice")
+	InputRouter.intent.emit(&"back", &"press")  # the default: home
+	check(not game.wake_choice.visible and not tree.paused, "chosen")
+	var home := game.start_position()
+	var hp: Vector3 = p.respawn.get("pos", Vector3.INF)
+	check(Vector2(hp.x - home.x, hp.z - home.z).length() < 0.01, "respawn moved home")
+	check_eq(p.wake_deaths, 0, "count reset")
+	var at := p.motor.global_position
+	check(Vector2(at.x - home.x, at.z - home.z).length() < 0.01, "woke at home")
+	SaveGame._wait_for_writer()
+	p.respawn = {"kind": "", "uid": 3, "pos": bed}
+	p.wake_deaths = 1
+	p.wake_gmin = game.clock.now_gmin
+	p.vitals.health = 0.0
+	for i in 2:
+		await tree.physics_frame
+	game.death.tick(r.collapse_s())
+	game.death.tick(r.fade_s())
+	check(game.wake_choice.visible, "offered again")
+	game.wake_choice.here_button.pressed.emit()
+	check(p.motor.global_position.distance_to(bed) < 0.2, "woke here at the respawn point")
+	check_eq(p.wake_deaths, 2, "count kept")
 	SaveGame._wait_for_writer()
 	p.respawn = {}
 	game.clock.set_now(died_at)  # the rest of the flow expects day 1
