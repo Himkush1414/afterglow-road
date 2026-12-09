@@ -96,6 +96,23 @@ func run_to(now: float) -> void:
 	_at_gmin = now
 
 
+## The saved values (04 §3.2 players[].vitals, without stamina).
+func to_save() -> Dictionary:
+	var d := {}
+	for v in VALUES:
+		d[v] = get(v)
+	return d
+
+
+## Takes the values of `d` that are numbers, clamped to their ranges; the
+## others keep their current values.
+func load_save(d: Dictionary) -> void:
+	for v in VALUES:
+		var x: Variant = d.get(v)
+		if x is float or x is int:
+			set(v, clampf(float(x), 0.0, 1.0 if v == "wetness" else float(_cfg.max)))
+
+
 ## Takes `hp` of damage (falls, drowning), scaled by damage_mult.
 func hurt(hp: float) -> void:
 	health = clampf(health - hp * damage_mult, 0.0, float(_cfg.max))

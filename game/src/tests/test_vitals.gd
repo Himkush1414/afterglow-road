@@ -185,3 +185,21 @@ func test_run_to_follows_the_clock_but_not_backwards() -> void:
 	check_near(_v.hunger, hunger, 1e-6, "no drain backwards")
 	_v.run_to(100.0 + Vitals.GMIN_PER_GH)
 	check_near(hunger - _v.hunger, float(_cfg.hunger_per_gh), 1e-4, "runs on from there")
+
+
+func test_save_round_trip_clamps_and_keeps_missing_values() -> void:
+	var top := float(_cfg.max)
+	_v.health = top / 3.0
+	_v.wetness = 0.25
+	var saved := _v.to_save()
+	check_eq(saved.keys().size(), Vitals.VALUES.size(), "every value saved")
+	var w := Vitals.new()
+	check(w.setup(_cfg), "set up")
+	w.load_save(saved)
+	check_eq(w.to_save(), saved, "restored")
+	w.load_save({"health": top * 2.0, "wetness": -1, "thirst": "bad"})
+	check_near(w.health, top, 1e-6, "clamped to the top")
+	check_near(w.wetness, 0.0, 1e-6, "wetness clamped to 0..1")
+	check_near(w.thirst, float(saved.thirst), 1e-6, "not a number: kept")
+	w.load_save({})
+	check_near(w.hunger, float(saved.hunger), 1e-6, "missing: kept")
