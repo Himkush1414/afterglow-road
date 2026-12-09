@@ -1,0 +1,163 @@
+extends TestCase
+## Vitals core (13 §2, §3, §12, Q-169, T-13-1, T-13-4): start values, drain
+## times and their modifiers, damage while a need is empty, regeneration
+## above the thresholds, sub-steps, and the world-rule multipliers.
+## Expectations come from the "vitals" tuning group.
+
+var _cfg := {}
+var _v: Vitals
+
+
+func before_each() -> void:
+	_cfg = ContentDB.tuning("vitals")
+	_v = Vitals.new()
+	check(_v.setup(_cfg), ", ".join(_v.errors))
+
+
+## Every need comfortably above its thresholds, health below the top.
+func _comfortable() -> void:
+	var top := float(_cfg.max)
+	for need in Vitals.NEEDS:
+		_v.set(need, top)
+	_v.health = top / 2.0
+
+
+func _gmin(gh: float) -> float:
+	return gh * Vitals.GMIN_PER_GH
+
+
+func test_setup_needs_every_key_and_takes_the_start_values() -> void:
+	for v in Vitals.VALUES:
+		check_near(_v.get(v), float(_cfg.start[v]), 1e-6, "start " + v)
+	var broken := _cfg.duplicate(true)
+	broken.erase("thirst_per_gh")
+	(broken.zero_hp_per_gh as Dictionary).erase("rest")
+	var v := Vitals.new()
+	check(not v.setup(broken), "incomplete group refused")
+	check(v.errors.has("vitals: missing thirst_per_gh"), "names the key")
+	check(v.errors.has("vitals: missing zero_hp_per_gh.rest"), "names the need")
+
+
+func test_idle_drain_empties_hunger_and_thirst_on_time() -> void:  # T-13-1
+	var top := float(_cfg.max)
+	_comfortable()
+	var hunger_gh := top / float(_cfg.hunger_per_gh)
+	var thirst_gh := top / float(_cfg.thirst_per_gh)
+	_v.advance(_gmin(thirst_gh - 0.2))
+	check(_v.thirst > 0.0, "thirst not empty 0.2 gh early")
+	_v.advance(_gmin(0.4))
+	check_near(_v.thirst, 0.0, 1e-6, "thirst empty 0.2 gh late")
+	var hunger_left := top - float(_cfg.hunger_per_gh) * (thirst_gh + 0.2)
+	check_near(_v.hunger, maxf(hunger_left, 0.0), 1e-3, "hunger on its own rate")
+	_comfortable()
+	_v.advance(_gmin(hunger_gh - 1.0))
+	check(_v.hunger > 0.0, "hunger not empty 1 gh early")
+	_v.advance(_gmin(2.0))
+	check_near(_v.hunger, 0.0, 1e-6, "hunger empty 1 gh late")
+
+
+func test_sprinting_doubles_and_working_and_sleep_scale_the_drain() -> void:
+	var top := float(_cfg.max)
+	var cases := [
+		["sprinting", float(_cfg.drain_sprinting_mult)],
+		["working", float(_cfg.drain_working_mult)],
+		["asleep", float(_cfg.drain_asleep_mult)],
+	]
+	for c: Array in cases:
+		_comfortable()
+		_v.sprinting = c[0] == "sprinting"
+		_v.working = c[0] == "working"
+		_v.asleep = c[0] == "asleep"
+		_v.advance(_gmin(1.0))
+		var m: float = c[1]
+		check_near(top - _v.hunger, float(_cfg.hunger_per_gh) * m, 1e-4, c[0] + ": hunger")
+		check_near(top - _v.thirst, float(_cfg.thirst_per_gh) * m, 1e-4, c[0] + ": thirst")
+		var rest_drop := 0.0 if c[0] == "asleep" else float(_cfg.rest_per_gh)
+		check_near(top - _v.rest, rest_drop, 1e-4, c[0] + ": rest drains only awake")
+	_comfortable()
+	_v.asleep = false
+	_v.sprinting = true
+	_v.working = true
+	var both := float(_cfg.drain_sprinting_mult) * float(_cfg.drain_working_mult)
+	check_near(_v.drain_factor(), both, 1e-6, "sprinting and working multiply")
+	_v.asleep = true
+	check_near(_v.drain_factor(), float(_cfg.drain_asleep_mult), 1e-6, "asleep replaces both")
+
+
+func test_cold_speeds_up_hunger_only() -> void:
+	var top := float(_cfg.max)
+	_comfortable()
+	_v.warmth = float(_cfg.cold_below) - 1.0
+	_v.advance(_gmin(1.0))
+	var cold := float(_cfg.hunger_per_gh) * float(_cfg.cold_hunger_mult)
+	check_near(top - _v.hunger, cold, 1e-4, "hunger times the cold multiplier")
+	check_near(top - _v.thirst, float(_cfg.thirst_per_gh), 1e-4, "thirst unchanged")
+
+
+func test_empty_needs_cost_health() -> void:  # T-13-4
+	var top := float(_cfg.max)
+	for need in Vitals.NEEDS:
+		_comfortable()
+		_v.health = top
+		_v.set(need, 0.0)
+		var gh := 2.0 if need == "thirst" else 1.0
+		_v.advance(_gmin(gh))
+		var cost := float(_cfg.zero_hp_per_gh[need]) * gh
+		check_near(top - _v.health, cost, 1e-3, need + " at 0 for %s gh" % gh)
+	_comfortable()
+	_v.health = 1.0
+	_v.thirst = 0.0
+	_v.advance(_gmin(10.0))
+	check_eq(_v.health, 0.0, "health stops at 0")
+
+
+func test_regeneration_needs_every_need_above_its_threshold() -> void:
+	_comfortable()
+	var before := _v.health
+	_v.advance(_gmin(1.0))
+	var regen := float(_cfg.regen_hp_per_gh)
+	check_near(_v.health - before, regen, 1e-4, "regenerates awake")
+	_comfortable()
+	_v.asleep = true
+	before = _v.health
+	_v.advance(_gmin(1.0))
+	check_near(_v.health - before, regen * float(_cfg.regen_asleep_mult), 1e-4, "faster asleep")
+	for need in Vitals.NEEDS:
+		_comfortable()
+		_v.set(need, float(_cfg.regen_above[need]))
+		check_near(_v.health_rate(), 0.0, 1e-6, need + " on its threshold: no regeneration")
+	_comfortable()
+	_v.health = float(_cfg.max)
+	check_near(_v.health_rate(), 0.0, 1e-6, "full health: no regeneration")
+
+
+func test_one_long_advance_equals_many_short_ones() -> void:
+	var a := Vitals.new()
+	var b := Vitals.new()
+	check(a.setup(_cfg) and b.setup(_cfg), "set up")
+	for v: Vitals in [a, b]:
+		v.hunger = float(_cfg.hunger_per_gh) * 1.1  # empties inside a sub-step
+		v.working = true
+	var total := 20.0 * float(_cfg.step_gmin)
+	a.advance(total)
+	for i in 20:
+		b.advance(float(_cfg.step_gmin))
+	for v in Vitals.VALUES:
+		check_near(a.get(v), b.get(v), 1e-6, "same " + v)
+	check_eq(a.hunger, 0.0, "hunger emptied on the way")
+
+
+func test_world_rules_scale_drain_and_damage() -> void:
+	var top := float(_cfg.max)
+	_comfortable()
+	_v.drain_mult = 2.0
+	_v.advance(_gmin(1.0))
+	check_near(top - _v.hunger, float(_cfg.hunger_per_gh) * 2.0, 1e-4, "hunger drain scaled")
+	check_near(top - _v.rest, float(_cfg.rest_per_gh), 1e-4, "rest drain not scaled")
+	_comfortable()
+	_v.health = top
+	_v.drain_mult = 1.0
+	_v.damage_mult = 0.5
+	_v.warmth = 0.0
+	_v.advance(_gmin(1.0))
+	check_near(top - _v.health, float(_cfg.zero_hp_per_gh.warmth) * 0.5, 1e-3, "damage scaled")
