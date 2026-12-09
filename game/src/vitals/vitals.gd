@@ -53,6 +53,8 @@ var working := false
 var asleep := false
 ## Quality of the current sleep place, 0..1 (13 §6): scales rest gained.
 var sleep_quality := 1.0
+## Times damage was taken through hurt() (falls, drowning, attacks).
+var hurts := 0
 ## World rules (11 §7): hunger and thirst drain, damage taken, cold.
 var drain_mult := 1.0
 var damage_mult := 1.0
@@ -149,6 +151,7 @@ func add(name: String, amount: float) -> void:
 ## Takes `hp` of damage (falls, drowning), scaled by damage_mult.
 func hurt(hp: float) -> void:
 	health = clampf(health - hp * damage_mult, 0.0, float(_cfg.max))
+	hurts += 1
 
 
 ## Health change per game hour in the current state: regeneration minus
