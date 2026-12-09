@@ -215,6 +215,33 @@ class ItemTest(unittest.TestCase):
             errors = validate.check_items(d)
             self.assertEqual(errors, ["b: no budget for category 'tool'", "c: no entry in the item preset"])
 
+    def test_icons_are_checked_when_the_preset_gives_a_size(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as d:
+            models = self._content(d)
+            for i, markers in (("a", ["grip_r"]), ("b", ["grip_r", "grip_l"]), ("c", ["grip_r"])):
+                _write_glb(os.path.join(models, f"item_{i}_1.glb"), [(i, [("bark", 10, True)])], markers)
+            self.assertEqual(validate.check_items(d), [])  # no icon_size: icons not checked
+            preset_path = os.path.join(d, "assetgen", "items.json")
+            with open(preset_path) as f:
+                preset = json.load(f)
+            preset["icon_size"] = 8
+            with open(preset_path, "w") as f:
+                json.dump(preset, f)
+            icons = os.path.join(d, validate.ICON_DIR)
+            os.makedirs(icons)
+            for i in "abc":
+                Image.new("RGBA", (8, 8)).save(os.path.join(icons, f"item_{i}.png"))
+            self.assertEqual(validate.check_items(d), [])
+            Image.new("RGBA", (16, 8)).save(os.path.join(icons, "item_a.png"))
+            Image.new("RGB", (8, 8)).save(os.path.join(icons, "item_b.png"))
+            os.remove(os.path.join(icons, "item_c.png"))
+            errors = validate.check_items(d)
+            for fragment in ("item_a.png: RGBA (16, 8), want RGBA 8 px", "item_b.png: RGB (8, 8), want RGBA 8 px", "item_c.png: missing"):
+                self.assertTrue(any(fragment in e for e in errors), (fragment, errors))
+            self.assertEqual(len(errors), 3, errors)
+
 
 class GroundCoverTest(unittest.TestCase):
     def _content(self, d):

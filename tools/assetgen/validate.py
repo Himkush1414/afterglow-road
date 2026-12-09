@@ -27,6 +27,8 @@ every item of <content>/data/items.json has a preset entry and a
 <content>/assets/models/items/<category>_<id>_1.glb within the triangle
 budget the preset gives its category, with vertex colour (COLOR_0) on every
 surface, a grip_r node and, for two-handed items (hold "2h"), a grip_l node.
+Item icons (22 §3), when the item preset gives "icon_size": every item has
+<content>/assets/icons/items/<category>_<id>.png, RGBA, icon_size square.
 Engine side (unless --no-engine): the imported models are checked headless
 by res://src/tools/check_tree_models.gd, the bodies (T-22-5) by
 res://src/tools/check_character.gd, and the player clips (T-22-6, when
@@ -56,6 +58,7 @@ COVER_TEXTURE_DIR = os.path.join("assets", "textures", "ground_cover")
 COVER_SURFACES = ["ground_cover"]
 TEXTURE_DIR = os.path.join("assets", "texture_sets", "trees")
 ITEM_DIR = os.path.join("assets", "models", "items")
+ICON_DIR = os.path.join("assets", "icons", "items")
 TIMEOUT_S = 300
 
 
@@ -352,6 +355,25 @@ def check_items(content):
         for marker in ["grip_r"] + (["grip_l"] if item["hold"] == "2h" else []):
             if marker not in nodes:
                 errors.append(f"{path}: no {marker} marker")
+    if "icon_size" in preset:
+        errors += check_item_icons(content, preset, items)
+    return errors
+
+
+def check_item_icons(content, preset, items):
+    """Errors of the item icons: present, RGBA, icon_size square."""
+    from PIL import Image
+
+    size = int(preset["icon_size"])
+    errors = []
+    for item in items:
+        path = os.path.join(content, ICON_DIR, f"{preset['category']}_{item['id']}.png")
+        if not os.path.exists(path):
+            errors.append(f"{path}: missing")
+            continue
+        with Image.open(path) as img:
+            if img.mode != "RGBA" or img.size != (size, size):
+                errors.append(f"{path}: {img.mode} {img.size}, want RGBA {size} px")
     return errors
 
 
