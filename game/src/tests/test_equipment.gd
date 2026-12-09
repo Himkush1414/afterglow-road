@@ -60,3 +60,23 @@ func test_weight_and_save_round_trip() -> void:
 	check(back.worn[&"outer"].def == _coat and back.worn[&"back"].variant == 2, "restored")
 	check(back.worn[&"feet"] == null, "unknown item dropped")
 	check(back.worn[&"head"] == null, "an item in the wrong slot is dropped")
+
+
+func test_warmth_wet_gain_and_feet() -> void:
+	check_eq(_eq.warmth_c(), 0.0, "nothing worn")
+	check_eq(_eq.wet_gain_mult(), 1.0, "no outer garment")
+	check(not _eq.feet_covered(), "bare feet")
+	var hat := _worn("cap", "clothing", "head")
+	hat.effect["warmth_c"] = 2.0
+	var poncho := _worn("cape", "clothing", "outer")
+	poncho.effect["warmth_c"] = 1.0
+	poncho.effect["wet_gain_mult"] = 0.3
+	_eq.equip(ItemStack.of(hat))
+	_eq.equip(ItemStack.of(poncho))
+	_eq.equip(ItemStack.of(_worn("shoe", "clothing", "feet")))
+	check_near(_eq.warmth_c(), 3.0, 1e-6, "summed; a garment without warmth adds 0")
+	check_near(_eq.wet_gain_mult(), 0.3, 1e-6, "outer garment")
+	check(_eq.feet_covered(), "feet covered")
+	_eq.unequip(&"outer")
+	_eq.equip(ItemStack.of(_worn("cloak", "clothing", "outer")))
+	check_eq(_eq.wet_gain_mult(), 1.0, "outer garment without the field")

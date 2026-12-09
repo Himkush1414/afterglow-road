@@ -24,6 +24,27 @@ static func slot_of(item: ItemDef) -> StringName:
 	return slot if item.category in WEARABLE and slot in SLOTS else &""
 
 
+## Sum of the worn items' warmth_c (13 §4.1 clothing).
+func warmth_c() -> float:
+	var sum := 0.0
+	for slot in SLOTS:
+		var s: ItemStack = worn[slot]
+		if s != null:
+			sum += float(s.def.effect.get("warmth_c", 0.0))
+	return sum
+
+
+## The outer garment's wet_gain_mult, 1 without one (13 §4.3 rain).
+func wet_gain_mult() -> float:
+	var s: ItemStack = worn[&"outer"]
+	return 1.0 if s == null else float(s.def.effect.get("wet_gain_mult", 1.0))
+
+
+## Whether something is worn on the feet (13 §4.3 wading in boots, Q-170).
+func feet_covered() -> bool:
+	return worn[&"feet"] != null
+
+
 ## Wears `stack` in its slot; returns the stack it replaced (or null).
 ## Does nothing and returns `stack` itself when the item is not worn.
 func equip(stack: ItemStack) -> ItemStack:
