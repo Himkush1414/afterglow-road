@@ -12,6 +12,8 @@ extends RefCounted
 ## conditions set, each sub-step also changes warmth by the warmth rate at
 ## the current wetness (cold_mult on losses) and wetness by the rain on the
 ## player or by drying, and moves the conditions' clock hour on (Q-170).
+## With status effects set, each sub-step applies their thirst multiplier,
+## damage and healing, prorated by the part of the step they cover.
 ## Stamina is PlayerStamina's. The world rules scale the drain, the damage
 ## and the cold. Numbers: the "vitals" tuning group.
 
@@ -62,9 +64,14 @@ var wet_gain_mult := 1.0
 var dry_mult := 1.0
 ## Felt temperature at the last step, °C.
 var felt_c := 0.0
+## Status effects (13 §5), set by the owner, and the clock's real seconds
+## per game minute for effects timed in real seconds.
+var effects: StatusEffects
+var gmin_real_s := 2.0
 
 var _cfg := {}
 var _at_gmin := -1.0  # game minute run_to reached; -1: not yet
+var _clock_gmin := 0.0  # game minute of the current sub-step (effects)
 
 
 ## Uses the "vitals" tuning group and takes the start values; false with
@@ -107,8 +114,10 @@ func advance(gmin: float) -> void:
 ## one (a load moved the clock back), only takes the time.
 func run_to(now: float) -> void:
 	if _at_gmin >= 0.0 and now > _at_gmin:
+		_clock_gmin = _at_gmin
 		advance(now - _at_gmin)
 	_at_gmin = now
+	_clock_gmin = now
 
 
 ## The saved values (04 §3.2 players[].vitals, without stamina).
@@ -170,16 +179,22 @@ func drain_factor() -> float:
 
 func _step(gh: float) -> void:
 	var top := float(_cfg.max)
-	var hp := health_rate()
+	var dt := gh * GMIN_PER_GH
+	var fx := {"thirst_mult": 1.0, "damage_pgh": 0.0, "heal_pgh": 0.0}
+	if effects != null:
+		fx = effects.rates(_clock_gmin, dt, gmin_real_s)
+	var hp := health_rate() + float(fx.heal_pgh) - float(fx.damage_pgh) * damage_mult
 	var drain := drain_factor()
 	var cold := float(_cfg.cold_hunger_mult) if warmth < float(_cfg.cold_below) else 1.0
+	var thirst_drain := float(_cfg.thirst_per_gh) * drain * float(fx.thirst_mult)
 	health = clampf(health + hp * gh, 0.0, top)
 	hunger = clampf(hunger - float(_cfg.hunger_per_gh) * drain * cold * gh, 0.0, top)
-	thirst = clampf(thirst - float(_cfg.thirst_per_gh) * drain * gh, 0.0, top)
+	thirst = clampf(thirst - thirst_drain * gh, 0.0, top)
 	if not asleep:
 		rest = clampf(rest - float(_cfg.rest_per_gh) * gh, 0.0, top)
 	if thermal != null and climate != null:
 		_thermal_step(gh)
+	_clock_gmin += dt
 
 
 func _thermal_step(gh: float) -> void:

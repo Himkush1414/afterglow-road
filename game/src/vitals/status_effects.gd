@@ -5,9 +5,13 @@ extends RefCounted
 ## Chance rolls (illness from dirty water or raw food) draw from
 ## Rng.for_save_key(roll_key + rolls) and count up, so every roll is its own
 ## reproducible stream. Saved as [{id, ends_gmin}] plus the roll counter
-## (04 §3.2 effects). Numbers: the "effects" tuning group.
+## (04 §3.2 effects). What an effect does comes from its definition in
+## the tuning group's defs: duration_gh or duration_s, and optionally
+## thirst_drain_mult, hp_per_gh, hp_per_real_s and heal_hp (spread evenly
+## over the duration). Numbers: the "effects" tuning group.
 
-const KEYS: Array[String] = ["roll_key"]
+const KEYS: Array[String] = ["roll_key", "defs"]
+const GMIN_PER_GH := 60.0
 
 var errors: PackedStringArray = []
 ## Rolls made so far (saved).
@@ -27,6 +31,20 @@ func setup(cfg: Dictionary) -> bool:
 		return false
 	_cfg = cfg
 	return true
+
+
+## Game minutes `id` lasts by its definition; a real-second duration is
+## converted with `gmin_real_s` (real seconds per game minute). 0 unknown.
+func duration_gmin(id: String, gmin_real_s: float) -> float:
+	var d: Dictionary = (_cfg.defs as Dictionary).get(id, {})
+	if d.has("duration_gh"):
+		return float(d.duration_gh) * GMIN_PER_GH
+	return float(d.get("duration_s", 0.0)) / gmin_real_s
+
+
+## Starts (or restarts) `id` at `now_gmin` for its defined duration.
+func start(id: String, now_gmin: float, gmin_real_s: float) -> void:
+	apply(id, now_gmin, duration_gmin(id, gmin_real_s))
 
 
 ## Starts (or restarts) `id` at `now_gmin` for `duration_gmin`.
@@ -63,6 +81,25 @@ func active(now_gmin: float) -> Array[String]:
 		if is_active(id, now_gmin):
 			out.append(id)
 	out.sort()
+	return out
+
+
+## What the active effects do over the step from `t_gmin` for `dt_gmin`,
+## each prorated by the part of the step it covers: thirst_mult (drain
+## multiplier), damage_pgh and heal_pgh (health per game hour).
+func rates(t_gmin: float, dt_gmin: float, gmin_real_s: float) -> Dictionary:
+	var out := {"thirst_mult": 1.0, "damage_pgh": 0.0, "heal_pgh": 0.0}
+	if dt_gmin <= 0.0:
+		return out
+	for id in active(t_gmin):
+		var d: Dictionary = (_cfg.defs as Dictionary).get(id, {})
+		var part := minf(left_gmin(id, t_gmin), dt_gmin) / dt_gmin
+		out.thirst_mult += (float(d.get("thirst_drain_mult", 1.0)) - 1.0) * part
+		var per_s := float(d.get("hp_per_real_s", 0.0)) * gmin_real_s * GMIN_PER_GH
+		out.damage_pgh += (float(d.get("hp_per_gh", 0.0)) + per_s) * part
+		var lasts := duration_gmin(id, gmin_real_s)
+		if d.has("heal_hp") and lasts > 0.0:
+			out.heal_pgh += float(d.heal_hp) / lasts * GMIN_PER_GH * part
 	return out
 
 

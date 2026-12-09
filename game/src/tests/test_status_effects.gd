@@ -73,3 +73,53 @@ func test_save_round_trip() -> void:
 	other.load_save([{"id": 3}, "x", {"id": "c", "ends_gmin": 9}], null)
 	check_eq(other.to_save(), [{"id": "c", "ends_gmin": 9.0}], "malformed entries skipped")
 	check_eq(other.rolls, 0, "no counter: 0")
+
+
+## The first definition id that has `field`, or "".
+func _with(field: String) -> String:
+	var defs: Dictionary = ContentDB.tuning("effects").defs
+	for id: String in defs:
+		if (defs[id] as Dictionary).has(field):
+			return id
+	return ""
+
+
+func test_durations_from_the_definitions() -> void:
+	var defs: Dictionary = ContentDB.tuning("effects").defs
+	for id: String in defs:
+		var d: Dictionary = defs[id]
+		var want := (
+			float(d.duration_gh) * 60.0 if d.has("duration_gh") else float(d.duration_s) / 2.0
+		)
+		check_near(_fx.duration_gmin(id, 2.0), want, 1e-6, id)
+	check_eq(_fx.duration_gmin("no_such_effect", 2.0), 0.0, "unknown")
+	var id := _with("duration_gh")
+	_fx.start(id, 10.0, 2.0)
+	check_near(_fx.left_gmin(id, 10.0), _fx.duration_gmin(id, 2.0), 1e-6, "start uses it")
+
+
+func test_rates_are_prorated_and_a_heal_adds_its_amount() -> void:
+	var defs: Dictionary = ContentDB.tuning("effects").defs
+	check_eq(_fx.rates(0.0, 5.0, 2.0), {"thirst_mult": 1.0, "damage_pgh": 0.0, "heal_pgh": 0.0})
+	var sick := _with("thirst_drain_mult")
+	var d: Dictionary = defs[sick]
+	_fx.apply(sick, 0.0, 2.5)  # covers half of a 5-minute step
+	var r := _fx.rates(0.0, 5.0, 2.0)
+	var half_mult := 1.0 + (float(d.thirst_drain_mult) - 1.0) / 2.0
+	check_near(float(r.thirst_mult), half_mult, 1e-6, "drain multiplier, half the step")
+	check_near(float(r.damage_pgh), float(d.get("hp_per_gh", 0.0)) / 2.0, 1e-6, "damage, half")
+	_fx.remove(sick)
+	var heal := _with("heal_hp")
+	_fx.start(heal, 0.0, 2.0)
+	var lasts := _fx.duration_gmin(heal, 2.0)
+	var total := 0.0
+	var t := 0.0
+	while t < lasts + 10.0:
+		total += float(_fx.rates(t, 1.5, 2.0).heal_pgh) * 1.5 / 60.0
+		t += 1.5
+	check_near(total, float(defs[heal].heal_hp), 1e-4, "the whole amount, no more")
+	_fx.remove(heal)
+	var smoke := _with("hp_per_real_s")
+	_fx.apply(smoke, 0.0, 100.0)
+	var per_gh := float(defs[smoke].hp_per_real_s) * 2.0 * 60.0
+	check_near(float(_fx.rates(0.0, 5.0, 2.0).damage_pgh), per_gh, 1e-6, "real-second damage")

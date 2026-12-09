@@ -663,6 +663,21 @@
 		"dry_gmin": 100
 	},
 	"effects": {
-		"roll_key": 4242
+		"roll_key": 4242,
+		"defs": {
+			"sick": {
+				"duration_gh": 2,
+				"thirst_drain_mult": 1.5,
+				"hp_per_gh": 3
+			},
+			"patched": {
+				"duration_s": 30,
+				"heal_hp": 10
+			},
+			"fumes": {
+				"duration_s": 1,
+				"hp_per_real_s": 0.2
+			}
+		}
 	}
 }
