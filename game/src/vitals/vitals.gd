@@ -49,6 +49,7 @@ var drain_mult := 1.0
 var damage_mult := 1.0
 
 var _cfg := {}
+var _at_gmin := -1.0  # game minute run_to reached; -1: not yet
 
 
 ## Uses the "vitals" tuning group and takes the start values; false with
@@ -85,6 +86,19 @@ func advance(gmin: float) -> void:
 		var dt := minf(gmin, step)
 		_step(dt / GMIN_PER_GH)
 		gmin -= dt
+
+
+## Runs to game minute `now`. The first call, or a `now` before the last
+## one (a load moved the clock back), only takes the time.
+func run_to(now: float) -> void:
+	if _at_gmin >= 0.0 and now > _at_gmin:
+		advance(now - _at_gmin)
+	_at_gmin = now
+
+
+## Takes `hp` of damage (falls, drowning), scaled by damage_mult.
+func hurt(hp: float) -> void:
+	health = clampf(health - hp * damage_mult, 0.0, float(_cfg.max))
 
 
 ## Health change per game hour in the current state: regeneration minus
