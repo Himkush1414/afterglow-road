@@ -8,9 +8,12 @@ extends RefCounted
 ## health regenerates while hunger, thirst and warmth are above and rest
 ## above their regen_above values (faster asleep). Time runs in sub-steps
 ## of at most step_gmin game minutes, each reading the state at its start,
-## so long jumps do not skip thresholds. Warmth and wetness are changed by
-## Thermal; stamina is PlayerStamina's. The world rules scale the drain and
-## the damage. Numbers: the "vitals" tuning group.
+## so long jumps do not skip thresholds. With a Thermal model and climate
+## conditions set, each sub-step also changes warmth by the warmth rate at
+## the current wetness (cold_mult on losses) and wetness by the rain on the
+## player or by drying, and moves the conditions' clock hour on (Q-170).
+## Stamina is PlayerStamina's. The world rules scale the drain, the damage
+## and the cold. Numbers: the "vitals" tuning group.
 
 const KEYS: Array[String] = [
 	"max",
@@ -44,9 +47,21 @@ var wetness := 0.0
 var sprinting := false
 var working := false
 var asleep := false
-## World rules (11 §7): hunger and thirst drain, damage taken.
+## World rules (11 §7): hunger and thirst drain, damage taken, cold.
 var drain_mult := 1.0
 var damage_mult := 1.0
+var cold_mult := 1.0
+## Warmth and wetness model and its inputs (13 §4), set by the owner; no
+## warmth or wetness change without them.
+var thermal: Thermal
+var climate: Thermal.Conditions
+## Rain on the player (intensity × exposure), the outer garment's wet-gain
+## multiplier and the drying multiplier (fires).
+var rain_on := 0.0
+var wet_gain_mult := 1.0
+var dry_mult := 1.0
+## Felt temperature at the last step, °C.
+var felt_c := 0.0
 
 var _cfg := {}
 var _at_gmin := -1.0  # game minute run_to reached; -1: not yet
@@ -163,3 +178,14 @@ func _step(gh: float) -> void:
 	thirst = clampf(thirst - float(_cfg.thirst_per_gh) * drain * gh, 0.0, top)
 	if not asleep:
 		rest = clampf(rest - float(_cfg.rest_per_gh) * gh, 0.0, top)
+	if thermal != null and climate != null:
+		_thermal_step(gh)
+
+
+func _thermal_step(gh: float) -> void:
+	climate.wetness = wetness
+	felt_c = thermal.felt_c(climate)
+	var rate := thermal.warmth_rate(felt_c, cold_mult)
+	warmth = clampf(warmth + rate * gh, 0.0, float(_cfg.max))
+	wetness = thermal.wetness_after(wetness, gh * GMIN_PER_GH, rain_on, wet_gain_mult, dry_mult)
+	climate.hours = fposmod(climate.hours + gh, Thermal.HOURS_PER_DAY)
