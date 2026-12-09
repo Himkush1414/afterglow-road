@@ -10,6 +10,20 @@ const CONSOLE_SCENE := "res://ui/debug_console.tscn"
 const PERF_SCENE := "res://ui/perf_overlay.tscn"
 ## The player is placed this far above the terrain and settles onto it.
 const SPAWN_LIFT_M := 0.05
+## Text keys of the sleep refusal and wake reasons (13 §6, Q-173).
+const SLEEP_REFUSAL_LINES := {
+	"tired": "sleep.no.awake",
+	"cold": "sleep.no.cold",
+	"water": "sleep.no.water",
+	"damage": "sleep.no.hurt",
+}
+const WAKE_LINES := {
+	"warmth": "wake.cold",
+	"hunger": "wake.hunger",
+	"thirst": "wake.thirst",
+	"health": "wake.hurt",
+	"damage": "wake.hurt",
+}
 
 static var current: Game
 
@@ -33,6 +47,8 @@ var terrain_collision: TerrainCollision
 var trunk_colliders: TrunkColliders
 ## The saved player state read by the players section, used at spawn.
 var _saved_player := {}
+var _sleep_place := {}
+var _sleep_morning := false
 
 @onready var clock: GameClock = $Clock
 @onready var weather: Weather = $Weather
@@ -209,6 +225,11 @@ func _save_players() -> Variant:
 		vitals["stamina"] = player.stamina.value
 		entry["vitals"] = vitals
 		entry["effects"] = player.effects.to_save()
+		if not player.respawn.is_empty():
+			var at: Vector3 = world.world_to_map(player.respawn.pos)
+			entry["respawn"] = {
+				"kind": player.respawn.kind, "uid": player.respawn.uid, "pos": [at.x, at.y, at.z]
+			}
 		entry["effect_rolls"] = player.effects.rolls
 	return [entry]
 
@@ -281,6 +302,14 @@ func spawn_player() -> void:
 		if st is float or st is int:
 			player.stamina.value = clampf(float(st), 0.0, player.stamina.max_value)
 	player.effects.load_save(_saved_player.get("effects"), _saved_player.get("effect_rolls"))
+	var rp: Variant = _saved_player.get("respawn")
+	if rp is Dictionary and rp.get("pos") is Array and (rp.pos as Array).size() == 3:
+		var m := Vector3(float(rp.pos[0]), float(rp.pos[1]), float(rp.pos[2]))
+		player.respawn = {
+			"kind": str(rp.get("kind", "")),
+			"uid": int(rp.get("uid", 0)),
+			"pos": world.map_to_world(m)
+		}
 	var items: Variant = _saved_player.get("inventory")
 	if items is Array:
 		player.inventory.load_save(items, ContentDB.item)
@@ -299,6 +328,8 @@ func spawn_player() -> void:
 	sleep.wake()  # a new player body ends any sleep of the old one
 	if not sleep.setup(ContentDB.tuning("sleep")):
 		Log.warn("player", ", ".join(sleep.rules.errors))
+	if not sleep.woke.is_connected(_on_woke):
+		sleep.woke.connect(_on_woke)
 	player.climate_at = climate_at
 	player.cam.current = true
 	if prompt == null:
@@ -462,6 +493,44 @@ func climate_at(pos: Vector3) -> Dictionary:
 		"wind_eff_ms": wind_eff,
 		"rain_on": rain_on,
 	}
+
+
+## Sleeps the player at `place` ({kind, uid, pos} with pos an engine
+## position) of `enclosure` until the morning wake hour, or for `hours`
+## when given (13 §6). Returns the refusal reason ("" when asleep) and
+## shows its line.
+func sleep_at(place: Dictionary, enclosure: float, hours := -1.0) -> String:
+	if player == null:
+		return "no_player"
+	var r := sleep.rules
+	var gmin := r.until_morning_gmin(clock.now_gmin) if hours < 0.0 else r.rest_gmin(hours)
+	var refused := sleep.begin(player, clock, str(place.get("kind", "")), enclosure, gmin)
+	if refused != "":
+		if toasts != null and SLEEP_REFUSAL_LINES.has(refused):
+			toasts.show_key(SLEEP_REFUSAL_LINES[refused])
+		return refused
+	_sleep_place = place.duplicate()
+	_sleep_morning = hours < 0.0
+	return ""
+
+
+## Waking (13 §6): the line for the reason, the respawn point at the place,
+## an autosave.
+func _on_woke(reason: String) -> void:
+	var line := "wake.morning" if reason == "" and _sleep_morning else ""
+	if reason != "":
+		line = WAKE_LINES.get(reason, "")
+	if toasts != null and line != "":
+		toasts.show_key(line)
+	if player != null and not _sleep_place.is_empty():
+		player.respawn = {
+			"kind": str(_sleep_place.get("kind", "")),
+			"uid": int(_sleep_place.get("uid", 0)),
+			"pos": _sleep_place.get("pos", player.motor.global_position),
+		}
+	_sleep_place = {}
+	if slot != "":
+		SaveGame.save_slot_async(slot)
 
 
 ## `vitals <name> <v>`: sets one vital or stamina, clamped to its range.
