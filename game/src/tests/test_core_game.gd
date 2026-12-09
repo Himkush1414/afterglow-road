@@ -63,7 +63,13 @@ func test_continue_restores_the_saved_state() -> void:
 				p.equipment.equip(ItemStack.of(d))
 		var last := p.inventory.slots.size() - 1  # past the base size when a bag is worn
 		p.inventory.slots[last] = p.inventory.slots[0].duplicate_stack()
+		p.vitals.thirst = 12.5
+		p.vitals.wetness = 0.3
+		p.stamina.value = 40.0
 	var saved_items: Array = Game.current.player.inventory.to_save() if Game.current.player else []
+	var saved_vitals: Dictionary = (
+		Game.current.player.vitals.to_save() if Game.current.player else {}
+	)
 	var saved_worn: Dictionary = (
 		Game.current.player.equipment.to_save() if Game.current.player else {}
 	)
@@ -80,6 +86,17 @@ func test_continue_restores_the_saved_state() -> void:
 		check_near(p.cam.yaw, 1.25, 1e-4, "view restored")
 		check_eq(p.inventory.to_save(), saved_items, "T-12-9: every slot and its state restored")
 		check_eq(p.equipment.to_save(), saved_worn, "worn items restored")
+		for v: String in saved_vitals:  # a few frames of drain since the load
+			check_near(p.vitals.get(v), float(saved_vitals[v]), 0.05, "vital restored: " + v)
+		check_near(p.vitals.thirst, 12.5, 0.05, "a changed vital")
+		check(p.stamina.value < 100.0, "stamina restored, not full")
+		var round_trip: Array = Game.current._save_players()
+		Game.current._saved_player = round_trip[0]
+		Game.current.spawn_player()
+		var exact: Dictionary = (round_trip[0] as Dictionary).vitals
+		var now := Game.current.player.vitals.to_save()
+		now["stamina"] = Game.current.player.stamina.value
+		check_eq(now, exact, "vitals and stamina restored exactly at spawn")
 		check(
 			saved_worn.values().any(func(x: Variant) -> bool: return x != null), "items were worn"
 		)

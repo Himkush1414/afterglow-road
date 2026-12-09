@@ -198,6 +198,9 @@ func _save_players() -> Variant:
 		entry["held_slot"] = player.held_slot
 		var from_world := player.held_stack != null and player.held_slot < 0
 		entry["held_stack"] = player.held_stack.to_save() if from_world else null
+		var vitals := player.vitals.to_save()
+		vitals["stamina"] = player.stamina.value
+		entry["vitals"] = vitals
 	return [entry]
 
 
@@ -262,6 +265,12 @@ func spawn_player() -> void:
 	var worn: Variant = _saved_player.get("equipment")
 	if worn is Dictionary:  # before the inventory: a worn bag sets its size (Q-161)
 		player.equipment.load_save(worn, ContentDB.item)
+	var vitals: Variant = _saved_player.get("vitals")
+	if vitals is Dictionary:
+		player.vitals.load_save(vitals)
+		var st: Variant = (vitals as Dictionary).get("stamina")
+		if st is float or st is int:
+			player.stamina.value = clampf(float(st), 0.0, player.stamina.max_value)
 	var items: Variant = _saved_player.get("inventory")
 	if items is Array:
 		player.inventory.load_save(items, ContentDB.item)
