@@ -82,6 +82,14 @@ func base_c(hours: float) -> float:
 	return float(_cfg.base_c) + float(_cfg.swing_c) * cos(phase)
 
 
+## A weather state's temperature offset at clock time `hours`: its day
+## value at peak_hour, its night value 12 hours later, blended by the same
+## curve as the air (Q-170).
+func weather_offset_c(hours: float, day_c: float, night_c: float) -> float:
+	var day := (1.0 + cos(TAU * (hours - float(_cfg.peak_hour)) / HOURS_PER_DAY)) / 2.0
+	return lerpf(night_c, day_c, day)
+
+
 func air_c(c: Conditions) -> float:
 	var lapse := float(_cfg.lapse_c_per_km) * maxf(c.height_m, 0.0) / 1000.0
 	return base_c(c.hours) + c.weather_offset_c - lapse
