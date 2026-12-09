@@ -661,5 +661,8 @@
 		"wade_wet_boots": 0.1,
 		"rain_soak_gmin": 20,
 		"dry_gmin": 100
+	},
+	"effects": {
+		"roll_key": 4242
 	}
 }
