@@ -116,3 +116,11 @@ func test_water_soaks_or_sets_a_floor() -> void:
 	check_near(_t.wetness_in_water(0.0, false, true, true), boots, 1e-6, "wading in boots")
 	check_near(_t.wetness_in_water(0.9, false, true, false), 0.9, 1e-6, "a floor, never lower")
 	check_near(_t.wetness_in_water(0.3, false, false, false), 0.3, 1e-6, "dry land: unchanged")
+
+
+func test_weather_offset_blends_day_and_night() -> void:
+	var peak := float(_cfg.peak_hour)
+	check_near(_t.weather_offset_c(peak, -4.0, -2.0), -4.0, 1e-6, "day value at the warmest hour")
+	check_near(_t.weather_offset_c(peak + 12.0, -4.0, -2.0), -2.0, 1e-6, "night value 12 h later")
+	check_near(_t.weather_offset_c(peak + 6.0, -4.0, -2.0), -3.0, 1e-6, "mean halfway")
+	check_near(_t.weather_offset_c(peak - 6.0, -4.0, -2.0), -3.0, 1e-6, "mean on the other side")
