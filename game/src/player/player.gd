@@ -49,6 +49,8 @@ var held_stack: ItemStack
 var held_slot := -1
 var errors: PackedStringArray = []
 var reads_input := true
+## Real seconds since the vitals last took damage (13 §6 sleep refusal).
+var since_damage_s := 1e9
 
 ## Places a new loose item (WorldItem, transform) in the world; the Game
 ## routes it into its region, by default it joins this node's parent.
@@ -77,6 +79,7 @@ var _was := {}
 var _taking: WorldItem
 ## Seconds the drop intent has been held for a throw (-1: not charging).
 var _charge_s := -1.0
+var _hurts_seen := 0
 var _use_left_s := -1.0  # eating or healing with the held item; -1 idle
 
 
@@ -621,6 +624,10 @@ func _attach_hands() -> bool:
 func _physics_process(delta: float) -> void:
 	if _charge_s >= 0.0:
 		_charge_s += delta  # throw hold time (the hold intent came at HOLD_SECONDS)
+	since_damage_s += delta
+	if vitals.hurts != _hurts_seen:
+		_hurts_seen = vitals.hurts
+		since_damage_s = 0.0
 	if _use_left_s >= 0.0:
 		_use_left_s -= delta
 		if _use_left_s <= 0.0:

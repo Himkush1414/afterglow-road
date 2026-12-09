@@ -27,6 +27,8 @@ var toasts: Toasts
 var inventory_ui: InventoryUi
 var bag_button: BagButton
 var container_ui: ContainerUi
+## The player's sleep (13 §6); ticked each physics frame.
+var sleep := SleepSession.new()
 var terrain_collision: TerrainCollision
 var trunk_colliders: TrunkColliders
 ## The saved player state read by the players section, used at spawn.
@@ -187,6 +189,10 @@ func _process(delta: float) -> void:
 	play_seconds += delta
 
 
+func _physics_process(_delta: float) -> void:
+	sleep.tick()
+
+
 func _save_players() -> Variant:
 	var entry := {"appearance": player_look.duplicate(true)}
 	if player != null and player.motor != null:
@@ -290,6 +296,9 @@ func spawn_player() -> void:
 	player.place_item = streamer.place_item
 	player.clock_now = func() -> float: return clock.now_gmin
 	player.vitals.gmin_real_s = clock.gmin_real_s()
+	sleep.wake()  # a new player body ends any sleep of the old one
+	if not sleep.setup(ContentDB.tuning("sleep")):
+		Log.warn("player", ", ".join(sleep.rules.errors))
 	player.climate_at = climate_at
 	player.cam.current = true
 	if prompt == null:

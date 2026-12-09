@@ -167,6 +167,13 @@ func _check_player(game: Game) -> void:
 	check(capture != null and capture.game == game, "mouse capture follows the game")
 	check(p.motor.water == game.water, "player reads the water")
 	_check_eating(game, p)
+	p.since_damage_s = 1e9
+	var refused := game.sleep.begin(p, game.clock, "", 1.0, 60.0)
+	check(refused in ["", "tired", "cold", "water"], "the game's sleep runs: " + refused)
+	if refused == "":
+		check(game.clock.time_scale > 1.0 and p.vitals.asleep, "asleep at the sleep speed")
+		game.sleep.wake()
+	check(game.clock.time_scale == 1.0 and not p.vitals.asleep, "awake at normal speed")
 	check(p.climate_at.is_valid(), "player has a climate source")
 	var at := p.motor.global_position
 	var e: Dictionary = p.climate_at.call(at)
