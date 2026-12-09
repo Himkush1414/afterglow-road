@@ -56,6 +56,23 @@ func test_other_commands_and_registry() -> void:
 	check_near(Game.clock_of().now_gmin, 3000.0, 1.0, "load restored the save")
 
 
+func test_vitals_command_sets_one_value_clamped() -> void:
+	var p := Game.current.player
+	if p == null:
+		check(true, "skipped: content has no body scenes")
+		return
+	var top := float(ContentDB.tuning("vitals").max)
+	check_eq(_c.run("vitals thirst 12.5"), "thirst set to 12.50")
+	check_near(p.vitals.thirst, 12.5, 1e-6, "thirst set")
+	check_eq(_c.run("vitals wetness 3"), "wetness set to 1.00", "clamped to 0..1")
+	check_eq(_c.run("vitals health %s" % (top * 2.0)), "health set to %.2f" % top, "clamped")
+	check_eq(_c.run("vitals stamina -5"), "stamina set to 0.00", "stamina clamped")
+	var before := p.vitals.to_save()
+	for bad: String in ["vitals", "vitals thirst", "vitals mood 5", "vitals thirst x"]:
+		check(_c.run(bad).begins_with("usage: vitals <health|"), bad)
+	check_eq(p.vitals.to_save(), before, "bad input changes nothing")
+
+
 func test_perf_command_toggles_the_overlay() -> void:
 	var perf: PerfOverlay = Game.current.get_node("UI/PerfOverlay")
 	check(not perf.visible, "hidden at start")

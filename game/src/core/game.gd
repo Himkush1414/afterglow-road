@@ -169,6 +169,7 @@ func _ready() -> void:
 			"perf", func(_a: PackedStringArray) -> String: return perf.toggle(), "perf"
 		)
 		console.register("weather", _weather_command, "weather <state>")
+		console.register("vitals", _vitals_command, "vitals <name> <v>")
 
 
 ## Focus loss and OS pause stop a single-player game behind the pause menu;
@@ -417,6 +418,22 @@ func _weather_command(args: PackedStringArray) -> String:
 	if args.size() != 1 or not weather.force(args[0], clock.now_gmin):
 		return "usage: weather <%s>" % "|".join(weather.state_ids())
 	return "weather set to %s" % args[0]
+
+
+## `vitals <name> <v>`: sets one vital or stamina, clamped to its range.
+func _vitals_command(args: PackedStringArray) -> String:
+	if player == null:
+		return "no player"
+	var names: Array[String] = Vitals.VALUES.duplicate()
+	names.append("stamina")
+	if args.size() != 2 or not args[0] in names or not args[1].is_valid_float():
+		return "usage: vitals <%s> <v>" % "|".join(names)
+	var v := args[1].to_float()
+	if args[0] == "stamina":
+		player.stamina.value = clampf(v, 0.0, player.stamina.max_value)
+		return "stamina set to %.2f" % player.stamina.value
+	player.vitals.load_save({args[0]: v})
+	return "%s set to %.2f" % [args[0], player.vitals.get(args[0])]
 
 
 func _load_ids(data: Variant) -> bool:
