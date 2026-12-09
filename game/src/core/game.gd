@@ -46,6 +46,7 @@ var sleep_fade: ScreenFade
 ## Death and return (13 §7); ticked each physics frame.
 var death := DeathSession.new()
 var death_fade: ScreenFade
+var wake_choice: WakeChoicePanel
 ## Packs left at places of death, oldest first (13 §7, Q-174).
 var packs: Array[DroppedPack] = []
 ## The player's sleep (13 §6); ticked each physics frame.
@@ -410,6 +411,11 @@ func spawn_player() -> void:
 		$UI.add_child(death_fade)
 		$UI.move_child(death_fade, $UI/PauseMenu.get_index())
 		death.fading.connect(func(s: float) -> void: death_fade.fade_to(1.0, s))
+		wake_choice = WakeChoicePanel.new()
+		wake_choice.name = "WakeChoice"
+		$UI.add_child(wake_choice)
+		$UI.move_child(wake_choice, $UI/PauseMenu.get_index())
+		wake_choice.chosen.connect(_finish_return)
 		sleep_panel.chosen.connect(
 			func(at: Dictionary, hours: float) -> void:
 				sleep_at(at, float(at.get("enclosure", 0.0)), hours)
@@ -707,6 +713,20 @@ func _return_from_death() -> void:
 		return
 	var r := death.rules
 	player.wake_deaths = r.count_death(player.wake_deaths, player.wake_gmin, clock.now_gmin)
+	if r.offers_way_home(player.wake_deaths) and wake_choice != null:
+		wake_choice.open()  # 13 §7 death loop: the choice decides where to wake
+		return
+	_finish_return(false)
+
+
+## The rest of the return; `home` moves the respawn point to the home place
+## (the start place until the forest house exists, Q-174) and resets the
+## death-loop count.
+func _finish_return(home: bool) -> void:
+	var r := death.rules
+	if home:
+		player.respawn = {"kind": "home", "uid": 0, "pos": start_position()}
+		player.wake_deaths = 0
 	clock.set_now(r.next_wake_gmin(clock.now_gmin))
 	player.wake_gmin = clock.now_gmin
 	var at: Vector3 = player.respawn.get("pos", start_position())

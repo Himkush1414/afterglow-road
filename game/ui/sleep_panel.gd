@@ -83,7 +83,7 @@ func open_for(at: Dictionary, quality_key: String, max_hours: int) -> void:
 	UiState.set_mode(UiState.Mode.PANEL, KIND)
 	show()
 	get_tree().paused = true
-	morning_button.grab_focus.call_deferred()
+	_focus.call_deferred(morning_button)
 
 
 func close() -> void:
@@ -103,6 +103,12 @@ func _choose(hours: float) -> void:
 
 func _show_hours() -> void:
 	rest_button.text = tr("sleep.rest").format({"hours": int(hours_slider.value)})
+
+
+## Focuses `b` if it is still shown (the panel may be gone by then).
+func _focus(b: Button) -> void:
+	if b.is_inside_tree() and b.is_visible_in_tree():
+		b.grab_focus()
 
 
 func _button(key: String) -> Button:
