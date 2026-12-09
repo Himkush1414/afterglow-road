@@ -287,3 +287,35 @@ func test_the_climate_clock_moves_with_the_steps() -> void:
 	_v.climate.hours = 23.5
 	_v.advance(_gmin(1.5))
 	check_near(_v.climate.hours, 1.0, 1e-4, "past midnight")
+
+
+func test_status_effects_act_on_drain_and_health() -> void:
+	var fx := StatusEffects.new()
+	check(fx.setup(ContentDB.tuning("effects")), ", ".join(fx.errors))
+	var defs: Dictionary = ContentDB.tuning("effects").defs
+	var sick := ""
+	var heal := ""
+	for id: String in defs:
+		if (defs[id] as Dictionary).has("thirst_drain_mult"):
+			sick = id
+		if (defs[id] as Dictionary).has("heal_hp"):
+			heal = id
+	var top := float(_cfg.max)
+	_comfortable()
+	_v.hunger = float(_cfg.regen_above.hunger)  # no regeneration in the way
+	_v.health = top
+	_v.effects = fx
+	_v.run_to(0.0)
+	fx.apply(sick, 0.0, 600.0)
+	_v.run_to(_gmin(1.0))
+	var d: Dictionary = defs[sick]
+	var drain := float(_cfg.thirst_per_gh) * float(d.thirst_drain_mult)
+	check_near(top - _v.thirst, drain, 1e-4, "thirst drains faster")
+	check_near(top - _v.health, float(d.get("hp_per_gh", 0.0)), 1e-4, "health lost per hour")
+	fx.remove(sick)
+	_comfortable()
+	_v.hunger = float(_cfg.regen_above.hunger)  # no regeneration in the way
+	_v.health = top / 2.0
+	fx.start(heal, _gmin(1.0), _v.gmin_real_s)
+	_v.run_to(_gmin(3.0))
+	check_near(_v.health, top / 2.0 + float(defs[heal].heal_hp), 1e-3, "heals its amount")

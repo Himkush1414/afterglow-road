@@ -3187,6 +3187,47 @@
 				"roll_key": {
 					"type": "int",
 					"min": 0
+				},
+				"defs": {
+					"type": "map",
+					"values": {
+						"type": "effect_def"
+					}
+				}
+			}
+		},
+		"effect_def": {
+			"type": "object",
+			"fields": {
+				"duration_gh": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"duration_s": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"thirst_drain_mult": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"hp_per_gh": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"hp_per_real_s": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"heal_hp": {
+					"type": "number",
+					"min": 0,
+					"optional": true
 				}
 			}
 		}
