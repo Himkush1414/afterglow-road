@@ -49,6 +49,9 @@ var held_stack: ItemStack
 var held_slot := -1
 var errors: PackedStringArray = []
 var reads_input := true
+## Where the player last woke from sleep: {kind, uid, pos} (04 §3.2, 13 §6);
+## empty until the first sleep.
+var respawn := {}
 ## Real seconds since the vitals last took damage (13 §6 sleep refusal).
 var since_damage_s := 1e9
 

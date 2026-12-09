@@ -66,6 +66,7 @@ func test_continue_restores_the_saved_state() -> void:
 		p.vitals.thirst = 12.5
 		p.vitals.wetness = 0.3
 		p.stamina.value = 40.0
+		p.respawn = {"kind": "bedroll", "uid": 5, "pos": moved}
 		var ill := str(ContentDB.tuning("effects").illness)
 		p.effects.apply(ill, Game.clock_of().now_gmin, 600.0)
 		p.effects.roll(0.5)
@@ -97,6 +98,10 @@ func test_continue_restores_the_saved_state() -> void:
 		check_eq(p.effects.to_save(), saved_effects, "status effects restored")
 		check(not saved_effects.is_empty(), "an effect was running")
 		check_eq(p.effects.rolls, 1, "roll counter restored")
+		check_eq(p.respawn.get("kind"), "bedroll", "respawn kind restored")
+		check_eq(p.respawn.get("uid"), 5, "respawn id restored")
+		var rp: Vector3 = p.respawn.get("pos", Vector3.INF)
+		check(rp.distance_to(moved) < 0.01, "respawn position restored: %s" % rp)
 		var round_trip: Array = Game.current._save_players()
 		Game.current._saved_player = round_trip[0]
 		Game.current.spawn_player()
@@ -167,13 +172,7 @@ func _check_player(game: Game) -> void:
 	check(capture != null and capture.game == game, "mouse capture follows the game")
 	check(p.motor.water == game.water, "player reads the water")
 	_check_eating(game, p)
-	p.since_damage_s = 1e9
-	var refused := game.sleep.begin(p, game.clock, "", 1.0, 60.0)
-	check(refused in ["", "tired", "cold", "water"], "the game's sleep runs: " + refused)
-	if refused == "":
-		check(game.clock.time_scale > 1.0 and p.vitals.asleep, "asleep at the sleep speed")
-		game.sleep.wake()
-	check(game.clock.time_scale == 1.0 and not p.vitals.asleep, "awake at normal speed")
+	_check_sleep(game, p)
 	check(p.climate_at.is_valid(), "player has a climate source")
 	var at := p.motor.global_position
 	var e: Dictionary = p.climate_at.call(at)
@@ -200,6 +199,31 @@ func _check_player(game: Game) -> void:
 		absf(p.motor.global_position.y - ground) < 0.3,
 		"stands on the terrain: y %.2f ground %.2f" % [p.motor.global_position.y, ground]
 	)
+
+
+## Sleeping at a place (13 §6): asleep at the sleep speed; waking shows
+## the reason's line, sets the respawn point and autosaves; a refusal
+## shows its line.
+func _check_sleep(game: Game, p: Player) -> void:
+	var keep := [p.vitals.rest, p.vitals.warmth]
+	p.since_damage_s = 1e9
+	p.vitals.rest = 0.0
+	p.vitals.warmth = 100.0
+	var place := {"kind": "", "uid": 7, "pos": p.motor.global_position + Vector3(1, 0, 0)}
+	check_eq(game.sleep_at(place, 1.0, 2.0), "", "asleep at a place")
+	check(game.clock.time_scale > 1.0 and p.vitals.asleep, "asleep at the sleep speed")
+	game.sleep.wake("warmth")
+	check(game.clock.time_scale == 1.0 and not p.vitals.asleep, "awake at normal speed")
+	check(game.toasts.texts().has(tr("wake.cold")), "the cold line: %s" % [game.toasts.texts()])
+	check_eq(int(p.respawn.get("uid", -1)), 7, "respawn at the place")
+	check(SaveGame.is_writing() or game.slot == "", "autosave started")
+	p.vitals.warmth = 0.0
+	check_eq(game.sleep_at(place, 1.0), "cold", "refused")
+	check(game.toasts.texts().has(tr("sleep.no.cold")), "the refusal line")
+	p.vitals.rest = keep[0]
+	p.vitals.warmth = keep[1]
+	p.respawn = {}
+	SaveGame._wait_for_writer()
 
 
 ## The bag's eat action consumes one food item through the player's vitals
