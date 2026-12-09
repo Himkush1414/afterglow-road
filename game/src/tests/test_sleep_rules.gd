@@ -72,3 +72,12 @@ func test_wake_reasons() -> void:
 	v.health = low
 	check_eq(_s.wake_reason(v, low + 0.5, false), "health", "falling below")
 	check_eq(_s.wake_reason(v, low - 0.5, false), "", "below but rising")
+
+
+func test_quality_keys_and_longest_rest() -> void:
+	var good := float(_c.quality_good_min)
+	var fair := float(_c.quality_fair_min)
+	check_eq(_s.quality_key(good), "sleep.quality.good", "good")
+	check_eq(_s.quality_key(fair), "sleep.quality.fair", "fair")
+	check_eq(_s.quality_key(fair - 0.01), "sleep.quality.rough", "rough")
+	check_eq(_s.rest_max_h(), int(_c.rest_gh_max), "longest rest")
