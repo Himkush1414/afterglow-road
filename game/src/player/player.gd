@@ -6,7 +6,9 @@ extends Node3D
 ## the content's tuning and customization data, and each physics tick
 ## (before the motor) turns the intents into the motor's
 ## wishes (18 §3.2): move, view yaw, walk, jump press and hold, crouch and
-## sprint. The vitals run on the clock's game minutes each tick.
+## sprint. The vitals run on the clock's game minutes each tick, with
+## warmth and wetness from the surroundings (climate_at, shelter_at,
+## fire_at), the worn garments and the water.
 ## `crouch` toggles; `crouch_hold` holds, or toggles with the
 ## controls setting toggle_crouch; `sprint` holds, or toggles with
 ## toggle_sprint (a toggled sprint ends when the move input stops).
@@ -33,6 +35,7 @@ var body: PlayerBody
 var hands: PlayerHands
 var stamina: PlayerStamina
 var vitals := Vitals.new()
+var thermal := Thermal.new()
 var interactor: Interactor
 var placement := Placement.new()
 var inventory := Inventory.new()
@@ -51,6 +54,16 @@ var place_item: Callable = func(w: WorldItem, at: Transform3D) -> void:
 	w.global_transform = at
 ## Game minutes now, for drop times.
 var clock_now: Callable = func() -> float: return 0.0
+## The climate at an engine position (13 §4), set by the Game: a Dictionary
+## with hours, weather_offset_c, height_m, wind_eff_ms and rain_on (rain
+## intensity × exposure). Unset: warmth and wetness do not change.
+var climate_at := Callable()
+## [shelter kind, enclosure 0..1] at an engine position (Q-170: none until
+## shelters exist).
+var shelter_at: Callable = func(_pos: Vector3) -> Array: return ["", 0.0]
+## [fire bonus °C, drying multiplier] at an engine position (Q-170: none
+## until fires exist).
+var fire_at: Callable = func(_pos: Vector3) -> Array: return [0.0, 1.0]
 
 var _crouch_latched := false
 var _crouch_hold_latched := false
@@ -116,10 +129,13 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	var assist := float(Settings.get_value("controls", "aim_assist"))
 	var ok := stamina.setup(motor, ContentDB.tuning("stamina"))
 	ok = ok and vitals.setup(ContentDB.tuning("vitals"))
+	ok = ok and thermal.setup(ContentDB.tuning("thermal"))
 	ok = ok and interactor.setup(ContentDB.tuning("interaction"), OS.has_feature("mobile"), assist)
 	ok = ok and inventory.setup(ContentDB.tuning("inventory"))
 	if not ok:
-		errors.append_array(stamina.errors + vitals.errors + interactor.errors + inventory.errors)
+		errors.append_array(
+			stamina.errors + vitals.errors + thermal.errors + interactor.errors + inventory.errors
+		)
 		return false
 	motor.landed.connect(func(_impact_ms: float, hp: float) -> void: vitals.hurt(hp))
 	stamina.drown_damage.connect(vitals.hurt)
@@ -574,9 +590,40 @@ func _physics_process(delta: float) -> void:
 ## Runs the vitals to the clock's now (13 §2, §3) with the motor's sprint,
 ## then gives their needs to stamina.
 func _tick_vitals() -> void:
+	_feed_thermal()
 	vitals.sprinting = motor.sprinting
 	vitals.run_to(clock_now.call())
 	stamina.apply_vitals(vitals.hunger, vitals.thirst, vitals.warmth, vitals.rest)
+
+
+## Gives the vitals the thermal conditions here (13 §4): climate, worn
+## garments, shelter, fire, rain and water. No climate source: none.
+func _feed_thermal() -> void:
+	if not climate_at.is_valid():
+		vitals.climate = null
+		return
+	var pos := motor.global_position
+	var e: Dictionary = climate_at.call(pos)
+	var c := vitals.climate if vitals.climate != null else Thermal.Conditions.new()
+	c.hours = float(e.hours)
+	c.weather_offset_c = float(e.weather_offset_c)
+	c.height_m = float(e.height_m)
+	c.wind_eff_ms = float(e.wind_eff_ms)
+	c.garment_c = equipment.warmth_c()
+	var shelter: Array = shelter_at.call(pos)
+	c.shelter = String(shelter[0])
+	c.enclosure = float(shelter[1])
+	var fire: Array = fire_at.call(pos)
+	c.fire_c = float(fire[0])
+	vitals.dry_mult = float(fire[1])
+	vitals.thermal = thermal
+	vitals.climate = c
+	vitals.rain_on = float(e.rain_on)
+	vitals.wet_gain_mult = equipment.wet_gain_mult()
+	var feet := equipment.feet_covered()
+	vitals.wetness = thermal.wetness_in_water(
+		vitals.wetness, motor.is_swimming(), motor.is_wading(), feet
+	)
 
 
 ## Picks the focus from the camera (physics state: call in a physics tick).

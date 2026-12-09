@@ -96,3 +96,82 @@ func test_a_drink_raises_thirst() -> void:
 	check_near(_player.vitals.thirst, top / 2.0 + 10.0, 1e-6, "thirst raised")
 	_player.drank.emit(top, 1.0)
 	check_near(_player.vitals.thirst, top, 1e-6, "drinking when full: capped")
+
+
+## A fixed climate at the warmest hour, calm and dry, with `rain` on the
+## player; returns the thermal tuning.
+func _climate(rain := 0.0) -> Dictionary:
+	var th := ContentDB.tuning("thermal")
+	var env := {
+		"hours": float(th.peak_hour),
+		"weather_offset_c": 0.0,
+		"height_m": 0.0,
+		"wind_eff_ms": 0.0,
+		"rain_on": rain,
+	}
+	_player.climate_at = func(_pos: Vector3) -> Dictionary: return env
+	return th
+
+
+func test_no_climate_source_no_warmth_or_wetness_change() -> void:
+	if not await _ready_player():
+		return
+	var warmth := _player.vitals.warmth
+	var wetness := _player.vitals.wetness
+	_now += Vitals.GMIN_PER_GH
+	await tree.physics_frame
+	check_near(_player.vitals.warmth, warmth, 1e-6, "warmth kept")
+	check_near(_player.vitals.wetness, wetness, 1e-6, "wetness kept")
+
+
+func test_climate_garments_and_fire_reach_the_vitals() -> void:
+	if not await _ready_player():
+		return
+	_climate()
+	var hat := (
+		ItemDef
+		. from_dict(
+			{
+				"id": "cap",
+				"name_key": "item.cap",
+				"category": "clothing",
+				"stack": 1,
+				"weight_kg": 0.2,
+				"material": "cloth",
+				"hold": "1h",
+				"held_pose": "small_1h",
+				"world_scene": "",
+				"icon": "",
+				"tool": null,
+				"fuel": null,
+				"effect": {"kind": "clothing", "slot": "head", "warmth_c": 3, "wet_gain_mult": 1},
+				"place": null,
+			}
+		)
+	)
+	_player.equipment.equip(ItemStack.of(hat))
+	_player.fire_at = func(_pos: Vector3) -> Array: return [5.0, 2.0]
+	await tree.physics_frame
+	var c := _player.vitals.climate
+	check(c != null, "conditions handed over")
+	check_near(c.garment_c, 3.0, 1e-6, "worn garments")
+	check_near(c.fire_c, 5.0, 1e-6, "fire bonus")
+	check_near(_player.vitals.dry_mult, 2.0, 1e-6, "drying multiplier")
+	var warmth := _player.vitals.warmth
+	var rate := _player.thermal.warmth_rate(_player.thermal.felt_c(c), _player.vitals.cold_mult)
+	_now += float(_cfg.step_gmin)  # one sub-step
+	await tree.physics_frame
+	var gh := float(_cfg.step_gmin) / Vitals.GMIN_PER_GH
+	var want := clampf(warmth + rate * gh, 0.0, float(_cfg.max))
+	check_near(_player.vitals.warmth, want, 1e-4, "warmth by the felt temperature")
+
+
+func test_rain_on_the_player_wets() -> void:
+	if not await _ready_player():
+		return
+	var th := _climate(1.0)
+	_player.vitals.wetness = 0.0
+	await tree.physics_frame
+	_now += float(th.rain_soak_gmin) / 2.0
+	await tree.physics_frame
+	check_near(_player.vitals.wetness, 0.5, 1e-3, "half soaked")
