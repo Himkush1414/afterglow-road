@@ -212,7 +212,11 @@ func _check_sleep(game: Game, p: Player) -> void:
 	var place := {"kind": "", "uid": 7, "pos": p.motor.global_position + Vector3(1, 0, 0)}
 	check_eq(game.sleep_at(place, 1.0, 2.0), "", "asleep at a place")
 	check(game.clock.time_scale > 1.0 and p.vitals.asleep, "asleep at the sleep speed")
+	game.sleep_fade.advance(game.sleep.rules.fade_s())
+	check_near(game.sleep_fade.modulate.a, 1.0, 1e-6, "faded to black")
 	game.sleep.wake("warmth")
+	game.sleep_fade.advance(game.sleep.rules.fade_s())
+	check(not game.sleep_fade.visible, "faded back on waking")
 	check(game.clock.time_scale == 1.0 and not p.vitals.asleep, "awake at normal speed")
 	check(game.toasts.texts().has(tr("wake.cold")), "the cold line: %s" % [game.toasts.texts()])
 	check_eq(int(p.respawn.get("uid", -1)), 7, "respawn at the place")

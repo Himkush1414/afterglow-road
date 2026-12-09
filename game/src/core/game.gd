@@ -42,6 +42,7 @@ var inventory_ui: InventoryUi
 var bag_button: BagButton
 var container_ui: ContainerUi
 var sleep_panel: SleepPanel
+var sleep_fade: ScreenFade
 ## The player's sleep (13 §6); ticked each physics frame.
 var sleep := SleepSession.new()
 var terrain_collision: TerrainCollision
@@ -377,6 +378,14 @@ func spawn_player() -> void:
 		sleep_panel.name = "SleepPanel"
 		$UI.add_child(sleep_panel)
 		$UI.move_child(sleep_panel, $UI/PauseMenu.get_index())
+		sleep_fade = ScreenFade.new()
+		sleep_fade.name = "SleepFade"
+		$UI.add_child(sleep_fade)
+		$UI.move_child(sleep_fade, $UI/PauseMenu.get_index())
+		sleep.started.connect(func() -> void: sleep_fade.fade_to(1.0, sleep.rules.fade_s()))
+		sleep.woke.connect(
+			func(_reason: String) -> void: sleep_fade.fade_to(0.0, sleep.rules.fade_s())
+		)
 		sleep_panel.chosen.connect(
 			func(at: Dictionary, hours: float) -> void:
 				sleep_at(at, float(at.get("enclosure", 0.0)), hours)
