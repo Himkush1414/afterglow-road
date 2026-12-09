@@ -5,7 +5,8 @@ first stage; tools/assetgen/icon_lines.py draws the lines):
 
 Renders every <models>/<stem>_1.glb to <out>/<stem>.png: a square RGBA image
 on a transparent background, unlit (each surface emits its vertex colour),
-with no anti-aliasing (a pixel holds exactly one surface colour or nothing),
+with no anti-aliasing and no dither (a pixel holds exactly one surface colour
+or nothing),
 seen orthographically from the front, right and above (VIEW, game frame).
 The camera rolls the item to the diagonal only when that makes it at least
 ROLL_GAIN larger in the frame; the item then fills the frame less MARGIN on
@@ -138,6 +139,7 @@ def settings(size):
     s.render.image_settings.file_format = "PNG"
     s.render.image_settings.color_mode = "RGBA"
     s.render.image_settings.color_depth = "8"
+    s.render.dither_intensity = 0.0  # 8-bit output without noise
     for key in dir(s.render):  # no date or timing metadata in the files
         if key.startswith("use_stamp"):
             setattr(s.render, key, False)
