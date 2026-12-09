@@ -17,8 +17,8 @@ extends Node3D
 signal message(key: String, args: Dictionary)
 ## Interact on a focused container (open_focused); the game shows its panel.
 signal container_opened(container: ItemContainer)
-## A drink (12 §6): thirst gained and the chance of stomach illness; the
-## vitals apply them (Q-165).
+## A drink (12 §6): thirst gained and the chance of stomach illness (Q-165);
+## the player's vitals take the thirst.
 signal drank(thirst: float, illness_chance: float)
 
 ## Steps of the view ray when looking for water within reach, metres.
@@ -123,6 +123,7 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 		return false
 	motor.landed.connect(func(_impact_ms: float, hp: float) -> void: vitals.hurt(hp))
 	stamina.drown_damage.connect(vitals.hurt)
+	drank.connect(func(thirst: float, _illness: float) -> void: vitals.add("thirst", thirst))
 	inventory.changed.connect(_on_inventory_changed)
 	inventory.changed.connect(_check_held)
 	equipment.changed.connect(_apply_bag)

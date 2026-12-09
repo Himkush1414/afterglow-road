@@ -113,6 +113,11 @@ func load_save(d: Dictionary) -> void:
 			set(v, clampf(float(x), 0.0, 1.0 if v == "wetness" else float(_cfg.max)))
 
 
+## Adds `amount` to the need or health `name`, within 0..max (no overfill).
+func add(name: String, amount: float) -> void:
+	set(name, clampf(float(get(name)) + amount, 0.0, float(_cfg.max)))
+
+
 ## Takes `hp` of damage (falls, drowning), scaled by damage_mult.
 func hurt(hp: float) -> void:
 	health = clampf(health - hp * damage_mult, 0.0, float(_cfg.max))
