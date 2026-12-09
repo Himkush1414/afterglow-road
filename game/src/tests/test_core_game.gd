@@ -183,6 +183,11 @@ func _check_player(game: Game) -> void:
 	var capture := game.get_node_or_null("MouseCapture") as MouseCapture
 	check(capture != null and capture.game == game, "mouse capture follows the game")
 	check(p.motor.water == game.water, "player reads the water")
+	p.vitals.health = 40.0
+	await tree.process_frame
+	await tree.process_frame
+	check(game.vitals_hud != null and game.vitals_hud.bar_shown, "the HUD shows the health bar")
+	p.vitals.health = float(ContentDB.tuning("vitals").get("max", 100.0))
 	_check_eating(game, p)
 	_check_sleep(game, p)
 	await _check_death(game, p)
