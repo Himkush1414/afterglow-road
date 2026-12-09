@@ -3240,6 +3240,81 @@
 					"optional": true
 				}
 			}
+		},
+		"tuning_sleep": {
+			"type": "object",
+			"fields": {
+				"quality_enclosed": {
+					"type": "number",
+					"min": 0
+				},
+				"quality_open": {
+					"type": "number",
+					"min": 0
+				},
+				"enclosed_min": {
+					"type": "number",
+					"min": 0
+				},
+				"quality_by_kind": {
+					"type": "map",
+					"values": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"rest_below": {
+					"type": "number",
+					"min": 0
+				},
+				"night_from_h": {
+					"type": "number",
+					"min": 0
+				},
+				"night_to_h": {
+					"type": "number",
+					"min": 0
+				},
+				"warmth_min": {
+					"type": "number",
+					"min": 0
+				},
+				"damage_grace_s": {
+					"type": "number",
+					"min": 0
+				},
+				"wake_hour": {
+					"type": "number",
+					"min": 0
+				},
+				"rest_gh_min": {
+					"type": "number",
+					"min": 0
+				},
+				"rest_gh_max": {
+					"type": "number",
+					"min": 0
+				},
+				"time_mult": {
+					"type": "number",
+					"min": 1
+				},
+				"fade_s": {
+					"type": "number",
+					"min": 0
+				},
+				"wake_below": {
+					"type": "map",
+					"values": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"wake_health_below": {
+					"type": "number",
+					"min": 0
+				}
+			}
 		}
 	},
 	"files": {
@@ -3473,6 +3548,10 @@
 					},
 					"effects": {
 						"type": "tuning_effects",
+						"optional": true
+					},
+					"sleep": {
+						"type": "tuning_sleep",
 						"optional": true
 					}
 				}
