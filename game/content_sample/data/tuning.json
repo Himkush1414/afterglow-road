@@ -682,5 +682,29 @@
 		},
 		"illness": "sick",
 		"heal": "patched"
+	},
+	"sleep": {
+		"quality_enclosed": 1.0,
+		"quality_open": 0.5,
+		"enclosed_min": 0.5,
+		"quality_by_kind": {
+			"hut": 0.75
+		},
+		"rest_below": 50,
+		"night_from_h": 21,
+		"night_to_h": 5,
+		"warmth_min": 10,
+		"damage_grace_s": 3,
+		"wake_hour": 7,
+		"rest_gh_min": 1,
+		"rest_gh_max": 6,
+		"time_mult": 30,
+		"fade_s": 1,
+		"wake_below": {
+			"warmth": 15,
+			"hunger": 5,
+			"thirst": 5
+		},
+		"wake_health_below": 20
 	}
 }
