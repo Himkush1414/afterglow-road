@@ -212,3 +212,78 @@ func test_add_stays_within_the_range() -> void:
 	check_near(_v.thirst, top, 1e-6, "no overfill")
 	_v.add("hunger", -top * 2.0)
 	check_eq(_v.hunger, 0.0, "not below 0")
+
+
+## A thermal model and calm, dry conditions at the warmest hour.
+func _with_climate() -> Thermal:
+	var th := Thermal.new()
+	check(th.setup(ContentDB.tuning("thermal")), ", ".join(th.errors))
+	_v.thermal = th
+	_v.climate = Thermal.Conditions.new()
+	_v.climate.hours = float(ContentDB.tuning("thermal").peak_hour)
+	return th
+
+
+func test_no_thermal_model_no_warmth_or_wetness_change() -> void:
+	var warmth := _v.warmth
+	var wetness := _v.wetness
+	_v.rain_on = 1.0
+	_v.advance(_gmin(1.0))
+	check_near(_v.warmth, warmth, 1e-6, "warmth kept")
+	check_near(_v.wetness, wetness, 1e-6, "wetness kept")
+
+
+func test_warmth_follows_the_clamped_rate_and_cold() -> void:
+	var top := float(ContentDB.tuning("thermal").warmth_max_pgh)
+	_with_climate()
+	_v.climate.garment_c = 1e4  # far above comfort: the rate is at its cap
+	_v.warmth = 0.0
+	_v.advance(_gmin(1.0))
+	check_near(_v.warmth, top, 1e-4, "gain at the cap")
+	_v.climate.garment_c = -1e4
+	_v.warmth = float(_cfg.max)
+	_v.cold_mult = 1.5
+	_v.advance(_gmin(1.0))
+	check_near(float(_cfg.max) - _v.warmth, top * 1.5, 1e-4, "loss at the cap, times the cold")
+	check(_v.felt_c < 0.0, "felt temperature recorded")
+
+
+func test_wet_feels_colder() -> void:
+	var th := _with_climate()
+	_v.climate.wetness = 0.0
+	_v.climate.garment_c = float(ContentDB.tuning("thermal").comfort_c) - th.felt_c(_v.climate)
+	var dry := Vitals.new()
+	check(dry.setup(_cfg), "set up")
+	dry.thermal = th
+	dry.climate = Thermal.Conditions.new()
+	dry.climate.hours = _v.climate.hours
+	dry.climate.garment_c = _v.climate.garment_c
+	for v: Vitals in [_v, dry]:
+		v.warmth = float(_cfg.max) / 2.0
+	_v.wetness = 1.0
+	dry.wetness = 0.0
+	_v.advance(float(_cfg.step_gmin))  # one sub-step
+	dry.advance(float(_cfg.step_gmin))
+	check_near(dry.warmth, float(_cfg.max) / 2.0, 1e-4, "dry at comfort: no change")
+	check(_v.warmth < dry.warmth, "wet: colder")
+
+
+func test_rain_wets_and_drying_dries_in_steps() -> void:
+	var cfg := ContentDB.tuning("thermal")
+	_with_climate()
+	_v.climate.garment_c = 0.0
+	_v.wetness = 0.0
+	_v.rain_on = 1.0
+	_v.advance(float(cfg.rain_soak_gmin) / 2.0)
+	check_near(_v.wetness, 0.5, 1e-4, "half soaked")
+	_v.rain_on = 0.0
+	_v.dry_mult = 2.0
+	_v.advance(float(cfg.dry_gmin) / 4.0)
+	check_near(_v.wetness, 0.0, 1e-4, "dried twice as fast")
+
+
+func test_the_climate_clock_moves_with_the_steps() -> void:
+	_with_climate()
+	_v.climate.hours = 23.5
+	_v.advance(_gmin(1.5))
+	check_near(_v.climate.hours, 1.0, 1e-4, "past midnight")
