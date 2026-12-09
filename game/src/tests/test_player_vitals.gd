@@ -96,6 +96,9 @@ func test_a_drink_raises_thirst() -> void:
 	check_near(_player.vitals.thirst, top / 2.0 + 10.0, 1e-6, "thirst raised")
 	_player.drank.emit(top, 1.0)
 	check_near(_player.vitals.thirst, top, 1e-6, "drinking when full: capped")
+	var ill := str(ContentDB.tuning("effects").illness)
+	check(_player.effects.is_active(ill, 0.0), "a certain illness chance makes the player ill")
+	check(_player.vitals.effects == _player.effects, "the vitals apply the player's effects")
 
 
 ## A fixed climate at the warmest hour, calm and dry, with `rain` on the

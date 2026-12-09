@@ -678,6 +678,8 @@
 				"duration_s": 1,
 				"hp_per_real_s": 0.2
 			}
-		}
+		},
+		"illness": "sick",
+		"heal": "patched"
 	}
 }
