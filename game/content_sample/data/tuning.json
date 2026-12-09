@@ -636,7 +636,8 @@
 			"rest": 60,
 			"wetness": 0
 		},
-		"step_gmin": 5
+		"step_gmin": 5,
+		"rest_asleep_per_gh": 10
 	},
 	"thermal": {
 		"base_c": 12,
