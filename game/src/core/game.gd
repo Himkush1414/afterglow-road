@@ -46,6 +46,8 @@ var sleep_fade: ScreenFade
 ## Death and return (13 §7); ticked each physics frame.
 var death := DeathSession.new()
 var death_fade: ScreenFade
+## Packs left at places of death, oldest first (13 §7, Q-174).
+var packs: Array[DroppedPack] = []
 ## The player's sleep (13 §6); ticked each physics frame.
 var sleep := SleepSession.new()
 var terrain_collision: TerrainCollision
@@ -53,6 +55,7 @@ var trunk_colliders: TrunkColliders
 ## The saved player state read by the players section, used at spawn.
 var _saved_player := {}
 var _sleep_place := {}
+var _saved_packs: Array = []
 var _sleep_morning := false
 
 @onready var clock: GameClock = $Clock
@@ -101,7 +104,7 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	UiState.reset()
 	SaveGame.active_slot = ""
-	for name: String in ["clock", "ids", "weather", "players"]:
+	for name: String in ["clock", "ids", "weather", "players", "packs"]:
 		SaveGame.unregister_section(name)
 	SaveGame.meta_source = func() -> Dictionary: return {}
 	SaveGame.region_source = func() -> Dictionary: return {}
@@ -346,6 +349,7 @@ func spawn_player() -> void:
 		Log.warn("player", ", ".join(death.rules.errors))
 	if not death.returned.is_connected(_return_from_death):
 		death.returned.connect(_return_from_death)
+	_spawn_packs()
 	player.climate_at = climate_at
 	player.cam.current = true
 	if prompt == null:
@@ -475,6 +479,7 @@ func _begin(new_slot: String) -> void:
 	clock.configure(ContentDB.tuning("clock"))
 	SaveGame.register_section("clock", clock.save_data, clock.load_data)
 	SaveGame.register_section("players", _save_players, _load_players)
+	SaveGame.register_section("packs", _save_packs, _load_packs)
 	if not weather.configure(ContentDB.tuning("weather"), clock):
 		Log.error("weather", "; ".join(weather.errors))
 	if not wind.configure(ContentDB.tuning("wind")):
@@ -588,12 +593,104 @@ func _on_woke(reason: String) -> void:
 		SaveGame.save_slot_async(slot)
 
 
-## Health 0 (13 §7): a sleep ends, the player collapses without input.
+## Health 0 (13 §7): a sleep ends, the player collapses without input and
+## leaves a pack by the drop rule.
 func _collapse() -> void:
 	sleep.wake("death")
+	_drop_pack()
 	player.reads_input = false
 	player.motor.move = Vector2.ZERO
 	player.motor.sprint = false
+
+
+## Moves the bag contents (rule "bag": every inventory slot and a stack
+## held from the world) or those and the worn items ("all") into a pack at
+## the place of death, on land when the player was swimming (13 §7).
+func _drop_pack() -> void:
+	var rule := death.rules.drop
+	if rule == "keep":
+		return
+	var stacks: Array = []
+	if player.held_slot < 0 and player.held_stack != null:
+		stacks.append(player.held_stack)
+	player.release_held()
+	for i in player.inventory.slots.size():
+		stacks.append(player.inventory.remove(i))
+	if rule == "all":
+		for slot: StringName in player.equipment.worn.keys():
+			stacks.append(player.equipment.unequip(slot))
+	stacks = stacks.filter(func(x: Variant) -> bool: return x != null)
+	if stacks.is_empty():
+		return
+	var at := player.motor.global_position
+	if player.motor.is_swimming():
+		at = _land_near(at)
+	at.y = world.height_at(at.x, at.z)
+	_add_pack(Ids.next(), at, stacks)
+
+
+## The nearest point on land around `pos` (rings 2 m apart, 16 directions,
+## up to 128 m), or `pos` when there is none.
+func _land_near(pos: Vector3) -> Vector3:
+	for ring in range(1, 65):
+		for k in 16:
+			var a := TAU * k / 16.0
+			var p := pos + Vector3(cos(a), 0.0, sin(a)) * (ring * 2.0)
+			p.y = world.height_at(p.x, p.z)
+			if water.kind_at(p) == &"" or p.y > water.surface_y(p):
+				return p
+	return pos
+
+
+## Adds a pack holding `stacks` at engine position `at`; the oldest goes
+## beyond the limit.
+func _add_pack(uid: int, at: Vector3, stacks: Array) -> DroppedPack:
+	var pack := DroppedPack.new()
+	pack.uid = uid
+	pack.fill(stacks)
+	add_child(pack)
+	pack.global_position = at
+	packs.append(pack)
+	while packs.size() > death.rules.max_packs():
+		packs.pop_front().queue_free()
+	return pack
+
+
+func _save_packs() -> Variant:
+	var out := []
+	for pack in packs:
+		if not is_instance_valid(pack) or pack.is_queued_for_deletion():
+			continue
+		var m := world.world_to_map(pack.global_position)
+		(
+			out
+			. append(
+				{
+					"uid": pack.uid,
+					"pos": [m.x, m.y, m.z],
+					"items": pack.item_container().items.to_save(),
+				}
+			)
+		)
+	return out
+
+
+func _load_packs(data: Variant) -> bool:
+	_saved_packs = data if data is Array else []
+	return true
+
+
+## Puts the saved packs into the world (after it exists).
+func _spawn_packs() -> void:
+	for d: Variant in _saved_packs:
+		if not d is Dictionary or not d.get("pos") is Array or not d.get("items") is Array:
+			continue
+		var m := Vector3(float(d.pos[0]), float(d.pos[1]), float(d.pos[2]))
+		var stacks: Array = []
+		for e: Variant in d.items:
+			stacks.append(ItemStack.from_save(e, ContentDB.item) if e is Dictionary else null)
+		_add_pack(int(d.get("uid", 0)), world.map_to_world(m), stacks)
+	_saved_packs = []
 
 
 ## After the fade to white: the player wakes at the respawn point (the start
