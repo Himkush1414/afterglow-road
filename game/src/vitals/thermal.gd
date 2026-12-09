@@ -9,6 +9,11 @@ extends RefCounted
 ## shelter_enclosure) + fire (the fire bonuses, at most fire_max_c).
 ## Warmth changes by (felt − comfort_c) × warmth_per_c per game hour,
 ## within ±warmth_max_pgh, times the Cold multiplier when negative.
+## Wetness (§4.3): rain on the player (intensity × exposure) of 1 soaks
+## from dry in rain_soak_gmin game minutes, times the outer garment's
+## wet-gain multiplier; without rain on the player it dries fully in
+## dry_gmin, faster by a drying multiplier (fires). Swimming soaks to swim_wet at once; wading
+## raises wetness to wade_wet (wade_wet_boots with boots).
 ## Numbers: the "thermal" tuning group.
 
 const KEYS: Array[String] = [
@@ -26,6 +31,11 @@ const KEYS: Array[String] = [
 	"comfort_c",
 	"warmth_per_c",
 	"warmth_max_pgh",
+	"rain_soak_gmin",
+	"dry_gmin",
+	"swim_wet",
+	"wade_wet",
+	"wade_wet_boots",
 ]
 const HOURS_PER_DAY := 24.0
 
@@ -99,3 +109,22 @@ func warmth_rate(felt: float, cold_mult := 1.0) -> float:
 	var top := float(_cfg.warmth_max_pgh)
 	var r := clampf((felt - float(_cfg.comfort_c)) * float(_cfg.warmth_per_c), -top, top)
 	return r * cold_mult if r < 0.0 else r
+
+
+## Wetness `w` after `gmin` game minutes with rain `rain` on the player
+## (intensity × exposure), within 0..1.
+func wetness_after(
+	w: float, gmin: float, rain: float, wet_gain_mult := 1.0, dry_mult := 1.0
+) -> float:
+	if rain > 0.0:
+		return minf(w + rain * wet_gain_mult * gmin / float(_cfg.rain_soak_gmin), 1.0)
+	return maxf(w - dry_mult * gmin / float(_cfg.dry_gmin), 0.0)
+
+
+## Wetness `w` raised by being in water: swimming soaks, wading sets a floor.
+func wetness_in_water(w: float, swimming: bool, wading: bool, boots: bool) -> float:
+	if swimming:
+		return maxf(w, float(_cfg.swim_wet))
+	if wading:
+		return maxf(w, float(_cfg.wade_wet_boots if boots else _cfg.wade_wet))
+	return w
