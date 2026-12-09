@@ -85,3 +85,14 @@ func test_falls_and_drowning_cost_health() -> void:
 	check_near(_player.vitals.health, top - 7.0, 1e-6, "fall damage")
 	_player.stamina.drown_damage.emit(3.0)
 	check_near(_player.vitals.health, top - 10.0, 1e-6, "drowning damage")
+
+
+func test_a_drink_raises_thirst() -> void:
+	if not await _ready_player():
+		return
+	var top := float(_cfg.max)
+	_player.vitals.thirst = top / 2.0
+	_player.drank.emit(10.0, 0.0)
+	check_near(_player.vitals.thirst, top / 2.0 + 10.0, 1e-6, "thirst raised")
+	_player.drank.emit(top, 1.0)
+	check_near(_player.vitals.thirst, top, 1e-6, "drinking when full: capped")

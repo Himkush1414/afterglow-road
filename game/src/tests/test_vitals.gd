@@ -203,3 +203,12 @@ func test_save_round_trip_clamps_and_keeps_missing_values() -> void:
 	check_near(w.thirst, float(saved.thirst), 1e-6, "not a number: kept")
 	w.load_save({})
 	check_near(w.hunger, float(saved.hunger), 1e-6, "missing: kept")
+
+
+func test_add_stays_within_the_range() -> void:
+	var top := float(_cfg.max)
+	_v.thirst = top - 5.0
+	_v.add("thirst", 20.0)
+	check_near(_v.thirst, top, 1e-6, "no overfill")
+	_v.add("hunger", -top * 2.0)
+	check_eq(_v.hunger, 0.0, "not below 0")
