@@ -27,13 +27,10 @@ func setup(cfg: Dictionary) -> bool:
 ## Sleeps `p` at a place of `kind` and `enclosure` for `gmin` game minutes
 ## on `clock`. Returns the refusal reason, or "" when asleep.
 func begin(p: Player, clock: GameClock, kind: String, enclosure: float, gmin: float) -> String:
-	if active:
-		return "asleep"
-	var in_water := p.motor.is_swimming() or p.motor.is_wading()
-	var v := p.vitals
-	var refusal := rules.refusal(v.rest, clock.clock_hours(), v.warmth, in_water, p.since_damage_s)
+	var refusal := refusal_for(p, clock)
 	if refusal != "":
 		return refusal
+	var v := p.vitals
 	_player = p
 	_clock = clock
 	active = true
@@ -48,6 +45,15 @@ func begin(p: Player, clock: GameClock, kind: String, enclosure: float, gmin: fl
 	p.motor.jump_held = false
 	clock.time_scale = rules.time_mult()
 	return ""
+
+
+## Why `p` may not sleep now on `clock`, or "" (already asleep: "asleep").
+func refusal_for(p: Player, clock: GameClock) -> String:
+	if active:
+		return "asleep"
+	var in_water := p.motor.is_swimming() or p.motor.is_wading()
+	var v := p.vitals
+	return rules.refusal(v.rest, clock.clock_hours(), v.warmth, in_water, p.since_damage_s)
 
 
 ## Checks the sleeper once (each physics tick): wakes at the end or early.

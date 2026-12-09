@@ -19,6 +19,8 @@ extends Node3D
 signal message(key: String, args: Dictionary)
 ## Interact on a focused container (open_focused); the game shows its panel.
 signal container_opened(container: ItemContainer)
+## Interact on a sleep place: {kind, uid, pos, enclosure} (13 §6, §9).
+signal sleep_requested(place: Dictionary)
 ## A drink (12 §6): thirst gained and the chance of stomach illness (Q-165);
 ## the player's vitals take the thirst.
 signal drank(thirst: float, illness_chance: float)
@@ -258,7 +260,7 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	if not reads_input or not UiState.playing():
 		return
 	if intent == &"interact" and kind == &"tap":
-		if not take_focused() and not open_focused():
+		if not take_focused() and not open_focused() and not _sleep_focused():
 			_drink_from_water()
 	elif intent == &"interact" and kind == &"hold":
 		if not take_focused(true):
@@ -566,6 +568,15 @@ func open_focused() -> bool:
 	if it == null or not it.get_parent().has_method(&"item_container"):
 		return false
 	container_opened.emit(it.get_parent().call(&"item_container"))
+	return true
+
+
+## Asks to sleep at the focused sleep place; false when none is focused.
+func _sleep_focused() -> bool:
+	var it := interactor.focused if interactor else null
+	if it == null or not it.get_parent().has_method(&"sleep_place"):
+		return false
+	sleep_requested.emit(it.get_parent().call(&"sleep_place"))
 	return true
 
 

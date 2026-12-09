@@ -705,6 +705,8 @@
 			"hunger": 5,
 			"thirst": 5
 		},
-		"wake_health_below": 20
+		"wake_health_below": 20,
+		"quality_good_min": 0.9,
+		"quality_fair_min": 0.6
 	}
 }

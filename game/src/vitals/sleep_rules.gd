@@ -22,6 +22,8 @@ const KEYS: Array[String] = [
 	"fade_s",
 	"wake_below",
 	"wake_health_below",
+	"quality_good_min",
+	"quality_fair_min",
 ]
 const GMIN_PER_GH := 60.0
 const GMIN_PER_DAY := 1440.0
@@ -52,6 +54,20 @@ func quality(kind: String, enclosure: float) -> float:
 	if enclosure >= float(_cfg.enclosed_min):
 		return float(_cfg.quality_enclosed)
 	return float(_cfg.quality_open)
+
+
+## Text key of how well a place of `quality` sleeps: good, fair or rough.
+func quality_key(quality: float) -> String:
+	if quality >= float(_cfg.quality_good_min):
+		return "sleep.quality.good"
+	if quality >= float(_cfg.quality_fair_min):
+		return "sleep.quality.fair"
+	return "sleep.quality.rough"
+
+
+## Longest rest that can be chosen, whole game hours.
+func rest_max_h() -> int:
+	return int(_cfg.rest_gh_max)
 
 
 ## Whether clock hour `hours` (0..24) is in the night window.

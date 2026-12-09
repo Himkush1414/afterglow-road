@@ -3313,6 +3313,14 @@
 				"wake_health_below": {
 					"type": "number",
 					"min": 0
+				},
+				"quality_good_min": {
+					"type": "number",
+					"min": 0
+				},
+				"quality_fair_min": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		}

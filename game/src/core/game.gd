@@ -41,6 +41,7 @@ var toasts: Toasts
 var inventory_ui: InventoryUi
 var bag_button: BagButton
 var container_ui: ContainerUi
+var sleep_panel: SleepPanel
 ## The player's sleep (13 §6); ticked each physics frame.
 var sleep := SleepSession.new()
 var terrain_collision: TerrainCollision
@@ -371,6 +372,16 @@ func spawn_player() -> void:
 	player.container_opened.connect(
 		func(c: ItemContainer) -> void: container_ui.open_for(c, player.inventory)
 	)
+	if sleep_panel == null:
+		sleep_panel = SleepPanel.new()
+		sleep_panel.name = "SleepPanel"
+		$UI.add_child(sleep_panel)
+		$UI.move_child(sleep_panel, $UI/PauseMenu.get_index())
+		sleep_panel.chosen.connect(
+			func(at: Dictionary, hours: float) -> void:
+				sleep_at(at, float(at.get("enclosure", 0.0)), hours)
+		)
+	player.sleep_requested.connect(_on_sleep_requested)
 	streamer.track(player.motor)
 	terrain_collision.track(player.motor)
 	trunk_colliders.track(player.motor)
@@ -512,6 +523,18 @@ func sleep_at(place: Dictionary, enclosure: float, hours := -1.0) -> String:
 	_sleep_place = place.duplicate()
 	_sleep_morning = hours < 0.0
 	return ""
+
+
+## Interact on a sleep place: the refusal line, or the sleep choice.
+func _on_sleep_requested(at: Dictionary) -> void:
+	var refused := sleep.refusal_for(player, clock)
+	if refused != "":
+		if toasts != null and SLEEP_REFUSAL_LINES.has(refused):
+			toasts.show_key(SLEEP_REFUSAL_LINES[refused])
+		return
+	var r := sleep.rules
+	var q := r.quality(str(at.get("kind", "")), float(at.get("enclosure", 0.0)))
+	sleep_panel.open_for(at, r.quality_key(q), r.rest_max_h())
 
 
 ## Waking (13 §6): the line for the reason, the respawn point at the place,

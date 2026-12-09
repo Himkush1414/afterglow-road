@@ -220,6 +220,23 @@ func _check_sleep(game: Game, p: Player) -> void:
 	p.vitals.warmth = 0.0
 	check_eq(game.sleep_at(place, 1.0), "cold", "refused")
 	check(game.toasts.texts().has(tr("sleep.no.cold")), "the refusal line")
+	var bed := SleepPlace.new()
+	bed.uid = 9
+	bed.enclosure = 1.0
+	game.add_child(bed)
+	p.interactor.focused = bed.interactable
+	InputRouter.intent.emit(&"interact", &"tap")
+	check(not game.sleep_panel.visible, "too cold: no choice")
+	p.vitals.warmth = 100.0
+	InputRouter.intent.emit(&"interact", &"tap")
+	check(game.sleep_panel.visible, "Interact on a sleep place opens the choice")
+	game.sleep_panel.morning_button.pressed.emit()
+	check(p.vitals.asleep and not game.sleep_panel.visible, "asleep until morning")
+	game.sleep.wake("hunger")
+	check_eq(int(p.respawn.get("uid", -1)), 9, "respawn at the bed")
+	p.interactor.focused = null
+	bed.free()
+	SaveGame._wait_for_writer()
 	p.vitals.rest = keep[0]
 	p.vitals.warmth = keep[1]
 	p.respawn = {}
