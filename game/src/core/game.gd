@@ -624,20 +624,25 @@ func _drop_pack() -> void:
 		return
 	var at := player.motor.global_position
 	if player.motor.is_swimming():
-		at = _land_near(at)
+		at = land_near(
+			at,
+			world.height_at,
+			func(p: Vector3) -> bool: return water.kind_at(p) != &"" and p.y <= water.surface_y(p)
+		)
 	at.y = world.height_at(at.x, at.z)
 	_add_pack(Ids.next(), at, stacks)
 
 
 ## The nearest point on land around `pos` (rings 2 m apart, 16 directions,
-## up to 128 m), or `pos` when there is none.
-func _land_near(pos: Vector3) -> Vector3:
+## up to 128 m), or `pos` when there is none. `height_at(x, z)` gives the
+## ground; `is_water(p)` tells whether ground point `p` is under water.
+static func land_near(pos: Vector3, height_at: Callable, is_water: Callable) -> Vector3:
 	for ring in range(1, 65):
 		for k in 16:
 			var a := TAU * k / 16.0
 			var p := pos + Vector3(cos(a), 0.0, sin(a)) * (ring * 2.0)
-			p.y = world.height_at(p.x, p.z)
-			if water.kind_at(p) == &"" or p.y > water.surface_y(p):
+			p.y = float(height_at.call(p.x, p.z))
+			if not is_water.call(p):
 				return p
 	return pos
 
