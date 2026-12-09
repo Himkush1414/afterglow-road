@@ -1702,6 +1702,10 @@
 				"step_gmin": {
 					"type": "number",
 					"min": 0.01
+				},
+				"rest_asleep_per_gh": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},

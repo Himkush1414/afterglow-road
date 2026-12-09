@@ -319,3 +319,22 @@ func test_status_effects_act_on_drain_and_health() -> void:
 	fx.start(heal, _gmin(1.0), _v.gmin_real_s)
 	_v.run_to(_gmin(3.0))
 	check_near(_v.health, top / 2.0 + float(defs[heal].heal_hp), 1e-3, "heals its amount")
+
+
+func test_rest_rises_asleep_by_the_sleep_quality() -> void:
+	var top := float(_cfg.max)
+	var per_gh := float(_cfg.rest_asleep_per_gh)
+	_comfortable()
+	_v.rest = 0.0
+	_v.asleep = true
+	_v.sleep_quality = 0.5
+	_v.advance(_gmin(2.0))
+	check_near(_v.rest, per_gh * 0.5 * 2.0, 1e-4, "half quality, 2 gh")
+	_comfortable()
+	_v.rest = 0.0
+	_v.sleep_quality = 1.0
+	_v.advance(_gmin(8.0))
+	check_near(_v.rest, minf(per_gh * 8.0, top), 1e-4, "8 gh: capped at the maximum")
+	var m := float(_cfg.drain_asleep_mult)
+	check_near(top - _v.hunger, float(_cfg.hunger_per_gh) * m * 8.0, 1e-3, "hunger over 8 gh")
+	check_near(top - _v.thirst, float(_cfg.thirst_per_gh) * m * 8.0, 1e-3, "thirst over 8 gh")

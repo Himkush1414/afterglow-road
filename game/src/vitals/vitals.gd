@@ -4,9 +4,10 @@ extends RefCounted
 ## warmth and rest (0..max) and wetness (0..1). Hunger and thirst drain per
 ## game hour, times the sprinting or working multipliers (they multiply;
 ## asleep replaces both), hunger faster while warmth is below cold_below;
-## rest drains while awake. Every need at 0 costs health per game hour;
-## health regenerates while hunger, thirst and warmth are above and rest
-## above their regen_above values (faster asleep). Time runs in sub-steps
+## rest drains while awake and rises asleep by the sleep quality. Every
+## need at 0 costs health per game hour; health regenerates while hunger,
+## thirst and warmth are above and rest above their regen_above values
+## (faster asleep). Time runs in sub-steps
 ## of at most step_gmin game minutes, each reading the state at its start,
 ## so long jumps do not skip thresholds. With a Thermal model and climate
 ## conditions set, each sub-step also changes warmth by the warmth rate at
@@ -22,6 +23,7 @@ const KEYS: Array[String] = [
 	"hunger_per_gh",
 	"thirst_per_gh",
 	"rest_per_gh",
+	"rest_asleep_per_gh",
 	"drain_working_mult",
 	"drain_sprinting_mult",
 	"drain_asleep_mult",
@@ -49,6 +51,8 @@ var wetness := 0.0
 var sprinting := false
 var working := false
 var asleep := false
+## Quality of the current sleep place, 0..1 (13 §6): scales rest gained.
+var sleep_quality := 1.0
 ## World rules (11 §7): hunger and thirst drain, damage taken, cold.
 var drain_mult := 1.0
 var damage_mult := 1.0
@@ -190,7 +194,9 @@ func _step(gh: float) -> void:
 	health = clampf(health + hp * gh, 0.0, top)
 	hunger = clampf(hunger - float(_cfg.hunger_per_gh) * drain * cold * gh, 0.0, top)
 	thirst = clampf(thirst - thirst_drain * gh, 0.0, top)
-	if not asleep:
+	if asleep:
+		rest = clampf(rest + float(_cfg.rest_asleep_per_gh) * sleep_quality * gh, 0.0, top)
+	else:
 		rest = clampf(rest - float(_cfg.rest_per_gh) * gh, 0.0, top)
 	if thermal != null and climate != null:
 		_thermal_step(gh)
