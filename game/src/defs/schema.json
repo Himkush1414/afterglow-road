@@ -3180,6 +3180,15 @@
 					"min": 0.01
 				}
 			}
+		},
+		"tuning_effects": {
+			"type": "object",
+			"fields": {
+				"roll_key": {
+					"type": "int",
+					"min": 0
+				}
+			}
 		}
 	},
 	"files": {
@@ -3409,6 +3418,10 @@
 					},
 					"thermal": {
 						"type": "tuning_thermal",
+						"optional": true
+					},
+					"effects": {
+						"type": "tuning_effects",
 						"optional": true
 					}
 				}
