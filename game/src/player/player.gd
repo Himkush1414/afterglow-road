@@ -1,12 +1,13 @@
 class_name Player
 extends Node3D
 ## One player (03 §6 "Players"): builds the motor, camera, body, hands,
-## stamina, inventory (its load drives the motor) and the focus Interactor
-## (run from the camera each tick) from
+## stamina, vitals, inventory (its load drives the motor) and the focus
+## Interactor (run from the camera each tick) from
 ## the content's tuning and customization data, and each physics tick
 ## (before the motor) turns the intents into the motor's
 ## wishes (18 §3.2): move, view yaw, walk, jump press and hold, crouch and
-## sprint. `crouch` toggles; `crouch_hold` holds, or toggles with the
+## sprint. The vitals run on the clock's game minutes each tick.
+## `crouch` toggles; `crouch_hold` holds, or toggles with the
 ## controls setting toggle_crouch; `sprint` holds, or toggles with
 ## toggle_sprint (a toggled sprint ends when the move input stops).
 ## `reads_input` off: the owner sets the motor's wishes (tests, cutscenes).
@@ -31,6 +32,7 @@ var cam: PlayerCamera
 var body: PlayerBody
 var hands: PlayerHands
 var stamina: PlayerStamina
+var vitals := Vitals.new()
 var interactor: Interactor
 var placement := Placement.new()
 var inventory := Inventory.new()
@@ -108,15 +110,19 @@ func setup(look: Dictionary, cust: Dictionary) -> bool:
 	return _setup_helpers(look, cust)
 
 
-## Stamina, focus, inventory, appearance and hands, after the body exists.
+## Stamina, vitals, focus, inventory, appearance and hands, after the body
+## exists.
 func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	var assist := float(Settings.get_value("controls", "aim_assist"))
 	var ok := stamina.setup(motor, ContentDB.tuning("stamina"))
+	ok = ok and vitals.setup(ContentDB.tuning("vitals"))
 	ok = ok and interactor.setup(ContentDB.tuning("interaction"), OS.has_feature("mobile"), assist)
 	ok = ok and inventory.setup(ContentDB.tuning("inventory"))
 	if not ok:
-		errors.append_array(stamina.errors + interactor.errors + inventory.errors)
+		errors.append_array(stamina.errors + vitals.errors + interactor.errors + inventory.errors)
 		return false
+	motor.landed.connect(func(_impact_ms: float, hp: float) -> void: vitals.hurt(hp))
+	stamina.drown_damage.connect(vitals.hurt)
 	inventory.changed.connect(_on_inventory_changed)
 	inventory.changed.connect(_check_held)
 	equipment.changed.connect(_apply_bag)
@@ -553,6 +559,8 @@ func _attach_hands() -> bool:
 func _physics_process(delta: float) -> void:
 	if _charge_s >= 0.0:
 		_charge_s += delta  # throw hold time (the hold intent came at HOLD_SECONDS)
+	if motor != null:
+		_tick_vitals()
 	if reads_input and motor != null:
 		apply_intents()
 	if placing():
@@ -560,6 +568,14 @@ func _physics_process(delta: float) -> void:
 		placement.update(space, cam.global_position, -cam.global_basis.z)
 	elif interactor != null and interactor.reach_m > 0.0:
 		update_focus()
+
+
+## Runs the vitals to the clock's now (13 §2, §3) with the motor's sprint,
+## then gives their needs to stamina.
+func _tick_vitals() -> void:
+	vitals.sprinting = motor.sprinting
+	vitals.run_to(clock_now.call())
+	stamina.apply_vitals(vitals.hunger, vitals.thirst, vitals.warmth, vitals.rest)
 
 
 ## Picks the focus from the camera (physics state: call in a physics tick).

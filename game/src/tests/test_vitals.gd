@@ -161,3 +161,27 @@ func test_world_rules_scale_drain_and_damage() -> void:
 	_v.warmth = 0.0
 	_v.advance(_gmin(1.0))
 	check_near(top - _v.health, float(_cfg.zero_hp_per_gh.warmth) * 0.5, 1e-3, "damage scaled")
+
+
+func test_hurt_takes_scaled_damage_and_stops_at_zero() -> void:
+	var top := float(_cfg.max)
+	_v.health = top
+	_v.damage_mult = 0.5
+	_v.hurt(10.0)
+	check_near(_v.health, top - 5.0, 1e-6, "half the damage")
+	_v.hurt(top * 4.0)
+	check_eq(_v.health, 0.0, "not below 0")
+
+
+func test_run_to_follows_the_clock_but_not_backwards() -> void:
+	var top := float(_cfg.max)
+	_comfortable()
+	_v.run_to(600.0)
+	check_near(_v.hunger, top, 1e-6, "the first call only takes the time")
+	_v.run_to(600.0 + Vitals.GMIN_PER_GH)
+	check_near(top - _v.hunger, float(_cfg.hunger_per_gh), 1e-4, "one game hour")
+	var hunger := _v.hunger
+	_v.run_to(100.0)  # a load moved the clock back
+	check_near(_v.hunger, hunger, 1e-6, "no drain backwards")
+	_v.run_to(100.0 + Vitals.GMIN_PER_GH)
+	check_near(hunger - _v.hunger, float(_cfg.hunger_per_gh), 1e-4, "runs on from there")
