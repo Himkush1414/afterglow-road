@@ -77,6 +77,7 @@ var _was := {}
 var _taking: WorldItem
 ## Seconds the drop intent has been held for a throw (-1: not charging).
 var _charge_s := -1.0
+var _use_left_s := -1.0  # eating or healing with the held item; -1 idle
 
 
 func _init() -> void:
@@ -268,7 +269,10 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	elif placing() and intent == &"primary" and kind == &"press":
 		confirm_placement()
 	elif intent == &"primary" and kind == &"press":
-		_drink_held()
+		if not _start_use():
+			_drink_held()
+	elif intent == &"primary" and kind == &"release":
+		_use_left_s = -1.0  # let go before the use time: nothing consumed
 	elif placing() and kind == &"press" and intent in [&"rotate_cw", &"rotate_ccw"]:
 		placement.rotate_steps(1 if intent == &"rotate_cw" else -1)
 	elif kind == &"press" and String(intent).begins_with("belt_"):
@@ -335,6 +339,7 @@ func release_held() -> void:
 		visual.queue_free()
 	held_stack = null
 	held_slot = -1
+	_use_left_s = -1.0  # a use stops with the item
 	if motor != null:
 		motor.carry_mode = PlayerMotor.Carry.NONE
 	if placing():
@@ -492,6 +497,28 @@ func _fresh_water_ahead() -> Variant:
 	return null
 
 
+## Starts eating or healing with the held item (13 §9: hold Primary for
+## its use_time_s). False when the held item is not consumable.
+func _start_use() -> bool:
+	if held_stack == null or not Consumer.can_consume(held_stack, clock_now.call()):
+		return false
+	_use_left_s = float(held_stack.def.effect.get("use_time_s", 0.0))
+	return true
+
+
+## Consumes one of the held item: from its bag slot, or from the hands.
+func _consume_held() -> void:
+	var s := held_stack
+	if s == null or not consumer.consume(s, clock_now.call()):
+		return
+	if held_slot >= 0:
+		inventory.remove(held_slot, 1)  # an emptied slot releases the hand
+		return
+	s.n -= 1
+	if s.n <= 0:
+		release_held()
+
+
 ## Drinks once from the held water container (12 §6). False when nothing
 ## to drink is held.
 func _drink_held() -> bool:
@@ -594,6 +621,11 @@ func _attach_hands() -> bool:
 func _physics_process(delta: float) -> void:
 	if _charge_s >= 0.0:
 		_charge_s += delta  # throw hold time (the hold intent came at HOLD_SECONDS)
+	if _use_left_s >= 0.0:
+		_use_left_s -= delta
+		if _use_left_s <= 0.0:
+			_use_left_s = -1.0
+			_consume_held()
 	if motor != null:
 		_tick_vitals()
 	if reads_input and motor != null:
