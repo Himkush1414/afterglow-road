@@ -67,6 +67,8 @@ func test_continue_restores_the_saved_state() -> void:
 		p.vitals.wetness = 0.3
 		p.stamina.value = 40.0
 		p.respawn = {"kind": "bedroll", "uid": 5, "pos": moved}
+		p.wake_deaths = 1
+		p.wake_gmin = 4321.0
 		var ill := str(ContentDB.tuning("effects").illness)
 		p.effects.apply(ill, Game.clock_of().now_gmin, 600.0)
 		p.effects.roll(0.5)
@@ -98,6 +100,8 @@ func test_continue_restores_the_saved_state() -> void:
 		check_eq(p.effects.to_save(), saved_effects, "status effects restored")
 		check(not saved_effects.is_empty(), "an effect was running")
 		check_eq(p.effects.rolls, 1, "roll counter restored")
+		check_eq(p.wake_deaths, 1, "death-loop count restored")
+		check_near(p.wake_gmin, 4321.0, 1e-6, "last wake restored")
 		check_eq(p.respawn.get("kind"), "bedroll", "respawn kind restored")
 		check_eq(p.respawn.get("uid"), 5, "respawn id restored")
 		var rp: Vector3 = p.respawn.get("pos", Vector3.INF)
@@ -173,6 +177,7 @@ func _check_player(game: Game) -> void:
 	check(p.motor.water == game.water, "player reads the water")
 	_check_eating(game, p)
 	_check_sleep(game, p)
+	await _check_death(game, p)
 	check(p.climate_at.is_valid(), "player has a climate source")
 	var at := p.motor.global_position
 	var e: Dictionary = p.climate_at.call(at)
@@ -199,6 +204,46 @@ func _check_player(game: Game) -> void:
 		absf(p.motor.global_position.y - ground) < 0.3,
 		"stands on the terrain: y %.2f ground %.2f" % [p.motor.global_position.y, ground]
 	)
+
+
+## Death at health 0 (13 §7): collapse without input, then the return at
+## the start place (no respawn point) at the next wake hour with the return
+## vitals, no effects, the line, and a death-loop count of 1.
+func _check_death(game: Game, p: Player) -> void:
+	var r := game.death.rules
+	p.effects.apply(str(ContentDB.tuning("effects").illness), game.clock.now_gmin, 600.0)
+	var died_at := game.clock.now_gmin
+	p.vitals.health = 0.0
+	for i in 2:  # the signal comes before the nodes' physics step
+		await tree.physics_frame
+	check(game.death.active() and not p.reads_input, "collapsed, no input")
+	game.death.tick(r.collapse_s())
+	check(game.death_fade.visible, "fading to white")
+	game.death.tick(r.fade_s())
+	check(not game.death.active() and p.reads_input, "returned")
+	check(game.clock.now_gmin >= r.next_wake_gmin(died_at) - 1e-3, "at the next wake hour")
+	var start := game.start_position()
+	var flat := Vector2(p.motor.global_position.x - start.x, p.motor.global_position.z - start.z)
+	check(flat.length() < 0.01, "at the start place without a respawn point")
+	check_near(p.vitals.health, float(r.return_vitals().health), 0.5, "return health")
+	check_eq(p.effects.to_save(), [], "no effects")
+	check_eq(p.wake_deaths, 1, "death-loop count")
+	check(game.toasts.texts().has(tr("death.return")), "the return line")
+	SaveGame._wait_for_writer()
+	var bed := p.motor.global_position + Vector3(2.0, 0.0, 0.0)
+	p.respawn = {"kind": "", "uid": 3, "pos": bed}
+	p.vitals.health = 0.0
+	for i in 2:
+		await tree.physics_frame
+	game.death.tick(r.collapse_s())
+	game.death.tick(r.fade_s())
+	check(p.motor.global_position.distance_to(bed) < 0.2, "at the respawn point")
+	check_eq(p.wake_deaths, 2, "second death within the window")
+	SaveGame._wait_for_writer()
+	p.respawn = {}
+	game.clock.set_now(died_at)  # the rest of the flow expects day 1
+	p.wake_deaths = 0
+	check(SaveGame.save_slot(game.slot) == OK, "saved again on day 1")
 
 
 ## Sleeping at a place (13 §6): asleep at the sleep speed; waking shows
