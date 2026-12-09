@@ -637,5 +637,24 @@
 			"wetness": 0
 		},
 		"step_gmin": 5
+	},
+	"thermal": {
+		"base_c": 12,
+		"swing_c": 5,
+		"peak_hour": 14,
+		"lapse_c_per_km": 6,
+		"chill_c_per_ms": 0.5,
+		"chill_max_c": 8,
+		"wet_c": 6,
+		"clothing_base_c": 5,
+		"shelter_enclosure": 0.6,
+		"shelter_c": {
+			"tent": 2,
+			"house": 5
+		},
+		"fire_max_c": 20,
+		"comfort_c": 17,
+		"warmth_per_c": 1.0,
+		"warmth_max_pgh": 25
 	}
 }

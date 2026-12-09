@@ -3092,6 +3092,71 @@
 					"max": 1
 				}
 			}
+		},
+		"tuning_thermal": {
+			"type": "object",
+			"fields": {
+				"swing_c": {
+					"type": "number",
+					"min": 0
+				},
+				"lapse_c_per_km": {
+					"type": "number",
+					"min": 0
+				},
+				"chill_c_per_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"chill_max_c": {
+					"type": "number",
+					"min": 0
+				},
+				"wet_c": {
+					"type": "number",
+					"min": 0
+				},
+				"clothing_base_c": {
+					"type": "number",
+					"min": 0
+				},
+				"fire_max_c": {
+					"type": "number",
+					"min": 0
+				},
+				"comfort_c": {
+					"type": "number",
+					"min": 0
+				},
+				"warmth_per_c": {
+					"type": "number",
+					"min": 0
+				},
+				"warmth_max_pgh": {
+					"type": "number",
+					"min": 0
+				},
+				"base_c": {
+					"type": "number"
+				},
+				"peak_hour": {
+					"type": "number",
+					"min": 0,
+					"max": 24
+				},
+				"shelter_enclosure": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"shelter_c": {
+					"type": "map",
+					"values": {
+						"type": "number",
+						"min": 0
+					}
+				}
+			}
 		}
 	},
 	"files": {
@@ -3317,6 +3382,10 @@
 					},
 					"handling": {
 						"type": "tuning_handling",
+						"optional": true
+					},
+					"thermal": {
+						"type": "tuning_thermal",
 						"optional": true
 					}
 				}
