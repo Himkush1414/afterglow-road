@@ -708,5 +708,22 @@
 		"wake_health_below": 20,
 		"quality_good_min": 0.9,
 		"quality_fair_min": 0.6
+	},
+	"death": {
+		"wake_hour": 7,
+		"return": {
+			"health": 50,
+			"hunger": 40,
+			"thirst": 40,
+			"warmth": 50,
+			"rest": 70,
+			"wetness": 0
+		},
+		"drop": "bag",
+		"max_packs": 2,
+		"loop_window_gh": 10,
+		"loop_deaths": 2,
+		"collapse_s": 1,
+		"fade_s": 1
 	}
 }

@@ -3323,6 +3323,46 @@
 					"min": 0
 				}
 			}
+		},
+		"tuning_death": {
+			"type": "object",
+			"fields": {
+				"wake_hour": {
+					"type": "number",
+					"min": 0
+				},
+				"return": {
+					"type": "vitals_start"
+				},
+				"drop": {
+					"type": "string",
+					"enum": [
+						"keep",
+						"bag",
+						"all"
+					]
+				},
+				"max_packs": {
+					"type": "int",
+					"min": 1
+				},
+				"loop_window_gh": {
+					"type": "number",
+					"min": 0
+				},
+				"loop_deaths": {
+					"type": "int",
+					"min": 1
+				},
+				"collapse_s": {
+					"type": "number",
+					"min": 0
+				},
+				"fade_s": {
+					"type": "number",
+					"min": 0
+				}
+			}
 		}
 	},
 	"files": {
@@ -3560,6 +3600,10 @@
 					},
 					"sleep": {
 						"type": "tuning_sleep",
+						"optional": true
+					},
+					"death": {
+						"type": "tuning_death",
 						"optional": true
 					}
 				}
