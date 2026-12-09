@@ -1661,6 +1661,47 @@
 				"drain_asleep_mult": {
 					"type": "number",
 					"min": 0
+				},
+				"max": {
+					"type": "number",
+					"min": 0
+				},
+				"thirst_per_gh": {
+					"type": "number",
+					"min": 0
+				},
+				"rest_per_gh": {
+					"type": "number",
+					"min": 0
+				},
+				"cold_below": {
+					"type": "number",
+					"min": 0
+				},
+				"cold_hunger_mult": {
+					"type": "number",
+					"min": 0
+				},
+				"regen_hp_per_gh": {
+					"type": "number",
+					"min": 0
+				},
+				"regen_asleep_mult": {
+					"type": "number",
+					"min": 0
+				},
+				"regen_above": {
+					"type": "vitals_needs"
+				},
+				"zero_hp_per_gh": {
+					"type": "vitals_needs"
+				},
+				"start": {
+					"type": "vitals_start"
+				},
+				"step_gmin": {
+					"type": "number",
+					"min": 0.01
 				}
 			}
 		},
@@ -2998,6 +3039,57 @@
 				"place_step_deg": {
 					"type": "number",
 					"min": 0.1
+				}
+			}
+		},
+		"vitals_needs": {
+			"type": "object",
+			"fields": {
+				"hunger": {
+					"type": "number",
+					"min": 0
+				},
+				"thirst": {
+					"type": "number",
+					"min": 0
+				},
+				"warmth": {
+					"type": "number",
+					"min": 0
+				},
+				"rest": {
+					"type": "number",
+					"min": 0
+				}
+			}
+		},
+		"vitals_start": {
+			"type": "object",
+			"fields": {
+				"health": {
+					"type": "number",
+					"min": 0
+				},
+				"hunger": {
+					"type": "number",
+					"min": 0
+				},
+				"thirst": {
+					"type": "number",
+					"min": 0
+				},
+				"warmth": {
+					"type": "number",
+					"min": 0
+				},
+				"rest": {
+					"type": "number",
+					"min": 0
+				},
+				"wetness": {
+					"type": "number",
+					"min": 0,
+					"max": 1
 				}
 			}
 		}

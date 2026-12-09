@@ -603,5 +603,39 @@
 		"hold_max_kg": 10,
 		"place_slope_deg": 30,
 		"place_step_deg": 15
+	},
+	"vitals": {
+		"max": 100,
+		"hunger_per_gh": 2.5,
+		"thirst_per_gh": 4.0,
+		"rest_per_gh": 2.5,
+		"drain_working_mult": 1.5,
+		"drain_sprinting_mult": 2.0,
+		"drain_asleep_mult": 0.5,
+		"cold_below": 30,
+		"cold_hunger_mult": 1.5,
+		"regen_hp_per_gh": 3,
+		"regen_asleep_mult": 2,
+		"regen_above": {
+			"hunger": 50,
+			"thirst": 50,
+			"warmth": 50,
+			"rest": 25
+		},
+		"zero_hp_per_gh": {
+			"hunger": 5,
+			"thirst": 10,
+			"warmth": 20,
+			"rest": 2
+		},
+		"start": {
+			"health": 100,
+			"hunger": 80,
+			"thirst": 80,
+			"warmth": 70,
+			"rest": 60,
+			"wetness": 0
+		},
+		"step_gmin": 5
 	}
 }
