@@ -88,3 +88,31 @@ func test_warmth_rate_is_clamped_and_cold_scales_losses() -> void:
 	check_near(_t.warmth_rate(comfort - 1e4), -top, 1e-6, "loss capped")
 	check_near(_t.warmth_rate(comfort - 2.0, 1.5), -3.0 * per, 1e-6, "cold multiplier on a loss")
 	check_near(_t.warmth_rate(comfort + 2.0, 1.5), 2.0 * per, 1e-6, "not on a gain")
+
+
+func test_rain_wets_and_dry_weather_dries() -> void:
+	var soak := float(_cfg.rain_soak_gmin)
+	var dry := float(_cfg.dry_gmin)
+	check_near(_t.wetness_after(0.0, soak, 1.0), 1.0, 1e-6, "full rain soaks in rain_soak_gmin")
+	check_near(_t.wetness_after(0.0, soak, 0.5), 0.5, 1e-6, "half the rain, half as wet")
+	check_near(_t.wetness_after(0.0, soak, 1.0, 0.5), 0.5, 1e-6, "garment wet-gain multiplier")
+	check_eq(_t.wetness_after(0.8, soak, 1.0), 1.0, "not above 1")
+	check_near(_t.wetness_after(1.0, dry / 2.0, 0.0), 0.5, 1e-6, "dries in dry_gmin")
+	check_near(_t.wetness_after(1.0, dry / 4.0, 0.0, 1.0, 2.0), 0.5, 1e-6, "faster by a fire")
+	check_eq(_t.wetness_after(0.1, dry, 0.0), 0.0, "not below 0")
+	check_near(
+		_t.wetness_after(0.5, dry, 0.01, 1.0, 5.0),
+		0.5 + dry * 0.01 / soak,
+		1e-6,
+		"no drying in rain"
+	)
+
+
+func test_water_soaks_or_sets_a_floor() -> void:
+	var wade := float(_cfg.wade_wet)
+	var boots := float(_cfg.wade_wet_boots)
+	check_near(_t.wetness_in_water(0.0, true, false, false), float(_cfg.swim_wet), 1e-6, "swimming")
+	check_near(_t.wetness_in_water(0.0, false, true, false), wade, 1e-6, "wading")
+	check_near(_t.wetness_in_water(0.0, false, true, true), boots, 1e-6, "wading in boots")
+	check_near(_t.wetness_in_water(0.9, false, true, false), 0.9, 1e-6, "a floor, never lower")
+	check_near(_t.wetness_in_water(0.3, false, false, false), 0.3, 1e-6, "dry land: unchanged")

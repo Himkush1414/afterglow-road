@@ -655,6 +655,11 @@
 		"fire_max_c": 20,
 		"comfort_c": 17,
 		"warmth_per_c": 1.0,
-		"warmth_max_pgh": 25
+		"warmth_max_pgh": 25,
+		"swim_wet": 1.0,
+		"wade_wet": 0.4,
+		"wade_wet_boots": 0.1,
+		"rain_soak_gmin": 20,
+		"dry_gmin": 100
 	}
 }
