@@ -66,6 +66,10 @@ func test_continue_restores_the_saved_state() -> void:
 		p.vitals.thirst = 12.5
 		p.vitals.wetness = 0.3
 		p.stamina.value = 40.0
+		var ill := str(ContentDB.tuning("effects").illness)
+		p.effects.apply(ill, Game.clock_of().now_gmin, 600.0)
+		p.effects.roll(0.5)
+	var saved_effects: Array = Game.current.player.effects.to_save() if Game.current.player else []
 	var saved_items: Array = Game.current.player.inventory.to_save() if Game.current.player else []
 	var saved_vitals: Dictionary = (
 		Game.current.player.vitals.to_save() if Game.current.player else {}
@@ -90,6 +94,9 @@ func test_continue_restores_the_saved_state() -> void:
 			check_near(p.vitals.get(v), float(saved_vitals[v]), 0.05, "vital restored: " + v)
 		check_near(p.vitals.thirst, 12.5, 0.05, "a changed vital")
 		check(p.stamina.value < 100.0, "stamina restored, not full")
+		check_eq(p.effects.to_save(), saved_effects, "status effects restored")
+		check(not saved_effects.is_empty(), "an effect was running")
+		check_eq(p.effects.rolls, 1, "roll counter restored")
 		var round_trip: Array = Game.current._save_players()
 		Game.current._saved_player = round_trip[0]
 		Game.current.spawn_player()
