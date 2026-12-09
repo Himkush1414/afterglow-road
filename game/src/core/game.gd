@@ -202,6 +202,8 @@ func _save_players() -> Variant:
 		var vitals := player.vitals.to_save()
 		vitals["stamina"] = player.stamina.value
 		entry["vitals"] = vitals
+		entry["effects"] = player.effects.to_save()
+		entry["effect_rolls"] = player.effects.rolls
 	return [entry]
 
 
@@ -272,6 +274,7 @@ func spawn_player() -> void:
 		var st: Variant = (vitals as Dictionary).get("stamina")
 		if st is float or st is int:
 			player.stamina.value = clampf(float(st), 0.0, player.stamina.max_value)
+	player.effects.load_save(_saved_player.get("effects"), _saved_player.get("effect_rolls"))
 	var items: Variant = _saved_player.get("inventory")
 	if items is Array:
 		player.inventory.load_save(items, ContentDB.item)
