@@ -54,6 +54,10 @@ var reads_input := true
 ## Where the player last woke from sleep: {kind, uid, pos} (04 §3.2, 13 §6);
 ## empty until the first sleep.
 var respawn := {}
+## Deaths since waking at the respawn point within the loop window, and
+## the game minute of the last wake (13 §7 death loop, 27 §5).
+var wake_deaths := 0
+var wake_gmin := 0.0
 ## Real seconds since the vitals last took damage (13 §6 sleep refusal).
 var since_damage_s := 1e9
 

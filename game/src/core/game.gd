@@ -43,6 +43,9 @@ var bag_button: BagButton
 var container_ui: ContainerUi
 var sleep_panel: SleepPanel
 var sleep_fade: ScreenFade
+## Death and return (13 §7); ticked each physics frame.
+var death := DeathSession.new()
+var death_fade: ScreenFade
 ## The player's sleep (13 §6); ticked each physics frame.
 var sleep := SleepSession.new()
 var terrain_collision: TerrainCollision
@@ -207,8 +210,11 @@ func _process(delta: float) -> void:
 	play_seconds += delta
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	sleep.tick()
+	if player != null and player.vitals.health <= 0.0 and death.begin():
+		_collapse()
+	death.tick(delta)
 
 
 func _save_players() -> Variant:
@@ -227,6 +233,8 @@ func _save_players() -> Variant:
 		vitals["stamina"] = player.stamina.value
 		entry["vitals"] = vitals
 		entry["effects"] = player.effects.to_save()
+		entry["wake_deaths"] = player.wake_deaths
+		entry["wake_gmin"] = player.wake_gmin
 		if not player.respawn.is_empty():
 			var at: Vector3 = world.world_to_map(player.respawn.pos)
 			entry["respawn"] = {
@@ -304,6 +312,8 @@ func spawn_player() -> void:
 		if st is float or st is int:
 			player.stamina.value = clampf(float(st), 0.0, player.stamina.max_value)
 	player.effects.load_save(_saved_player.get("effects"), _saved_player.get("effect_rolls"))
+	player.wake_deaths = int(_saved_player.get("wake_deaths", 0))
+	player.wake_gmin = float(_saved_player.get("wake_gmin", clock.now_gmin))  # new: woke now
 	var rp: Variant = _saved_player.get("respawn")
 	if rp is Dictionary and rp.get("pos") is Array and (rp.pos as Array).size() == 3:
 		var m := Vector3(float(rp.pos[0]), float(rp.pos[1]), float(rp.pos[2]))
@@ -332,6 +342,10 @@ func spawn_player() -> void:
 		Log.warn("player", ", ".join(sleep.rules.errors))
 	if not sleep.woke.is_connected(_on_woke):
 		sleep.woke.connect(_on_woke)
+	if not death.setup(ContentDB.tuning("death")):
+		Log.warn("player", ", ".join(death.rules.errors))
+	if not death.returned.is_connected(_return_from_death):
+		death.returned.connect(_return_from_death)
 	player.climate_at = climate_at
 	player.cam.current = true
 	if prompt == null:
@@ -386,6 +400,12 @@ func spawn_player() -> void:
 		sleep.woke.connect(
 			func(_reason: String) -> void: sleep_fade.fade_to(0.0, sleep.rules.fade_s())
 		)
+		death_fade = ScreenFade.new()
+		death_fade.name = "DeathFade"
+		death_fade.color = Color.WHITE
+		$UI.add_child(death_fade)
+		$UI.move_child(death_fade, $UI/PauseMenu.get_index())
+		death.fading.connect(func(s: float) -> void: death_fade.fade_to(1.0, s))
 		sleep_panel.chosen.connect(
 			func(at: Dictionary, hours: float) -> void:
 				sleep_at(at, float(at.get("enclosure", 0.0)), hours)
@@ -555,12 +575,49 @@ func _on_woke(reason: String) -> void:
 	if toasts != null and line != "":
 		toasts.show_key(line)
 	if player != null and not _sleep_place.is_empty():
+		if int(_sleep_place.get("uid", 0)) != int(player.respawn.get("uid", -1)):
+			player.wake_deaths = 0  # slept elsewhere (13 §7)
+		player.wake_gmin = clock.now_gmin
 		player.respawn = {
 			"kind": str(_sleep_place.get("kind", "")),
 			"uid": int(_sleep_place.get("uid", 0)),
 			"pos": _sleep_place.get("pos", player.motor.global_position),
 		}
 	_sleep_place = {}
+	if slot != "" and reason != "death":
+		SaveGame.save_slot_async(slot)
+
+
+## Health 0 (13 §7): a sleep ends, the player collapses without input.
+func _collapse() -> void:
+	sleep.wake("death")
+	player.reads_input = false
+	player.motor.move = Vector2.ZERO
+	player.motor.sprint = false
+
+
+## After the fade to white: the player wakes at the respawn point (the start
+## place without one) at the next wake hour with the return vitals, full
+## stamina and no effects; the death-loop count moves on; the line shows,
+## the screen fades back and the game autosaves.
+func _return_from_death() -> void:
+	if player == null:
+		return
+	var r := death.rules
+	player.wake_deaths = r.count_death(player.wake_deaths, player.wake_gmin, clock.now_gmin)
+	clock.set_now(r.next_wake_gmin(clock.now_gmin))
+	player.wake_gmin = clock.now_gmin
+	var at: Vector3 = player.respawn.get("pos", start_position())
+	player.motor.global_position = at + Vector3.UP * SPAWN_LIFT_M
+	player.motor.velocity = Vector3.ZERO
+	player.vitals.load_save(r.return_vitals())
+	player.stamina.value = player.stamina.max_value
+	player.effects.load_save([], player.effects.rolls)
+	player.reads_input = true
+	if toasts != null:
+		toasts.show_key("death.return")
+	if death_fade != null:
+		death_fade.fade_to(0.0, r.fade_s())
 	if slot != "":
 		SaveGame.save_slot_async(slot)
 
