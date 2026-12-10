@@ -752,6 +752,8 @@
 	"body_fx": {
 		"cold_below": 30,
 		"flush_max": 0.5,
-		"flush_colour": [1, 0.6, 0.6]
+		"flush_colour": [1, 0.6, 0.6],
+		"wet_above": 0.25,
+		"wet_roughness": 0.4
 	}
 }

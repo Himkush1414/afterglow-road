@@ -27,7 +27,9 @@ const SKIN_PREFIX := "skin_"
 const EYES_MESH := "eyes"
 ## The skin that reddens in the cold (10 §2 rule 9).
 const HANDS_MESH := "skin_hands"
-const FEEDBACK_KEYS: Array[String] = ["cold_below", "flush_max", "flush_colour"]
+const FEEDBACK_KEYS: Array[String] = [
+	"cold_below", "flush_max", "flush_colour", "wet_above", "wet_roughness"
+]
 const BODY_SHADER := preload("res://shaders/body.gdshader")
 const BODY_DOUBLE_SHADER := preload("res://shaders/body_double.gdshader")
 
@@ -64,6 +66,7 @@ var _garment_colours := {}
 var _worn := {}
 var _feedback := {}
 var _flush := -1.0  # last flush set on the hands; -1: not yet on these materials
+var _wet := -1.0  # last wet sheen set on the body; -1: not yet on these materials
 
 
 ## Builds the rig from `rig_scene` (a body scene holding %GeneralSkeleton)
@@ -147,6 +150,7 @@ func _build_rig(rig_scene: PackedScene) -> bool:
 	_meshes.clear()
 	_materials.clear()
 	_flush = -1.0
+	_wet = -1.0
 	_set_layers()
 	spine = SpinePitch.new()
 	skeleton.add_child(spine)
@@ -312,20 +316,35 @@ static func flush_of(warmth: float, cfg: Dictionary) -> float:
 	return float(cfg.flush_max) * clampf((below - warmth) / below, 0.0, 1.0)
 
 
+## Wet sheen at `wetness`: 0 at wet_above and below, 1 when soaked.
+static func wet_of(wetness: float, cfg: Dictionary) -> float:
+	var above := float(cfg.wet_above)
+	if wetness <= above or above >= 1.0:
+		return 0.0
+	return clampf((wetness - above) / (1.0 - above), 0.0, 1.0)
+
+
 ## Shows the body feedback for `v` (10 §2 rule 9): the hands redden in the
-## cold. Materials are touched only when the amount changes.
+## cold, skin and clothes look wet. Materials are touched only when an
+## amount changes.
 func show_vitals(v: Vitals) -> void:
 	if _feedback.is_empty():
 		return
 	var f := flush_of(v.warmth, _feedback)
-	if absf(f - _flush) < 0.005:
-		return
-	_flush = f
-	var rgb: Array = _feedback.flush_colour
-	var colour := Color(float(rgb[0]), float(rgb[1]), float(rgb[2]))
-	for mat in hand_materials():
-		mat.set_shader_parameter("flush", f)
-		mat.set_shader_parameter("flush_colour", colour)
+	if absf(f - _flush) >= 0.005:
+		_flush = f
+		var rgb: Array = _feedback.flush_colour
+		var colour := Color(float(rgb[0]), float(rgb[1]), float(rgb[2]))
+		for mat in hand_materials():
+			mat.set_shader_parameter("flush", f)
+			mat.set_shader_parameter("flush_colour", colour)
+	var w := wet_of(v.wetness, _feedback)
+	if absf(w - _wet) >= 0.005:
+		_wet = w
+		for list: Array in _materials:
+			for mat: ShaderMaterial in list:
+				mat.set_shader_parameter("wet", w)
+				mat.set_shader_parameter("wet_roughness", float(_feedback.wet_roughness))
 
 
 ## The hand skin's materials.

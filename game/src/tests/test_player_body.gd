@@ -5,7 +5,7 @@ extends TestCase
 ## garments), camera-relative matrices free of world positions, placement at
 ## the motor with the view's yaw, chest pitch after the animation, head eye
 ## input, arm retract from the forward wall cast, hands reddening in the
-## cold.
+## cold, wet sheen.
 
 const DT := 1.0 / 60.0
 const HEAD_SEGMENTS: Array = ["head"]
@@ -291,3 +291,34 @@ func test_hands_redden_in_the_cold() -> void:
 	check(_body.swap_rig(_rig_scene()), "rig swapped")
 	_body.show_vitals(v)
 	check_near(_flush("skin_hands"), top, 1e-6, "kept after a body swap")
+
+
+func _param(mesh_name: String, key: String) -> float:
+	var mat := _mesh(mesh_name).get_active_material(0) as ShaderMaterial
+	var f: Variant = mat.get_shader_parameter(key)
+	return 0.0 if f == null else float(f)
+
+
+func test_skin_and_clothes_look_wet() -> void:
+	if not check(_setup(), ", ".join(_body.errors)):
+		return
+	var cfg := ContentDB.tuning("body_fx")
+	check(_body.configure_feedback(cfg), "body_fx tuning")
+	var above := float(cfg.wet_above)
+	check_eq(PlayerBody.wet_of(above, cfg), 0.0, "at the threshold: none")
+	check_near(PlayerBody.wet_of((above + 1.0) * 0.5, cfg), 0.5, 1e-6, "half-way")
+	check_eq(PlayerBody.wet_of(1.0, cfg), 1.0, "soaked")
+	var v := Vitals.new()
+	v.setup(ContentDB.tuning("vitals"))
+	v.warmth = 100.0
+	v.wetness = 0.0
+	_body.show_vitals(v)
+	check_eq(_param("shirt_chest", "wet"), 0.0, "dry")
+	v.wetness = 1.0
+	_body.show_vitals(v)
+	for m: String in ["skin_chest", "shirt_chest"]:
+		check_eq(_param(m, "wet"), 1.0, "%s wet" % m)
+		check_near(_param(m, "wet_roughness"), float(cfg.wet_roughness), 1e-6, m)
+	check(_body.swap_rig(_rig_scene()), "rig swapped")
+	_body.show_vitals(v)
+	check_eq(_param("shirt_chest", "wet"), 1.0, "kept after a body swap")
