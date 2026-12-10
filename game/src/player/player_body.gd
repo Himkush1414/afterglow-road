@@ -28,7 +28,13 @@ const EYES_MESH := "eyes"
 ## The skin that reddens in the cold (10 §2 rule 9).
 const HANDS_MESH := "skin_hands"
 const FEEDBACK_KEYS: Array[String] = [
-	"cold_below", "flush_max", "flush_colour", "wet_above", "wet_roughness"
+	"cold_below",
+	"flush_max",
+	"flush_colour",
+	"wet_above",
+	"wet_roughness",
+	"shiver_deg",
+	"shiver_hz"
 ]
 const BODY_SHADER := preload("res://shaders/body.gdshader")
 const BODY_DOUBLE_SHADER := preload("res://shaders/body_double.gdshader")
@@ -40,6 +46,7 @@ var rig: Node3D
 var skeleton: Skeleton3D
 var animator: PlayerAnimator
 var spine: SpinePitch
+var shiver: Shiver
 ## 0 (nothing within the wall cast) .. 1 (touching): how far the arms pull in.
 var arm_retract := 0.0
 ## Extra rig yaw in radians (the mirror screen's body turn); the head is
@@ -157,6 +164,10 @@ func _build_rig(rig_scene: PackedScene) -> bool:
 	if not spine.setup(float(_cfg.chest_pitch_share)):
 		errors.append("body: rig has no Chest bone")
 		return false
+	shiver = Shiver.new()
+	skeleton.add_child(shiver)
+	shiver.setup()
+	_configure_shiver()
 	animator = PlayerAnimator.new()
 	add_child(animator)
 	if not animator.setup(motor, _library, rig, _movement):
@@ -305,15 +316,27 @@ func configure_feedback(cfg: Dictionary) -> bool:
 		if not cfg.has(key):
 			return false
 	_feedback = cfg
+	_configure_shiver()
 	return true
+
+
+func _configure_shiver() -> void:
+	if shiver != null and not _feedback.is_empty():
+		shiver.max_deg = float(_feedback.shiver_deg)
+		shiver.hz = float(_feedback.shiver_hz)
+
+
+## How cold `warmth` is: 0 at cold_below and above, 1 at 0.
+static func cold_of(warmth: float, cfg: Dictionary) -> float:
+	var below := float(cfg.cold_below)
+	if warmth >= below or below <= 0.0:
+		return 0.0
+	return clampf((below - warmth) / below, 0.0, 1.0)
 
 
 ## Hand flush at `warmth`: 0 at cold_below and above, flush_max at 0.
 static func flush_of(warmth: float, cfg: Dictionary) -> float:
-	var below := float(cfg.cold_below)
-	if warmth >= below or below <= 0.0:
-		return 0.0
-	return float(cfg.flush_max) * clampf((below - warmth) / below, 0.0, 1.0)
+	return float(cfg.flush_max) * cold_of(warmth, cfg)
 
 
 ## Wet sheen at `wetness`: 0 at wet_above and below, 1 when soaked.
@@ -325,11 +348,13 @@ static func wet_of(wetness: float, cfg: Dictionary) -> float:
 
 
 ## Shows the body feedback for `v` (10 §2 rule 9): the hands redden in the
-## cold, skin and clothes look wet. Materials are touched only when an
-## amount changes.
+## cold and the arms shiver, skin and clothes look wet. Materials are
+## touched only when an amount changes.
 func show_vitals(v: Vitals) -> void:
 	if _feedback.is_empty():
 		return
+	if shiver != null:
+		shiver.amount = cold_of(v.warmth, _feedback)
 	var f := flush_of(v.warmth, _feedback)
 	if absf(f - _flush) >= 0.005:
 		_flush = f

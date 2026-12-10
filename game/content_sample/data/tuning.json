@@ -754,6 +754,8 @@
 		"flush_max": 0.5,
 		"flush_colour": [1, 0.6, 0.6],
 		"wet_above": 0.25,
-		"wet_roughness": 0.4
+		"wet_roughness": 0.4,
+		"shiver_deg": 2,
+		"shiver_hz": 6
 	}
 }

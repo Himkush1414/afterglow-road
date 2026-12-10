@@ -5,7 +5,7 @@ extends TestCase
 ## garments), camera-relative matrices free of world positions, placement at
 ## the motor with the view's yaw, chest pitch after the animation, head eye
 ## input, arm retract from the forward wall cast, hands reddening in the
-## cold, wet sheen.
+## cold with an arm shiver, wet sheen.
 
 const DT := 1.0 / 60.0
 const HEAD_SEGMENTS: Array = ["head"]
@@ -288,9 +288,15 @@ func test_hands_redden_in_the_cold() -> void:
 	_body.show_vitals(v)
 	check_near(_flush("skin_hands"), top, 1e-6, "cold: the hands redden")
 	check_eq(_flush("skin_chest"), 0.0, "other skin untouched")
+	check_eq(_body.shiver.amount, 1.0, "the arms shiver")
 	check(_body.swap_rig(_rig_scene()), "rig swapped")
 	_body.show_vitals(v)
 	check_near(_flush("skin_hands"), top, 1e-6, "kept after a body swap")
+	check_eq(_body.shiver.max_deg, float(cfg.shiver_deg), "new rig's shiver configured")
+	check_eq(_body.shiver.amount, 1.0, "and shivering")
+	v.warmth = below
+	_body.show_vitals(v)
+	check_eq(_body.shiver.amount, 0.0, "warm enough: no shiver")
 
 
 func _param(mesh_name: String, key: String) -> float:
