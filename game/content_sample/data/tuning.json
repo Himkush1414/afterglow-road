@@ -758,6 +758,13 @@
 		"shiver_deg": 2,
 		"shiver_hz": 6
 	},
+	"unstuck": {
+		"sample_s": 1,
+		"max_slope_deg": 35,
+		"head_m": 2,
+		"steep_deg": 45,
+		"steep_clear_m": 1.5
+	},
 	"breath": {
 		"below_c": 10,
 		"every_s": 3,

@@ -3487,6 +3487,31 @@
 				}
 			}
 		},
+		"tuning_unstuck": {
+			"type": "object",
+			"fields": {
+				"sample_s": {
+					"type": "number",
+					"min": 0
+				},
+				"max_slope_deg": {
+					"type": "number",
+					"min": 0
+				},
+				"head_m": {
+					"type": "number",
+					"min": 0
+				},
+				"steep_deg": {
+					"type": "number",
+					"min": 0
+				},
+				"steep_clear_m": {
+					"type": "number",
+					"min": 0
+				}
+			}
+		},
 		"world_rules_preset": {
 			"type": "object",
 			"fields": {
@@ -3860,6 +3885,10 @@
 					},
 					"world_rules": {
 						"type": "tuning_world_rules",
+						"optional": true
+					},
+					"unstuck": {
+						"type": "tuning_unstuck",
 						"optional": true
 					}
 				}
