@@ -29,7 +29,13 @@ func test_every_custom_shader_is_drawn() -> void:
 	tree.root.add_child(w)
 	var drawn := {}
 	for q: MeshInstance3D in w.find_children("Shader_*", "MeshInstance3D", false, false):
-		drawn[((q.material_override as ShaderMaterial).shader as Shader).resource_path] = true
+		var sh := (q.material_override as ShaderMaterial).shader as Shader
+		if sh.get_mode() == Shader.MODE_SPATIAL:  # each mode on its own kind of node
+			drawn[sh.resource_path] = true
+	for r: ColorRect in w.find_children("Shader_*", "ColorRect", true, false):
+		var sh := (r.material as ShaderMaterial).shader as Shader
+		if sh.get_mode() == Shader.MODE_CANVAS_ITEM:
+			drawn[sh.resource_path] = true
 	var sky := w.environment.environment.sky.sky_material as ShaderMaterial
 	if sky != null:
 		drawn[sky.shader.resource_path] = true

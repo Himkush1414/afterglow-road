@@ -4,8 +4,9 @@ extends Node3D
 ## game uses, drawn for a few frames at boot so their pipelines compile
 ## before play. The environment follows the applied quality preset. Every
 ## custom shader is drawn once: spatial shaders on a quad in view, the sky
-## shader as the sky; a live mirror renders its viewport at the preset's
-## size. Later steps add particle systems and effects to SCENES.
+## shader as the sky, canvas-item shaders on a small rect in a canvas layer;
+## a live mirror renders its viewport at the preset's size. Later steps add
+## particle systems and effects to SCENES.
 
 const SCENE := "res://scenes/warmup.tscn"
 const FRAMES := 2
@@ -24,6 +25,7 @@ const SHADERS: Array[String] = [
 	"res://shaders/mirror.gdshader",
 	"res://shaders/outer_ring.gdshader",
 	"res://shaders/rock.gdshader",
+	"res://shaders/screen_effects.gdshader",
 	"res://shaders/sky.gdshader",
 	"res://shaders/terrain.gdshader",
 	"res://shaders/water.gdshader",
@@ -31,6 +33,7 @@ const SHADERS: Array[String] = [
 ]
 const QUAD_M := 0.4
 const ROW := 6
+const CANVAS_PX := 8.0
 
 @onready var environment: WorldEnvironment = $WorldEnvironment
 
@@ -76,6 +79,9 @@ func _shaders(env: Environment) -> void:
 		if sh.get_mode() == Shader.MODE_SKY:
 			env.sky.sky_material = mat
 			continue
+		if sh.get_mode() == Shader.MODE_CANVAS_ITEM:
+			_canvas_rect(path, mat)
+			continue
 		var quad := MeshInstance3D.new()
 		quad.name = "Shader_" + path.get_file().get_basename()
 		var mesh := QuadMesh.new()
@@ -87,6 +93,21 @@ func _shaders(env: Environment) -> void:
 		)
 		add_child(quad)
 		i += 1
+
+
+## Draws canvas-item material `mat` on a small rect in the warm-up's canvas layer.
+func _canvas_rect(path: String, mat: ShaderMaterial) -> void:
+	var layer := get_node_or_null("Canvas") as CanvasLayer
+	if layer == null:
+		layer = CanvasLayer.new()
+		layer.name = "Canvas"
+		add_child(layer)
+	var rect := ColorRect.new()
+	rect.name = "Shader_" + path.get_file().get_basename()
+	rect.size = Vector2(CANVAS_PX, CANVAS_PX)
+	rect.position = Vector2(layer.get_child_count() * CANVAS_PX, 0.0)
+	rect.material = mat
+	layer.add_child(rect)
 
 
 ## A live mirror so the mirror viewport's pipelines compile too.

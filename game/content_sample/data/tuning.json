@@ -733,5 +733,17 @@
 		"rate_window_gmin": 10,
 		"low": 25,
 		"critical": 10
+	},
+	"screen_fx": {
+		"thirst_below": 25,
+		"rest_below": 25,
+		"health_below": 35,
+		"desat_max": 0.7,
+		"blink_every_s": 5,
+		"blink_s": 0.5,
+		"blink_max": 0.8,
+		"pulse_hz": 1,
+		"pulse_min": 0.1,
+		"pulse_max": 0.4
 	}
 }
