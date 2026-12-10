@@ -34,6 +34,7 @@ const PHYSICS_PRIORITY := -10
 var motor: PlayerMotor
 var cam: PlayerCamera
 var body: PlayerBody
+var breath: BreathPuffs
 var hands: PlayerHands
 var stamina: PlayerStamina
 var vitals := Vitals.new()
@@ -123,6 +124,11 @@ func setup(look: Dictionary, cust: Dictionary) -> bool:
 	if not motor.setup(movement) or not cam.setup(motor, ContentDB.tuning("camera")):
 		errors.append_array(motor.errors + cam.errors)
 		return false
+	breath = BreathPuffs.new()
+	breath.name = "Breath"
+	cam.add_child(breath)
+	if not breath.setup(ContentDB.tuning("breath")):
+		Log.warn("player", "breath tuning missing: no breath puffs")
 	var ok := body.setup(
 		motor,
 		cam,
@@ -674,6 +680,8 @@ func _tick_vitals() -> void:
 	stamina.apply_vitals(vitals.hunger, vitals.thirst, vitals.warmth, vitals.rest)
 	if body != null:
 		body.show_vitals(vitals)
+	if breath != null:
+		breath.cold = vitals.climate != null and breath.is_cold(thermal.air_c(vitals.climate))
 
 
 ## Gives the vitals the thermal conditions here (13 §4): climate, worn
