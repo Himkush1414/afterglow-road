@@ -141,6 +141,7 @@ func _make_defaults() -> Dictionary:
 			"camera_shake": 1.0,
 			"show_map_marker": true,
 			"minimal_hud": false,
+			"always_vitals": false,
 			"bar_numbers": false,
 		},
 		"access":
