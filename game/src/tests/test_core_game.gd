@@ -183,9 +183,6 @@ func _check_player(game: Game) -> void:
 	var capture := game.get_node_or_null("MouseCapture") as MouseCapture
 	check(capture != null and capture.game == game, "mouse capture follows the game")
 	check(p.motor.water == game.water, "player reads the water")
-	_check_eating(game, p)
-	_check_sleep(game, p)
-	await _check_death(game, p)
 	check(p.climate_at.is_valid(), "player has a climate source")
 	var at := p.motor.global_position
 	var e: Dictionary = p.climate_at.call(at)
@@ -205,6 +202,9 @@ func _check_player(game: Game) -> void:
 		check_near(float(wet.rain_on), want, 1e-6, "rain intensity times exposure")
 		check(want > 0.0, "the start place is open to the rain")
 		game.rain.intensity = dry
+	_check_eating(game, p)
+	_check_sleep(game, p)
+	await _check_death(game, p)
 	for i in 30:
 		await tree.physics_frame
 	var ground := game.world.height_at(p.motor.global_position.x, p.motor.global_position.z)
