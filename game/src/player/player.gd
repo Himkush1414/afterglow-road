@@ -46,6 +46,8 @@ var interactor: Interactor
 var placement := Placement.new()
 var inventory := Inventory.new()
 var equipment := Equipment.new()
+## The last safe ground position for Unstuck (10 §9).
+var safe := SafeGround.new()
 ## The stack in the right hand and its inventory slot (-1: not from the
 ## inventory), or null.
 var held_stack: ItemStack
@@ -79,6 +81,9 @@ var shelter_at: Callable = func(_pos: Vector3) -> Array: return ["", 0.0]
 ## [fire bonus °C, drying multiplier] at an engine position (Q-170: none
 ## until fires exist).
 var fire_at: Callable = func(_pos: Vector3) -> Array: return [0.0, 1.0]
+## True when an engine position is inside a player structure's cells (none
+## until structures exist).
+var in_structure_at: Callable = func(_pos: Vector3) -> bool: return false
 
 var _crouch_latched := false
 var _crouch_hold_latched := false
@@ -183,6 +188,8 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	equipment.changed.connect(_show_worn)
 	interactor.exclude = [motor.get_rid()]
 	placement.exclude = [motor.get_rid()]
+	if not safe.setup(ContentDB.tuning("unstuck")):
+		Log.warn("player", "unstuck tuning missing: no safe position")
 	if not body.configure_feedback(ContentDB.tuning("body_fx")):
 		Log.warn("player", "body_fx tuning missing: no body feedback")
 	for m: String in body.apply_appearance(look, cust):
@@ -661,6 +668,8 @@ func _physics_process(delta: float) -> void:
 			_consume_held()
 	if motor != null:
 		_tick_vitals()
+		if safe.due(delta):
+			_sample_safe()
 	if reads_input and motor != null:
 		apply_intents()
 	if placing():
@@ -682,6 +691,44 @@ func _tick_vitals() -> void:
 		body.show_vitals(vitals)
 	if breath != null:
 		breath.cold = vitals.climate != null and breath.is_cold(thermal.air_c(vitals.climate))
+
+
+## Keeps the feet position as the safe position when it qualifies (10 §9);
+## physics state: call in a physics tick. True when kept.
+func _sample_safe() -> bool:
+	var at := motor.global_position
+	var space := get_world_3d().direct_space_state
+	var up := Vector3.UP
+	var query := PhysicsRayQueryParameters3D.create(
+		at + up * 0.05, at + up * safe.head_m(), motor.collision_mask, [motor.get_rid()]
+	)
+	var head_hit := space.intersect_ray(query)
+	var ground := func(x: float, z: float) -> float: return _ground_height(space, at, x, z)
+	var c := {
+		"grounded": motor.is_grounded(),
+		"depth_m": motor.depth_m,
+		"floor_normal": motor.get_floor_normal() if motor.is_on_floor() else Vector3.ZERO,
+		"head_clear": head_hit.is_empty(),
+		"outdoors": String((shelter_at.call(at) as Array)[0]) == "",
+		"in_structure": bool(in_structure_at.call(at)),
+		"steep_near": safe.steep_near(ground, at),
+	}
+	return safe.consider(at, c)
+
+
+## Height of whatever collides at x, z seen from head room above `at`: a ray
+## down from `at` + head room to as far below; starting inside a solid gives
+## the start height, no hit the end height, so walls, pits and drops read as
+## steep (Q-190).
+func _ground_height(space: PhysicsDirectSpaceState3D, at: Vector3, x: float, z: float) -> float:
+	var top := at.y + safe.head_m()
+	var bottom := at.y - safe.head_m()
+	var q := PhysicsRayQueryParameters3D.create(
+		Vector3(x, top, z), Vector3(x, bottom, z), motor.collision_mask, [motor.get_rid()]
+	)
+	q.hit_from_inside = true
+	var hit := space.intersect_ray(q)
+	return (hit.position as Vector3).y if not hit.is_empty() else bottom
 
 
 ## Gives the vitals the thermal conditions here (13 §4): climate, worn

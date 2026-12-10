@@ -257,6 +257,9 @@ func _save_players() -> Variant:
 				"kind": player.respawn.kind, "uid": player.respawn.uid, "pos": [at.x, at.y, at.z]
 			}
 		entry["effect_rolls"] = player.effects.rolls
+		if player.safe.has_pos():
+			var sp := world.world_to_map(player.safe.pos)
+			entry["safe_pos"] = [sp.x, sp.y, sp.z]
 	return [entry]
 
 
@@ -338,6 +341,9 @@ func spawn_player() -> void:
 			"uid": int(rp.get("uid", 0)),
 			"pos": world.map_to_world(m)
 		}
+	var sp: Variant = _saved_player.get("safe_pos")
+	if sp is Array and (sp as Array).size() == 3:
+		player.safe.pos = world.map_to_world(Vector3(float(sp[0]), float(sp[1]), float(sp[2])))
 	var items: Variant = _saved_player.get("inventory")
 	if items is Array:
 		player.inventory.load_save(items, ContentDB.item)
