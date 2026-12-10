@@ -53,3 +53,20 @@ func test_shown_state_follows_the_vitals() -> void:
 	_hud.always = true
 	_hud.show_vitals(_v, window + 1.0)
 	check(_hud.rings.hunger.shown and _hud.rings.rest.shown, "always shows all")
+
+
+func test_effects_show_with_the_share_left() -> void:
+	var fx := StatusEffects.new()
+	check(fx.setup(ContentDB.tuning("effects")), "effects tuning")
+	_v.effects = fx
+	var ids: Array = (ContentDB.tuning("effects").defs as Dictionary).keys()
+	ids.sort()
+	var id: String = ids[0]
+	var lasts := fx.duration_gmin(id, _v.gmin_real_s)
+	fx.start(id, 0.0, _v.gmin_real_s)
+	_hud.show_vitals(_v, lasts * 0.25)
+	check_eq(_hud.effects.size(), 1, "one effect slot")
+	check_eq(_hud.effects[0].id, id)
+	check_near(float(_hud.effects[0].left), 0.75, 1e-6, "three quarters left")
+	_hud.show_vitals(_v, lasts + 1.0)
+	check_eq(_hud.effects.size(), 0, "ended: no slot")
