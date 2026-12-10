@@ -4,7 +4,8 @@ extends TestCase
 ## and hidden from the camera, body shader materials (double-sided
 ## garments), camera-relative matrices free of world positions, placement at
 ## the motor with the view's yaw, chest pitch after the animation, head eye
-## input, arm retract from the forward wall cast.
+## input, arm retract from the forward wall cast, hands reddening in the
+## cold.
 
 const DT := 1.0 / 60.0
 const HEAD_SEGMENTS: Array = ["head"]
@@ -48,7 +49,7 @@ func _rig_scene(with_head := true) -> PackedScene:
 		skel.set_bone_parent(i, b[1])
 		skel.set_bone_rest(i, Transform3D(Basis.IDENTITY, b[2]))
 	skel.reset_bone_poses()
-	for mesh_name: String in ["skin_head", "skin_chest", "shirt_chest"]:
+	for mesh_name: String in ["skin_head", "skin_chest", "skin_hands", "shirt_chest"]:
 		var m := MeshInstance3D.new()
 		m.name = mesh_name
 		m.mesh = BoxMesh.new()
@@ -261,3 +262,32 @@ func test_lean_moves_the_eye_forward() -> void:
 	_cam.update_view(DT)
 	var fwd := Basis(Vector3.UP, _cam.yaw) * Vector3.FORWARD
 	check_near((_cam.global_position - before).dot(fwd), 0.3, 1e-4, "eye 0.3 m further ahead")
+
+
+func _flush(mesh_name: String) -> float:
+	var mat := _mesh(mesh_name).get_active_material(0) as ShaderMaterial
+	var f: Variant = mat.get_shader_parameter("flush")
+	return 0.0 if f == null else float(f)
+
+
+func test_hands_redden_in_the_cold() -> void:
+	if not check(_setup(), ", ".join(_body.errors)):
+		return
+	var cfg := ContentDB.tuning("body_fx")
+	check(_body.configure_feedback(cfg), "body_fx tuning")
+	var below := float(cfg.cold_below)
+	var top := float(cfg.flush_max)
+	check_eq(PlayerBody.flush_of(below, cfg), 0.0, "at the threshold: none")
+	check_near(PlayerBody.flush_of(below * 0.5, cfg), top * 0.5, 1e-6, "half-way")
+	var v := Vitals.new()
+	v.setup(ContentDB.tuning("vitals"))
+	v.warmth = below + 1.0
+	_body.show_vitals(v)
+	check_eq(_flush("skin_hands"), 0.0, "warm: no flush")
+	v.warmth = 0.0
+	_body.show_vitals(v)
+	check_near(_flush("skin_hands"), top, 1e-6, "cold: the hands redden")
+	check_eq(_flush("skin_chest"), 0.0, "other skin untouched")
+	check(_body.swap_rig(_rig_scene()), "rig swapped")
+	_body.show_vitals(v)
+	check_near(_flush("skin_hands"), top, 1e-6, "kept after a body swap")
