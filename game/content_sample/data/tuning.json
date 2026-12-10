@@ -733,7 +733,9 @@
 		"rate_window_gmin": 10,
 		"low": 25,
 		"critical": 10,
-		"windy_ms": 4
+		"windy_ms": 4,
+		"minimal_idle_s": 5,
+		"minimal_fade_s": 0.2
 	},
 	"screen_fx": {
 		"thirst_below": 25,
