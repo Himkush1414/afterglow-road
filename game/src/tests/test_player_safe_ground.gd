@@ -6,7 +6,13 @@ extends TestCase
 
 const DIR := "user://tests/safe_saves"
 const CFG := {
-	"sample_s": 1.5, "max_slope_deg": 25.0, "head_m": 2.0, "steep_deg": 40.0, "steep_clear_m": 1.2
+	"sample_s": 1.5,
+	"max_slope_deg": 25.0,
+	"head_m": 2.0,
+	"steep_deg": 40.0,
+	"steep_clear_m": 1.2,
+	"cooldown_s": 20.0,
+	"damage_wait_s": 4.0,
 }
 const GOOD := {
 	"grounded": true,

@@ -763,7 +763,9 @@
 		"max_slope_deg": 35,
 		"head_m": 2,
 		"steep_deg": 45,
-		"steep_clear_m": 1.5
+		"steep_clear_m": 1.5,
+		"cooldown_s": 30,
+		"damage_wait_s": 3
 	},
 	"breath": {
 		"below_c": 10,

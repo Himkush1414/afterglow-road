@@ -6,7 +6,15 @@ extends RefCounted
 ## of at most `max_slope_deg`, with `head_m` of head room and no terrain
 ## steeper than `steep_deg` within `steep_clear_m`.
 
-const FIELDS := ["sample_s", "max_slope_deg", "head_m", "steep_deg", "steep_clear_m"]
+const FIELDS := [
+	"sample_s",
+	"max_slope_deg",
+	"head_m",
+	"steep_deg",
+	"steep_clear_m",
+	"cooldown_s",
+	"damage_wait_s"
+]
 ## Finite-difference step for the terrain slope, metres.
 const PROBE_M := 0.25
 ## Directions checked around the position for steep terrain.
@@ -41,6 +49,16 @@ func has_pos() -> bool:
 
 func head_m() -> float:
 	return float(_cfg.get("head_m", 0.0))
+
+
+## Real seconds between two uses of Unstuck.
+func cooldown_s() -> float:
+	return float(_cfg.get("cooldown_s", INF))
+
+
+## Real seconds after taking damage during which Unstuck is refused.
+func damage_wait_s() -> float:
+	return float(_cfg.get("damage_wait_s", INF))
 
 
 ## Counts `delta` real seconds; true when a sample is due (then restarts):

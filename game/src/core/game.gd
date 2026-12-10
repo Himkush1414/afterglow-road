@@ -648,6 +648,29 @@ func _collapse() -> void:
 	player.motor.sprint = false
 
 
+## Unstuck (10 §9, pause menu): moves the player to the last safe ground
+## position and drops what is carried where the player was. Refused without
+## a safe position, within the damage wait, while dying or asleep (the
+## stand-ins for cutscenes until they exist), and within the cooldown.
+## Returns the ui key of the result.
+func unstuck() -> String:
+	if player == null or not player.safe.is_configured() or not player.safe.has_pos():
+		return "pause.unstuck.no"
+	if death.active() or sleep.active or player.since_damage_s < player.safe.damage_wait_s():
+		return "pause.unstuck.no"
+	if player.since_unstuck_s < player.safe.cooldown_s():
+		return "pause.unstuck.wait"
+	var held := player.held_stack
+	if held != null and (player.held_slot < 0 or Player.is_carry_item(held.def)):
+		player.drop_held()
+	player.motor.velocity = Vector3.ZERO
+	player.motor.global_position = player.safe.pos
+	player.motor.reset_physics_interpolation()
+	player.since_unstuck_s = 0.0
+	Log.info("player", "unstuck to %s" % player.safe.pos)
+	return "pause.unstuck.done"
+
+
 ## Applies the world rules (11 §7) from now on: drain, cold and damage to
 ## the player's vitals, the day length to the clock (and the vitals' real
 ## second conversion), the on-death choice to the death rules. Without

@@ -63,6 +63,8 @@ var wake_deaths := 0
 var wake_gmin := 0.0
 ## Real seconds since the vitals last took damage (13 §6 sleep refusal).
 var since_damage_s := 1e9
+## Real seconds since the last Unstuck (10 §9 cooldown).
+var since_unstuck_s := 1e9
 
 ## Places a new loose item (WorldItem, transform) in the world; the Game
 ## routes it into its region, by default it joins this node's parent.
@@ -658,6 +660,7 @@ func _physics_process(delta: float) -> void:
 	if _charge_s >= 0.0:
 		_charge_s += delta  # throw hold time (the hold intent came at HOLD_SECONDS)
 	since_damage_s += delta
+	since_unstuck_s += delta
 	if vitals.hurts != _hurts_seen:
 		_hurts_seen = vitals.hurts
 		since_damage_s = 0.0
