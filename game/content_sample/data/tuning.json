@@ -758,6 +758,38 @@
 		"shiver_deg": 2,
 		"shiver_hz": 6
 	},
+	"fire": {
+		"types": {
+			"campfire": {
+				"capacity_gmin": 200,
+				"classes": [
+					"T",
+					"K",
+					"F",
+					"H"
+				],
+				"max_heat": 3
+			}
+		},
+		"kindling_max": 3,
+		"heat_by_fuel": [
+			[
+				20,
+				2
+			]
+		],
+		"heat_above": 3,
+		"kindling_heat": 2,
+		"embers_heat": 1,
+		"hot_fuel_heat": 2,
+		"embers_gmin": 10,
+		"relight_s": 3,
+		"charcoal_per_gmin": 100,
+		"charcoal_max": 3,
+		"charcoal_item": "",
+		"rate_wind": 0.1,
+		"rate_rain": 1
+	},
 	"unstuck": {
 		"sample_s": 1,
 		"max_slope_deg": 35,
