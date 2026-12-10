@@ -23,6 +23,7 @@ var paused := false
 var phase := Phase.NIGHT
 var hour := 0
 var _cfg := {}
+var _gmin_real_s := 0.0  # world rules' day length; 0: the tuning's
 
 
 func _process(delta: float) -> void:
@@ -32,7 +33,14 @@ func _process(delta: float) -> void:
 ## Takes the "clock" tuning group, as ContentDB has checked it.
 func configure(cfg: Dictionary) -> void:
 	_cfg = cfg
+	_gmin_real_s = 0.0
 	_sync()
+
+
+## Sets the day length (real seconds per game minute, 11 §7 world rules);
+## 0 or less goes back to the tuning's. Game-minute durations stay as they are.
+func set_gmin_real_s(seconds: float) -> void:
+	_gmin_real_s = maxf(seconds, 0.0)
 
 
 func is_configured() -> bool:
@@ -55,7 +63,7 @@ func set_now(gmin: float) -> void:
 func advance(real_seconds: float) -> void:
 	if paused or not is_configured() or real_seconds <= 0.0:
 		return
-	var remaining := real_seconds * time_scale / float(_cfg.gmin_real_s)
+	var remaining := real_seconds * time_scale / gmin_real_s()
 	while remaining > 0.0:
 		var step := minf(remaining, 1.0)
 		now_gmin += step
@@ -84,7 +92,7 @@ func latitude_deg() -> float:
 
 
 func gmin_real_s() -> float:
-	return float(_cfg.gmin_real_s)
+	return _gmin_real_s if _gmin_real_s > 0.0 else float(_cfg.gmin_real_s)
 
 
 ## Sun elevation in degrees at clock time `hours` (08 §1.2).

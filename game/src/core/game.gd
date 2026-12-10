@@ -48,6 +48,8 @@ var death := DeathSession.new()
 var death_fade: ScreenFade
 var wake_choice: WakeChoicePanel
 var vitals_hud: VitalsHud
+## This world's rules (11 §7), saved in the meta.
+var rules := WorldRules.new()
 var screen_fx: ScreenEffects
 ## Packs left at places of death, oldest first (13 §7, Q-174).
 var packs: Array[DroppedPack] = []
@@ -358,6 +360,7 @@ func spawn_player() -> void:
 		sleep.woke.connect(_on_woke)
 	if not death.setup(ContentDB.tuning("death")):
 		Log.warn("player", ", ".join(death.rules.errors))
+	apply_rules()
 	if not death.returned.is_connected(_return_from_death):
 		death.returned.connect(_return_from_death)
 	_spawn_packs()
@@ -476,9 +479,12 @@ static func world_of() -> WorldData:
 
 
 ## Prepares the systems for a new game in `slot` with the appearance `look`
-## (empty: the default) and saves it at once.
-func start_new(new_slot: String, look: Dictionary = {}) -> Error:
+## (empty: the default) and the world rules `world` ({difficulty, custom}
+## as in the meta; empty: the default preset) and saves it at once.
+func start_new(new_slot: String, look: Dictionary = {}, world: Dictionary = {}) -> Error:
 	_begin(new_slot)
+	if not world.is_empty() and not rules.load_meta(world):
+		Log.warn("rules", "unknown world rules %s: the default" % world.get("difficulty"))
 	player_look = _checked_look(look)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -498,6 +504,7 @@ func start_continue(new_slot: String) -> Error:
 	if meta is Dictionary:
 		Rng.save_seed = int(meta.get("save_seed", 0))
 		play_seconds = float(meta.get("play_seconds", 0.0))
+		rules.load_meta(meta)
 	var err := SaveGame.load_slot(slot)
 	if err == OK:
 		spawn_player()
@@ -507,6 +514,8 @@ func start_continue(new_slot: String) -> Error:
 func _begin(new_slot: String) -> void:
 	slot = new_slot
 	clock.configure(ContentDB.tuning("clock"))
+	if not rules.setup(ContentDB.tuning("world_rules")):
+		Log.warn("rules", "; ".join(rules.errors))
 	SaveGame.register_section("clock", clock.save_data, clock.load_data)
 	SaveGame.register_section("players", _save_players, _load_players)
 	SaveGame.register_section("packs", _save_packs, _load_packs)
@@ -631,6 +640,24 @@ func _collapse() -> void:
 	player.reads_input = false
 	player.motor.move = Vector2.ZERO
 	player.motor.sprint = false
+
+
+## Applies the world rules (11 §7) from now on: drain, cold and damage to
+## the player's vitals, the day length to the clock (and the vitals' real
+## second conversion), the on-death choice to the death rules. Without
+## configured rules nothing changes.
+func apply_rules() -> void:
+	if not rules.is_configured():
+		return
+	clock.set_gmin_real_s(rules.mult("gmin_real_s"))
+	if death.rules != null:
+		death.rules.drop = rules.on_death()
+	if player == null:
+		return
+	player.vitals.drain_mult = rules.mult("drain")
+	player.vitals.cold_mult = rules.mult("cold")
+	player.vitals.damage_mult = rules.mult("damage")
+	player.vitals.gmin_real_s = clock.gmin_real_s()
 
 
 ## Moves the bag contents (rule "bag": every inventory slot and a stack
@@ -793,7 +820,8 @@ func _meta() -> Dictionary:
 		"day": clock.day(),
 		"clock": "%02d:%02d" % [clock.hour, clock.minute()],
 		"play_seconds": int(play_seconds),
-		"difficulty": "standard",
+		"difficulty": rules.difficulty,
+		"custom": rules.custom.duplicate(),
 		"save_seed": Rng.save_seed,
 	}
 

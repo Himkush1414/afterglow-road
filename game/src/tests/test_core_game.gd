@@ -29,6 +29,9 @@ func test_new_game_enters_the_world_and_saves() -> void:
 	var start := float(ContentDB.tuning("clock").start_gmin)
 	check_near(clock.now_gmin, start, 1.0, "clock at the start time")
 	check(SaveGame.has_save("slot_1"), "saved at once")
+	var rules_cfg := ContentDB.tuning("world_rules")
+	check_eq(Game.current.rules.difficulty, str(rules_cfg.default), "default world rules")
+	check_eq(SaveGame.read_meta("slot_1").get("difficulty"), str(rules_cfg.default), "in the meta")
 	var game := Game.current
 	check(game.wind.is_configured(), "wind configured")
 	check(game.weather.wind == game.wind, "weather drives the wind")
@@ -43,6 +46,16 @@ func test_new_game_enters_the_world_and_saves() -> void:
 	check_eq([int(meta.day), meta.difficulty], [1, "standard"])
 	check_eq(Game.newest_slot(), "slot_1")
 	check_eq(Game.free_slot(), "slot_2")
+
+
+## Custom world rules in the middle of every range, the last on-death choice.
+func _mid_rules() -> Dictionary:
+	var cfg := ContentDB.tuning("world_rules")
+	var out := {WorldRules.ON_DEATH: str((cfg.on_death_choices as Array)[-1])}
+	for rule: String in cfg.ranges:
+		var r: Array = cfg.ranges[rule]
+		out[rule] = (float(r[0]) + float(r[1])) * 0.5
+	return out
 
 
 func test_continue_restores_the_saved_state() -> void:
@@ -74,6 +87,9 @@ func test_continue_restores_the_saved_state() -> void:
 		var ill := str(ContentDB.tuning("effects").illness)
 		p.effects.apply(ill, Game.clock_of().now_gmin, 600.0)
 		p.effects.roll(0.5)
+	var picked := _mid_rules()
+	Game.current.rules.use_custom(picked)
+	Game.current.apply_rules()
 	var saved_effects: Array = Game.current.player.effects.to_save() if Game.current.player else []
 	var saved_items: Array = Game.current.player.inventory.to_save() if Game.current.player else []
 	var saved_vitals: Dictionary = (
@@ -88,6 +104,16 @@ func test_continue_restores_the_saved_state() -> void:
 	Ids.set_counter(Ids.FIRST_DYNAMIC)
 	check_eq(await App.start_game("slot_2", false), OK)
 	check_near(Game.clock_of().now_gmin, 5000.0, 1.0, "clock restored")
+	var r := Game.current.rules
+	check_eq([r.difficulty, r.custom], [WorldRules.CUSTOM, picked], "world rules restored")
+	check_near(Game.clock_of().gmin_real_s(), float(picked.gmin_real_s), 1e-6, "day length applied")
+	check_eq(Game.current.death.rules.drop, str(picked.on_death), "on-death applied")
+	if Game.current.player != null:
+		var vit := Game.current.player.vitals
+		check_near(vit.drain_mult, float(picked.drain), 1e-6, "drain applied")
+		check_near(vit.cold_mult, float(picked.cold), 1e-6, "cold applied")
+		check_near(vit.damage_mult, float(picked.damage), 1e-6, "damage applied")
+		check_near(vit.gmin_real_s, float(picked.gmin_real_s), 1e-6, "vitals day length")
 	check_eq(Ids.counter(), next_id + 1, "ids counter restored")
 	if Game.current.player != null:
 		var p := Game.current.player
