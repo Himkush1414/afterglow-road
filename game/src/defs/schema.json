@@ -3363,6 +3363,35 @@
 					"min": 0
 				}
 			}
+		},
+		"tuning_hud": {
+			"type": "object",
+			"fields": {
+				"ring_below": {
+					"type": "number",
+					"min": 0
+				},
+				"fast_pgh": {
+					"type": "number",
+					"min": 0
+				},
+				"arrow_pgh": {
+					"type": "number",
+					"min": 0
+				},
+				"rate_window_gmin": {
+					"type": "number",
+					"min": 0
+				},
+				"low": {
+					"type": "number",
+					"min": 0
+				},
+				"critical": {
+					"type": "number",
+					"min": 0
+				}
+			}
 		}
 	},
 	"files": {
@@ -3604,6 +3633,10 @@
 					},
 					"death": {
 						"type": "tuning_death",
+						"optional": true
+					},
+					"hud": {
+						"type": "tuning_hud",
 						"optional": true
 					}
 				}

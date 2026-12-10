@@ -725,5 +725,13 @@
 		"loop_deaths": 2,
 		"collapse_s": 1,
 		"fade_s": 1
+	},
+	"hud": {
+		"ring_below": 50,
+		"fast_pgh": 10,
+		"arrow_pgh": 1,
+		"rate_window_gmin": 10,
+		"low": 25,
+		"critical": 10
 	}
 }

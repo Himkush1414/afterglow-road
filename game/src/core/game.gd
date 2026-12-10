@@ -47,6 +47,7 @@ var sleep_fade: ScreenFade
 var death := DeathSession.new()
 var death_fade: ScreenFade
 var wake_choice: WakeChoicePanel
+var vitals_hud: VitalsHud
 ## Packs left at places of death, oldest first (13 §7, Q-174).
 var packs: Array[DroppedPack] = []
 ## The player's sleep (13 §6); ticked each physics frame.
@@ -212,6 +213,9 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	play_seconds += delta
+	if vitals_hud != null and player != null:
+		vitals_hud.always = Settings.get_value("gameplay", "always_vitals") == true
+		vitals_hud.show_vitals(player.vitals, clock.now_gmin)
 
 
 func _physics_process(delta: float) -> void:
@@ -411,6 +415,13 @@ func spawn_player() -> void:
 		$UI.add_child(death_fade)
 		$UI.move_child(death_fade, $UI/PauseMenu.get_index())
 		death.fading.connect(func(s: float) -> void: death_fade.fade_to(1.0, s))
+		vitals_hud = VitalsHud.new()
+		vitals_hud.name = "VitalsHud"
+		vitals_hud.top = float(ContentDB.tuning("vitals").get("max", 100.0))
+		if not vitals_hud.setup(ContentDB.tuning("hud")):
+			Log.warn("hud", "hud tuning missing: no vitals HUD")
+		$UI.add_child(vitals_hud)
+		$UI.move_child(vitals_hud, 0)  # under every panel
 		wake_choice = WakeChoicePanel.new()
 		wake_choice.name = "WakeChoice"
 		$UI.add_child(wake_choice)
