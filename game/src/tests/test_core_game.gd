@@ -187,6 +187,13 @@ func _check_player(game: Game) -> void:
 	await tree.process_frame
 	await tree.process_frame
 	check(game.vitals_hud != null and game.vitals_hud.bar_shown, "the HUD shows the health bar")
+	check(p.breath != null and p.breath.get_parent() == p.cam, "breath under the camera")
+	var air := p.thermal.air_c(p.vitals.climate) if p.vitals.climate != null else INF
+	p.breath.cold = not p.breath.is_cold(air)  # wrong on purpose: the vitals tick corrects it
+	await tree.physics_frame
+	await tree.physics_frame
+	air = p.thermal.air_c(p.vitals.climate) if p.vitals.climate != null else INF
+	check_eq(p.breath.cold, p.breath.is_cold(air), "breath follows the air temperature")
 	p.vitals.health = float(ContentDB.tuning("vitals").get("max", 100.0))
 	check(p.climate_at.is_valid(), "player has a climate source")
 	var at := p.motor.global_position

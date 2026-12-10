@@ -3446,6 +3446,47 @@
 				}
 			}
 		},
+		"tuning_breath": {
+			"type": "object",
+			"fields": {
+				"below_c": {
+					"type": "number"
+				},
+				"every_s": {
+					"type": "number",
+					"min": 0
+				},
+				"life_s": {
+					"type": "number",
+					"min": 0
+				},
+				"amount": {
+					"type": "int",
+					"min": 1
+				},
+				"size_m": {
+					"type": "number",
+					"min": 0
+				},
+				"alpha": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"forward_m": {
+					"type": "number",
+					"min": 0
+				},
+				"down_m": {
+					"type": "number",
+					"min": 0
+				},
+				"drift_ms": {
+					"type": "number",
+					"min": 0
+				}
+			}
+		},
 		"tuning_screen_fx": {
 			"type": "object",
 			"fields": {
@@ -3747,6 +3788,10 @@
 					},
 					"body_fx": {
 						"type": "tuning_body_fx",
+						"optional": true
+					},
+					"breath": {
+						"type": "tuning_breath",
 						"optional": true
 					}
 				}

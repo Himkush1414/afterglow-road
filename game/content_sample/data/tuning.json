@@ -757,5 +757,16 @@
 		"wet_roughness": 0.4,
 		"shiver_deg": 2,
 		"shiver_hz": 6
+	},
+	"breath": {
+		"below_c": 10,
+		"every_s": 3,
+		"life_s": 1.2,
+		"amount": 6,
+		"size_m": 0.1,
+		"alpha": 0.12,
+		"forward_m": 0.2,
+		"down_m": 0.1,
+		"drift_ms": 0.4
 	}
 }
