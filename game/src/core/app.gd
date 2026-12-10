@@ -8,8 +8,11 @@ const LOADING_SCENE := "res://ui/loading_screen.tscn"
 const DRESSING_ROOM_SCENE := "res://scenes/dressing_room.tscn"
 
 var current_path := ""
-## The slot a new game will use while the dressing room is shown.
+## The slot a new game will use while the world rules and the dressing room
+## are shown.
 var pending_slot := ""
+## The world rules chosen for that new game ({difficulty, custom}).
+var pending_rules := {}
 ## Instanced once and kept (03 §15.6).
 var loading: LoadingScreen
 
@@ -61,13 +64,28 @@ func quit() -> void:
 	get_tree().quit()
 
 
-## New game in `slot`: the dressing room first (11 §5.1) when the content
-## has the player body scenes, else straight into the game with the default
-## appearance.
+## New game in `slot` (18 §2): the world rules screen first when the
+## content has world rules, then the character.
 func start_character(slot: String) -> Error:
 	pending_slot = slot
+	pending_rules = {}
+	if ContentDB.tuning("world_rules").is_empty():
+		return await _open_character()
+	return await show_scene(WorldRulesScreen.SCENE)
+
+
+## The world rules screen's choice: keeps it for the new game and goes on to
+## the character.
+func rules_chosen(world: Dictionary) -> Error:
+	pending_rules = world.duplicate(true)
+	return await _open_character()
+
+
+## The dressing room (11 §5.1) when the content has the player body scenes,
+## else straight into the game with the default appearance.
+func _open_character() -> Error:
 	if not DressingRoom.can_open():
-		return await start_game(slot, true)
+		return await start_game(pending_slot, true)
 	return await show_scene(DRESSING_ROOM_SCENE)
 
 
@@ -80,7 +98,12 @@ func start_game(slot: String, is_new: bool, look: Dictionary = {}) -> Error:
 	var err: Error = await show_scene(Game.SCENE)
 	if err != OK:
 		return err
-	err = Game.current.start_new(slot, look) if is_new else Game.current.start_continue(slot)
+	if is_new:
+		var world := pending_rules if slot == pending_slot else {}
+		err = Game.current.start_new(slot, look, world)
+		pending_rules = {}
+	else:
+		err = Game.current.start_continue(slot)
 	if err != OK:
 		Log.error("app", "cannot start %s (%s)" % [slot, error_string(err)])
 		await show_title()

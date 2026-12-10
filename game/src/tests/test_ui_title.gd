@@ -25,6 +25,11 @@ func test_entries_follow_the_saves_and_start_the_game() -> void:
 	title.new_game_button.pressed.emit()
 	await App.scene_shown
 	await tree.process_frame
+	if App.current_path == WorldRulesScreen.SCENE:
+		# 18 §2: the world rules come first; Begin goes on.
+		(tree.current_scene as WorldRulesScreen).begin()
+		await App.scene_shown
+		await tree.process_frame
 	if DressingRoom.can_open():
 		# 11 §5.1: the dressing room comes first; Confirm enters the game.
 		check_eq(App.current_path, App.DRESSING_ROOM_SCENE, "New game opens the dressing room")
