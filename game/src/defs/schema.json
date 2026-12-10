@@ -3487,6 +3487,102 @@
 				}
 			}
 		},
+		"fire_type": {
+			"type": "object",
+			"fields": {
+				"capacity_gmin": {
+					"type": "number",
+					"min": 0
+				},
+				"classes": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "string",
+						"enum": [
+							"T",
+							"K",
+							"F",
+							"H"
+						]
+					}
+				},
+				"max_heat": {
+					"type": "int",
+					"min": 0
+				}
+			}
+		},
+		"tuning_fire": {
+			"type": "object",
+			"fields": {
+				"types": {
+					"type": "map",
+					"values": {
+						"type": "fire_type"
+					}
+				},
+				"kindling_max": {
+					"type": "int",
+					"min": 0
+				},
+				"heat_by_fuel": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "list",
+						"min_len": 2,
+						"of": {
+							"type": "number",
+							"min": 0
+						}
+					}
+				},
+				"heat_above": {
+					"type": "int",
+					"min": 0
+				},
+				"kindling_heat": {
+					"type": "int",
+					"min": 0
+				},
+				"embers_heat": {
+					"type": "int",
+					"min": 0
+				},
+				"hot_fuel_heat": {
+					"type": "int",
+					"min": 0
+				},
+				"embers_gmin": {
+					"type": "number",
+					"min": 0
+				},
+				"relight_s": {
+					"type": "number",
+					"min": 0
+				},
+				"charcoal_per_gmin": {
+					"type": "number",
+					"min": 0.001
+				},
+				"charcoal_max": {
+					"type": "int",
+					"min": 0
+				},
+				"charcoal_item": {
+					"type": "string"
+				},
+				"rate_wind": {
+					"type": "number",
+					"min": 0
+				},
+				"rate_rain": {
+					"type": "number",
+					"min": 0
+				}
+			}
+		},
 		"tuning_unstuck": {
 			"type": "object",
 			"fields": {
@@ -3897,6 +3993,10 @@
 					},
 					"unstuck": {
 						"type": "tuning_unstuck",
+						"optional": true
+					},
+					"fire": {
+						"type": "tuning_fire",
 						"optional": true
 					}
 				}

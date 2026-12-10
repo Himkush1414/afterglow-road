@@ -1,0 +1,314 @@
+class_name FireSource
+extends Node3D
+## A fire (09 §2–§4, §11): a lay of tinder (one piece), kindling (up to
+## kindling_max pieces) and fuel (F or H class, up to the type's capacity in
+## game minutes), its state, and burning by game minutes: the tinder, then
+## the kindling, then the fuel, oldest piece first, at the burn rate. Heat
+## level comes from the remaining fuel; at no fuel the fire turns to embers,
+## then out with charcoal from the F-class minutes burned. Embers relight
+## when tinder or kindling is added. Lighting chances, weather and spread
+## arrive with their steps: `ignite()` is a successful light.
+
+signal changed
+
+enum State { EMPTY, LAID, IGNITING, BURNING, EMBERS, OUT }
+
+const TINDER := &"T"
+const KINDLING := &"K"
+const FUEL := &"F"
+const HOT := &"H"
+## add() results that are not ui keys.
+const OK := ""
+const NOT_FUEL := "not_fuel"
+const FIELDS := [
+	"types",
+	"kindling_max",
+	"heat_by_fuel",
+	"heat_above",
+	"kindling_heat",
+	"embers_heat",
+	"hot_fuel_heat",
+	"embers_gmin",
+	"relight_s",
+	"charcoal_per_gmin",
+	"charcoal_max",
+	"rate_wind",
+	"rate_rain",
+]
+const TYPE_FIELDS := ["capacity_gmin", "classes", "max_heat"]
+
+var kind := ""
+var state := State.EMPTY
+## [id, gmin left] or empty.
+var tinder: Array = []
+## [[id, gmin left], …] oldest first.
+var kindling: Array = []
+## [[id, gmin left, class], …] oldest first.
+var fuel: Array = []
+var wetness := 0.0
+## F-class fuel minutes burned since the fire was last out (charcoal).
+var burned_f_gmin := 0.0
+var embers_until_gmin := 0.0
+## Game minute the fire was last advanced to.
+var last_gmin := 0.0
+## Charcoal waiting in the ash.
+var charcoal := 0
+## Real seconds left until embers relight; -1: none pending.
+var relight_left_s := -1.0
+var errors: PackedStringArray = []
+
+var _cfg := {}
+var _type := {}
+
+
+## Reads the "fire" tuning for a fire of `fire_kind`; false with `errors`.
+func setup(cfg: Dictionary, fire_kind: String) -> bool:
+	errors.clear()
+	for f: String in FIELDS:
+		if not cfg.has(f):
+			errors.append("fire: missing %s" % f)
+	var types: Dictionary = cfg.get("types", {})
+	if errors.is_empty() and not types.has(fire_kind):
+		errors.append("fire: unknown type %s" % fire_kind)
+	if errors.is_empty():
+		for f: String in TYPE_FIELDS:
+			if not (types[fire_kind] as Dictionary).has(f):
+				errors.append("fire: %s missing %s" % [fire_kind, f])
+	if not errors.is_empty():
+		return false
+	_cfg = cfg
+	_type = types[fire_kind]
+	kind = fire_kind
+	return true
+
+
+## Remaining fuel (F and H) in game minutes.
+func fuel_gmin() -> float:
+	var total := 0.0
+	for p: Array in fuel:
+		total += float(p[1])
+	return total
+
+
+func capacity_gmin() -> float:
+	return float(_type.get("capacity_gmin", 0.0))
+
+
+## 0 none, 1 embers or a tinder flame, 2 small (kindling only), then by the
+## remaining fuel up to the type's maximum (09 §3.3).
+func heat_level() -> int:
+	match state:
+		State.IGNITING, State.EMBERS:
+			return int(_cfg.embers_heat)
+		State.BURNING:
+			var level := int(_cfg.kindling_heat)
+			if not fuel.is_empty():
+				level = int(_cfg.heat_above)
+				var left := fuel_gmin()
+				for step: Array in _cfg.heat_by_fuel:
+					if left <= float(step[0]):
+						level = int(step[1])
+						break
+			return mini(level, int(_type.max_heat))
+	return 0
+
+
+func is_lit() -> bool:
+	return state == State.IGNITING or state == State.BURNING or state == State.EMBERS
+
+
+## Adds one piece of `def` to the lay (09 §3.1); OK, NOT_FUEL or the ui key
+## of the refusal (fire.full, fire.needs_heat).
+func add(def: ItemDef) -> String:
+	var cls := def.fuel_class
+	if (
+		cls == &""
+		or def.fuel_gmin <= 0.0
+		or not (_type.get("classes", []) as Array).has(String(cls))
+	):
+		return NOT_FUEL
+	match cls:
+		TINDER:
+			if not tinder.is_empty():
+				return "fire.full"
+			tinder = [def.id, def.fuel_gmin]
+		KINDLING:
+			if kindling.size() >= int(_cfg.kindling_max):
+				return "fire.full"
+			kindling.append([def.id, def.fuel_gmin])
+		_:
+			if cls == HOT and heat_level() < int(_cfg.hot_fuel_heat):
+				return "fire.needs_heat"
+			if fuel_gmin() + def.fuel_gmin > capacity_gmin() + 1e-6:
+				return "fire.full"
+			fuel.append([def.id, def.fuel_gmin, cls])
+	if state == State.EMPTY or state == State.OUT:
+		state = State.LAID
+	elif state == State.EMBERS and (cls == TINDER or cls == KINDLING) and relight_left_s < 0.0:
+		relight_left_s = float(_cfg.relight_s)
+	changed.emit()
+	return OK
+
+
+## A successful light at game minute `now` (09 §3.2): the tinder starts to
+## burn. False when the fire is not laid or has no tinder.
+func ignite(now: float) -> bool:
+	if state != State.LAID or tinder.is_empty():
+		return false
+	state = State.IGNITING
+	last_gmin = now
+	changed.emit()
+	return true
+
+
+## Counts real seconds for the embers relight (09 §3.3); `now`: the game
+## minute it takes effect.
+func tick_real(delta: float, now: float) -> void:
+	if relight_left_s < 0.0:
+		return
+	if state != State.EMBERS:
+		relight_left_s = -1.0
+		return
+	relight_left_s -= delta
+	if relight_left_s > 0.0:
+		return
+	relight_left_s = -1.0
+	advance_to(now)
+	if state != State.EMBERS:
+		return
+	state = State.BURNING if not kindling.is_empty() else State.IGNITING
+	changed.emit()
+
+
+## Burns from the last advance to game minute `now` with the effective wind
+## `w_eff` (m/s) and rain load (09 §3.3).
+func advance_to(now: float, w_eff := 0.0, rain_load := 0.0) -> void:
+	var left := now - last_gmin
+	last_gmin = maxf(last_gmin, now)
+	if left <= 0.0:
+		return
+	var rate := 1.0 + float(_cfg.rate_wind) * w_eff + float(_cfg.rate_rain) * rain_load
+	var before := state
+	while left > 1e-9:
+		var at := now - left  # the game minute reached so far
+		match state:
+			State.IGNITING:
+				left = _burn_tinder(left, rate)
+				if tinder.is_empty():
+					state = State.BURNING if not kindling.is_empty() else State.LAID
+			State.BURNING:
+				left = _burn_next(left, rate)
+				if tinder.is_empty() and kindling.is_empty() and fuel.is_empty():
+					state = State.EMBERS
+					embers_until_gmin = now - left
+					embers_until_gmin += float(_cfg.embers_gmin)
+			State.EMBERS:
+				if now < embers_until_gmin:
+					left = 0.0
+				else:
+					left -= embers_until_gmin - at
+					_go_out()
+			_:
+				left = 0.0
+	if state != before:
+		changed.emit()
+
+
+## Takes the charcoal from the ash; the count taken.
+func take_charcoal() -> int:
+	var n := charcoal
+	charcoal = 0
+	if n > 0:
+		changed.emit()
+	return n
+
+
+func to_save() -> Dictionary:
+	var fuel_out: Array = []
+	for p: Array in fuel:
+		fuel_out.append([String(p[0]), float(p[1])])
+	var kindling_out: Array = []
+	for p: Array in kindling:
+		kindling_out.append([String(p[0]), float(p[1])])
+	return {
+		"kind": kind,
+		"state": State.keys()[state].to_lower(),
+		"tinder": String(tinder[0]) if not tinder.is_empty() else "",
+		"tinder_left": float(tinder[1]) if not tinder.is_empty() else 0.0,
+		"kindling": kindling_out,
+		"fuel": fuel_out,
+		"wetness": wetness,
+		"burned_f_gmin": burned_f_gmin,
+		"embers_until_gmin": embers_until_gmin,
+		"last_gmin": last_gmin,
+		"charcoal": charcoal,
+	}
+
+
+## Restores `d` from to_save(); `item_of(id) -> ItemDef` gives the fuel
+## classes. Unknown items are dropped. False when the state is unknown.
+func load_save(d: Dictionary, item_of: Callable) -> bool:
+	var i := State.keys().find(str(d.get("state", "")).to_upper())
+	if i < 0:
+		return false
+	state = i as State
+	tinder = []
+	var t := str(d.get("tinder", ""))
+	if t != "" and item_of.call(StringName(t)) != null:
+		tinder = [StringName(t), float(d.get("tinder_left", 0.0))]
+	kindling = []
+	for p: Variant in d.get("kindling", []):
+		if p is Array and (p as Array).size() >= 2 and item_of.call(StringName(str(p[0]))) != null:
+			kindling.append([StringName(str(p[0])), float(p[1])])
+	fuel = []
+	for p: Variant in d.get("fuel", []):
+		if not (p is Array and (p as Array).size() >= 2):
+			continue
+		var def: ItemDef = item_of.call(StringName(str(p[0])))
+		if def != null:
+			fuel.append([def.id, float(p[1]), def.fuel_class])
+	wetness = float(d.get("wetness", 0.0))
+	burned_f_gmin = float(d.get("burned_f_gmin", 0.0))
+	embers_until_gmin = float(d.get("embers_until_gmin", 0.0))
+	last_gmin = float(d.get("last_gmin", 0.0))
+	charcoal = int(d.get("charcoal", 0))
+	relight_left_s = -1.0
+	changed.emit()
+	return true
+
+
+func _burn_tinder(left: float, rate: float) -> float:
+	var need := float(tinder[1]) / rate
+	if left < need:
+		tinder[1] = float(tinder[1]) - left * rate
+		return 0.0
+	tinder = []
+	return left - need
+
+
+## Burns the next piece (tinder, kindling, then fuel); the minutes left.
+func _burn_next(left: float, rate: float) -> float:
+	if not tinder.is_empty():
+		return _burn_tinder(left, rate)
+	var is_fuel := kindling.is_empty()
+	var pile := fuel if is_fuel else kindling
+	if pile.is_empty():
+		return left
+	var piece: Array = pile[0]
+	var need := float(piece[1]) / rate
+	var used := minf(left, need) * rate
+	if is_fuel and piece[2] == FUEL:
+		burned_f_gmin += used
+	if left < need:
+		piece[1] = float(piece[1]) - used
+		return 0.0
+	pile.pop_front()
+	return left - need
+
+
+func _go_out() -> void:
+	state = State.OUT
+	var made := floori(burned_f_gmin / float(_cfg.charcoal_per_gmin) + 1e-6)
+	charcoal = mini(charcoal + made, int(_cfg.charcoal_max))
+	burned_f_gmin = 0.0
+	relight_left_s = -1.0
