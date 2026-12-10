@@ -216,7 +216,8 @@ func _process(delta: float) -> void:
 	play_seconds += delta
 	if vitals_hud != null and player != null:
 		vitals_hud.always = Settings.get_value("gameplay", "always_vitals") == true
-		vitals_hud.show_vitals(player.vitals, clock.now_gmin)
+		vitals_hud.minimal = Settings.get_value("gameplay", "minimal_hud") == true
+		vitals_hud.show_vitals(player.vitals, clock.now_gmin, delta)
 	if screen_fx != null and player != null:
 		screen_fx.show_vitals(player.vitals, delta)
 

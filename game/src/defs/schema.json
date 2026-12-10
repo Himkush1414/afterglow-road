@@ -3394,6 +3394,14 @@
 				"windy_ms": {
 					"type": "number",
 					"min": 0
+				},
+				"minimal_idle_s": {
+					"type": "number",
+					"min": 0
+				},
+				"minimal_fade_s": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},

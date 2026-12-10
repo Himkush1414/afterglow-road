@@ -94,3 +94,17 @@ func test_conditions_show_while_they_apply() -> void:
 	c.fire_c = 0.0
 	_hud.show_vitals(_v, 2.0)
 	check_eq(_hud.conditions, ["wet"] as Array[String], "open, calm, no fire: wet only")
+
+
+func test_minimal_fades_until_something_changes() -> void:
+	var quiet := float(_cfg.minimal_idle_s) + float(_cfg.minimal_fade_s) + 0.1
+	_hud.minimal = true
+	_hud.show_vitals(_v, 0.0, 0.0)
+	_hud.show_vitals(_v, 1.0, quiet)
+	check_eq(_hud.modulate.a, 0.0, "unchanged: faded out")
+	_v.thirst = float(_cfg.ring_below) - 1.0
+	_hud.show_vitals(_v, 2.0, 0.1)
+	check_eq(_hud.modulate.a, 1.0, "a ring appears: shown again")
+	_hud.minimal = false
+	_hud.show_vitals(_v, 3.0, quiet)
+	check_eq(_hud.modulate.a, 1.0, "setting off: stays")

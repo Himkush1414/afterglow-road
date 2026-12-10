@@ -48,6 +48,7 @@ func test_missing_file_gives_defaults() -> void:
 	check_eq(_a.load_file(), OK)
 	check_eq(_a.get_value("gameplay", "head_bob"), 0.25)
 	check_eq(_a.get_value("video", "preset"), "")
+	check_eq(_a.get_value("gameplay", "minimal_hud"), not OS.has_feature("mobile"), "minimal HUD")
 
 
 func test_wrong_types_and_unknown_keys_are_refused() -> void:

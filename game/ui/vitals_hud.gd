@@ -10,8 +10,9 @@ extends Control
 ## for the share of its defined duration left (Q-177: a plain disc until the
 ## icon set exists), then the conditions that change the felt temperature:
 ## sheltered, wet, windy (effective wind ≥ windy_ms), by a fire, drawn as
-## plain line marks until the icon set exists (Q-179). Numbers: the "hud"
-## tuning group.
+## plain line marks until the icon set exists (Q-179). With `minimal` on it
+## fades out while its shown state stays the same (HudFade, Q-180).
+## Numbers: the "hud" tuning group.
 
 const NEEDS: Array[String] = ["hunger", "thirst", "warmth", "rest"]
 const CONDITIONS: Array[String] = ["shelter", "wet", "wind", "fire"]
@@ -36,6 +37,9 @@ var effects: Array[Dictionary] = []
 var conditions: Array[String] = []
 var health_ratio := 1.0
 var always := false
+## The "minimal HUD" setting.
+var minimal := false
+var fade := HudFade.new()
 var top := 100.0
 
 var _cfg := {}
@@ -54,11 +58,21 @@ func _init() -> void:
 ## Uses the "hud" tuning group; false when keys are missing.
 func setup(cfg: Dictionary) -> bool:
 	for key: String in [
-		"ring_below", "fast_pgh", "arrow_pgh", "rate_window_gmin", "low", "critical", "windy_ms"
+		"ring_below",
+		"fast_pgh",
+		"arrow_pgh",
+		"rate_window_gmin",
+		"low",
+		"critical",
+		"windy_ms",
+		"minimal_idle_s",
+		"minimal_fade_s",
 	]:
 		if not cfg.has(key):
 			return false
 	_cfg = cfg
+	fade.idle_s = float(cfg.minimal_idle_s)
+	fade.fade_s = float(cfg.minimal_fade_s)
 	return true
 
 
@@ -93,8 +107,9 @@ static func conditions_of(v: Vitals, cfg: Dictionary) -> Array[String]:
 	return out
 
 
-## Reads `v` at game minute `now_gmin` and updates what is shown.
-func show_vitals(v: Vitals, now_gmin: float) -> void:
+## Reads `v` at game minute `now_gmin`, `delta` real seconds after the last
+## call, and updates what is shown.
+func show_vitals(v: Vitals, now_gmin: float, delta := 0.0) -> void:
 	if _cfg.is_empty():
 		return
 	for need in NEEDS:
@@ -120,7 +135,21 @@ func show_vitals(v: Vitals, now_gmin: float) -> void:
 	conditions = conditions_of(v, _cfg)
 	health_ratio = clampf(v.health / top, 0.0, 1.0)
 	bar_shown = always or health_ratio < 1.0
+	modulate.a = fade.step(shown_state(), delta, minimal)
 	queue_redraw()
+
+
+## What a change means for the minimal HUD: an element appearing or going,
+## an arrow, a colour level, whole health points, effects and conditions.
+func shown_state() -> Array:
+	var out: Array = [bar_shown, roundi(health_ratio * top), _colour(health_ratio)]
+	for need in NEEDS:
+		var st: Dictionary = rings[need]
+		out.append([st.shown, st.arrow, _colour(float(st.value) / top)])
+	for e in effects:
+		out.append(e.id)
+	out.append(conditions.duplicate())
+	return out
 
 
 func _draw() -> void:

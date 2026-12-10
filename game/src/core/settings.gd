@@ -140,7 +140,7 @@ func _make_defaults() -> Dictionary:
 			"head_bob": 0.25,
 			"camera_shake": 1.0,
 			"show_map_marker": true,
-			"minimal_hud": false,
+			"minimal_hud": not phone,  # 18 §4: off on phones for the touch controls
 			"always_vitals": false,
 			"bar_numbers": false,
 		},
