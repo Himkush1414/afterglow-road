@@ -3393,6 +3393,56 @@
 				}
 			}
 		}
+,
+		"tuning_screen_fx": {
+			"type": "object",
+			"fields": {
+				"thirst_below": {
+					"type": "number",
+					"min": 0
+				},
+				"rest_below": {
+					"type": "number",
+					"min": 0
+				},
+				"health_below": {
+					"type": "number",
+					"min": 0
+				},
+				"desat_max": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"blink_every_s": {
+					"type": "number",
+					"min": 0
+				},
+				"blink_s": {
+					"type": "number",
+					"min": 0
+				},
+				"blink_max": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"pulse_hz": {
+					"type": "number",
+					"min": 0
+				},
+				"pulse_min": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"pulse_max": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				}
+			}
+		}
 	},
 	"files": {
 		"customization.json": {
@@ -3637,6 +3687,10 @@
 					},
 					"hud": {
 						"type": "tuning_hud",
+						"optional": true
+					},
+					"screen_fx": {
+						"type": "tuning_screen_fx",
 						"optional": true
 					}
 				}

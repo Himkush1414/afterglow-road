@@ -48,6 +48,7 @@ var death := DeathSession.new()
 var death_fade: ScreenFade
 var wake_choice: WakeChoicePanel
 var vitals_hud: VitalsHud
+var screen_fx: ScreenEffects
 ## Packs left at places of death, oldest first (13 §7, Q-174).
 var packs: Array[DroppedPack] = []
 ## The player's sleep (13 §6); ticked each physics frame.
@@ -216,6 +217,8 @@ func _process(delta: float) -> void:
 	if vitals_hud != null and player != null:
 		vitals_hud.always = Settings.get_value("gameplay", "always_vitals") == true
 		vitals_hud.show_vitals(player.vitals, clock.now_gmin)
+	if screen_fx != null and player != null:
+		screen_fx.show_vitals(player.vitals, delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -422,6 +425,12 @@ func spawn_player() -> void:
 			Log.warn("hud", "hud tuning missing: no vitals HUD")
 		$UI.add_child(vitals_hud)
 		$UI.move_child(vitals_hud, 0)  # under every panel
+		screen_fx = ScreenEffects.new()
+		screen_fx.name = "ScreenEffects"
+		if not screen_fx.setup(ContentDB.tuning("screen_fx")):
+			Log.warn("hud", "screen_fx tuning missing: no screen effects")
+		$UI.add_child(screen_fx)
+		$UI.move_child(screen_fx, 0)  # under the HUD
 		wake_choice = WakeChoicePanel.new()
 		wake_choice.name = "WakeChoice"
 		$UI.add_child(wake_choice)
