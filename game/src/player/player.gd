@@ -177,6 +177,8 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	equipment.changed.connect(_show_worn)
 	interactor.exclude = [motor.get_rid()]
 	placement.exclude = [motor.get_rid()]
+	if not body.configure_feedback(ContentDB.tuning("body_fx")):
+		Log.warn("player", "body_fx tuning missing: no body feedback")
 	for m: String in body.apply_appearance(look, cust):
 		Log.warn("appearance", "missing %s" % m)
 	if not _attach_hands():
@@ -670,6 +672,8 @@ func _tick_vitals() -> void:
 	vitals.run_to(clock_now.call())
 	effects.expire(clock_now.call())
 	stamina.apply_vitals(vitals.hunger, vitals.thirst, vitals.warmth, vitals.rest)
+	if body != null:
+		body.show_vitals(vitals)
 
 
 ## Gives the vitals the thermal conditions here (13 §4): climate, worn

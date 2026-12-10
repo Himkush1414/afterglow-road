@@ -25,6 +25,9 @@ const HEAD_LAYER := 2
 const KEYS: Array[String] = ["chest_pitch_share", "wall_cast_m", "wall_cast_radius_m"]
 const SKIN_PREFIX := "skin_"
 const EYES_MESH := "eyes"
+## The skin that reddens in the cold (10 §2 rule 9).
+const HANDS_MESH := "skin_hands"
+const FEEDBACK_KEYS: Array[String] = ["cold_below", "flush_max", "flush_colour"]
 const BODY_SHADER := preload("res://shaders/body.gdshader")
 const BODY_DOUBLE_SHADER := preload("res://shaders/body_double.gdshader")
 
@@ -59,6 +62,8 @@ var _outfit_ids: Array = []
 ## Wearable garment id -> its colours; worn garment id -> colour variant.
 var _garment_colours := {}
 var _worn := {}
+var _feedback := {}
+var _flush := -1.0  # last flush set on the hands; -1: not yet on these materials
 
 
 ## Builds the rig from `rig_scene` (a body scene holding %GeneralSkeleton)
@@ -141,6 +146,7 @@ func _build_rig(rig_scene: PackedScene) -> bool:
 	_chest_bone = skeleton.find_bone("Chest")
 	_meshes.clear()
 	_materials.clear()
+	_flush = -1.0
 	_set_layers()
 	spine = SpinePitch.new()
 	skeleton.add_child(spine)
@@ -286,6 +292,49 @@ func _hide_covered_skin(garments: Array) -> void:
 		var n := String(m.name)
 		if n.begins_with(SKIN_PREFIX):
 			m.visible = not visible_parts.has(n.substr(SKIN_PREFIX.length()))
+
+
+## Uses the "body_fx" tuning group (Q-181); false when keys are missing,
+## and then the body shows no feedback.
+func configure_feedback(cfg: Dictionary) -> bool:
+	for key in FEEDBACK_KEYS:
+		if not cfg.has(key):
+			return false
+	_feedback = cfg
+	return true
+
+
+## Hand flush at `warmth`: 0 at cold_below and above, flush_max at 0.
+static func flush_of(warmth: float, cfg: Dictionary) -> float:
+	var below := float(cfg.cold_below)
+	if warmth >= below or below <= 0.0:
+		return 0.0
+	return float(cfg.flush_max) * clampf((below - warmth) / below, 0.0, 1.0)
+
+
+## Shows the body feedback for `v` (10 §2 rule 9): the hands redden in the
+## cold. Materials are touched only when the amount changes.
+func show_vitals(v: Vitals) -> void:
+	if _feedback.is_empty():
+		return
+	var f := flush_of(v.warmth, _feedback)
+	if absf(f - _flush) < 0.005:
+		return
+	_flush = f
+	var rgb: Array = _feedback.flush_colour
+	var colour := Color(float(rgb[0]), float(rgb[1]), float(rgb[2]))
+	for mat in hand_materials():
+		mat.set_shader_parameter("flush", f)
+		mat.set_shader_parameter("flush_colour", colour)
+
+
+## The hand skin's materials.
+func hand_materials() -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
+	for i in _meshes.size():
+		if String(_meshes[i].name) == HANDS_MESH:
+			out.append_array(_materials[i])
+	return out
 
 
 ## Bit mask of the head render layer.
