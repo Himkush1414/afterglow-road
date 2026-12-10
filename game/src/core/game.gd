@@ -220,6 +220,8 @@ func _process(delta: float) -> void:
 		vitals_hud.show_vitals(player.vitals, clock.now_gmin, delta)
 	if screen_fx != null and player != null:
 		screen_fx.show_vitals(player.vitals, delta)
+	if prompt != null:
+		prompt.minimal = Settings.get_value("gameplay", "minimal_hud") == true
 
 
 func _physics_process(delta: float) -> void:
@@ -364,6 +366,7 @@ func spawn_player() -> void:
 	if prompt == null:
 		prompt = InteractionPrompt.new()
 		prompt.name = "InteractionPrompt"
+		prompt.fade.configure(ContentDB.tuning("hud"))
 		$UI.add_child(prompt)
 		$UI.move_child(prompt, 0)  # under the pause menu
 	prompt.follow(player.interactor)

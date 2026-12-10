@@ -25,3 +25,10 @@ func test_a_change_or_turning_it_off_shows_it() -> void:
 	f.step([2], 7.0, true)
 	check_eq(f.step([2], 0.1, false), 1.0, "off: always shown")
 	check_eq(f.step([2], 60.0, false), 1.0, "off: never fades")
+
+
+func test_never_fades_until_configured() -> void:
+	var f := HudFade.new()
+	f.configure({})
+	f.step([1], 0.0, true)
+	check_eq(f.step([1], 600.0, true), 1.0, "no timing: stays")

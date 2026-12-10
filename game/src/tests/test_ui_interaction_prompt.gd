@@ -82,6 +82,28 @@ func test_glyph_follows_the_device() -> void:
 	it.free()
 
 
+func test_minimal_fades_until_the_focus_changes() -> void:
+	var it := _interactable("")
+	_prompt.fade.idle_s = 6.0
+	_prompt.fade.fade_s = 0.5
+	_prompt.minimal = true
+	_prompt.show_focus(it)
+	_prompt._process(0.0)
+	_prompt._process(7.0)
+	check_eq(_prompt.modulate.a, 0.0, "same focus: faded out")
+	_prompt.show_focus(null)
+	_prompt._process(0.1)
+	check_eq(_prompt.modulate.a, 1.0, "focus changed: shown again")
+	_prompt._process(7.0)
+	InputRouter.device = InputRouter.Device.GAMEPAD
+	_prompt._process(0.1)
+	check_eq(_prompt.modulate.a, 1.0, "device changed: shown again")
+	_prompt.minimal = false
+	_prompt._process(60.0)
+	check_eq(_prompt.modulate.a, 1.0, "setting off: stays")
+	it.free()
+
+
 func test_player_focuses_what_it_looks_at() -> void:
 	var cust: Variant = ContentDB.file_data("customization.json")
 	if not cust is Dictionary or (cust as Dictionary).get("body_scenes", {}).is_empty():

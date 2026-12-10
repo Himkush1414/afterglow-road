@@ -71,8 +71,7 @@ func setup(cfg: Dictionary) -> bool:
 		if not cfg.has(key):
 			return false
 	_cfg = cfg
-	fade.idle_s = float(cfg.minimal_idle_s)
-	fade.fade_s = float(cfg.minimal_fade_s)
+	fade.configure(cfg)
 	return true
 
 

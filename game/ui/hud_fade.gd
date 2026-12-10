@@ -5,12 +5,19 @@ extends RefCounted
 ## the fade is on. A change, or the fade being off, shows it fully at once.
 ## Numbers: the "hud" tuning group (minimal_idle_s, minimal_fade_s).
 
-var idle_s := 0.0
+## Quiet seconds before the fade; never fades until configured.
+var idle_s := INF
 var fade_s := 0.0
 var alpha := 1.0
 
 var _last: Variant = null
 var _quiet := 0.0
+
+
+## Takes the timing from the "hud" tuning group; without it, never fades.
+func configure(cfg: Dictionary) -> void:
+	idle_s = float(cfg.get("minimal_idle_s", INF))
+	fade_s = float(cfg.get("minimal_fade_s", 0.0))
 
 
 ## Takes the element's shown `state` after `delta` real seconds; returns
