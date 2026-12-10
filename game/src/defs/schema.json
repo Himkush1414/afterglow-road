@@ -3487,6 +3487,70 @@
 				}
 			}
 		},
+		"world_rules_preset": {
+			"type": "object",
+			"fields": {
+				"drain": {
+					"type": "number",
+					"min": 0
+				},
+				"cold": {
+					"type": "number",
+					"min": 0
+				},
+				"damage": {
+					"type": "number",
+					"min": 0
+				},
+				"yield": {
+					"type": "number",
+					"min": 0
+				},
+				"wear": {
+					"type": "number",
+					"min": 0
+				},
+				"gmin_real_s": {
+					"type": "number",
+					"min": 0
+				},
+				"on_death": {
+					"type": "string"
+				}
+			}
+		},
+		"tuning_world_rules": {
+			"type": "object",
+			"fields": {
+				"presets": {
+					"type": "map",
+					"values": {
+						"type": "world_rules_preset"
+					}
+				},
+				"ranges": {
+					"type": "map",
+					"values": {
+						"type": "list",
+						"min_len": 2,
+						"of": {
+							"type": "number",
+							"min": 0
+						}
+					}
+				},
+				"default": {
+					"type": "string"
+				},
+				"on_death_choices": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "string"
+					}
+				}
+			}
+		},
 		"tuning_screen_fx": {
 			"type": "object",
 			"fields": {
@@ -3792,6 +3856,10 @@
 					},
 					"breath": {
 						"type": "tuning_breath",
+						"optional": true
+					},
+					"world_rules": {
+						"type": "tuning_world_rules",
 						"optional": true
 					}
 				}
