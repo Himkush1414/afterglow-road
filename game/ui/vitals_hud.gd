@@ -8,9 +8,13 @@ extends Control
 ## numbers. Rates are measured over at least rate_window_gmin game minutes.
 ## Right of the rings, one slot per active status effect with a ring timer
 ## for the share of its defined duration left (Q-177: a plain disc until the
-## icon set exists). Numbers: the "hud" tuning group.
+## icon set exists), then the conditions that change the felt temperature:
+## sheltered, wet, windy (effective wind ≥ windy_ms), by a fire, drawn as
+## plain line marks until the icon set exists (Q-179). Numbers: the "hud"
+## tuning group.
 
 const NEEDS: Array[String] = ["hunger", "thirst", "warmth", "rest"]
+const CONDITIONS: Array[String] = ["shelter", "wet", "wind", "fire"]
 const REF_HEIGHT := 1080.0
 const MARGIN_PX := 32.0
 const BAR_SIZE := Vector2(220.0, 8.0)
@@ -28,6 +32,8 @@ var rings := {}
 var bar_shown := false
 ## Active effects, sorted: [{id, left (0..1)}].
 var effects: Array[Dictionary] = []
+## Conditions that apply, in CONDITIONS order.
+var conditions: Array[String] = []
 var health_ratio := 1.0
 var always := false
 var top := 100.0
@@ -48,7 +54,7 @@ func _init() -> void:
 ## Uses the "hud" tuning group; false when keys are missing.
 func setup(cfg: Dictionary) -> bool:
 	for key: String in [
-		"ring_below", "fast_pgh", "arrow_pgh", "rate_window_gmin", "low", "critical"
+		"ring_below", "fast_pgh", "arrow_pgh", "rate_window_gmin", "low", "critical", "windy_ms"
 	]:
 		if not cfg.has(key):
 			return false
@@ -66,6 +72,25 @@ static func arrow_of(rate_pgh: float, cfg: Dictionary) -> int:
 	if absf(rate_pgh) < float(cfg.arrow_pgh):
 		return 0
 	return 1 if rate_pgh > 0.0 else -1
+
+
+## The conditions that apply to `v`: shelter bonus, any wetness, effective
+## wind at or above windy_ms, a fire bonus. Without thermal conditions only
+## wetness counts.
+static func conditions_of(v: Vitals, cfg: Dictionary) -> Array[String]:
+	var c := v.climate
+	var on := {
+		"shelter":
+		c != null and v.thermal != null and v.thermal.shelter_c(c.shelter, c.enclosure) > 0.0,
+		"wet": v.wetness > 0.0,
+		"wind": c != null and c.wind_eff_ms >= float(cfg.windy_ms),
+		"fire": c != null and c.fire_c > 0.0,
+	}
+	var out: Array[String] = []
+	for id in CONDITIONS:
+		if on[id]:
+			out.append(id)
+	return out
 
 
 ## Reads `v` at game minute `now_gmin` and updates what is shown.
@@ -92,6 +117,7 @@ func show_vitals(v: Vitals, now_gmin: float) -> void:
 			var lasts := v.effects.duration_gmin(id, v.gmin_real_s)
 			var left := v.effects.left_gmin(id, now_gmin) / lasts if lasts > 0.0 else 1.0
 			effects.append({"id": id, "left": clampf(left, 0.0, 1.0)})
+	conditions = conditions_of(v, _cfg)
 	health_ratio = clampf(v.health / top, 0.0, 1.0)
 	bar_shown = always or health_ratio < 1.0
 	queue_redraw()
@@ -134,6 +160,41 @@ func _draw() -> void:
 		draw_circle(c, rad * 0.45, FILL)
 		draw_arc(c, rad, 0.0, TAU, 48, TRACK, RING_WIDTH * s, true)
 		draw_arc(c, rad, a0, a0 + TAU * float(e.left), 48, FILL, RING_WIDTH * s, true)
+	for id in conditions:
+		_draw_condition(id, Vector2(cx, cy), rad, RING_WIDTH * s * 0.75)
+		cx += ring + RING_GAP_PX * s
+
+
+## A plain line mark for condition `id` centred at `c` within radius `r`.
+func _draw_condition(id: String, c: Vector2, r: float, w: float) -> void:
+	match id:
+		"shelter":  # a roof over a floor
+			var roof := PackedVector2Array(
+				[c + Vector2(-r, 0.1 * r), c + Vector2(0.0, -0.8 * r), c + Vector2(r, 0.1 * r)]
+			)
+			draw_polyline(roof, FILL, w, true)
+			draw_line(c + Vector2(-0.7 * r, 0.7 * r), c + Vector2(0.7 * r, 0.7 * r), FILL, w, true)
+		"wet":  # a drop
+			draw_arc(c + Vector2(0.0, 0.25 * r), 0.5 * r, -0.15 * PI, 1.15 * PI, 24, FILL, w, true)
+			var tip := c + Vector2(0.0, -0.85 * r)
+			draw_line(c + Vector2(-0.45 * r, 0.05 * r), tip, FILL, w, true)
+			draw_line(c + Vector2(0.45 * r, 0.05 * r), tip, FILL, w, true)
+		"wind":  # three streaks
+			for i in 3:
+				var y := (float(i) - 1.0) * 0.5 * r
+				var x0 := -0.9 * r + float(i % 2) * 0.3 * r
+				draw_line(c + Vector2(x0, y), c + Vector2(0.9 * r, y), FILL, w, true)
+		"fire":  # a flame
+			var flame := PackedVector2Array(
+				[
+					c + Vector2(0.0, -0.9 * r),
+					c + Vector2(0.55 * r, 0.2 * r),
+					c + Vector2(0.0, 0.8 * r),
+					c + Vector2(-0.55 * r, 0.2 * r),
+					c + Vector2(0.0, -0.9 * r),
+				]
+			)
+			draw_polyline(flame, LOW, w, true)
 
 
 ## Screen-height scale times the HUD scale setting.

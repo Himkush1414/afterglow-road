@@ -70,3 +70,27 @@ func test_effects_show_with_the_share_left() -> void:
 	check_near(float(_hud.effects[0].left), 0.75, 1e-6, "three quarters left")
 	_hud.show_vitals(_v, lasts + 1.0)
 	check_eq(_hud.effects.size(), 0, "ended: no slot")
+
+
+func test_conditions_show_while_they_apply() -> void:
+	_v.wetness = 0.0
+	_hud.show_vitals(_v, 0.0)
+	check_eq(_hud.conditions, [] as Array[String], "dry, no climate: none")
+	var th := Thermal.new()
+	var tcfg := ContentDB.tuning("thermal")
+	check(th.setup(tcfg), "thermal tuning")
+	var c := Thermal.Conditions.new()
+	c.shelter = str((tcfg.shelter_c as Dictionary).keys()[0])
+	c.enclosure = float(tcfg.shelter_enclosure)
+	c.wind_eff_ms = float(_cfg.windy_ms)
+	c.fire_c = 1.0
+	_v.thermal = th
+	_v.climate = c
+	_v.wetness = 0.1
+	_hud.show_vitals(_v, 1.0)
+	check_eq(_hud.conditions, VitalsHud.CONDITIONS, "all four, in order")
+	c.enclosure = float(tcfg.shelter_enclosure) * 0.5
+	c.wind_eff_ms = float(_cfg.windy_ms) * 0.5
+	c.fire_c = 0.0
+	_hud.show_vitals(_v, 2.0)
+	check_eq(_hud.conditions, ["wet"] as Array[String], "open, calm, no fire: wet only")

@@ -3390,10 +3390,13 @@
 				"critical": {
 					"type": "number",
 					"min": 0
+				},
+				"windy_ms": {
+					"type": "number",
+					"min": 0
 				}
 			}
-		}
-,
+		},
 		"tuning_screen_fx": {
 			"type": "object",
 			"fields": {
