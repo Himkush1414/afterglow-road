@@ -6,7 +6,9 @@ extends Control
 ## when changing fast, or always with the "always_vitals" setting, with an
 ## arrow when rising or falling; each need keeps its slot (Q-176). No
 ## numbers. Rates are measured over at least rate_window_gmin game minutes.
-## Numbers: the "hud" tuning group.
+## Right of the rings, one slot per active status effect with a ring timer
+## for the share of its defined duration left (Q-177: a plain disc until the
+## icon set exists). Numbers: the "hud" tuning group.
 
 const NEEDS: Array[String] = ["hunger", "thirst", "warmth", "rest"]
 const REF_HEIGHT := 1080.0
@@ -24,6 +26,8 @@ const CRITICAL := Color(0.9, 0.3, 0.25, 0.95)
 ## Shown state, read by tests: need -> {shown, arrow (-1/0/1), value}.
 var rings := {}
 var bar_shown := false
+## Active effects, sorted: [{id, left (0..1)}].
+var effects: Array[Dictionary] = []
 var health_ratio := 1.0
 var always := false
 var top := 100.0
@@ -82,6 +86,12 @@ func show_vitals(v: Vitals, now_gmin: float) -> void:
 			"arrow": arrow_of(rate, _cfg),
 			"value": value,
 		}
+	effects.clear()
+	if v.effects != null:
+		for id in v.effects.active(now_gmin):
+			var lasts := v.effects.duration_gmin(id, v.gmin_real_s)
+			var left := v.effects.left_gmin(id, now_gmin) / lasts if lasts > 0.0 else 1.0
+			effects.append({"id": id, "left": clampf(left, 0.0, 1.0)})
 	health_ratio = clampf(v.health / top, 0.0, 1.0)
 	bar_shown = always or health_ratio < 1.0
 	queue_redraw()
@@ -99,6 +109,8 @@ func _draw() -> void:
 	var ring := RING_PX * s
 	var cy := bottom - bar.y - RING_GAP_PX * s - ring * 0.5
 	var cx := x + ring * 0.5
+	var rad := ring * 0.5 - RING_WIDTH * s * 0.5
+	var a0 := -PI * 0.5
 	for need in NEEDS:
 		var st: Dictionary = rings[need]
 		var c := Vector2(cx, cy)
@@ -106,10 +118,8 @@ func _draw() -> void:
 		if not st.shown:
 			continue
 		var ratio := clampf(float(st.value) / top, 0.0, 1.0)
-		var rad := ring * 0.5 - RING_WIDTH * s * 0.5
 		draw_arc(c, rad, 0.0, TAU, 48, TRACK, RING_WIDTH * s, true)
 		if ratio > 0.0:
-			var a0 := -PI * 0.5
 			draw_arc(c, rad, a0, a0 + TAU * ratio, 48, _colour(ratio), RING_WIDTH * s, true)
 		if int(st.arrow) != 0:
 			var tip := c + Vector2(0.0, -rad * 0.45 * float(st.arrow))
@@ -118,6 +128,12 @@ func _draw() -> void:
 			draw_colored_polygon(
 				PackedVector2Array([tip, base + Vector2(-w, 0.0), base + Vector2(w, 0.0)]), FILL
 			)
+	for e in effects:
+		var c := Vector2(cx, cy)
+		cx += ring + RING_GAP_PX * s
+		draw_circle(c, rad * 0.45, FILL)
+		draw_arc(c, rad, 0.0, TAU, 48, TRACK, RING_WIDTH * s, true)
+		draw_arc(c, rad, a0, a0 + TAU * float(e.left), 48, FILL, RING_WIDTH * s, true)
 
 
 ## Screen-height scale times the HUD scale setting.
