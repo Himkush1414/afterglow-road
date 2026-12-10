@@ -5,7 +5,8 @@ extends Control
 ## focused object's name (14 px), the primary action with the interact
 ## glyph (16 px) and, when the object has one, the hold line. Follows an
 ## Interactor's focus and InputRouter's device switches. Hidden outside
-## play (UiState); it runs while paused to notice that.
+## play (UiState); it runs while paused to notice that. With `minimal` on it
+## fades out while the focus and the device stay the same (HudFade, Q-180).
 
 const OFFSET_Y := 60.0
 const NAME_SIZE := 14
@@ -21,6 +22,9 @@ var action_label := Label.new()
 var hold_glyph := Label.new()
 var hold_label := Label.new()
 var focused: Interactable
+## The "minimal HUD" setting.
+var minimal := false
+var fade := HudFade.new()
 
 var _box := VBoxContainer.new()
 var _interactor: Interactor
@@ -45,8 +49,9 @@ func _ready() -> void:
 	InputRouter.device_changed.connect(_on_device_changed)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	visible = UiState.playing()
+	modulate.a = fade.step([focused, InputRouter.device], delta, minimal)
 
 
 func _exit_tree() -> void:
