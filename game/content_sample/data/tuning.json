@@ -732,7 +732,8 @@
 		"arrow_pgh": 1,
 		"rate_window_gmin": 10,
 		"low": 25,
-		"critical": 10
+		"critical": 10,
+		"windy_ms": 4
 	},
 	"screen_fx": {
 		"thirst_below": 25,
