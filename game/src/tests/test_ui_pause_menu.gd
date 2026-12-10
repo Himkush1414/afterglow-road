@@ -54,6 +54,28 @@ func test_save_and_quit_to_title() -> void:
 	check_eq(SaveGame.read_meta("slot_1").clock, "20:35", "quit saved first (day 4, 20:35)")
 
 
+func test_unstuck_entry_moves_or_says_why() -> void:
+	var p := Game.current.player
+	if p == null or not p.safe.is_configured():
+		return
+	for i in 30:
+		await tree.physics_frame
+		if p.safe.has_pos():
+			break
+	p.since_damage_s = 1e9
+	p.motor.global_position += Vector3(3.0, 0.0, 0.0)
+	InputRouter.intent.emit(&"pause", &"press")
+	_menu.unstuck_button.pressed.emit()
+	check(not _menu.visible and not tree.paused, "done closes the menu")
+	check(p.motor.global_position.distance_to(p.safe.pos) < 0.01, "moved to the safe position")
+	check(Game.current.toasts.texts().has(tr("pause.unstuck.done")), "a toast says so")
+	InputRouter.intent.emit(&"pause", &"press")
+	_menu.unstuck_button.pressed.emit()
+	check(_menu.visible, "a refusal keeps the menu open")
+	check_eq(_menu.status.text, "pause.unstuck.wait", "and says why")
+	_menu.close()
+
+
 func _wipe(dir: String) -> void:
 	if not DirAccess.dir_exists_absolute(dir):
 		return

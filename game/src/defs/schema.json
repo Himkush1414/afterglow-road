@@ -3509,6 +3509,14 @@
 				"steep_clear_m": {
 					"type": "number",
 					"min": 0
+				},
+				"cooldown_s": {
+					"type": "number",
+					"min": 0
+				},
+				"damage_wait_s": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
