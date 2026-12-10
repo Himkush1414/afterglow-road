@@ -12,6 +12,9 @@ uniform float roughness : hint_range(0.0, 1.0) = 1.0;
 // Body feedback (10 §2 rule 9): skin tinted towards flush_colour by flush.
 uniform float flush : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 flush_colour : source_color = vec3(1.0);
+// Wet sheen: roughness moves towards wet_roughness by wet.
+uniform float wet : hint_range(0.0, 1.0) = 0.0;
+uniform float wet_roughness : hint_range(0.0, 1.0) = 1.0;
 // Render checks: front faces glow green, back faces red, lighting-free.
 uniform bool debug_faces = false;
 // Double-sided surfaces show their back faces to mirrors only: the
@@ -33,7 +36,7 @@ void fragment() {
 	}
 	vec4 c = albedo * texture(albedo_texture, UV);
 	ALBEDO = c.rgb * mix(vec3(1.0), flush_colour, flush);
-	ROUGHNESS = roughness;
+	ROUGHNESS = mix(roughness, wet_roughness, wet);
 	if (debug_faces) {
 		ALBEDO = vec3(0.0);
 		EMISSION = FRONT_FACING ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
