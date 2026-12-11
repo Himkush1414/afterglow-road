@@ -59,3 +59,17 @@ func test_scorch_stays_and_ash_switches() -> void:
 	var other := _ground()
 	check(g.glow.texture_emission == other.glow.texture_emission, "one glow texture for all")
 	check(g.scorch.texture_albedo == other.scorch.texture_albedo, "one mark texture for all")
+
+
+func test_each_colour_keeps_its_glow() -> void:
+	var blue := CFG.duplicate()
+	blue.glow_colour = "#4060FF"
+	var b := FireGround.new()
+	_nodes.append(b)
+	check(b.setup(blue), "setup")
+	var w := _ground()
+	var tb := b.glow.texture_emission as GradientTexture2D
+	var tw := w.glow.texture_emission as GradientTexture2D
+	check(tb.gradient.get_color(0).is_equal_approx(Color("#4060FF")), "first colour kept")
+	check(tw.gradient.get_color(0).is_equal_approx(Color("#FF9040")), "second colour its own")
+	check(tw == _ground().glow.texture_emission, "same colour: shared texture")
