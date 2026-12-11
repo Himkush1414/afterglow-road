@@ -3596,6 +3596,10 @@
 				"dry_gmin": {
 					"type": "number",
 					"min": 0.001
+				},
+				"douse_liters": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},

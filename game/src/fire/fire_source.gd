@@ -39,6 +39,7 @@ const FIELDS := [
 	"rain_out_gmin",
 	"wet_gain_gmin",
 	"dry_gmin",
+	"douse_liters",
 ]
 const TYPE_FIELDS := ["capacity_gmin", "classes", "max_heat"]
 
@@ -278,6 +279,25 @@ func _burn(now: float, rate: float) -> void:
 					_go_out()
 			_:
 				left = 0.0
+
+
+## Douses the fire at game minute `now` with the water container `water`
+## (09 §3.4): a lit fire goes out with wetness 1 and the container loses
+## douse_liters. False, with nothing changed, when the fire is not lit or
+## the container holds less than that.
+func douse(water: ItemStack, now: float) -> bool:
+	var need := float(_cfg.douse_liters)
+	if water == null or not ItemStack.holds_water(water.def) or water.liters < need:
+		return false
+	advance_to(now)
+	if not is_lit():
+		return false
+	water.liters -= need
+	_go_out()
+	wetness = 1.0
+	rain_gmin = 0.0
+	changed.emit()
+	return true
 
 
 ## Takes the charcoal from the ash; the count taken.
