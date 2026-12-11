@@ -4,8 +4,9 @@ extends Node3D
 ## only) draws nothing; each higher level draws flame pixels and reaches
 ## higher on screen than the level below; with wind toward +x the top of the
 ## tallest flame moves to +x. Embers (flames hidden): fires at levels 2 and 4
-## both draw embers above the base, more at level 4. The phone path is used
-## on the Mobile renderer.
+## both draw embers above the base, more at level 4. Smoke (embers removed,
+## a sun added): a dry and a wet level-3 fire both draw smoke. The phone path
+## is used on the Mobile renderer.
 ## Needs a display:
 ##   tools/godot.sh res://scenes/debug/fire_check.tscn [--rendering-method mobile] \
 ##       -- [--out <dir>]
@@ -75,6 +76,7 @@ func _run() -> void:
 	print("level 4 top x: calm %.1f, wind %.1f" % [x_calm, x_wind])
 	_expect(x_wind > x_calm + 2.0, "the top leans downwind")
 	await _check_embers(phone)
+	await _check_smoke(phone)
 	print("RESULT %s" % ("PASS" if _bad == 0 else "FAIL"))
 	get_tree().quit(0 if _bad == 0 else 1)
 
@@ -85,6 +87,7 @@ func _check_embers(phone: bool) -> void:
 		_flames[k].visible = false
 	for k: int in [1, 3]:
 		var e := FireEmbers.new()
+		e.add_to_group(&"fire_check_embers")
 		add_child(e)
 		e.setup(ContentDB.tuning("fire_fx"), phone)
 		e.position = Vector3(XS[k], 0.0, 0.0)
@@ -98,6 +101,28 @@ func _check_embers(phone: bool) -> void:
 		print("embers level %d: %d px" % [k + 1, m.count])
 	_expect(counts[0] > 0, "level 2 draws embers")
 	_expect(counts[1] > counts[0], "level 4 draws more embers than level 2")
+
+
+func _check_smoke(phone: bool) -> void:
+	for e in get_tree().get_nodes_in_group(&"fire_check_embers"):
+		e.queue_free()
+	var sun := DirectionalLight3D.new()
+	add_child(sun)
+	sun.rotation_degrees = Vector3(-50.0, 30.0, 0.0)
+	var wets := {1: 0.0, 3: 1.0}
+	for k: int in wets:
+		var s := FireSmoke.new()
+		add_child(s)
+		s.setup(ContentDB.tuning("fire_fx"), phone)
+		s.position = Vector3(XS[k], 0.0, 0.0)
+		s.show_level(3, wets[k])
+	for f in 180:
+		await get_tree().process_frame
+	var img := await _shot("smoke")
+	for k: int in wets:
+		var n: int = _measure(img, XS[k], 0.08).count
+		print("smoke wetness %.0f: %d px" % [wets[k], n])
+		_expect(n > 0, "smoke drawn (wetness %.0f)" % wets[k])
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -120,7 +145,7 @@ func _shot(tag: String) -> Image:
 ## Bright pixels in the screen box around the fire at `x`: their count, the
 ## height of the highest one above the base (px) and the mean x of the top
 ## 10 % of the flame.
-func _measure(img: Image, x: float) -> Dictionary:
+func _measure(img: Image, x: float, bright := BRIGHT) -> Dictionary:
 	var a := _cam.unproject_position(Vector3(x - HALF_W, 0.0, 0.0))
 	var b := _cam.unproject_position(Vector3(x + HALF_W, TOP_M, 0.0))
 	var x0 := clampi(int(minf(a.x, b.x)), 0, img.get_width() - 1)
@@ -131,7 +156,7 @@ func _measure(img: Image, x: float) -> Dictionary:
 	var top_y := y1 + 1
 	for y in range(y0, y1 + 1):
 		for px in range(x0, x1 + 1):
-			if img.get_pixel(px, y).get_luminance() > BRIGHT:
+			if img.get_pixel(px, y).get_luminance() > bright:
 				count += 1
 				top_y = mini(top_y, y)
 	var band := maxi(1, int((y1 - top_y) * 0.1))
@@ -139,7 +164,7 @@ func _measure(img: Image, x: float) -> Dictionary:
 	var n := 0
 	for y in range(top_y, mini(top_y + band, y1) + 1):
 		for px in range(x0, x1 + 1):
-			if img.get_pixel(px, y).get_luminance() > BRIGHT:
+			if img.get_pixel(px, y).get_luminance() > bright:
 				sum += px
 				n += 1
 	return {"count": count, "top": y1 - top_y if count > 0 else 0, "top_x": sum / maxi(n, 1)}
