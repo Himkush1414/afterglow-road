@@ -11,8 +11,10 @@ extends Node3D
 ## wall behind): on desktop the screen behind the haze of a level-4 fire
 ## differs from the same frame without it; on the phone path no haze is
 ## built. Steam (wall and haze removed): full rain on a lit fire changes the
-## frame above it; on an unlit fire nothing shows. The phone path is used on
-## the Mobile renderer.
+## frame above it; on an unlit fire nothing shows. Pieces (steam removed):
+## the first kindling (K) and fuel (F) items of the content, fresh in one
+## fire and mostly burned in another; the burned ones collapse and draw
+## darker. The phone path is used on the Mobile renderer.
 ## Needs a display:
 ##   tools/godot.sh res://scenes/debug/fire_check.tscn [--rendering-method mobile] \
 ##       -- [--out <dir>]
@@ -86,6 +88,7 @@ func _run() -> void:
 	await _check_ground()
 	await _check_haze(phone)
 	await _check_steam()
+	await _check_pieces()
 	print("RESULT %s" % ("PASS" if _bad == 0 else "FAIL"))
 	get_tree().quit(0 if _bad == 0 else 1)
 
@@ -147,11 +150,13 @@ func _check_ground() -> void:
 	floor_mesh.mesh = plane
 	add_child(floor_mesh)
 	var hot := FireGround.new()
+	hot.add_to_group(&"fire_check_ground")
 	add_child(hot)
 	hot.setup(ContentDB.tuning("fire_fx"))
 	hot.position = Vector3(XS[1], 0.0, 0.0)
 	hot.show_level(3)
 	var cold := FireGround.new()
+	cold.add_to_group(&"fire_check_ground")
 	add_child(cold)
 	cold.setup(ContentDB.tuning("fire_fx"))
 	cold.position = Vector3(XS[3], 0.0, 0.0)
@@ -218,11 +223,13 @@ func _check_steam() -> void:
 		n.queue_free()
 	var before := await _shot("no_steam")
 	var lit := FireSteam.new()
+	lit.add_to_group(&"fire_check_steam")
 	add_child(lit)
 	lit.setup(ContentDB.tuning("fire_fx"))
 	lit.position.x = XS[1]
 	lit.show_rain(1.0, true)
 	var cold := FireSteam.new()
+	cold.add_to_group(&"fire_check_steam")
 	add_child(cold)
 	cold.setup(ContentDB.tuning("fire_fx"))
 	cold.position.x = XS[3]
@@ -235,6 +242,61 @@ func _check_steam() -> void:
 	print("steam: lit %.4f, unlit %.4f" % [d_lit, d_cold])
 	_expect(d_lit > 0.01, "rain on a lit fire steams")
 	_expect(d_cold < 0.001, "an unlit fire does not steam")
+
+
+func _check_pieces() -> void:
+	for group: StringName in [&"fire_check_steam", &"fire_check_ground"]:
+		for n in get_tree().get_nodes_in_group(group):
+			n.queue_free()
+	var kinds := {}
+	for id: Variant in ContentDB.ids("items"):
+		var def := ContentDB.item(StringName(str(id)))
+		if def != null and not kinds.has(def.fuel_class) and def.fuel_class in [&"K", &"F"]:
+			kinds[def.fuel_class] = def
+	if kinds.size() < 2:
+		_expect(false, "the content has kindling and fuel items")
+		return
+	var before := await _shot("no_pieces")
+	var lay: Array = []
+	for i in 6:
+		lay.append([kinds[&"K"] if i < 3 else kinds[&"F"], 1.0])
+	var fresh := FirePieces.new()
+	add_child(fresh)
+	fresh.setup(ContentDB.tuning("fire_fx"))
+	fresh.position.x = XS[1]
+	fresh.show_pieces(lay)
+	var old := FirePieces.new()
+	add_child(old)
+	old.setup(ContentDB.tuning("fire_fx"))
+	old.position.x = XS[3]
+	var worn: Array = []
+	for p: Array in lay:
+		worn.append([p[0], 0.2])
+	old.show_pieces(worn)
+	var img := await _shot("pieces")
+	var a := _darkened(before, img, XS[1])
+	var b := _darkened(before, img, XS[3])
+	var flat := true
+	for i in old.slots.size():
+		flat = flat and old.collapsed(i)
+	print("pieces: darkened px fresh %d, burned %d, %d shown" % [a, b, fresh.slots.size()])
+	_expect(fresh.slots.size() == 6, "six pieces shown")
+	_expect(flat, "80 %% burned pieces collapse")
+	_expect(b > a + 50, "burned pieces draw dark")
+
+
+## Pixels at least 0.25 darker in `after` than in `before`, in the screen
+## box around the fire at `x`.
+func _darkened(before: Image, after: Image, x: float) -> int:
+	var p := _cam.unproject_position(Vector3(x - 1.5, 0.0, 0.0))
+	var q := _cam.unproject_position(Vector3(x + 1.5, TOP_M, 0.0))
+	var n := 0
+	for py in range(int(minf(p.y, q.y)), int(maxf(p.y, q.y)) + 8):
+		for px in range(int(minf(p.x, q.x)), int(maxf(p.x, q.x))):
+			var l0 := before.get_pixel(px, py).get_luminance()
+			if after.get_pixel(px, py).get_luminance() < l0 - 0.25:
+				n += 1
+	return n
 
 
 ## Mean RGB difference of two frames in the screen box around the fire at x.
