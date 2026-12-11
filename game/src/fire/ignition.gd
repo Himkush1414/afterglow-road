@@ -46,6 +46,31 @@ func flame() -> String:
 	return str(_cfg.get("flame", ""))
 
 
+## The igniter in hand at game minute `now`: a stack that burns
+## (lit_until > now) is the carried flame; an igniter item needs durability
+## left; anything else gives "".
+func igniter_of(s: ItemStack, now: float) -> String:
+	if s == null:
+		return ""
+	if s.lit_until > now:
+		return flame()
+	var id := str(s.def.id)
+	if id != flame() and is_igniter(id) and s.dur != 0:
+		return id
+	return ""
+
+
+## Pays one attempt with the held igniter `s` (09 §3.2): one durability (a
+## match, a use); the carried flame and items without durability cost
+## nothing. True when the igniter is used up and must be removed (12 §5).
+## The stamina cost is the caller's (`stamina()`).
+func pay(s: ItemStack, now: float) -> bool:
+	if s.lit_until > now or s.dur < 0:
+		return false
+	s.dur = maxi(s.dur - 1, 0)
+	return s.dur == 0
+
+
 ## Real seconds the light action is held with `igniter` in wind `w_eff`.
 func hold_s(igniter: String, w_eff: float) -> float:
 	var row: Dictionary = (_cfg.igniters as Dictionary).get(igniter, {})

@@ -125,3 +125,42 @@ func test_tinder_loss_follows_its_chance() -> void:
 		f.try_light(0.0, 0.4, 0.0, uid)
 		lost += 1 if f.tinder.is_empty() else 0
 	check(lost > 50 and lost < 110, "about 40%% of 200 failures lose the tinder: %d" % lost)
+
+
+func test_igniter_in_hand_and_its_cost() -> void:
+	var ign := _ign()
+	var spark_def := ItemDef.new()
+	spark_def.id = &"spark"
+	var spark := ItemStack.new()
+	spark.def = spark_def
+	spark.dur = 2
+	check_eq(ign.igniter_of(spark, 0.0), "spark", "an igniter with uses left")
+	check_eq(ign.igniter_of(null, 0.0), "", "empty hands")
+	var bark := ItemStack.new()
+	bark.def = _bark
+	check_eq(ign.igniter_of(bark, 0.0), "", "not an igniter")
+	bark.lit_until = 10.0
+	check_eq(ign.igniter_of(bark, 9.0), "flame", "a burning stack is the flame")
+	check_eq(ign.igniter_of(bark, 10.0), "", "burnt out")
+	check(not ign.pay(bark, 9.0), "the flame costs nothing")
+	check_eq(bark.dur, -1, "no durability taken from the flame")
+	var torch := ItemStack.new()
+	torch.def = _flame_def()
+	torch.dur = 0
+	torch.lit_until = 10.0
+	check(not ign.pay(torch, 9.0), "a lit tool with no durability is not used up")
+	check_eq(torch.dur, 0, "the lit tool keeps its durability")
+	check(not ign.pay(spark, 0.0), "first use leaves one")
+	check_eq(spark.dur, 1, "one durability per attempt")
+	check(ign.pay(spark, 0.0), "the last use reports used up")
+	check_eq(spark.dur, 0, "none left")
+	check_eq(ign.igniter_of(spark, 0.0), "", "a used-up igniter lights nothing")
+	var unlit := ItemStack.new()
+	unlit.def = _flame_def()
+	check_eq(ign.igniter_of(unlit, 0.0), "", "the flame id alone is no igniter")
+
+
+static func _flame_def() -> ItemDef:
+	var d := ItemDef.new()
+	d.id = &"flame"
+	return d
