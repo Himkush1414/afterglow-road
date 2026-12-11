@@ -38,6 +38,8 @@ const FIRE := {
 	"charcoal_item": "",
 	"rate_wind": 0.1,
 	"rate_rain": 1.0,
+	"rain_out_per_heat": 0.25,
+	"rain_out_gmin": 5.0,
 }
 
 var _fires: Array[FireSource] = []

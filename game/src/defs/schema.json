@@ -3580,6 +3580,14 @@
 				"rate_rain": {
 					"type": "number",
 					"min": 0
+				},
+				"rain_out_per_heat": {
+					"type": "number",
+					"min": 0
+				},
+				"rain_out_gmin": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
