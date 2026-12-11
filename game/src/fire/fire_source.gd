@@ -35,6 +35,8 @@ const FIELDS := [
 	"charcoal_max",
 	"rate_wind",
 	"rate_rain",
+	"rain_out_per_heat",
+	"rain_out_gmin",
 ]
 const TYPE_FIELDS := ["capacity_gmin", "classes", "max_heat"]
 
@@ -58,6 +60,8 @@ var charcoal := 0
 var relight_left_s := -1.0
 ## Light attempts so far (seeds the rolls).
 var attempts := 0
+## Game minutes the rain has beaten the heat in a row (09 §3.4).
+var rain_gmin := 0.0
 var errors: PackedStringArray = []
 
 var _cfg := {}
@@ -205,14 +209,39 @@ func tick_real(delta: float, now: float) -> void:
 
 
 ## Burns from the last advance to game minute `now` with the effective wind
-## `w_eff` (m/s) and rain load (09 §3.3).
+## `w_eff` (m/s) and rain load (09 §3.3). A burning fire or embers go out
+## wet when the rain load stays above rain_out_per_heat × heat level for
+## rain_out_gmin game minutes (09 §3.4); the heat is taken at the start of
+## each advance.
 func advance_to(now: float, w_eff := 0.0, rain_load := 0.0) -> void:
-	var left := now - last_gmin
-	last_gmin = maxf(last_gmin, now)
-	if left <= 0.0:
+	var span := now - last_gmin
+	if span <= 0.0:
 		return
 	var rate := 1.0 + float(_cfg.rate_wind) * w_eff + float(_cfg.rate_rain) * rain_load
 	var before := state
+	var burning := state == State.BURNING or state == State.EMBERS
+	if burning and rain_load > float(_cfg.rain_out_per_heat) * heat_level():
+		var need := float(_cfg.rain_out_gmin) - rain_gmin
+		if need <= span:
+			_burn(last_gmin + maxf(need, 0.0), rate)
+			if state == State.BURNING or state == State.EMBERS:
+				_go_out()
+				wetness = 1.0
+			rain_gmin = 0.0
+		else:
+			rain_gmin += span
+	else:
+		rain_gmin = 0.0
+	_burn(now, rate)
+	if state != before:
+		changed.emit()
+
+
+## Burns from last_gmin to game minute `now` at `rate` fuel minutes per game
+## minute, moving through the states (no events).
+func _burn(now: float, rate: float) -> void:
+	var left := now - last_gmin
+	last_gmin = maxf(last_gmin, now)
 	while left > 1e-9:
 		var at := now - left  # the game minute reached so far
 		match state:
@@ -234,8 +263,6 @@ func advance_to(now: float, w_eff := 0.0, rain_load := 0.0) -> void:
 					_go_out()
 			_:
 				left = 0.0
-	if state != before:
-		changed.emit()
 
 
 ## Takes the charcoal from the ash; the count taken.
@@ -267,6 +294,7 @@ func to_save() -> Dictionary:
 		"last_gmin": last_gmin,
 		"charcoal": charcoal,
 		"attempts": attempts,
+		"rain_gmin": rain_gmin,
 	}
 
 
@@ -298,6 +326,7 @@ func load_save(d: Dictionary, item_of: Callable) -> bool:
 	last_gmin = float(d.get("last_gmin", 0.0))
 	charcoal = int(d.get("charcoal", 0))
 	attempts = int(d.get("attempts", 0))
+	rain_gmin = float(d.get("rain_gmin", 0.0))
 	relight_left_s = -1.0
 	changed.emit()
 	return true

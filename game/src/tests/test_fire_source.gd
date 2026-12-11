@@ -18,6 +18,8 @@ const CFG := {
 	"charcoal_item": "",
 	"rate_wind": 0.1,
 	"rate_rain": 1.0,
+	"rain_out_per_heat": 0.25,
+	"rain_out_gmin": 5.0,
 }
 
 var _items := {}
@@ -193,3 +195,57 @@ func test_save_and_load() -> void:
 	check(h.load_save(saved, none), "unknown items are dropped")
 	check(h.fuel.is_empty() and h.kindling.is_empty(), "nothing unknown kept")
 	check(not h.load_save({"state": "boiling"}, none), "an unknown state is refused")
+
+
+func test_sustained_rain_puts_the_fire_out() -> void:
+	var f := _laid(0)
+	f.ignite(0.0)
+	f.advance_to(2.0)
+	check_eq(f.heat_level(), 2, "kindling only: level 2")
+	f.advance_to(6.9, 0.0, 0.6)
+	check_eq(f.state, FireSource.State.BURNING, "0.6 > 0.25 x 2 for 4.9 minutes")
+	f.advance_to(7.0, 0.0, 0.6)
+	check_eq(f.state, FireSource.State.OUT, "out after 5 minutes")
+	check_near(f.wetness, 1.0, 1e-6, "out wet")
+	check_near(f.rain_gmin, 0.0, 1e-6, "counter cleared")
+	var light := _laid(0)
+	light.ignite(0.0)
+	light.advance_to(2.0)
+	light.advance_to(7.0, 0.0, 0.5)
+	check_eq(light.state, FireSource.State.BURNING, "0.5 is not above 0.25 x 2")
+	var steps := _laid(0)
+	steps.ignite(0.0)
+	steps.advance_to(2.0)
+	steps.advance_to(4.5, 0.0, 0.6)
+	steps.advance_to(7.0, 0.0, 0.6)
+	check_eq(steps.state, FireSource.State.OUT, "split steps add up")
+	var gap := _laid(0)
+	gap.ignite(0.0)
+	gap.advance_to(2.0)
+	gap.advance_to(5.0, 0.0, 0.6)
+	gap.advance_to(5.5)
+	gap.advance_to(8.0, 0.0, 0.6)
+	check_eq(gap.state, FireSource.State.BURNING, "a dry spell resets the count")
+	check_near(gap.rain_gmin, 2.5, 1e-6, "counting again")
+	var embers := _laid(0)
+	embers.ignite(0.0)
+	embers.advance_to(12.0, 0.0, 0.3)
+	check_eq(embers.state, FireSource.State.EMBERS, "0.3 spares level 2")
+	embers.advance_to(16.9, 0.0, 0.3)
+	check_eq(embers.state, FireSource.State.EMBERS, "embers: 0.3 > 0.25 x 1 for 4.9 min")
+	embers.advance_to(17.0, 0.0, 0.3)
+	check_eq(embers.state, FireSource.State.OUT, "embers out by rain")
+	check_near(embers.wetness, 1.0, 1e-6, "embers out wet")
+	var laid := _laid(0)
+	laid.advance_to(10.0, 0.0, 1.0)
+	check_eq(laid.state, FireSource.State.LAID, "rain does not put out a laid fire")
+	check_near(laid.rain_gmin, 0.0, 1e-6, "no count while not burning")
+	var saved := _laid(0)
+	saved.ignite(0.0)
+	saved.advance_to(2.0)
+	saved.advance_to(5.0, 0.0, 0.6)
+	var copy := _fire()
+	copy.load_save(saved.to_save(), func(id: StringName) -> ItemDef: return _items.get(String(id)))
+	check_near(copy.rain_gmin, 3.0, 1e-6, "count saved")
+	copy.advance_to(7.0, 0.0, 0.6)
+	check_eq(copy.state, FireSource.State.OUT, "the saved count carries on")
