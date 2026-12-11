@@ -79,6 +79,19 @@ func test_what_never_stacks() -> void:
 	check_eq(ItemStack.of(_stick).room_for(ItemStack.of(_berry)), 0, "different items")
 
 
+func test_burning_stacks_stay_apart() -> void:
+	var unlit := ItemStack.of(_stick, 5)
+	var lit := ItemStack.of(_stick, 1)
+	lit.lit_until = 30.0
+	check_eq(unlit.room_for(lit), 0, "a burning unit does not join unlit ones")
+	check_eq(lit.room_for(unlit), 0, "unlit units do not join a burning one")
+	var later := ItemStack.of(_stick, 1)
+	later.lit_until = 40.0
+	check_eq(lit.room_for(later), 0, "different burn times stay apart")
+	later.lit_until = 30.0
+	check_eq(lit.room_for(later), 19, "same burn time merges")
+
+
 func test_merged_perishable_keeps_the_oldest_time() -> void:
 	var old := ItemStack.of(_berry, 2, 100.0)
 	var fresh := ItemStack.of(_berry, 2, 900.0)
