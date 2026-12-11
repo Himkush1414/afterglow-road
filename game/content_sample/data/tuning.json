@@ -780,7 +780,15 @@
 		"ember_size_m": 0.03,
 		"ember_radius_m": 0.15,
 		"ember_wind": 0.4,
-		"ember_burst": 15
+		"ember_burst": 15,
+		"smoke_by_level": [0, 8, 16, 30, 40],
+		"smoke_phone": 0.5,
+		"smoke_wet": 0.5,
+		"smoke_life_s": 3,
+		"smoke_rise_ms": 1,
+		"smoke_size_m": 0.5,
+		"smoke_wind": 0.3,
+		"smoke_colour": "#80808066"
 	},
 	"ignition": {
 		"igniters": {

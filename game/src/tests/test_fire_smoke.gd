@@ -1,0 +1,60 @@
+extends TestCase
+## Fire smoke (09 §8) with made-up numbers: count per heat level, path and
+## lay wetness, changes keep the system (share only), off at 0, wind bend.
+
+const CFG := {
+	"smoke_by_level": [0, 10, 20, 40],
+	"smoke_phone": 0.5,
+	"smoke_wet": 0.5,
+	"smoke_life_s": 3.0,
+	"smoke_rise_ms": 1.5,
+	"smoke_size_m": 0.6,
+	"smoke_wind": 0.3,
+	"smoke_colour": "#808080",
+}
+
+var _nodes: Array[Node] = []
+
+
+func after_each() -> void:
+	for n in _nodes:
+		n.free()
+	_nodes.clear()
+
+
+func _smoke(phone := false) -> FireSmoke:
+	var s := FireSmoke.new()
+	_nodes.append(s)
+	check(s.setup(CFG, phone), "setup")
+	return s
+
+
+func test_count_follows_level_wetness_and_path() -> void:
+	var s := _smoke()
+	check_eq(s.amount, 60, "sized for the largest count when damp")
+	check(not s.emitting, "level 0: none")
+	s.show_level(2)
+	check_eq(s.count, 20, "level 2, dry")
+	check_near(s.amount_ratio, 20.0 / 60.0, 1e-6, "a share of the system")
+	s.show_level(2, 1.0)
+	check_eq(s.count, 30, "a wet lay: half again")
+	s.show_level(3, 0.5)
+	check_eq(s.count, 50, "level 3, half wet")
+	s.show_level(3, 4.0)
+	check_eq(s.count, 60, "wetness clamped to 1")
+	check_eq(s.amount, 60, "the size never changes")
+	var p := _smoke(true)
+	check_eq(p.amount, 30, "phone: half the system")
+	p.show_level(1)
+	check_eq(p.count, 5, "phone: half the count")
+	check(not FireSmoke.new().setup({}, false), "missing keys refused")
+
+
+func test_rises_and_bends_with_the_wind() -> void:
+	var s := _smoke()
+	var pm := s.process_material as ParticleProcessMaterial
+	check_near(pm.initial_velocity_min, 1.5, 1e-6, "rises at its speed")
+	check(pm.direction.is_equal_approx(Vector3.UP), "upward")
+	s.set_wind(Vector3(0.0, 2.0, -5.0), 10.0)
+	check(pm.gravity.is_equal_approx(Vector3(0.0, 0.0, -3.0)), "bent downwind: %s" % pm.gravity)
+	check(s.draw_pass_1 == _smoke(true).draw_pass_1, "one draw mesh for every fire")

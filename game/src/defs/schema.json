@@ -3716,6 +3716,42 @@
 				"ember_burst": {
 					"type": "number",
 					"min": 0
+				},
+				"smoke_by_level": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"smoke_phone": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"smoke_wet": {
+					"type": "number",
+					"min": 0
+				},
+				"smoke_life_s": {
+					"type": "number",
+					"min": 0.01
+				},
+				"smoke_rise_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"smoke_size_m": {
+					"type": "number",
+					"min": 0
+				},
+				"smoke_wind": {
+					"type": "number",
+					"min": 0
+				},
+				"smoke_colour": {
+					"type": "string"
 				}
 			}
 		},
