@@ -22,6 +22,7 @@ const CFG := {
 	"rain_out_gmin": 5.0,
 	"wet_gain_gmin": 10.0,
 	"dry_gmin": 60.0,
+	"douse_liters": 1.0,
 }
 
 var _items := {}
@@ -271,3 +272,40 @@ func test_the_lay_wets_in_rain_and_dries() -> void:
 	f.advance_to(216.0, 0.0, 0.3)
 	check_eq(f.state, FireSource.State.BURNING, "burning")
 	check_near(f.wetness, 0.0, 1e-6, "still dry while burning in rain")
+
+
+func _water(liters: float) -> ItemStack:
+	var d := ItemDef.new()
+	d.id = &"jug"
+	d.effect = {"kind": "container", "liters": 2.0}
+	var s := ItemStack.new()
+	s.def = d
+	s.liters = liters
+	return s
+
+
+func test_douse_puts_a_lit_fire_out() -> void:
+	var f := _laid(2)
+	var jug := _water(1.5)
+	check(not f.douse(jug, 0.0), "a laid fire is not doused")
+	check_near(jug.liters, 1.5, 1e-6, "no water used")
+	f.ignite(0.0)
+	f.advance_to(5.0)
+	check(not f.douse(_water(0.9), 5.0), "too little water")
+	check_eq(f.state, FireSource.State.BURNING, "still burning")
+	var not_water := ItemStack.new()
+	not_water.def = _item("bark", 2.0, "T")
+	check(not f.douse(not_water, 5.0), "not a water container")
+	check(not f.douse(null, 5.0), "no container")
+	check(f.douse(jug, 6.0), "doused")
+	check_eq(f.state, FireSource.State.OUT, "out")
+	check_near(f.wetness, 1.0, 1e-6, "wet")
+	check_near(jug.liters, 0.5, 1e-6, "one litre used")
+	check_near(f.last_gmin, 6.0, 1e-6, "burned up to the douse")
+	check(not f.douse(jug, 7.0), "an out fire is not doused again")
+	var embers := _laid(0)
+	embers.ignite(0.0)
+	embers.advance_to(13.0)
+	check_eq(embers.state, FireSource.State.EMBERS, "embers")
+	check(embers.douse(_water(1.0), 13.0), "embers doused with exactly one litre")
+	check_eq(embers.state, FireSource.State.OUT, "embers out")

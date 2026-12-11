@@ -42,6 +42,7 @@ const FIRE := {
 	"rain_out_gmin": 5.0,
 	"wet_gain_gmin": 10.0,
 	"dry_gmin": 60.0,
+	"douse_liters": 1.0,
 }
 
 var _fires: Array[FireSource] = []
