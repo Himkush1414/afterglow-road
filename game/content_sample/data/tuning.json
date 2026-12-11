@@ -797,7 +797,12 @@
 		"haze_base": 0.7,
 		"haze_scale": 1.2,
 		"haze_width": 0.6,
-		"haze_strength": 0.01
+		"haze_strength": 0.01,
+		"steam_max": 16,
+		"steam_life_s": 1.2,
+		"steam_rise_ms": 1,
+		"steam_size_m": 0.3,
+		"steam_colour": "#F0F0F080"
 	},
 	"ignition": {
 		"igniters": {
