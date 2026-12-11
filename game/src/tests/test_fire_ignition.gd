@@ -40,6 +40,8 @@ const FIRE := {
 	"rate_rain": 1.0,
 	"rain_out_per_heat": 0.25,
 	"rain_out_gmin": 5.0,
+	"wet_gain_gmin": 10.0,
+	"dry_gmin": 60.0,
 }
 
 var _fires: Array[FireSource] = []

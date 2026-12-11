@@ -824,7 +824,9 @@
 		"rate_wind": 0.1,
 		"rate_rain": 1,
 		"rain_out_per_heat": 0.25,
-		"rain_out_gmin": 5
+		"rain_out_gmin": 5,
+		"wet_gain_gmin": 10,
+		"dry_gmin": 60
 	},
 	"unstuck": {
 		"sample_s": 1,
