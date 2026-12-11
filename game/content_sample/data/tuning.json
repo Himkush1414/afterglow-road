@@ -802,7 +802,14 @@
 		"steam_life_s": 1.2,
 		"steam_rise_ms": 1,
 		"steam_size_m": 0.3,
-		"steam_colour": "#F0F0F080"
+		"steam_colour": "#F0F0F080",
+		"pieces_max": 6,
+		"piece_ring_m": 0.2,
+		"piece_tilt_deg": 30,
+		"collapse_at": 0.7,
+		"collapse_drop_m": 0.04,
+		"char_colour": "#FF6020",
+		"char_glow": 2
 	},
 	"ignition": {
 		"igniters": {

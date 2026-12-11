@@ -3814,6 +3814,35 @@
 				},
 				"steam_colour": {
 					"type": "string"
+				},
+				"pieces_max": {
+					"type": "int",
+					"min": 0
+				},
+				"piece_ring_m": {
+					"type": "number",
+					"min": 0
+				},
+				"piece_tilt_deg": {
+					"type": "number",
+					"min": 0,
+					"max": 90
+				},
+				"collapse_at": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"collapse_drop_m": {
+					"type": "number",
+					"min": 0
+				},
+				"char_colour": {
+					"type": "string"
+				},
+				"char_glow": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
