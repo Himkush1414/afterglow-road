@@ -40,6 +40,7 @@ const FIELDS := [
 	"wet_gain_gmin",
 	"dry_gmin",
 	"douse_liters",
+	"smother_max_heat",
 ]
 const TYPE_FIELDS := ["capacity_gmin", "classes", "max_heat"]
 
@@ -296,6 +297,19 @@ func douse(water: ItemStack, now: float) -> bool:
 	_go_out()
 	wetness = 1.0
 	rain_gmin = 0.0
+	changed.emit()
+	return true
+
+
+## Smothers the fire at game minute `now` (09 §3.4): a burning fire of heat
+## level ≤ smother_max_heat turns to embers for embers_gmin; unburned pieces
+## stay in the lay. False, with nothing changed, otherwise.
+func smother(now: float) -> bool:
+	advance_to(now)
+	if state != State.BURNING or heat_level() > int(_cfg.smother_max_heat):
+		return false
+	state = State.EMBERS
+	embers_until_gmin = maxf(now, last_gmin) + float(_cfg.embers_gmin)
 	changed.emit()
 	return true
 

@@ -827,7 +827,8 @@
 		"rain_out_gmin": 5,
 		"wet_gain_gmin": 10,
 		"dry_gmin": 60,
-		"douse_liters": 1
+		"douse_liters": 1,
+		"smother_max_heat": 3
 	},
 	"unstuck": {
 		"sample_s": 1,

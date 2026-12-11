@@ -3600,6 +3600,10 @@
 				"douse_liters": {
 					"type": "number",
 					"min": 0
+				},
+				"smother_max_heat": {
+					"type": "int",
+					"min": 0
 				}
 			}
 		},
