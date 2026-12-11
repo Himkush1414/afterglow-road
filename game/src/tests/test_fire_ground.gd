@@ -73,3 +73,21 @@ func test_each_colour_keeps_its_glow() -> void:
 	check(tb.gradient.get_color(0).is_equal_approx(Color("#4060FF")), "first colour kept")
 	check(tw.gradient.get_color(0).is_equal_approx(Color("#FF9040")), "second colour its own")
 	check(tw == _ground().glow.texture_emission, "same colour: shared texture")
+
+
+func test_decals_skip_the_fire_layer() -> void:
+	var g := _ground()
+	var fx := FireGround.fx_layer_mask()
+	for d: Decal in [g.glow, g.scorch]:
+		check(d.cull_mask & fx == 0, "%s skips the fire layer" % d.name)
+		check(d.cull_mask & FireGround.piece_layer_mask() == 0, "%s skips the pieces" % d.name)
+		check(d.cull_mask & 1 != 0, "%s marks the default layer" % d.name)
+	check(g.ash.layers & 1 != 0, "the ash bed takes the marks")
+	var holder := Node3D.new()
+	_nodes.append(holder)
+	var m := MeshInstance3D.new()
+	holder.add_child(m)
+	FireGround.to_fx_layer(holder)
+	check_eq(m.layers, fx, "a child mesh moved to the fire layer")
+	FireGround.to_fx_layer(holder, FireGround.piece_layer_mask())
+	check_eq(m.layers, FireGround.piece_layer_mask(), "or to the given layer")

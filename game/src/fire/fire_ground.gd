@@ -4,10 +4,19 @@ extends Node3D
 ## emission follow the heat level (glow_m[level], glow_energy[level],
 ## glow_colour; hidden where either is 0), a scorch decal of radius scorch_m
 ## that stays once shown, and an ash bed disc of radius ash_m switched by
-## the owner. Textures and the ash material are shared by all fires.
+## the owner. Textures and the ash material are shared by all fires. The
+## decals skip FX_LAYER (flame, haze, particles) and PIECE_LAYER (the fuel
+## pieces, which fire lights skip too), so they mark only the ground (and
+## the ash).
 ## Numbers: the "fire_fx" tuning group.
 
 const KEYS: Array[String] = ["glow_m", "glow_energy", "glow_colour", "scorch_m", "ash_m"]
+## Render layer of the fire's flame, haze and particles; decals skip it.
+const FX_LAYER := 4
+## Render layer of the fuel pieces; decals and fire lights skip it.
+const PIECE_LAYER := 5
+## All 20 render layers.
+const ALL_LAYERS := 0xFFFFF
 ## Decal box height: projects from this far above down to as far below.
 const DEPTH_M := 1.0
 const ASH_H := 0.03
@@ -36,10 +45,12 @@ func setup(cfg: Dictionary) -> bool:
 	_cfg = cfg
 	glow = Decal.new()
 	glow.texture_emission = _radial(Color.from_string(str(cfg.glow_colour), Color.ORANGE))
+	glow.cull_mask = ALL_LAYERS & ~(fx_layer_mask() | piece_layer_mask())
 	add_child(glow)
 	scorch = Decal.new()
 	scorch.texture_albedo = _radial()
 	scorch.modulate = SCORCH_COLOUR
+	scorch.cull_mask = ALL_LAYERS & ~(fx_layer_mask() | piece_layer_mask())
 	var r := float(cfg.scorch_m)
 	scorch.size = Vector3(2.0 * r, 2.0 * DEPTH_M, 2.0 * r)
 	scorch.visible = false
@@ -52,6 +63,26 @@ func setup(cfg: Dictionary) -> bool:
 	add_child(ash)
 	show_level(0)
 	return true
+
+
+## Layer mask of FX_LAYER.
+static func fx_layer_mask() -> int:
+	return 1 << (FX_LAYER - 1)
+
+
+## Layer mask of PIECE_LAYER.
+static func piece_layer_mask() -> int:
+	return 1 << (PIECE_LAYER - 1)
+
+
+## Puts every mesh and particle system in `root` (itself included) on the
+## layers of `mask` only (default: FX_LAYER).
+static func to_fx_layer(root: Node, mask := 0) -> void:
+	var m := mask if mask != 0 else fx_layer_mask()
+	if root is VisualInstance3D:
+		(root as VisualInstance3D).layers = m
+	for n in root.find_children("*", "VisualInstance3D", true, false):
+		(n as VisualInstance3D).layers = m
 
 
 ## Shows heat level `lv` (clamped to the tables) in the glow.

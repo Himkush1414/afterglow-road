@@ -83,6 +83,7 @@ func _rebuild(defs: Array) -> void:
 		for m: MeshInstance3D in _meshes(holder):
 			m.material_overlay = _shared_overlay(_cfg)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		FireGround.to_fx_layer(holder, FireGround.piece_layer_mask())
 		add_child(holder)
 		slots.append(holder)
 

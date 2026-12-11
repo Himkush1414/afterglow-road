@@ -49,6 +49,7 @@ func test_shows_the_first_pieces_and_reuses_nodes() -> void:
 	var mesh := FirePieces._meshes(p.slots[0])[0]
 	check_near(float(mesh.get_instance_shader_parameter("char_amount")), 0.5, 1e-6, "char")
 	check(mesh.material_overlay is ShaderMaterial, "char overlay")
+	check_eq(mesh.layers, FireGround.piece_layer_mask(), "on the piece layer")
 	p.show_pieces([[_stick, 1.0], [_log, 1.0]])
 	check_eq(p.slots.size(), 2, "the first piece burned away: rebuilt")
 	check(not FirePieces.new().setup({}), "missing keys refused")
