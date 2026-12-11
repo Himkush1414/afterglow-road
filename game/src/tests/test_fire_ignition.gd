@@ -1,0 +1,127 @@
+extends TestCase
+## Lighting (09 §3.2) with made-up numbers: chance modifiers in order, the
+## clamp, hold time in wind; light attempts are seeded per fire and attempt,
+## lose the tinder by chance, count attempts and save them.
+
+const CFG := {
+	"igniters":
+	{
+		"spark": {"hold_s": 3.0, "chance": 60.0, "wind_points": 2.0, "stamina": 5.0},
+		"flame": {"hold_s": 1.0, "chance": 100.0, "wind_points": 0.0, "stamina": 0.0},
+	},
+	"tinders": {"fluff": {"points": 5.0, "wet": 0.5}},
+	"wind_hold": 0.1,
+	"wind_free_ms": 2.0,
+	"wet": 0.6,
+	"rain_above": 0.4,
+	"rain_points": 20.0,
+	"min_chance": 10.0,
+	"max_chance": 95.0,
+	"tinder_loss": 0.4,
+	"flame": "flame",
+}
+const FIRE := {
+	"types": {"pit": {"capacity_gmin": 100.0, "classes": ["T", "K", "F", "H"], "max_heat": 3}},
+	"kindling_max": 2,
+	"heat_by_fuel": [[10.0, 2]],
+	"heat_above": 3,
+	"kindling_heat": 2,
+	"embers_heat": 1,
+	"hot_fuel_heat": 2,
+	"embers_gmin": 8.0,
+	"relight_s": 2.0,
+	"charcoal_per_gmin": 25.0,
+	"charcoal_max": 3,
+	"charcoal_item": "",
+	"rate_wind": 0.1,
+	"rate_rain": 1.0,
+}
+
+var _fires: Array[FireSource] = []
+var _bark := ItemDef.new()
+
+
+func before_each() -> void:
+	_bark.id = &"fluff"
+	_bark.fuel_gmin = 2.0
+	_bark.fuel_class = &"T"
+
+
+func after_each() -> void:
+	for f in _fires:
+		f.free()
+	_fires.clear()
+
+
+func _ign() -> Ignition:
+	var i := Ignition.new()
+	check(i.setup(CFG), ", ".join(i.errors))
+	return i
+
+
+func _laid() -> FireSource:
+	var f := FireSource.new()
+	_fires.append(f)
+	f.setup(FIRE, "pit")
+	f.add(_bark)
+	return f
+
+
+func test_chance_rows() -> void:
+	var i := _ign()
+	# [igniter, w_eff, wetness, rain_load, tinder, expected %] (hand-computed)
+	var rows := [
+		["spark", 0.0, 0.0, 0.0, "", 60.0],
+		["spark", 2.0, 0.0, 0.0, "", 60.0],  # wind up to the free limit costs nothing
+		["spark", 6.0, 0.0, 0.0, "", 52.0],  # 60 − 2·4
+		["spark", 6.0, 0.5, 0.0, "", 36.4],  # 52 × (1 − 0.6·0.5)
+		["spark", 6.0, 0.5, 0.0, "fluff", 44.0],  # 52 × 0.75 + 5
+		["spark", 6.0, 0.5, 0.5, "fluff", 24.0],  # 39 − 20 + 5
+		["spark", 0.0, 1.0, 0.5, "", 10.0],  # 60 × 0.4 − 20 = 4 -> min 10
+		["flame", 12.0, 0.0, 0.0, "fluff", 95.0],  # 105 -> max 95
+		["nothing", 0.0, 0.0, 0.0, "", 0.0],
+	]
+	for r: Array in rows:
+		check_near(i.chance(r[0], r[1], r[2], r[3], r[4]), r[5], 1e-6, str(r))
+	check_near(i.hold_s("spark", 0.0), 3.0, 1e-6, "calm hold")
+	check_near(i.hold_s("spark", 5.0), 4.5, 1e-6, "hold × (1 + 0.1·5)")
+	check_near(i.stamina("spark"), 5.0, 1e-6, "stamina")
+	check(i.is_igniter("flame") and not i.is_igniter("fluff"), "igniters")
+	check_eq(i.flame(), "flame")
+	check(not Ignition.new().setup({}), "missing tuning refused")
+
+
+func test_attempts_are_seeded_and_counted() -> void:
+	var a := _laid()
+	var b := _laid()
+	var ra: Array = []
+	var rb: Array = []
+	for n in 6:
+		ra.append(a.try_light(50.0, 0.0, 0.0, 7) if a.state == FireSource.State.LAID else "lit")
+		rb.append(b.try_light(50.0, 0.0, 0.0, 7) if b.state == FireSource.State.LAID else "lit")
+	check_eq(ra, rb, "same fire id, same attempts, same results")
+	check(ra.has("fire.caught") or ra.has("fire.failed"), "attempts happened")
+	var sure := _laid()
+	check_eq(sure.try_light(100.0, 0.0, 4.0, 1), "fire.caught", "100% catches")
+	check_eq(sure.state, FireSource.State.IGNITING, "igniting")
+	check_eq(sure.last_gmin, 4.0, "from the given minute")
+	check_eq(sure.try_light(100.0, 0.0, 4.0, 1), "", "only a laid fire")
+	var never := _laid()
+	check_eq(never.try_light(0.0, 0.0, 0.0, 2), "fire.failed", "0% fails")
+	check(not never.tinder.is_empty(), "loss 0 keeps the tinder")
+	check_eq(never.try_light(0.0, 1.0, 0.0, 2), "fire.failed", "fails again")
+	check(never.tinder.is_empty(), "loss 1 loses the tinder")
+	check_eq(never.try_light(100.0, 0.0, 0.0, 2), "fire.needs_tinder", "no tinder")
+	check_eq(never.attempts, 2, "attempts counted, not the refused one")
+	var copy := _laid()
+	copy.load_save(never.to_save(), func(_id: StringName) -> ItemDef: return null)
+	check_eq(copy.attempts, 2, "attempts saved")
+
+
+func test_tinder_loss_follows_its_chance() -> void:
+	var lost := 0
+	for uid in 200:
+		var f := _laid()
+		f.try_light(0.0, 0.4, 0.0, uid)
+		lost += 1 if f.tinder.is_empty() else 0
+	check(lost > 50 and lost < 110, "about 40%% of 200 failures lose the tinder: %d" % lost)

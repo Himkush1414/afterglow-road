@@ -7,7 +7,8 @@ extends Node3D
 ## level comes from the remaining fuel; at no fuel the fire turns to embers,
 ## then out with charcoal from the F-class minutes burned. Embers relight
 ## when tinder or kindling is added. Lighting chances, weather and spread
-## arrive with their steps: `ignite()` is a successful light.
+## arrive with their steps: `try_light()` rolls an attempt, `ignite()` is a
+## successful light.
 
 signal changed
 
@@ -55,6 +56,8 @@ var last_gmin := 0.0
 var charcoal := 0
 ## Real seconds left until embers relight; -1: none pending.
 var relight_left_s := -1.0
+## Light attempts so far (seeds the rolls).
+var attempts := 0
 var errors: PackedStringArray = []
 
 var _cfg := {}
@@ -161,6 +164,27 @@ func ignite(now: float) -> bool:
 	return true
 
 
+## One light attempt (09 §3.2) with `chance_pct`, at game minute `now`, for
+## the fire with id `uid`: the roll comes from Rng.for_key(uid × 1000 +
+## attempt index). A failure loses the tinder with chance `loss` (0..1).
+## Returns fire.caught, fire.failed, fire.needs_tinder, or "" when the fire
+## is not laid. The igniter's cost is the caller's.
+func try_light(chance_pct: float, loss: float, now: float, uid: int) -> String:
+	if state != State.LAID:
+		return ""
+	if tinder.is_empty():
+		return "fire.needs_tinder"
+	var rng := Rng.for_key(uid * 1000 + attempts)
+	attempts += 1
+	if rng.randf() * 100.0 < chance_pct:
+		ignite(now)
+		return "fire.caught"
+	if rng.randf() < loss:
+		tinder = []
+		changed.emit()
+	return "fire.failed"
+
+
 ## Counts real seconds for the embers relight (09 §3.3); `now`: the game
 ## minute it takes effect.
 func tick_real(delta: float, now: float) -> void:
@@ -242,6 +266,7 @@ func to_save() -> Dictionary:
 		"embers_until_gmin": embers_until_gmin,
 		"last_gmin": last_gmin,
 		"charcoal": charcoal,
+		"attempts": attempts,
 	}
 
 
@@ -272,6 +297,7 @@ func load_save(d: Dictionary, item_of: Callable) -> bool:
 	embers_until_gmin = float(d.get("embers_until_gmin", 0.0))
 	last_gmin = float(d.get("last_gmin", 0.0))
 	charcoal = int(d.get("charcoal", 0))
+	attempts = int(d.get("attempts", 0))
 	relight_left_s = -1.0
 	changed.emit()
 	return true

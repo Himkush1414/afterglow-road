@@ -758,6 +758,37 @@
 		"shiver_deg": 2,
 		"shiver_hz": 6
 	},
+	"ignition": {
+		"igniters": {
+			"spark": {
+				"hold_s": 3.0,
+				"chance": 60,
+				"wind_points": 2,
+				"stamina": 5
+			},
+			"flame": {
+				"hold_s": 1.0,
+				"chance": 100,
+				"wind_points": 0,
+				"stamina": 0
+			}
+		},
+		"tinders": {
+			"fiber": {
+				"points": 5,
+				"wet": 0.5
+			}
+		},
+		"wind_hold": 0.1,
+		"wind_free_ms": 2,
+		"wet": 0.6,
+		"rain_above": 0.4,
+		"rain_points": 20,
+		"min_chance": 10,
+		"max_chance": 95,
+		"tinder_loss": 0.4,
+		"flame": "flame"
+	},
 	"fire": {
 		"types": {
 			"campfire": {
