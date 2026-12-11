@@ -54,9 +54,19 @@ func setup(cfg: Dictionary, phone: bool, seed := 0.0) -> bool:
 
 ## Shows heat level `lv` (clamped to the table).
 func show_level(lv: int) -> void:
-	var table: Array = _cfg.flame_m
 	level = lv
-	height_m = float(table[clampi(lv, 0, table.size() - 1)])
+	show_height(height_of(lv))
+
+
+## Flame height of heat level `lv` (clamped to the table).
+func height_of(lv: int) -> float:
+	var table: Array = _cfg.flame_m
+	return float(table[clampi(lv, 0, table.size() - 1)])
+
+
+## Shows a flame `h` metres tall (0: none), e.g. one growing while lit.
+func show_height(h: float) -> void:
+	height_m = maxf(h, 0.0)
 	visible = height_m > 0.0
 	for card in cards:
 		card.set_instance_shader_parameter("flame_height", height_m)
