@@ -3583,6 +3583,92 @@
 				}
 			}
 		},
+		"ignition_igniter": {
+			"type": "object",
+			"fields": {
+				"hold_s": {
+					"type": "number",
+					"min": 0
+				},
+				"chance": {
+					"type": "number",
+					"min": 0
+				},
+				"wind_points": {
+					"type": "number",
+					"min": 0
+				},
+				"stamina": {
+					"type": "number",
+					"min": 0
+				}
+			}
+		},
+		"ignition_tinder": {
+			"type": "object",
+			"fields": {
+				"points": {
+					"type": "number"
+				},
+				"wet": {
+					"type": "number",
+					"min": 0
+				}
+			}
+		},
+		"tuning_ignition": {
+			"type": "object",
+			"fields": {
+				"igniters": {
+					"type": "map",
+					"values": {
+						"type": "ignition_igniter"
+					}
+				},
+				"tinders": {
+					"type": "map",
+					"values": {
+						"type": "ignition_tinder"
+					}
+				},
+				"wind_hold": {
+					"type": "number",
+					"min": 0
+				},
+				"wind_free_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"wet": {
+					"type": "number",
+					"min": 0
+				},
+				"rain_above": {
+					"type": "number",
+					"min": 0
+				},
+				"rain_points": {
+					"type": "number",
+					"min": 0
+				},
+				"min_chance": {
+					"type": "number",
+					"min": 0
+				},
+				"max_chance": {
+					"type": "number",
+					"min": 0
+				},
+				"tinder_loss": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"flame": {
+					"type": "string"
+				}
+			}
+		},
 		"tuning_unstuck": {
 			"type": "object",
 			"fields": {
@@ -3997,6 +4083,10 @@
 					},
 					"fire": {
 						"type": "tuning_fire",
+						"optional": true
+					},
+					"ignition": {
+						"type": "tuning_ignition",
 						"optional": true
 					}
 				}
