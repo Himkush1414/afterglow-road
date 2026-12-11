@@ -112,6 +112,39 @@ func _process(_delta: float) -> void:
 	refresh()
 
 
+## Every part on at its top level, for the pipeline warm-up (no fire bound).
+func show_all() -> void:
+	set_process(false)
+	var top := 1000
+	flame.show_level(top)
+	light.show_level(top)
+	light.shadow_enabled = true
+	embers.show_level(top)
+	embers.burst()
+	smoke.show_level(top, 1.0)
+	ground.show_level(top)
+	ground.mark_scorched()
+	ground.show_ash(true)
+	haze.show_level(top)
+	steam.show_rain(1.0, true)
+
+
+## Fire light shadows (02 §2): on desktop every lit fire casts them; on the
+## phone path only the lit fire nearest to `eye`.
+static func pick_shadows(looks: Array, eye: Vector3, phone: bool) -> void:
+	var nearest: FireVisual = null
+	var best := INF
+	for v: FireVisual in looks:
+		if not v.light.visible:
+			continue
+		var d := v.global_position.distance_squared_to(eye)
+		if d < best:
+			best = d
+			nearest = v
+	for v: FireVisual in looks:
+		v.light.shadow_enabled = v.light.visible and (not phone or v == nearest)
+
+
 ## Share (0..1) of the tinder burned while igniting.
 func _tinder_burned() -> float:
 	if fire.tinder.is_empty():
