@@ -772,7 +772,15 @@
 		"flicker_fast": 0.1,
 		"flicker_fast_hz": 8,
 		"flicker_slow": 0.1,
-		"flicker_slow_hz": 1
+		"flicker_slow_hz": 1,
+		"embers_by_level": [0, 0, 20, 40, 60],
+		"embers_phone": 0.5,
+		"ember_life_s": 1.5,
+		"ember_rise_ms": 1,
+		"ember_size_m": 0.03,
+		"ember_radius_m": 0.15,
+		"ember_wind": 0.4,
+		"ember_burst": 15
 	},
 	"ignition": {
 		"igniters": {
