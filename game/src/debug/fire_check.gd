@@ -7,8 +7,10 @@ extends Node3D
 ## both draw embers above the base, more at level 4. Smoke (embers removed,
 ## a sun added): a dry and a wet level-3 fire both draw smoke. Ground (smoke
 ## removed, a grey floor added): a level-3 glow is warmer and brighter than
-## bare floor; a scorch mark with its ash bed is darker. The phone path is
-## used on the Mobile renderer.
+## bare floor; a scorch mark with its ash bed is darker. Haze (a checkered
+## wall behind): on desktop the screen behind the haze of a level-4 fire
+## differs from the same frame without it; on the phone path no haze is
+## built. The phone path is used on the Mobile renderer.
 ## Needs a display:
 ##   tools/godot.sh res://scenes/debug/fire_check.tscn [--rendering-method mobile] \
 ##       -- [--out <dir>]
@@ -80,6 +82,7 @@ func _run() -> void:
 	await _check_embers(phone)
 	await _check_smoke(phone)
 	await _check_ground()
+	await _check_haze(phone)
 	print("RESULT %s" % ("PASS" if _bad == 0 else "FAIL"))
 	get_tree().quit(0 if _bad == 0 else 1)
 
@@ -158,6 +161,51 @@ func _check_ground() -> void:
 	print("ground: bare %s, glow %s, scorch %s" % [bare, glow, mark])
 	_expect(glow.r > bare.r + 0.05 and glow.r > glow.b + 0.05, "the glow is warm and bright")
 	_expect(mark.get_luminance() < bare.get_luminance() - 0.05, "the scorch mark is dark")
+
+
+func _check_haze(phone: bool) -> void:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var on := ((x / 4) + (y / 4)) % 2 == 0
+			img.set_pixel(x, y, Color.WHITE if on else Color(0.1, 0.1, 0.1))
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wall_mat.albedo_texture = ImageTexture.create_from_image(img)
+	wall_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var quad := QuadMesh.new()
+	quad.size = Vector2(4.0, 4.0)
+	quad.material = wall_mat
+	var wall := MeshInstance3D.new()
+	wall.mesh = quad
+	wall.position = Vector3(XS[1], 1.5, -1.0)
+	add_child(wall)
+	var haze := FireHaze.new()
+	add_child(haze)
+	haze.setup(ContentDB.tuning("fire_fx"), phone)
+	haze.position.x = XS[1]
+	haze.show_level(4)
+	if phone:
+		_expect(not haze.enabled and not haze.visible, "no haze on the phone path")
+		return
+	var with := await _shot("haze")
+	haze.visible = false
+	var without := await _shot("no_haze")
+	var a := _cam.unproject_position(Vector3(XS[1] - 0.3, haze.position.y + 0.3, 0.0))
+	var b := _cam.unproject_position(
+		Vector3(XS[1] + 0.3, haze.position.y + haze.height_m - 0.3, 0.0)
+	)
+	var diff := 0.0
+	var n := 0
+	for y in range(int(minf(a.y, b.y)), int(maxf(a.y, b.y))):
+		for x in range(int(minf(a.x, b.x)), int(maxf(a.x, b.x))):
+			var c1 := with.get_pixel(x, y)
+			var c2 := without.get_pixel(x, y)
+			diff += absf(c1.r - c2.r) + absf(c1.g - c2.g) + absf(c1.b - c2.b)
+			n += 1
+	diff /= maxi(n, 1)
+	print("haze: mean difference %.4f over %d px" % [diff, n])
+	_expect(diff > 0.02, "the haze bends the screen behind it")
 
 
 ## Mean colour of a 9 x 9 px spot around the screen point of `p`.

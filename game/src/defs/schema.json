@@ -3779,6 +3779,22 @@
 				"ash_m": {
 					"type": "number",
 					"min": 0
+				},
+				"haze_base": {
+					"type": "number",
+					"min": 0
+				},
+				"haze_scale": {
+					"type": "number",
+					"min": 0
+				},
+				"haze_width": {
+					"type": "number",
+					"min": 0
+				},
+				"haze_strength": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
