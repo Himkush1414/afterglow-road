@@ -3795,6 +3795,25 @@
 				"haze_strength": {
 					"type": "number",
 					"min": 0
+				},
+				"steam_max": {
+					"type": "number",
+					"min": 0
+				},
+				"steam_life_s": {
+					"type": "number",
+					"min": 0.01
+				},
+				"steam_rise_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"steam_size_m": {
+					"type": "number",
+					"min": 0
+				},
+				"steam_colour": {
+					"type": "string"
 				}
 			}
 		},

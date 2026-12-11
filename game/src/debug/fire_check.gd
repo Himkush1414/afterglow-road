@@ -10,7 +10,9 @@ extends Node3D
 ## bare floor; a scorch mark with its ash bed is darker. Haze (a checkered
 ## wall behind): on desktop the screen behind the haze of a level-4 fire
 ## differs from the same frame without it; on the phone path no haze is
-## built. The phone path is used on the Mobile renderer.
+## built. Steam (wall and haze removed): full rain on a lit fire changes the
+## frame above it; on an unlit fire nothing shows. The phone path is used on
+## the Mobile renderer.
 ## Needs a display:
 ##   tools/godot.sh res://scenes/debug/fire_check.tscn [--rendering-method mobile] \
 ##       -- [--out <dir>]
@@ -83,6 +85,7 @@ func _run() -> void:
 	await _check_smoke(phone)
 	await _check_ground()
 	await _check_haze(phone)
+	await _check_steam()
 	print("RESULT %s" % ("PASS" if _bad == 0 else "FAIL"))
 	get_tree().quit(0 if _bad == 0 else 1)
 
@@ -177,10 +180,12 @@ func _check_haze(phone: bool) -> void:
 	quad.size = Vector2(4.0, 4.0)
 	quad.material = wall_mat
 	var wall := MeshInstance3D.new()
+	wall.add_to_group(&"fire_check_haze")
 	wall.mesh = quad
 	wall.position = Vector3(XS[1], 1.5, -1.0)
 	add_child(wall)
 	var haze := FireHaze.new()
+	haze.add_to_group(&"fire_check_haze")
 	add_child(haze)
 	haze.setup(ContentDB.tuning("fire_fx"), phone)
 	haze.position.x = XS[1]
@@ -206,6 +211,45 @@ func _check_haze(phone: bool) -> void:
 	diff /= maxi(n, 1)
 	print("haze: mean difference %.4f over %d px" % [diff, n])
 	_expect(diff > 0.02, "the haze bends the screen behind it")
+
+
+func _check_steam() -> void:
+	for n in get_tree().get_nodes_in_group(&"fire_check_haze"):
+		n.queue_free()
+	var before := await _shot("no_steam")
+	var lit := FireSteam.new()
+	add_child(lit)
+	lit.setup(ContentDB.tuning("fire_fx"))
+	lit.position.x = XS[1]
+	lit.show_rain(1.0, true)
+	var cold := FireSteam.new()
+	add_child(cold)
+	cold.setup(ContentDB.tuning("fire_fx"))
+	cold.position.x = XS[3]
+	cold.show_rain(1.0, false)
+	for f in 60:
+		await get_tree().process_frame
+	var after := await _shot("steam")
+	var d_lit := _box_diff(before, after, XS[1])
+	var d_cold := _box_diff(before, after, XS[3])
+	print("steam: lit %.4f, unlit %.4f" % [d_lit, d_cold])
+	_expect(d_lit > 0.01, "rain on a lit fire steams")
+	_expect(d_cold < 0.001, "an unlit fire does not steam")
+
+
+## Mean RGB difference of two frames in the screen box around the fire at x.
+func _box_diff(a: Image, b: Image, x: float) -> float:
+	var p := _cam.unproject_position(Vector3(x - HALF_W, 0.0, 0.0))
+	var q := _cam.unproject_position(Vector3(x + HALF_W, TOP_M, 0.0))
+	var diff := 0.0
+	var n := 0
+	for py in range(int(minf(p.y, q.y)), int(maxf(p.y, q.y))):
+		for px in range(int(minf(p.x, q.x)), int(maxf(p.x, q.x))):
+			var c1 := a.get_pixel(px, py)
+			var c2 := b.get_pixel(px, py)
+			diff += absf(c1.r - c2.r) + absf(c1.g - c2.g) + absf(c1.b - c2.b)
+			n += 1
+	return diff / maxi(n, 1)
 
 
 ## Mean colour of a 9 x 9 px spot around the screen point of `p`.
