@@ -55,3 +55,19 @@ func test_run_draws_and_then_removes_it() -> void:
 	await tree.process_frame
 	check_eq(holder.get_child_count(), 0, "removed afterwards")
 	holder.free()
+
+
+func test_the_fire_effects_are_drawn() -> void:
+	var w: Warmup = (load(Warmup.SCENE) as PackedScene).instantiate()
+	tree.root.add_child(w)
+	var look := w.get_node_or_null("Fire") as FireVisual
+	check(look != null, "a fire look in the warm-up")
+	if look != null:
+		check(look.flame.visible and look.light.visible, "flame and light")
+		check(look.light.shadow_enabled, "a shadowed fire light")
+		check(look.embers.emitting and look.embers.burst_fx.emitting, "embers and burst")
+		check(look.smoke.emitting and look.steam.emitting, "smoke and steam")
+		check(look.ground.glow.visible and look.ground.scorch.visible, "ground marks")
+		check(look.ground.ash.visible, "ash bed")
+		check(look.haze.visible or not look.haze.enabled, "haze where built")
+	w.free()

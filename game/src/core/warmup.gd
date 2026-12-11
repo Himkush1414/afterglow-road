@@ -5,8 +5,9 @@ extends Node3D
 ## before play. The environment follows the applied quality preset. Every
 ## custom shader is drawn once: spatial shaders on a quad in view, the sky
 ## shader as the sky, canvas-item shaders on a small rect in a canvas layer;
-## a live mirror renders its viewport at the preset's size. Later steps add
-## particle systems and effects to SCENES.
+## a live mirror renders its viewport at the preset's size; one fire look
+## shows every fire effect. Later steps add particle systems and effects to
+## SCENES.
 
 const SCENE := "res://scenes/warmup.tscn"
 const FRAMES := 2
@@ -55,6 +56,7 @@ func _ready() -> void:
 	environment.environment = env
 	_shaders(env)
 	_mirror()
+	_fire()
 	for path in SCENES:
 		add_child((load(path) as PackedScene).instantiate())
 
@@ -70,6 +72,23 @@ static func run(parent: Node) -> void:
 		if drawn:
 			await RenderingServer.frame_post_draw
 	w.queue_free()
+
+
+## One fire look with every part on (its particles, decals and light), when
+## the content has the "fire_fx" tuning.
+func _fire() -> void:
+	var cfg := ContentDB.tuning("fire_fx")
+	if cfg.is_empty():
+		return
+	var look := FireVisual.new()
+	look.name = "Fire"
+	var phone := RenderingServer.get_current_rendering_method() == "mobile"
+	if not look.setup(cfg, phone, ContentDB.item):
+		look.free()
+		return
+	look.position = Vector3(1.0, 0.3, 2.0)  # in view of the warm-up camera
+	add_child(look)
+	look.show_all()
 
 
 ## A quad per spatial shader in front of the camera; the sky shader as the sky.

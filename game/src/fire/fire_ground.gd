@@ -14,7 +14,8 @@ const ASH_H := 0.03
 const ASH_COLOUR := Color(0.32, 0.31, 0.3)
 const SCORCH_COLOUR := Color(0.05, 0.04, 0.035, 0.85)
 
-static var _glow_tex: GradientTexture2D
+## Glow textures by colour (one per fire colour, shared).
+static var _glow_texs := {}
 static var _mark_tex: GradientTexture2D
 static var _ash_mesh: CylinderMesh
 
@@ -77,11 +78,11 @@ func show_ash(on: bool) -> void:
 ## Radial textures shared by all fires. With an `emission` colour: that
 ## colour fading to black (decal emission adds its colour, so black adds
 ## nothing; the colour is baked in because the Mobile renderer does not tint
-## decal emission by `modulate`; the first fire's colour is used). Without:
+## decal emission by `modulate`; one texture per colour). Without:
 ## a white mask whose alpha fades to 0 at the rim.
 static func _radial(emission := Color.TRANSPARENT) -> GradientTexture2D:
 	var glow := emission.a > 0.0
-	var have := _glow_tex if glow else _mark_tex
+	var have: GradientTexture2D = _glow_texs.get(emission) if glow else _mark_tex
 	if have != null:
 		return have
 	var tex := GradientTexture2D.new()
@@ -92,7 +93,7 @@ static func _radial(emission := Color.TRANSPARENT) -> GradientTexture2D:
 	if glow:
 		tex.gradient.offsets = PackedFloat32Array([0.0, 1.0])
 		tex.gradient.colors = PackedColorArray([emission, Color.BLACK])
-		_glow_tex = tex
+		_glow_texs[emission] = tex
 	else:
 		tex.gradient.offsets = PackedFloat32Array([0.0, 0.7, 1.0])
 		tex.gradient.colors = PackedColorArray(

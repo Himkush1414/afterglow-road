@@ -183,3 +183,28 @@ func test_pieces_burst_ash_and_smoke() -> void:
 	wet.wetness = 1.0
 	look.refresh()
 	check(look.smoke.count > dry_count, "a damp lay smokes more")
+
+
+func test_shadows_on_desktop_and_phone() -> void:
+	var holder := Node3D.new()
+	_nodes.append(holder)
+	tree.root.add_child(holder)
+	var looks: Array = []
+	for x: float in [5.0, 1.0, 3.0]:
+		var v := FireVisual.new()
+		check(v.setup(FX, false, _item_of), "setup")
+		v.position.x = x
+		holder.add_child(v)
+		v.set_process(false)
+		v.light.show_level(3)
+		looks.append(v)
+	looks[2].light.show_level(0)
+	FireVisual.pick_shadows(looks, Vector3.ZERO, false)
+	check(
+		looks[0].light.shadow_enabled and looks[1].light.shadow_enabled, "desktop: every lit fire"
+	)
+	check(not looks[2].light.shadow_enabled, "an unlit fire casts none")
+	FireVisual.pick_shadows(looks, Vector3.ZERO, true)
+	check(looks[1].light.shadow_enabled, "phone: the nearest lit fire")
+	check(not looks[0].light.shadow_enabled, "phone: the farther one casts none")
+	check(not looks[2].light.shadow_enabled, "phone: unlit, none")
