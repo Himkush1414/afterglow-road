@@ -3588,6 +3588,14 @@
 				"rain_out_gmin": {
 					"type": "number",
 					"min": 0
+				},
+				"wet_gain_gmin": {
+					"type": "number",
+					"min": 0.001
+				},
+				"dry_gmin": {
+					"type": "number",
+					"min": 0.001
 				}
 			}
 		},

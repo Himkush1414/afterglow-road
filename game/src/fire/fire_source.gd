@@ -37,6 +37,8 @@ const FIELDS := [
 	"rate_rain",
 	"rain_out_per_heat",
 	"rain_out_gmin",
+	"wet_gain_gmin",
+	"dry_gmin",
 ]
 const TYPE_FIELDS := ["capacity_gmin", "classes", "max_heat"]
 
@@ -212,7 +214,7 @@ func tick_real(delta: float, now: float) -> void:
 ## `w_eff` (m/s) and rain load (09 §3.3). A burning fire or embers go out
 ## wet when the rain load stays above rain_out_per_heat × heat level for
 ## rain_out_gmin game minutes (09 §3.4); the heat is taken at the start of
-## each advance.
+## each advance. The lay's wetness follows (`_weather_lay`).
 func advance_to(now: float, w_eff := 0.0, rain_load := 0.0) -> void:
 	var span := now - last_gmin
 	if span <= 0.0:
@@ -233,8 +235,21 @@ func advance_to(now: float, w_eff := 0.0, rain_load := 0.0) -> void:
 	else:
 		rain_gmin = 0.0
 	_burn(now, rate)
+	_weather_lay(span, rain_load)
 	if state != before:
 		changed.emit()
+
+
+## Lay wetness over `span` game minutes (09 §3.4): 0 while a flame burns;
+## otherwise up by rain_load per wet_gain_gmin, or with no rain load (dry
+## weather or cover) down by 1 per dry_gmin; kept within 0..1.
+func _weather_lay(span: float, rain_load: float) -> void:
+	if state == State.BURNING or state == State.IGNITING:
+		wetness = 0.0
+	elif rain_load > 0.0:
+		wetness = minf(1.0, wetness + rain_load * span / float(_cfg.wet_gain_gmin))
+	else:
+		wetness = maxf(0.0, wetness - span / float(_cfg.dry_gmin))
 
 
 ## Burns from last_gmin to game minute `now` at `rate` fuel minutes per game

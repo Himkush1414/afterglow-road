@@ -20,6 +20,8 @@ const CFG := {
 	"rate_rain": 1.0,
 	"rain_out_per_heat": 0.25,
 	"rain_out_gmin": 5.0,
+	"wet_gain_gmin": 10.0,
+	"dry_gmin": 60.0,
 }
 
 var _items := {}
@@ -249,3 +251,23 @@ func test_sustained_rain_puts_the_fire_out() -> void:
 	check_near(copy.rain_gmin, 3.0, 1e-6, "count saved")
 	copy.advance_to(7.0, 0.0, 0.6)
 	check_eq(copy.state, FireSource.State.OUT, "the saved count carries on")
+
+
+func test_the_lay_wets_in_rain_and_dries() -> void:
+	var f := _laid(0)
+	f.advance_to(5.0, 0.0, 0.4)
+	check_near(f.wetness, 0.2, 1e-6, "0.4 load for 5 of 10 minutes")
+	f.advance_to(20.0, 0.0, 1.0)
+	check_near(f.wetness, 1.0, 1e-6, "capped at 1")
+	f.advance_to(50.0)
+	check_near(f.wetness, 0.5, 1e-6, "dry: 1 per 60 minutes")
+	f.advance_to(200.0)
+	check_near(f.wetness, 0.0, 1e-6, "not below 0")
+	f.advance_to(210.0, 0.0, 0.3)
+	check_near(f.wetness, 0.3, 1e-6, "wet again")
+	f.ignite(210.0)
+	f.advance_to(211.0, 0.0, 0.3)
+	check_near(f.wetness, 0.0, 1e-6, "a flame keeps the lay dry")
+	f.advance_to(216.0, 0.0, 0.3)
+	check_eq(f.state, FireSource.State.BURNING, "burning")
+	check_near(f.wetness, 0.0, 1e-6, "still dry while burning in rain")
