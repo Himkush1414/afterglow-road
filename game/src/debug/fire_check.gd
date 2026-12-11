@@ -5,8 +5,10 @@ extends Node3D
 ## higher on screen than the level below; with wind toward +x the top of the
 ## tallest flame moves to +x. Embers (flames hidden): fires at levels 2 and 4
 ## both draw embers above the base, more at level 4. Smoke (embers removed,
-## a sun added): a dry and a wet level-3 fire both draw smoke. The phone path
-## is used on the Mobile renderer.
+## a sun added): a dry and a wet level-3 fire both draw smoke. Ground (smoke
+## removed, a grey floor added): a level-3 glow is warmer and brighter than
+## bare floor; a scorch mark with its ash bed is darker. The phone path is
+## used on the Mobile renderer.
 ## Needs a display:
 ##   tools/godot.sh res://scenes/debug/fire_check.tscn [--rendering-method mobile] \
 ##       -- [--out <dir>]
@@ -77,6 +79,7 @@ func _run() -> void:
 	_expect(x_wind > x_calm + 2.0, "the top leans downwind")
 	await _check_embers(phone)
 	await _check_smoke(phone)
+	await _check_ground()
 	print("RESULT %s" % ("PASS" if _bad == 0 else "FAIL"))
 	get_tree().quit(0 if _bad == 0 else 1)
 
@@ -112,6 +115,7 @@ func _check_smoke(phone: bool) -> void:
 	var wets := {1: 0.0, 3: 1.0}
 	for k: int in wets:
 		var s := FireSmoke.new()
+		s.add_to_group(&"fire_check_smoke")
 		add_child(s)
 		s.setup(ContentDB.tuning("fire_fx"), phone)
 		s.position = Vector3(XS[k], 0.0, 0.0)
@@ -123,6 +127,49 @@ func _check_smoke(phone: bool) -> void:
 		var n: int = _measure(img, XS[k], 0.08).count
 		print("smoke wetness %.0f: %d px" % [wets[k], n])
 		_expect(n > 0, "smoke drawn (wetness %.0f)" % wets[k])
+
+
+func _check_ground() -> void:
+	for s in get_tree().get_nodes_in_group(&"fire_check_smoke"):
+		s.queue_free()
+	var floor_mesh := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(30.0, 30.0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.45, 0.45, 0.45)
+	plane.material = mat
+	floor_mesh.mesh = plane
+	add_child(floor_mesh)
+	var hot := FireGround.new()
+	add_child(hot)
+	hot.setup(ContentDB.tuning("fire_fx"))
+	hot.position = Vector3(XS[1], 0.0, 0.0)
+	hot.show_level(3)
+	var cold := FireGround.new()
+	add_child(cold)
+	cold.setup(ContentDB.tuning("fire_fx"))
+	cold.position = Vector3(XS[3], 0.0, 0.0)
+	cold.mark_scorched()
+	cold.show_ash(true)
+	var img := await _shot("ground")
+	var bare := _spot(img, Vector3(XS[2], 0.0, 0.0))
+	var glow := _spot(img, Vector3(XS[1], 0.0, 0.0))
+	var mark := _spot(img, Vector3(XS[3] + 0.6, 0.0, 0.0))
+	print("ground: bare %s, glow %s, scorch %s" % [bare, glow, mark])
+	_expect(glow.r > bare.r + 0.05 and glow.r > glow.b + 0.05, "the glow is warm and bright")
+	_expect(mark.get_luminance() < bare.get_luminance() - 0.05, "the scorch mark is dark")
+
+
+## Mean colour of a 9 x 9 px spot around the screen point of `p`.
+func _spot(img: Image, p: Vector3) -> Color:
+	var c := _cam.unproject_position(p)
+	var sum := Color(0, 0, 0, 0)
+	for dy in range(-4, 5):
+		for dx in range(-4, 5):
+			var x := clampi(int(c.x) + dx, 0, img.get_width() - 1)
+			var y := clampi(int(c.y) + dy, 0, img.get_height() - 1)
+			sum += img.get_pixel(x, y)
+	return sum / 81.0
 
 
 func _expect(ok: bool, what: String) -> void:

@@ -788,7 +788,12 @@
 		"smoke_rise_ms": 1,
 		"smoke_size_m": 0.5,
 		"smoke_wind": 0.3,
-		"smoke_colour": "#80808066"
+		"smoke_colour": "#80808066",
+		"glow_m": [0, 0.5, 0.8, 1.2, 1.6],
+		"glow_energy": [0, 0.3, 0.6, 1, 1.5],
+		"glow_colour": "#FF8040",
+		"scorch_m": 0.7,
+		"ash_m": 0.4
 	},
 	"ignition": {
 		"igniters": {
