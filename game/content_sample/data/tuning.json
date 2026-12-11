@@ -793,7 +793,11 @@
 		"glow_energy": [0, 0.3, 0.6, 1, 1.5],
 		"glow_colour": "#FF8040",
 		"scorch_m": 0.7,
-		"ash_m": 0.4
+		"ash_m": 0.4,
+		"haze_base": 0.7,
+		"haze_scale": 1.2,
+		"haze_width": 0.6,
+		"haze_strength": 0.01
 	},
 	"ignition": {
 		"igniters": {
