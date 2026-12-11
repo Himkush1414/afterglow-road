@@ -3666,6 +3666,17 @@
 				},
 				"flame": {
 					"type": "string"
+				},
+				"carry_item": {
+					"type": "string"
+				},
+				"carry_hold_s": {
+					"type": "number",
+					"min": 0
+				},
+				"carry_gmin": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},

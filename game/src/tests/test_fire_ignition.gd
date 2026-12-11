@@ -19,6 +19,9 @@ const CFG := {
 	"max_chance": 95.0,
 	"tinder_loss": 0.4,
 	"flame": "flame",
+	"carry_item": "fluff",
+	"carry_hold_s": 1.5,
+	"carry_gmin": 2.0,
 }
 const FIRE := {
 	"types": {"pit": {"capacity_gmin": 100.0, "classes": ["T", "K", "F", "H"], "max_heat": 3}},
@@ -158,6 +161,37 @@ func test_igniter_in_hand_and_its_cost() -> void:
 	var unlit := ItemStack.new()
 	unlit.def = _flame_def()
 	check_eq(ign.igniter_of(unlit, 0.0), "", "the flame id alone is no igniter")
+
+
+
+func test_carried_flame() -> void:
+	var ign := _ign()
+	check_near(ign.carry_hold_s(), 1.5, 1e-6, "hold time")
+	var fire := _laid()
+	var sticks := ItemStack.new()
+	sticks.def = _bark
+	sticks.n = 3
+	check(not ign.can_take_flame(sticks, fire, 0.0), "a laid fire gives no flame")
+	fire.try_light(100.0, 0.0, 0.0, 7)
+	check(not ign.can_take_flame(sticks, fire, 0.0), "an igniting fire gives no flame")
+	fire.state = FireSource.State.BURNING
+	check(ign.can_take_flame(sticks, fire, 0.0), "a burning fire lights the carry item")
+	check(not ign.can_take_flame(sticks, null, 0.0), "no fire")
+	var other := ItemStack.new()
+	other.def = _flame_def()
+	check(not ign.can_take_flame(other, fire, 0.0), "only the carry item")
+	var lit := ign.take_flame(sticks, 5.0)
+	check(lit != sticks, "one unit split off a larger stack")
+	check_eq([lit.n, sticks.n], [1, 2], "one lit, two left")
+	check_near(lit.lit_until, 7.0, 1e-6, "burns for carry_gmin")
+	check_eq(sticks.lit_until, -1.0, "the rest stays unlit")
+	check_eq(ign.igniter_of(lit, 6.0), "flame", "the lit unit is the flame igniter")
+	check(not ign.can_take_flame(lit, fire, 6.0), "already burning")
+	check(ign.can_take_flame(lit, fire, 7.0), "burnt out: can be lit again")
+	var one := ItemStack.new()
+	one.def = _bark
+	check(ign.take_flame(one, 1.0) == one, "a single unit is lit in place")
+	check_near(one.lit_until, 3.0, 1e-6, "lit in place for carry_gmin")
 
 
 static func _flame_def() -> ItemDef:

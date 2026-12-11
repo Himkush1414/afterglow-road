@@ -5,6 +5,8 @@ extends RefCounted
 ## wind_points off per m/s above wind_free_ms), a wet lay (× (1 − wet·
 ## wetness), the tinder's own wet factor), rain on the lay above rain_above
 ## (− rain_points) and the tinder's points; clamped to min..max_chance.
+## The carried flame: a carry_item held to a burning fire for carry_hold_s
+## burns for carry_gmin game minutes and is the igniter `flame`.
 
 const FIELDS := [
 	"igniters",
@@ -18,6 +20,9 @@ const FIELDS := [
 	"max_chance",
 	"tinder_loss",
 	"flame",
+	"carry_item",
+	"carry_hold_s",
+	"carry_gmin",
 ]
 
 var errors: PackedStringArray = []
@@ -69,6 +74,32 @@ func pay(s: ItemStack, now: float) -> bool:
 		return false
 	s.dur = maxi(s.dur - 1, 0)
 	return s.dur == 0
+
+
+## Real seconds `carry_item` is held to a fire to take its flame.
+func carry_hold_s() -> float:
+	return float(_cfg.get("carry_hold_s", 0.0))
+
+
+## Whether the held stack `s` can take a flame from `fire` at game minute
+## `now`: it is the carry item, it does not burn yet, the fire burns.
+func can_take_flame(s: ItemStack, fire: FireSource, now: float) -> bool:
+	return (
+		s != null
+		and fire != null
+		and str(s.def.id) == str(_cfg.get("carry_item", ""))
+		and s.lit_until <= now
+		and fire.state == FireSource.State.BURNING
+	)
+
+
+## Lights one unit of `s` at game minute `now` for carry_gmin: a single unit
+## is lit in place and returned; from a larger stack one lit unit is split
+## off and returned (the caller puts it in hand).
+func take_flame(s: ItemStack, now: float) -> ItemStack:
+	var lit := s if s.n == 1 else s.split(1)
+	lit.lit_until = now + float(_cfg.get("carry_gmin", 0.0))
+	return lit
 
 
 ## Real seconds the light action is held with `igniter` in wind `w_eff`.
