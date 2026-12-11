@@ -758,6 +758,15 @@
 		"shiver_deg": 2,
 		"shiver_hz": 6
 	},
+	"fire_fx": {
+		"flame_m": [0, 0, 0.3, 0.6, 1.0],
+		"cards": 3,
+		"cards_phone": 2,
+		"width_ratio": 0.6,
+		"intensity": 5,
+		"lean_ms": 5,
+		"lean_max_deg": 50
+	},
 	"ignition": {
 		"igniters": {
 			"spark": {
