@@ -23,6 +23,7 @@ const CFG := {
 	"wet_gain_gmin": 10.0,
 	"dry_gmin": 60.0,
 	"douse_liters": 1.0,
+	"smother_max_heat": 2,
 }
 
 var _items := {}
@@ -309,3 +310,28 @@ func test_douse_puts_a_lit_fire_out() -> void:
 	check_eq(embers.state, FireSource.State.EMBERS, "embers")
 	check(embers.douse(_water(1.0), 13.0), "embers doused with exactly one litre")
 	check_eq(embers.state, FireSource.State.OUT, "embers out")
+
+
+func test_smother_turns_a_small_fire_to_embers() -> void:
+	var hot := _laid(2)
+	hot.ignite(0.0)
+	hot.advance_to(3.0)
+	check_eq(hot.heat_level(), 3, "level 3")
+	check(not hot.smother(3.0), "above the smother level")
+	check_eq(hot.state, FireSource.State.BURNING, "still burning")
+	check(not _laid(0).smother(0.0), "a laid fire is not smothered")
+	var f := _laid(0)
+	f.ignite(0.0)
+	check(not f.smother(1.0), "a tinder flame is not smothered")
+	f.advance_to(3.0)
+	check_eq(f.heat_level(), 2, "level 2")
+	check(f.smother(4.0), "smothered")
+	check_eq(f.state, FireSource.State.EMBERS, "embers")
+	check_eq(f.kindling.size(), 2, "the unburned sticks stay in the lay")
+	check_near(float(f.kindling[0][1]), 3.0, 1e-6, "the first one part burned")
+	check_near(f.embers_until_gmin, 12.0, 1e-6, "embers for their minutes from the smother")
+	f.advance_to(11.9)
+	check_eq(f.state, FireSource.State.EMBERS, "embers last")
+	check_near(float(f.kindling[0][1]), 3.0, 1e-6, "embers burn nothing")
+	f.advance_to(12.0)
+	check_eq(f.state, FireSource.State.OUT, "then out")
