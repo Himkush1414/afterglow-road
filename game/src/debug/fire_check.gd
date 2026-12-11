@@ -1,0 +1,121 @@
+extends Node3D
+## Flame cards (09 §8): four fires at heat levels 1..4 in a row, with the
+## content "fire_fx" tuning, on a black background. Checks: level 1 (glow
+## only) draws nothing; each higher level draws flame pixels and reaches
+## higher on screen than the level below; with wind toward +x the top of the
+## tallest flame moves to +x. The phone path is used on the Mobile renderer.
+## Needs a display:
+##   tools/godot.sh res://scenes/debug/fire_check.tscn [--rendering-method mobile] \
+##       -- [--out <dir>]
+## Prints one line per part, then RESULT PASS or FAIL (exit 0 or 1).
+
+const XS := [-3.0, -1.0, 1.0, 3.0]
+const HALF_W := 0.9
+const TOP_M := 1.8
+const BRIGHT := 0.25
+const WIND_MS := 8.0
+
+var _cam: Camera3D
+var _flames: Array[FireFlame] = []
+var _out := ""
+var _bad := 0
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if DisplayServer.get_name() == "headless":
+		printerr("fire check: needs a display (run without --headless)")
+		get_tree().quit(3)
+		return
+	var args := OS.get_cmdline_user_args()
+	var i := args.find("--out")
+	_out = args[i + 1] if i >= 0 and i + 1 < args.size() else ""
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color.BLACK
+	add_child(env)
+	var phone := RenderingServer.get_current_rendering_method() == "mobile"
+	for k in XS.size():
+		var f := FireFlame.new()
+		add_child(f)
+		if not f.setup(ContentDB.tuning("fire_fx"), phone, float(k)):
+			printerr("fire check: fire_fx tuning missing")
+			get_tree().quit(2)
+			return
+		f.position = Vector3(XS[k], 0.0, 0.0)
+		f.show_level(k + 1)
+		_flames.append(f)
+	_cam = Camera3D.new()
+	add_child(_cam)
+	_cam.look_at_from_position(Vector3(0.0, 1.0, 6.0), Vector3(0.0, 0.7, 0.0))
+	_cam.make_current()
+	print("path: %s, cards %d" % ["phone" if phone else "desktop", _flames[0].cards.size()])
+	var calm := await _shot("calm")
+	var last_top := -1
+	for k in XS.size():
+		var m: Dictionary = _measure(calm, XS[k])
+		print("level %d: %d px, top %d px" % [k + 1, m.count, m.top])
+		if k == 0:
+			_expect(m.count == 0, "level 1 draws no flame")
+		else:
+			_expect(m.count > 0, "level %d draws a flame" % (k + 1))
+			_expect(m.top > last_top, "level %d reaches higher than level %d" % [k + 1, k])
+			last_top = m.top
+	for f in _flames:
+		f.set_wind(Vector3.RIGHT, WIND_MS)
+	var windy := await _shot("wind")
+	var x_calm: float = _measure(calm, XS[3]).top_x
+	var x_wind: float = _measure(windy, XS[3]).top_x
+	print("level 4 top x: calm %.1f, wind %.1f" % [x_calm, x_wind])
+	_expect(x_wind > x_calm + 2.0, "the top leans downwind")
+	print("RESULT %s" % ("PASS" if _bad == 0 else "FAIL"))
+	get_tree().quit(0 if _bad == 0 else 1)
+
+
+func _expect(ok: bool, what: String) -> void:
+	print("%s %s" % ["ok  " if ok else "FAIL", what])
+	if not ok:
+		_bad += 1
+
+
+func _shot(tag: String) -> Image:
+	for f in 30:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if _out != "":
+		var method := RenderingServer.get_current_rendering_method()
+		img.save_png(_out.path_join("fire_%s_%s.png" % [tag, method]))
+	return img
+
+
+## Bright pixels in the screen box around the fire at `x`: their count, the
+## height of the highest one above the base (px) and the mean x of the top
+## 10 % of the flame.
+func _measure(img: Image, x: float) -> Dictionary:
+	var a := _cam.unproject_position(Vector3(x - HALF_W, 0.0, 0.0))
+	var b := _cam.unproject_position(Vector3(x + HALF_W, TOP_M, 0.0))
+	var x0 := clampi(int(minf(a.x, b.x)), 0, img.get_width() - 1)
+	var x1 := clampi(int(maxf(a.x, b.x)), 0, img.get_width() - 1)
+	var y0 := clampi(int(minf(a.y, b.y)), 0, img.get_height() - 1)
+	var y1 := clampi(int(maxf(a.y, b.y)), 0, img.get_height() - 1)
+	var count := 0
+	var top_y := y1 + 1
+	for y in range(y0, y1 + 1):
+		for px in range(x0, x1 + 1):
+			if img.get_pixel(px, y).get_luminance() > BRIGHT:
+				count += 1
+				top_y = mini(top_y, y)
+	var band := maxi(1, int((y1 - top_y) * 0.1))
+	var sum := 0.0
+	var n := 0
+	for y in range(top_y, mini(top_y + band, y1) + 1):
+		for px in range(x0, x1 + 1):
+			if img.get_pixel(px, y).get_luminance() > BRIGHT:
+				sum += px
+				n += 1
+	return {"count": count, "top": y1 - top_y if count > 0 else 0, "top_x": sum / maxi(n, 1)}

@@ -3607,6 +3607,44 @@
 				}
 			}
 		},
+		"tuning_fire_fx": {
+			"type": "object",
+			"fields": {
+				"flame_m": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"cards": {
+					"type": "int",
+					"min": 1
+				},
+				"cards_phone": {
+					"type": "int",
+					"min": 1
+				},
+				"width_ratio": {
+					"type": "number",
+					"min": 0
+				},
+				"intensity": {
+					"type": "number",
+					"min": 0
+				},
+				"lean_ms": {
+					"type": "number",
+					"min": 0.001
+				},
+				"lean_max_deg": {
+					"type": "number",
+					"min": 0,
+					"max": 89
+				}
+			}
+		},
 		"ignition_igniter": {
 			"type": "object",
 			"fields": {
@@ -4122,6 +4160,10 @@
 					},
 					"ignition": {
 						"type": "tuning_ignition",
+						"optional": true
+					},
+					"fire_fx": {
+						"type": "tuning_fire_fx",
 						"optional": true
 					}
 				}
