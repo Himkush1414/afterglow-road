@@ -3679,6 +3679,43 @@
 				"flicker_slow_hz": {
 					"type": "number",
 					"min": 0
+				},
+				"embers_by_level": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"embers_phone": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"ember_life_s": {
+					"type": "number",
+					"min": 0.01
+				},
+				"ember_rise_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"ember_size_m": {
+					"type": "number",
+					"min": 0
+				},
+				"ember_radius_m": {
+					"type": "number",
+					"min": 0
+				},
+				"ember_wind": {
+					"type": "number",
+					"min": 0
+				},
+				"ember_burst": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},

@@ -3,7 +3,9 @@ extends Node3D
 ## content "fire_fx" tuning, on a black background. Checks: level 1 (glow
 ## only) draws nothing; each higher level draws flame pixels and reaches
 ## higher on screen than the level below; with wind toward +x the top of the
-## tallest flame moves to +x. The phone path is used on the Mobile renderer.
+## tallest flame moves to +x. Embers (flames hidden): fires at levels 2 and 4
+## both draw embers above the base, more at level 4. The phone path is used
+## on the Mobile renderer.
 ## Needs a display:
 ##   tools/godot.sh res://scenes/debug/fire_check.tscn [--rendering-method mobile] \
 ##       -- [--out <dir>]
@@ -72,8 +74,30 @@ func _run() -> void:
 	var x_wind: float = _measure(windy, XS[3]).top_x
 	print("level 4 top x: calm %.1f, wind %.1f" % [x_calm, x_wind])
 	_expect(x_wind > x_calm + 2.0, "the top leans downwind")
+	await _check_embers(phone)
 	print("RESULT %s" % ("PASS" if _bad == 0 else "FAIL"))
 	get_tree().quit(0 if _bad == 0 else 1)
+
+
+func _check_embers(phone: bool) -> void:
+	var counts: Array[int] = []
+	for k in _flames.size():
+		_flames[k].visible = false
+	for k: int in [1, 3]:
+		var e := FireEmbers.new()
+		add_child(e)
+		e.setup(ContentDB.tuning("fire_fx"), phone)
+		e.position = Vector3(XS[k], 0.0, 0.0)
+		e.show_level(k + 1)
+	for f in 120:
+		await get_tree().process_frame
+	var img := await _shot("embers")
+	for k: int in [1, 3]:
+		var m: Dictionary = _measure(img, XS[k])
+		counts.append(m.count)
+		print("embers level %d: %d px" % [k + 1, m.count])
+	_expect(counts[0] > 0, "level 2 draws embers")
+	_expect(counts[1] > counts[0], "level 4 draws more embers than level 2")
 
 
 func _expect(ok: bool, what: String) -> void:
