@@ -787,7 +787,10 @@
 		"min_chance": 10,
 		"max_chance": 95,
 		"tinder_loss": 0.4,
-		"flame": "flame"
+		"flame": "flame",
+		"carry_item": "fiber",
+		"carry_hold_s": 1.0,
+		"carry_gmin": 2.0
 	},
 	"fire": {
 		"types": {
