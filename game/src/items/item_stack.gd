@@ -65,9 +65,15 @@ func weight_kg() -> float:
 	return def.weight_kg * n + liters * WATER_KG_PER_L
 
 
-## How many units of `other` this stack can take (0 when they cannot merge).
+## How many units of `other` this stack can take (0 when they cannot merge;
+## a burning stack merges only with one that burns until the same time).
 func room_for(other: ItemStack) -> int:
-	if other.def != def or not stackable(def) or variant != other.variant:
+	if (
+		other.def != def
+		or not stackable(def)
+		or variant != other.variant
+		or lit_until != other.lit_until
+	):
 		return 0
 	return maxi(0, def.stack - n)
 
