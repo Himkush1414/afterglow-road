@@ -163,7 +163,6 @@ func test_igniter_in_hand_and_its_cost() -> void:
 	check_eq(ign.igniter_of(unlit, 0.0), "", "the flame id alone is no igniter")
 
 
-
 func test_carried_flame() -> void:
 	var ign := _ign()
 	check_near(ign.carry_hold_s(), 1.5, 1e-6, "hold time")
