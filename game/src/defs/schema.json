@@ -3752,6 +3752,33 @@
 				},
 				"smoke_colour": {
 					"type": "string"
+				},
+				"glow_m": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"glow_energy": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"glow_colour": {
+					"type": "string"
+				},
+				"scorch_m": {
+					"type": "number",
+					"min": 0
+				},
+				"ash_m": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
