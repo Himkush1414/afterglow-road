@@ -765,7 +765,14 @@
 		"width_ratio": 0.6,
 		"intensity": 5,
 		"lean_ms": 5,
-		"lean_max_deg": 50
+		"lean_max_deg": 50,
+		"light_colour": "#FF8040",
+		"light_range_m": [0, 2, 4, 8, 12],
+		"light_energy": [0, 0.5, 1, 2, 4],
+		"flicker_fast": 0.1,
+		"flicker_fast_hz": 8,
+		"flicker_slow": 0.1,
+		"flicker_slow_hz": 1
 	},
 	"ignition": {
 		"igniters": {

@@ -3642,6 +3642,43 @@
 					"type": "number",
 					"min": 0,
 					"max": 89
+				},
+				"light_colour": {
+					"type": "string"
+				},
+				"light_range_m": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"light_energy": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"flicker_fast": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"flicker_fast_hz": {
+					"type": "number",
+					"min": 0
+				},
+				"flicker_slow": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"flicker_slow_hz": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
