@@ -51,6 +51,8 @@ const FIELDS := [
 	"burn_hp_s",
 ]
 const TYPE_FIELDS := ["capacity_gmin", "classes", "max_heat"]
+## Node group every fire joins (03 §4 "Fires").
+const GROUP := &"fires"
 
 var kind := ""
 var state := State.EMPTY
@@ -81,6 +83,28 @@ var _type := {}
 
 
 ## Reads the "fire" tuning for a fire of `fire_kind`; false with `errors`.
+func _init() -> void:
+	add_to_group(GROUP)
+
+
+## What `fires` give at `pos` (a global position) with `enclosure` there:
+## [warmth bonuses summed (°C), the fastest drying time (game minutes; 0:
+## none dries there), the highest burn rate (HP per real second)]. Distance
+## is from each fire's centre.
+static func effects_at(fires: Array, pos: Vector3, enclosure := 0.0) -> Array:
+	var warmth := 0.0
+	var dries := 0.0
+	var burn := 0.0
+	for f: FireSource in fires:
+		var d := f.global_position.distance_to(pos)
+		warmth += f.warmth_at(d, enclosure)
+		var g := f.dries_gmin_at(d, enclosure)
+		if g > 0.0 and (dries == 0.0 or g < dries):
+			dries = g
+		burn = maxf(burn, f.burn_hp_s_at(d))
+	return [warmth, dries, burn]
+
+
 func setup(cfg: Dictionary, fire_kind: String) -> bool:
 	errors.clear()
 	for f: String in FIELDS:
