@@ -3649,6 +3649,13 @@
 				"burn_hp_s": {
 					"type": "number",
 					"min": 0
+				},
+				"cook_station": {
+					"type": "string"
+				},
+				"char_gmin": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
