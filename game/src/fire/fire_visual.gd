@@ -11,8 +11,9 @@ extends Node3D
 ## once the fire has burned (kept by this node), the ash bed while embers or
 ## out after a burn. The fire's own meshes sit on FireGround.FX_LAYER and
 ## PIECE_LAYER, so the ground decals mark only the ground; the fire light
-## skips the pieces it sits inside (they would glare; burning wood reads
-## dark with glowing cracks).
+## skips both: the pieces it sits inside (they would glare; burning wood
+## reads dark with glowing cracks) and its own smoke and steam (they would
+## read as orange balls, and lit particles cost fill rate on phones).
 
 var fire: FireSource
 var flame: FireFlame
@@ -60,7 +61,9 @@ func setup(cfg: Dictionary, phone: bool, item_of: Callable, seed := 0) -> bool:
 		add_child(part)
 	for part: Node3D in [flame, embers, smoke, haze, steam]:
 		FireGround.to_fx_layer(part)
-	light.light_cull_mask = FireGround.ALL_LAYERS & ~FireGround.piece_layer_mask()
+	light.light_cull_mask = (
+		FireGround.ALL_LAYERS & ~(FireGround.fx_layer_mask() | FireGround.piece_layer_mask())
+	)
 	return ok
 
 
