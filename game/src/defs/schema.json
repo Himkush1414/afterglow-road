@@ -3604,6 +3604,31 @@
 				"smother_max_heat": {
 					"type": "int",
 					"min": 0
+				},
+				"warmth_c": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"warmth_radius_m": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"warmth_enclosure": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"warmth_enclosed_radius": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},

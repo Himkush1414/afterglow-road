@@ -41,6 +41,10 @@ const FIELDS := [
 	"dry_gmin",
 	"douse_liters",
 	"smother_max_heat",
+	"warmth_c",
+	"warmth_radius_m",
+	"warmth_enclosure",
+	"warmth_enclosed_radius",
 ]
 const TYPE_FIELDS := ["capacity_gmin", "classes", "max_heat"]
 
@@ -122,6 +126,19 @@ func heat_level() -> int:
 						break
 			return mini(level, int(_type.max_heat))
 	return 0
+
+
+## Warmth bonus in °C at `dist_m` from the centre (09 §3.5): the level's
+## warmth_c, falling linearly to 0 at its warmth_radius_m; the radius is
+## × warmth_enclosed_radius once `enclosure` reaches warmth_enclosure.
+func warmth_at(dist_m: float, enclosure := 0.0) -> float:
+	var lv := heat_level()
+	var radius := _per_level(_cfg.warmth_radius_m, lv)
+	if enclosure >= float(_cfg.warmth_enclosure):
+		radius *= float(_cfg.warmth_enclosed_radius)
+	if radius <= 0.0:
+		return 0.0
+	return _per_level(_cfg.warmth_c, lv) * maxf(0.0, 1.0 - maxf(dist_m, 0.0) / radius)
 
 
 func is_lit() -> bool:
@@ -408,6 +425,11 @@ func _burn_next(left: float, rate: float) -> float:
 		return 0.0
 	pile.pop_front()
 	return left - need
+
+
+## The entry of `table` for heat level `lv`, the last one above its end.
+static func _per_level(table: Array, lv: int) -> float:
+	return float(table[clampi(lv, 0, table.size() - 1)])
 
 
 func _go_out() -> void:
