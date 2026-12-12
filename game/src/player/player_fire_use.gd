@@ -1,0 +1,133 @@
+class_name PlayerFireUse
+extends RefCounted
+## The player's Interact on a focused fire (09 §5). A tap runs the fire's
+## quick action (FireActions.tap) with the held item: used pieces leave the
+## bag slot or the hands, a stack handed back goes to the bag (the rest to
+## empty hands, else dropped), a message shows. A hold with an igniter on a
+## laid fire starts the lighting hold: the igniter's hold time in the fire's
+## wind, less the hold already made; letting go cancels; at its end one
+## attempt (FireActions.light) pays the igniter and its stamina. A hold
+## without one asks for the panel (Player.fire_panel_requested).
+
+var _p: Player
+## A lighting hold under way: {"place": FirePlace, "left_s": seconds}.
+var _lighting := {}
+
+
+func _init(player: Player) -> void:
+	_p = player
+
+
+## The fire place in focus, or null.
+func focused() -> FirePlace:
+	var it := _p.interactor.focused if _p.interactor else null
+	return it.get_parent() as FirePlace if it != null else null
+
+
+## True while a lighting hold runs.
+func lighting() -> bool:
+	return not _lighting.is_empty()
+
+
+## Interact tapped; false when no fire is focused.
+func tap() -> bool:
+	var place := focused()
+	if place == null:
+		return false
+	var held := _p.held_stack
+	var before := held.n if held != null else 0
+	var r := FireActions.tap(place.fire, held, _p.clock_now.call(), ContentDB.item)
+	if held != null:
+		_use_held(held, before - held.n, before)
+	if r.give != null:
+		_give(r.give)
+	if r.key != "":
+		_p.message.emit(r.key, {})
+	return true
+
+
+## Interact held (after the hold threshold); false when no fire is focused.
+func hold() -> bool:
+	var place := focused()
+	if place == null:
+		return false
+	var igniter := _p.ignition.igniter_of(_p.held_stack, _p.clock_now.call())
+	if igniter == "" or place.fire.state != FireSource.State.LAID:
+		_p.fire_panel_requested.emit(place)
+		return true
+	var w: Array = place.weather_at.call(place.global_position)
+	var left := _p.ignition.hold_s(igniter, float(w[1])) - InputRouter.HOLD_SECONDS
+	_lighting = {"place": place, "left_s": left}
+	if left <= 0.0:
+		_finish()
+	return true
+
+
+## Interact let go: a lighting hold ends without an attempt.
+func release() -> void:
+	_lighting = {}
+
+
+## Counts the lighting hold down by `delta` real seconds.
+func tick(delta: float) -> void:
+	if _lighting.is_empty():
+		return
+	_lighting.left_s = float(_lighting.left_s) - delta
+	if float(_lighting.left_s) <= 0.0:
+		_finish()
+
+
+func _finish() -> void:
+	var place: FirePlace = _lighting.get("place")
+	_lighting = {}
+	var held := _p.held_stack
+	if not is_instance_valid(place) or held == null:
+		return
+	var now: float = _p.clock_now.call()
+	var igniter := _p.ignition.igniter_of(held, now)
+	var w: Array = place.weather_at.call(place.global_position)
+	var before := held.n
+	var r := FireActions.light(
+		place.fire, _p.ignition, held, float(w[1]), float(w[2]), now, place.uid
+	)
+	if igniter != "" and r.key != "":
+		_p.stamina.spend(_p.ignition.stamina(igniter))
+	_use_held(held, before - held.n, before)
+	if r.key != "":
+		_p.message.emit(r.key, {})
+
+
+## Takes `used` pieces of `held` (count `before`, now lower by `used`) out
+## properly: from its bag slot, or from the hands; an emptied stack leaves
+## the hand.
+func _use_held(held: ItemStack, used: int, before: int) -> void:
+	if used <= 0:
+		return
+	held.n = before
+	var inv := _p.inventory
+	var slot := _p.held_slot
+	if slot >= 0 and slot < inv.slots.size() and inv.slots[slot] == held:
+		inv.remove(slot, used)  # an emptied slot releases the hand
+		return
+	held.n -= used
+	if held.n <= 0:
+		_p.release_held()
+
+
+## Puts `s` in the bag, the rest in empty hands, or drops it ahead.
+func _give(s: ItemStack) -> void:
+	var n := s.n
+	match _p.inventory.take(s, _p.hands.held == null):
+		Inventory.Take.STORED:
+			_p.message.emit("msg.gain", {"n": n, "item": _p.tr(s.def.name_key)})
+		Inventory.Take.IN_HANDS:
+			_p.hold_stack(s, -1)
+		Inventory.Take.NO_ROOM:
+			var w := WorldItem.new()
+			w.setup(s)
+			w.by_player = true
+			w.dropped_gmin = _p.clock_now.call()
+			var cfg := ContentDB.tuning("handling")
+			var start := HandlingRules.drop_start(_p.chest_position(), -_p.cam.global_basis.z, cfg)
+			_p.place_item.call(w, Transform3D(Basis(Vector3.UP, _p.cam.yaw), start[0]))
+			w.linear_velocity = start[1]
