@@ -12,6 +12,11 @@ extends Node3D
 ## the same wind. By day on desktop, with flames and particles hidden, the
 ## haze above the level-2 and level-3 fires keeps the mean brightness behind
 ## it (shift under 0.02).
+## Then the camera pulls back for a night and a day frame of a fire shown
+## at the top level of the tuning tables (no content fire with tinder
+## reaches it) beside the level-4 fire: the top fire draws more bright
+## flame pixels than level 4, and no bright pixel touches the frame's top
+## edge.
 ## Needs a display:
 ##   tools/godot.sh res://scenes/debug/fire_review.tscn [--rendering-method mobile] \
 ##       -- [--out <dir>]
@@ -24,6 +29,10 @@ const TOP_M := 1.6
 const FLAME := 0.85
 const RAIN_LOAD := 0.6
 const WIND_MS := 6.0
+## Clamped to the last entry of every level table.
+const TOP_LEVEL := 1000
+## Share of the frame height, from the top, that must stay free of flame.
+const TOP_EDGE := 0.02
 
 var _cam: Camera3D
 var _env: Environment
@@ -108,6 +117,7 @@ func _run() -> void:
 			var shift := _mean_shift(hazy, bare, v.position.x, v.haze.position.y, v.haze.height_m)
 			print("day haze brightness shift %s: %.4f" % [name, shift])
 			_expect(absf(shift) < 0.02, "the haze keeps the brightness behind it (%s)" % name)
+	await _top_frames(looks[NAMES.find("l4")], phone)
 	print("RESULT %s" % ("PASS" if _bad == 0 else "FAIL"))
 	get_tree().quit(0 if _bad == 0 else 1)
 
@@ -191,13 +201,54 @@ func _set_day(day: bool) -> void:
 	_env.ambient_light_energy = 0.6 if day else 0.3
 
 
-## Pixels brighter than FLAME in the screen box above the fire at `x`.
-func _bright(img: Image, x: float) -> int:
-	var p := _cam.unproject_position(Vector3(x - HALF_W, 0.0, 0.0))
-	var q := _cam.unproject_position(Vector3(x + HALF_W, TOP_M, 0.0))
+## Night and day frames of a top-level fire beside `l4`, the camera pulled
+## back; every other fire is hidden.
+func _top_frames(l4: FireVisual, phone: bool) -> void:
+	var top := FireVisual.new()
+	top.setup(ContentDB.tuning("fire_fx"), phone, ContentDB.item, NAMES.size())
+	add_child(top)
+	top.set_process(false)
+	top.flame.show_level(TOP_LEVEL)
+	top.light.show_level(TOP_LEVEL)
+	top.embers.show_level(TOP_LEVEL)
+	top.smoke.show_level(TOP_LEVEL)
+	top.ground.show_level(TOP_LEVEL)
+	top.haze.show_level(TOP_LEVEL)
+	var h := top.flame.height_of(TOP_LEVEL)
+	for child: Node in get_children():
+		if child is FireVisual and child != l4 and child != top:
+			(child as FireVisual).visible = false
+	l4.set_process(true)
+	for part: Node3D in [l4.flame, l4.embers, l4.smoke, l4.steam, l4.haze]:
+		part.visible = true
+	l4.position.x = -(h * 0.5 + 1.5)
+	_cam.look_at_from_position(Vector3(0.0, h * 0.5, h * 2.2 + 4.0), Vector3(0.0, h * 0.45, 0.0))
+	FireVisual.pick_shadows([l4, top], _cam.global_position, phone)
+	_set_day(false)
+	var night := await _shot("top_night")
+	var n_top := _bright(night, 0.0, h * 0.5, h * 1.2)
+	var n_l4 := _bright(night, l4.position.x)
+	print("top flame %.1f m: %d px, level 4: %d px" % [h, n_top, n_l4])
+	_expect(n_top > n_l4, "the top level draws more flame than level 4")
+	var edge := 0
+	for py in int(night.get_height() * TOP_EDGE):
+		for px in night.get_width():
+			if night.get_pixel(px, py).get_luminance() > FLAME:
+				edge += 1
+	_expect(edge == 0, "the top flame fits in the frame (%d px at the top edge)" % edge)
+	_set_day(true)
+	await _shot("top_day")
+
+
+## Pixels brighter than FLAME in the screen box above the fire at `x`, of
+## half width `half_w` and height `top_m` metres.
+func _bright(img: Image, x: float, half_w := HALF_W, top_m := TOP_M) -> int:
+	var p := _cam.unproject_position(Vector3(x - half_w, 0.0, 0.0))
+	var q := _cam.unproject_position(Vector3(x + half_w, top_m, 0.0))
+	var box := _screen_box(img, p, q)
 	var n := 0
-	for py in range(int(q.y), int(p.y)):
-		for px in range(int(p.x), int(q.x)):
+	for py in range(box.position.y, box.end.y):
+		for px in range(box.position.x, box.end.x):
 			if img.get_pixel(px, py).get_luminance() > FLAME:
 				n += 1
 	return n
@@ -208,13 +259,20 @@ func _bright(img: Image, x: float) -> int:
 func _mean_shift(a: Image, b: Image, x: float, y0: float, h: float) -> float:
 	var p := _cam.unproject_position(Vector3(x - 0.2, y0, 0.0))
 	var q := _cam.unproject_position(Vector3(x + 0.2, y0 + h, 0.0))
+	var box := _screen_box(a, p, q)
 	var sum := 0.0
 	var n := 0
-	for py in range(int(q.y), int(p.y)):
-		for px in range(int(p.x), int(q.x)):
+	for py in range(box.position.y, box.end.y):
+		for px in range(box.position.x, box.end.x):
 			sum += a.get_pixel(px, py).get_luminance() - b.get_pixel(px, py).get_luminance()
 			n += 1
 	return sum / maxf(n, 1.0)
+
+
+## The screen box from bottom-left `p` to top-right `q`, cut to `img`.
+func _screen_box(img: Image, p: Vector2, q: Vector2) -> Rect2i:
+	var box := Rect2i(Vector2i(int(p.x), int(q.y)), Vector2i(int(q.x - p.x), int(p.y - q.y)))
+	return box.abs().intersection(Rect2i(Vector2i.ZERO, img.get_size()))
 
 
 func _expect(ok: bool, what: String) -> void:
