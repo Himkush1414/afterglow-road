@@ -10,6 +10,8 @@ extends StaticBody3D
 
 ## Text key of the fire's name (the build piece's name).
 @export var name_key := ""
+## Dynamic id (03 §5); seeds the lighting rolls.
+@export var uid := 0
 
 var fire := FireSource.new()
 var visual := FireVisual.new()

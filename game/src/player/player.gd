@@ -22,6 +22,9 @@ signal message(key: String, args: Dictionary)
 signal container_opened(container: ItemContainer)
 ## Interact on a sleep place: {kind, uid, pos, enclosure} (13 §6, §9).
 signal sleep_requested(place: Dictionary)
+## Interact held on a fire without an igniter (09 §5): the game opens its
+## panel.
+signal fire_panel_requested(place: FirePlace)
 ## A drink (12 §6): thirst gained and the chance of stomach illness (Q-165);
 ## the player's vitals take the thirst.
 signal drank(thirst: float, illness_chance: float)
@@ -42,6 +45,10 @@ var vitals := Vitals.new()
 ## Status effects on the vitals (13 §5) and eating, drinking and healing.
 var effects := StatusEffects.new()
 var consumer := Consumer.new()
+## Lighting rules for igniters in hand (09 §3.2).
+var ignition := Ignition.new()
+## Interact on a focused fire: quick actions, the lighting hold, the panel.
+var fire_use := PlayerFireUse.new(self)
 var thermal := Thermal.new()
 var interactor: Interactor
 var placement := Placement.new()
@@ -140,6 +147,8 @@ func setup(look: Dictionary, cust: Dictionary) -> bool:
 	cam.add_child(breath)
 	if not breath.setup(ContentDB.tuning("breath")):
 		Log.warn("player", "breath tuning missing: no breath puffs")
+	if not ignition.setup(ContentDB.tuning("ignition")):
+		Log.warn("player", "ignition tuning missing: nothing lights")
 	var ok := body.setup(
 		motor,
 		cam,
@@ -285,11 +294,18 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	if not reads_input or not UiState.playing():
 		return
 	if intent == &"interact" and kind == &"tap":
-		if not take_focused() and not open_focused() and not _sleep_focused():
+		if (
+			not take_focused()
+			and not fire_use.tap()
+			and not open_focused()
+			and not _sleep_focused()
+		):
 			_drink_from_water()
 	elif intent == &"interact" and kind == &"hold":
-		if not take_focused(true):
+		if not take_focused(true) and not fire_use.hold():
 			_fill_held()
+	elif intent == &"interact" and kind == &"release":
+		fire_use.release()
 	elif intent == &"drop" and kind == &"tap":
 		drop_held()
 	elif intent == &"drop" and kind == &"hold" and held_stack != null:
@@ -673,6 +689,7 @@ func _physics_process(delta: float) -> void:
 		if _use_left_s <= 0.0:
 			_use_left_s = -1.0
 			_consume_held()
+	fire_use.tick(delta)
 	if motor != null:
 		_feel_fires(delta)
 		_tick_vitals()
