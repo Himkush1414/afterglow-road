@@ -41,6 +41,8 @@ const FX := {
 	"flicker_fast_hz": 8.0,
 	"flicker_slow": 0.1,
 	"flicker_slow_hz": 1.0,
+	"light_lift": 0.5,
+	"light_lift_min_m": 0.2,
 	"embers_by_level": [0, 0, 20, 40, 60],
 	"embers_phone": 0.5,
 	"ember_life_s": 1.0,

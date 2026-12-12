@@ -3680,6 +3680,14 @@
 					"type": "number",
 					"min": 0
 				},
+				"light_lift": {
+					"type": "number",
+					"min": 0
+				},
+				"light_lift_min_m": {
+					"type": "number",
+					"min": 0
+				},
 				"embers_by_level": {
 					"type": "list",
 					"min_len": 1,

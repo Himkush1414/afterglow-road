@@ -1,7 +1,7 @@
 extends TestCase
 ## Fire light (09 §8, §3.5) with made-up numbers: colour, range and energy
-## per heat level, off at energy 0, flicker inside its band and not
-## constant, different between fires.
+## per heat level, off at energy 0, height from the flame height with a
+## floor, flicker inside its band and not constant, different between fires.
 
 const CFG := {
 	"light_colour": "#FF8040",
@@ -11,6 +11,9 @@ const CFG := {
 	"flicker_fast_hz": 8.0,
 	"flicker_slow": 0.1,
 	"flicker_slow_hz": 1.0,
+	"flame_m": [0.0, 0.0, 1.0],
+	"light_lift": 0.4,
+	"light_lift_min_m": 0.25,
 }
 
 var _nodes: Array[Node] = []
@@ -40,6 +43,16 @@ func test_level_sets_range_and_energy() -> void:
 	l.show_level(7)
 	check_near(l.omni_range, 6.0, 1e-6, "above the table: the last row")
 	check(not FireLight.new().setup({}), "missing keys refused")
+
+
+func test_height_follows_the_flame() -> void:
+	var l := _light()
+	l.show_level(2)
+	check_near(l.position.y, 0.4, 1e-6, "lit: lift x flame height")
+	l.show_level(1)
+	check_near(l.position.y, 0.25, 1e-6, "embers, no flame: the floor")
+	l.show_level(7)
+	check_near(l.position.y, 0.4, 1e-6, "above the table: the last row")
 
 
 func test_flicker_stays_in_its_band() -> void:

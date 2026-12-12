@@ -3,9 +3,11 @@ extends OmniLight3D
 ## The light of one fire (09 §8, §3.5): colour light_colour; range and energy
 ## from the heat level (light_range_m[level], light_energy[level]; energy 0:
 ## off). Flicker: energy × (1 + flicker_fast · n(10 Hz) + flicker_slow ·
-## n(1 Hz)) with two noise streams in −1..1. Shadows are switched by the
-## owner (on the phone path only the nearest fire casts them). Numbers: the
-## "fire_fx" tuning group.
+## n(1 Hz)) with two noise streams in −1..1. Height above the fire:
+## light_lift × the level's flame height (flame_m), at least
+## light_lift_min_m (a light on the ground barely lights the ground). Shadows
+## are switched by the owner (on the phone path only the nearest fire casts
+## them). Numbers: the "fire_fx" tuning group.
 
 const KEYS: Array[String] = [
 	"light_colour",
@@ -15,6 +17,9 @@ const KEYS: Array[String] = [
 	"flicker_fast_hz",
 	"flicker_slow",
 	"flicker_slow_hz",
+	"flame_m",
+	"light_lift",
+	"light_lift_min_m",
 ]
 ## FastNoiseLite's default frequency: one feature per 100 samples.
 const NOISE_SCALE := 100.0
@@ -52,6 +57,11 @@ func show_level(lv: int) -> void:
 	omni_range = float(ranges[clampi(lv, 0, ranges.size() - 1)])
 	base_energy = float(energies[clampi(lv, 0, energies.size() - 1)])
 	visible = base_energy > 0.0 and omni_range > 0.0
+	var flames: Array = _cfg.flame_m
+	position.y = maxf(
+		float(_cfg.light_lift_min_m),
+		float(_cfg.light_lift) * float(flames[clampi(lv, 0, flames.size() - 1)])
+	)
 	light_energy = flicker(_t)
 
 
