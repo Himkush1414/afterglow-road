@@ -5,14 +5,22 @@ extends Control
 ## slots with their progress, the pot with its water level and boiling
 ## state, and the Light button with the chance for the held igniter in
 ## words (disabled without an igniter or when the fire is not laid). Words
-## and shares come from FireView. While open the UI state is PANEL(KIND)
-## and the tree is paused; back or inventory closes it.
+## and shares come from FireView. Beside it the bag (belt row and grid): a
+## tap on a bag stack runs the fire's quick action with it (FireActions.tap:
+## add fuel, grill food, the pot, douse) and the used pieces leave the
+## slot; a tap on a grill or pot slot takes it into the bag (left on the
+## fire with "msg.no_room" when it does not fit). While open the UI state
+## is PANEL(KIND) and the tree is paused; back or inventory closes it.
+
+## A message for the HUD: a ui.csv key and its placeholder values.
+signal message(key: String, args: Dictionary)
 
 const KIND := &"fire"
 
 var place: FirePlace
 var view: FireView
 var ignition: Ignition
+var inventory: Inventory
 ## The stack in the player's hand now, or null.
 var held_of: Callable = func() -> ItemStack: return null
 ## Item id → ItemDef, for showing the lay's pieces.
@@ -33,6 +41,10 @@ var pot_button: Button
 var pot_bar: ProgressBar
 var pot_label: Label
 var light_button: Button
+var bag_belt: HBoxContainer
+var bag_grid: GridContainer
+## Bag slot buttons, in slot order.
+var bag_buttons: Array[Button] = []
 
 
 func _init() -> void:
@@ -54,9 +66,20 @@ func _init() -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	add_child(panel)
+	var panes := _row(panel)
+	panes.add_theme_constant_override(&"separation", InventoryUi.PAD_PX)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override(&"separation", InventoryUi.GAP_PX)
-	panel.add_child(rows)
+	panes.add_child(rows)
+	var bag := VBoxContainer.new()
+	bag.add_theme_constant_override(&"separation", InventoryUi.GAP_PX)
+	panes.add_child(bag)
+	bag_belt = _row(bag)
+	bag_grid = GridContainer.new()
+	bag_grid.columns = InventoryUi.COLUMNS
+	bag_grid.add_theme_constant_override(&"h_separation", InventoryUi.GAP_PX)
+	bag_grid.add_theme_constant_override(&"v_separation", InventoryUi.GAP_PX)
+	bag.add_child(bag_grid)
 	var top := _row(rows)
 	state_label = _label(top, "")
 	warnings = _row(top)
@@ -70,6 +93,7 @@ func _init() -> void:
 	_label(rows, "fire.pot")
 	var pot := _row(rows)
 	pot_button = _slot(pot)
+	pot_button.pressed.connect(take_pot)
 	var pot_info := VBoxContainer.new()
 	pot.add_child(pot_info)
 	pot_bar = _bar(pot_info)
@@ -91,14 +115,16 @@ func _exit_tree() -> void:
 		close()
 
 
-## Opens the panel on `p` with the panel words `v` and the lighting rules
-## `ign`.
-func open_for(p: FirePlace, v: FireView, ign: Ignition) -> void:
+## Opens the panel on `p` with the panel words `v`, the lighting rules
+## `ign` and the bag `inv`.
+func open_for(p: FirePlace, v: FireView, ign: Ignition, inv: Inventory) -> void:
 	if visible or not UiState.playing():
 		return
 	place = p
 	view = v
 	ignition = ign
+	inventory = inv
+	inventory.changed.connect(refresh)
 	_build()
 	refresh()
 	UiState.set_mode(UiState.Mode.PANEL, KIND)
@@ -110,9 +136,50 @@ func close() -> void:
 	if not visible:
 		return
 	hide()
+	inventory.changed.disconnect(refresh)
 	if UiState.panel == KIND:
 		UiState.set_mode(UiState.Mode.GAME)
 		get_tree().paused = false
+
+
+## Bag slot `i` tapped: the fire's quick action with its stack.
+func add_from_bag(i: int) -> void:
+	var s: ItemStack = inventory.slots[i]
+	if s == null:
+		return
+	var before := s.n
+	var r := FireActions.tap(place.fire, s, clock_now.call(), item_of)
+	var used := before - s.n
+	s.n = before
+	if used > 0:
+		inventory.remove(i, used)
+	if r.key != "":
+		message.emit(r.key, {})
+	refresh()
+
+
+## Grill slot `i` tapped: its piece into the bag.
+func take_grill(i: int) -> void:
+	var slot: Dictionary = place.fire.cooking.grill[i]
+	if not slot.is_empty() and _fits(slot.stack):
+		inventory.take(place.fire.cooking.take(i), false)
+	refresh()
+
+
+## Pot slot tapped: the pot (with its water) into the bag.
+func take_pot() -> void:
+	var cooking := place.fire.cooking
+	if not cooking.pots.is_empty() and not cooking.pots[0].is_empty():
+		if _fits(cooking.pots[0].stack):
+			inventory.take(cooking.take_pot(0), false)
+	refresh()
+
+
+func _fits(s: ItemStack) -> bool:
+	if inventory.space_for(s) >= s.n:
+		return true
+	message.emit("msg.no_room", {})
+	return false
 
 
 ## Shows the fire as it is now.
@@ -144,6 +211,10 @@ func refresh() -> void:
 	if igniter != "" and laid and not f.tinder.is_empty():
 		var pct := ignition.chance(igniter, float(w[1]), f.wetness, float(w[2]), str(f.tinder[0]))
 		light_button.text += " · " + tr(view.chance_key(pct))
+	if bag_buttons.size() != inventory.slots.size():
+		_build_bag()
+	for i in bag_buttons.size():
+		_show_stack(bag_buttons[i], inventory.slots[i])
 
 
 func _show_pot(pot: Dictionary, f: FireSource) -> void:
@@ -178,7 +249,20 @@ func _build() -> void:
 		var col := VBoxContainer.new()
 		grill_row.add_child(col)
 		grill_buttons.append(_slot(col))
+		grill_buttons[i].pressed.connect(take_grill.bind(i))
 		grill_bars.append(_bar(col))
+	_build_bag()
+
+
+func _build_bag() -> void:
+	for b in bag_buttons:
+		b.get_parent().remove_child(b)
+		b.queue_free()
+	bag_buttons.clear()
+	for i in inventory.slots.size():
+		var b := _slot(bag_belt if i < inventory.belt_slots else bag_grid)
+		b.pressed.connect(add_from_bag.bind(i))
+		bag_buttons.append(b)
 
 
 ## Shows a lay piece [id, minutes left] (or an empty Array) on `b`.
