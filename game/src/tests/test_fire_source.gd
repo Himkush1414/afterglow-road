@@ -29,6 +29,9 @@ const CFG := {
 	"warmth_enclosure": 0.5,
 	"warmth_enclosed_radius": 2.0,
 	"dries_gmin": [0.0, 0.0, 30.0, 10.0],
+	"burn_core_m": 0.5,
+	"burn_min_heat": 2,
+	"burn_hp_s": 3.0,
 }
 
 var _items := {}
@@ -368,3 +371,15 @@ func test_drying_inside_the_warmth_radius() -> void:
 	check_near(f.dries_gmin_at(3.9), 10.0, 1e-6, "the same rate near its edge")
 	check_eq(f.dries_gmin_at(4.0), 0.0, "none at the radius")
 	check_near(f.dries_gmin_at(5.0, 0.5), 10.0, 1e-6, "enclosed: the longer radius")
+
+
+func test_burn_damage_in_the_core() -> void:
+	var f := _laid(3)
+	check_eq(f.burn_hp_s_at(0.0), 0.0, "a laid fire does not burn")
+	check(f.ignite(0.0), "lit")
+	check_eq(f.burn_hp_s_at(0.0), 0.0, "a tinder flame is below the burn level")
+	f.advance_to(2.0)
+	check_eq(f.heat_level(), 3, "level 3 on the fuel")
+	check_near(f.burn_hp_s_at(0.0), 3.0, 1e-6, "burns at the centre")
+	check_near(f.burn_hp_s_at(0.49), 3.0, 1e-6, "burns inside the core")
+	check_eq(f.burn_hp_s_at(0.5), 0.0, "not at the core's edge")

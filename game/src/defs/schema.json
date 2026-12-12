@@ -3637,6 +3637,18 @@
 						"type": "number",
 						"min": 0
 					}
+				},
+				"burn_core_m": {
+					"type": "number",
+					"min": 0
+				},
+				"burn_min_heat": {
+					"type": "int",
+					"min": 0
+				},
+				"burn_hp_s": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
