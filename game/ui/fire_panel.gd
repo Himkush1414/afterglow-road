@@ -9,8 +9,11 @@ extends Control
 ## tap on a bag stack runs the fire's quick action with it (FireActions.tap:
 ## add fuel, grill food, the pot, douse) and the used pieces leave the
 ## slot; a tap on a grill or pot slot takes it into the bag (left on the
-## fire with "msg.no_room" when it does not fit). While open the UI state
-## is PANEL(KIND) and the tree is paused; back or inventory closes it.
+## fire with "msg.no_room" when it does not fit). Light makes one attempt
+## with the held igniter (light_with); Smother is held for smother_hold_s
+## real seconds (letting go cancels), then smothers the fire or says it is
+## too big. While open the UI state is PANEL(KIND) and the tree is paused;
+## back or inventory closes it.
 
 ## A message for the HUD: a ui.csv key and its placeholder values.
 signal message(key: String, args: Dictionary)
@@ -27,6 +30,9 @@ var held_of: Callable = func() -> ItemStack: return null
 var item_of: Callable = ContentDB.item
 ## Game minute now.
 var clock_now: Callable = func() -> float: return 0.0
+## One lighting attempt on the place with the held igniter
+## (PlayerFireUse.attempt).
+var light_with: Callable = func(_p: FirePlace) -> void: pass
 
 var state_label: Label
 var warnings: HBoxContainer
@@ -41,10 +47,15 @@ var pot_button: Button
 var pot_bar: ProgressBar
 var pot_label: Label
 var light_button: Button
+var smother_button: Button
+## The Smother hold so far, 0..1.
+var smother_bar: ProgressBar
 var bag_belt: HBoxContainer
 var bag_grid: GridContainer
 ## Bag slot buttons, in slot order.
 var bag_buttons: Array[Button] = []
+## Seconds Smother has been held; < 0 when not held.
+var _smother_s := -1.0
 
 
 func _init() -> void:
@@ -98,9 +109,20 @@ func _init() -> void:
 	pot.add_child(pot_info)
 	pot_bar = _bar(pot_info)
 	pot_label = _label(pot_info, "")
+	var actions := _row(rows)
 	light_button = Button.new()
 	light_button.add_theme_font_size_override(&"font_size", InventoryUi.FONT_SIZE)
-	rows.add_child(light_button)
+	light_button.pressed.connect(_light)
+	actions.add_child(light_button)
+	var smother := VBoxContainer.new()
+	actions.add_child(smother)
+	smother_button = Button.new()
+	smother_button.text = "fire.smother"
+	smother_button.add_theme_font_size_override(&"font_size", InventoryUi.FONT_SIZE)
+	smother_button.button_down.connect(func() -> void: _smother_s = 0.0)
+	smother_button.button_up.connect(_stop_smother)
+	smother.add_child(smother_button)
+	smother_bar = _bar(smother)
 	hide()
 
 
@@ -136,6 +158,7 @@ func close() -> void:
 	if not visible:
 		return
 	hide()
+	_stop_smother()
 	inventory.changed.disconnect(refresh)
 	if UiState.panel == KIND:
 		UiState.set_mode(UiState.Mode.GAME)
@@ -175,6 +198,30 @@ func take_pot() -> void:
 	refresh()
 
 
+func _light() -> void:
+	light_with.call(place)
+	refresh()
+
+
+func _stop_smother() -> void:
+	_smother_s = -1.0
+	smother_bar.value = 0.0
+
+
+func _process(delta: float) -> void:
+	if _smother_s < 0.0 or not visible:
+		return
+	_smother_s += delta
+	var hold := view.smother_hold_s()
+	smother_bar.value = clampf(_smother_s / hold, 0.0, 1.0) if hold > 0.0 else 1.0
+	if _smother_s < hold:
+		return
+	_stop_smother()
+	if not place.fire.smother(clock_now.call()):
+		message.emit("fire.too_big", {})
+	refresh()
+
+
 func _fits(s: ItemStack) -> bool:
 	if inventory.space_for(s) >= s.n:
 		return true
@@ -203,6 +250,7 @@ func refresh() -> void:
 		var r: RecipeDef = slot.get("recipe")
 		grill_bars[i].value = clampf(float(slot.gmin) / r.time, 0.0, 1.0) if r != null else 0.0
 	_show_pot(cooking.pots[0] if not cooking.pots.is_empty() else {}, f)
+	smother_button.disabled = f.state != FireSource.State.BURNING
 	var held: ItemStack = held_of.call()
 	var igniter := ignition.igniter_of(held, clock_now.call()) if ignition else ""
 	var laid := f.state == FireSource.State.LAID

@@ -7,6 +7,7 @@ const VIEW := {
 	"burning_words": ["small", "small", "small", "steady", "roaring"],
 	"chance_likely_pct": 70.0,
 	"chance_uncertain_pct": 30.0,
+	"smother_hold_s": 4.0,
 }
 const IGN := {"wind_free_ms": 2.0, "rain_above": 0.4}
 
@@ -46,7 +47,7 @@ func _view() -> FireView:
 func test_setup_needs_its_keys() -> void:
 	var v := FireView.new()
 	check(not v.setup({}, {}), "refused")
-	check_eq(v.errors.size(), 5, "every key reported")
+	check_eq(v.errors.size(), 6, "every key reported")
 
 
 func test_state_words() -> void:
