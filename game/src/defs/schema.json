@@ -3676,6 +3676,28 @@
 				"cook_min_heat": {
 					"type": "int",
 					"min": 0
+				},
+				"burning_words": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "string",
+						"enum": [
+							"small",
+							"steady",
+							"roaring"
+						]
+					}
+				},
+				"chance_likely_pct": {
+					"type": "number",
+					"min": 0,
+					"max": 100
+				},
+				"chance_uncertain_pct": {
+					"type": "number",
+					"min": 0,
+					"max": 100
 				}
 			}
 		},

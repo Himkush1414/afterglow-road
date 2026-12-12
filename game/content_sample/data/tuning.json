@@ -898,7 +898,10 @@
 		"char_gmin": 45,
 		"pot_item": "",
 		"boil_recipe": "",
-		"cook_min_heat": 2
+		"cook_min_heat": 2,
+		"burning_words": ["small", "small", "small", "steady", "roaring"],
+		"chance_likely_pct": 70,
+		"chance_uncertain_pct": 35
 	},
 	"unstuck": {
 		"sample_s": 1,
