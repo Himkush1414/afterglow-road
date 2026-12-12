@@ -383,3 +383,31 @@ func test_burn_damage_in_the_core() -> void:
 	check_near(f.burn_hp_s_at(0.0), 3.0, 1e-6, "burns at the centre")
 	check_near(f.burn_hp_s_at(0.49), 3.0, 1e-6, "burns inside the core")
 	check_eq(f.burn_hp_s_at(0.5), 0.0, "not at the core's edge")
+
+
+func test_effects_of_several_fires() -> void:
+	var a := _laid(3)
+	var b := _laid(0)
+	var c := _laid(3)
+	for f: FireSource in [a, b]:
+		check(f.ignite(0.0), "lit")
+		f.advance_to(2.0)
+	check_eq([a.heat_level(), b.heat_level(), c.heat_level()], [3, 2, 0], "levels 3, 2 and laid")
+	b.position = Vector3(2.0, 0.0, 0.0)
+	c.position = Vector3(1.0, 0.0, 0.0)
+	for f: FireSource in [a, b, c]:
+		tree.root.add_child(f)
+		check(f.is_in_group(FireSource.GROUP), "joins the fire group")
+	var all: Array = [a, b, c]
+	var r := FireSource.effects_at(all, Vector3(1.0, 0.0, 0.0))
+	check_near(r[0], 9.0 + 3.0, 1e-6, "warmth sums the fires")
+	check_near(r[1], 10.0, 1e-6, "the fastest drying wins")
+	check_eq(r[2], 0.0, "outside both cores")
+	r = FireSource.effects_at(all, Vector3(1.0, 0.0, 0.0), 0.5)
+	check_near(r[0], 10.5 + 4.5, 1e-6, "enclosed: both radii longer")
+	r = FireSource.effects_at(all, Vector3(0.2, 0.0, 0.0))
+	check_near(r[2], 3.0, 1e-6, "in one core: its rate, not a sum")
+	r = FireSource.effects_at(all, Vector3(1.0, 0.0, 0.3))
+	check(r[0] < 12.0, "distance is measured in 3D")
+	check_eq(FireSource.effects_at(all, Vector3(10.0, 0.0, 0.0)), [0.0, 0.0, 0.0], "far away")
+	check_eq(FireSource.effects_at([], Vector3.ZERO), [0.0, 0.0, 0.0], "no fires")
