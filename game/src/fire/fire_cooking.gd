@@ -5,24 +5,34 @@ extends RefCounted
 ## counts only minutes at cooking heat); at its recipe's time it becomes the
 ## recipe's output, fresh from then, and char_gmin later the fire's
 ## charcoal_item. Grill recipes: the recipes of cook_station in game minutes
-## with one input of one piece. Numbers: the "fire" tuning group.
+## with one input of one piece. The pot slots take only pot_item; a pot
+## holding dirty water boils clean after the boil_recipe's time in hot game
+## minutes (09 §3.5 "Boiling"); taking it off loses the progress. Numbers:
+## the "fire" tuning group.
 
-const KEYS: Array[String] = ["cook_station", "char_gmin", "charcoal_item"]
+const KEYS: Array[String] = [
+	"cook_station", "char_gmin", "charcoal_item", "pot_item", "boil_recipe"
+]
 
 ## Per slot: {"stack": ItemStack, "recipe": RecipeDef, "gmin": hot minutes
 ## since the piece went on}, or an empty Dictionary.
 var grill: Array[Dictionary] = []
+## Per slot: {"stack": the pot, "gmin": hot minutes boiling}, or empty.
+var pots: Array[Dictionary] = []
 var errors: PackedStringArray = []
 
 var _cfg := {}
 var _item_of: Callable
 ## Input item id → grill recipe.
 var _recipes := {}
+## The boil recipe's time; 0: no such recipe, nothing boils.
+var _boil_gmin := 0.0
 
 
 ## Uses the "fire" tuning group, `slots` grill slots, the recipes (Array of
-## RecipeDef) and `item_of` (item id → ItemDef); false with `errors`.
-func setup(cfg: Dictionary, slots: int, recipes: Array, item_of: Callable) -> bool:
+## RecipeDef), `item_of` (item id → ItemDef) and `pot_slots` pot slots;
+## false with `errors`.
+func setup(cfg: Dictionary, slots: int, recipes: Array, item_of: Callable, pot_slots := 0) -> bool:
 	errors.clear()
 	for key in KEYS:
 		if not cfg.has(key):
@@ -32,12 +42,18 @@ func setup(cfg: Dictionary, slots: int, recipes: Array, item_of: Callable) -> bo
 	_cfg = cfg
 	_item_of = item_of
 	_recipes.clear()
+	_boil_gmin = 0.0
 	for r: RecipeDef in recipes:
-		if is_grill_recipe(r, StringName(str(cfg.cook_station))):
+		if r.id == StringName(str(cfg.boil_recipe)):
+			_boil_gmin = r.time
+		elif is_grill_recipe(r, StringName(str(cfg.cook_station))):
 			_recipes[StringName(str(r.inputs[0][0].item))] = r
 	grill.clear()
 	for i in slots:
 		grill.append({})
+	pots.clear()
+	for i in pot_slots:
+		pots.append({})
 	return true
 
 
@@ -79,10 +95,42 @@ func take(slot: int) -> ItemStack:
 	return s
 
 
-## Gives every piece `gmin` hot game minutes, ending at game minute `now`.
+## Puts `stack`'s pot on the empty pot slot `slot` (stack.n falls by 1, as
+## in put); false, nothing taken, when the slot is taken or out of range or
+## the item is not pot_item.
+func put_pot(slot: int, stack: ItemStack) -> bool:
+	if slot < 0 or slot >= pots.size() or not pots[slot].is_empty() or stack.n < 1:
+		return false
+	if stack.def.id != StringName(str(_cfg.pot_item)):
+		return false
+	var pot := stack.duplicate_stack()
+	pot.n = 1
+	stack.n -= 1
+	pots[slot] = {"stack": pot, "gmin": 0.0}
+	return true
+
+
+## Takes the pot off `slot`; null when empty.
+func take_pot(slot: int) -> ItemStack:
+	if slot < 0 or slot >= pots.size() or pots[slot].is_empty():
+		return null
+	var s: ItemStack = pots[slot].stack
+	pots[slot] = {}
+	return s
+
+
+## Gives every piece and pot `gmin` hot game minutes, ending at game
+## minute `now`.
 func cook(gmin: float, now: float) -> void:
 	if gmin <= 0.0:
 		return
+	for pot in pots:
+		var water: ItemStack = pot.get("stack")
+		if water == null or water.liters <= 0.0 or water.clean or _boil_gmin <= 0.0:
+			continue
+		pot.gmin = float(pot.gmin) + gmin
+		if pot.gmin >= _boil_gmin:
+			water.clean = true
 	for slot in grill:
 		if slot.is_empty():
 			continue
