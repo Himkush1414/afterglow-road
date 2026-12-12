@@ -79,6 +79,10 @@ var attempts := 0
 var rain_gmin := 0.0
 ## Grill and pot slots (setup_cooking); null without them.
 var cooking: FireCooking
+## Heat level from which the grill and pots cook (tuning, read at setup).
+var cook_min_heat := 0
+## Item id of the charcoal this fire leaves (tuning, read at setup).
+var charcoal_item := &""
 var errors: PackedStringArray = []
 
 var _cfg := {}
@@ -140,6 +144,8 @@ func setup(cfg: Dictionary, fire_kind: String) -> bool:
 	_cfg = cfg
 	_type = types[fire_kind]
 	kind = fire_kind
+	cook_min_heat = int(cfg.cook_min_heat)
+	charcoal_item = StringName(str(cfg.charcoal_item))
 	return true
 
 
@@ -348,7 +354,7 @@ func _burn(now: float, rate: float) -> void:
 	var hot := 0.0
 	while left > 1e-9:
 		var at := now - left  # the game minute reached so far
-		var was_hot := heat_level() >= int(_cfg.cook_min_heat)
+		var was_hot := heat_level() >= cook_min_heat
 		var before := left
 		match state:
 			State.IGNITING:
