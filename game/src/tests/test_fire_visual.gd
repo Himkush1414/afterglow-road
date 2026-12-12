@@ -228,4 +228,5 @@ func test_own_meshes_on_the_fire_layer() -> void:
 			seen += 1
 	check(seen >= 8, "flame cards, particles, haze and pieces: %d" % seen)
 	check(v.light.light_cull_mask & piece == 0, "the fire light skips the pieces")
-	check(v.light.light_cull_mask & fx != 0, "and lights the smoke")
+	check(v.light.light_cull_mask & fx == 0, "and its own smoke and steam")
+	check(v.light.light_cull_mask & 1 != 0, "but lights the ground")
