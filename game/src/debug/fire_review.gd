@@ -11,7 +11,9 @@ extends Node3D
 ## 2, 3 and 4; the rainy level-4 fire shows under 70 % of the dry one in
 ## the same wind. By day on desktop, with flames and particles hidden, the
 ## haze above the level-2 and level-3 fires keeps the mean brightness behind
-## it (shift under 0.02).
+## it (shift under 0.02). At night the fire lights the floor in front of
+## the level-4 fire: brighter with the lights on than hidden (shift over
+## FLOOR_LIT).
 ## Then the camera pulls back for a night and a day frame of a fire shown
 ## at the top level of the tuning tables (no content fire with tinder
 ## reaches it) beside the level-4 fire: the top fire draws more bright
@@ -33,6 +35,11 @@ const WIND_MS := 6.0
 const TOP_LEVEL := 1000
 ## Share of the frame height, from the top, that must stay free of flame.
 const TOP_EDGE := 0.02
+## Least mean brightness the fire lights add to the floor before the
+## level-4 fire, from FLOOR_NEAR to FLOOR_FAR metres toward the camera.
+const FLOOR_LIT := 0.02
+const FLOOR_NEAR := 0.8
+const FLOOR_FAR := 2.0
 
 var _cam: Camera3D
 var _env: Environment
@@ -101,6 +108,15 @@ func _run() -> void:
 	_expect(counts.l3 > counts.l2, "level 3 more than level 2")
 	_expect(counts.l4 > counts.l3, "level 4 more than level 3")
 	_expect(counts.rain < counts.wind * 0.7, "rain shows less flame than the same wind")
+	for v: FireVisual in looks:
+		v.light.visible = false
+	var unlit := await _shot("night_no_light")
+	for v: FireVisual in looks:
+		v.refresh()
+	var lit_x: float = looks[NAMES.find("l4")].position.x
+	var floor_shift := _floor_shift(night, unlit, lit_x)
+	print("night floor brightness from the fire light l4: %.4f" % floor_shift)
+	_expect(floor_shift > FLOOR_LIT, "the fire light lights the floor")
 	_set_day(true)
 	await _shot("day")
 	if not phone:
@@ -267,6 +283,19 @@ func _mean_shift(a: Image, b: Image, x: float, y0: float, h: float) -> float:
 			sum += a.get_pixel(px, py).get_luminance() - b.get_pixel(px, py).get_luminance()
 			n += 1
 	return sum / maxf(n, 1.0)
+
+
+## Mean luminance of `a` minus `b` on the floor in front of the fire at
+## `x`: half width HALF_W, from FLOOR_NEAR to FLOOR_FAR toward the camera.
+func _floor_shift(a: Image, b: Image, x: float) -> float:
+	var p := _cam.unproject_position(Vector3(x - HALF_W, 0.0, FLOOR_FAR))
+	var q := _cam.unproject_position(Vector3(x + HALF_W, 0.0, FLOOR_NEAR))
+	var box := _screen_box(a, p, q)
+	var sum := 0.0
+	for py in range(box.position.y, box.end.y):
+		for px in range(box.position.x, box.end.x):
+			sum += a.get_pixel(px, py).get_luminance() - b.get_pixel(px, py).get_luminance()
+	return sum / maxf(box.get_area(), 1.0)
 
 
 ## The screen box from bottom-left `p` to top-right `q`, cut to `img`.

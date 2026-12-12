@@ -769,6 +769,8 @@
 		"light_colour": "#FF8040",
 		"light_range_m": [0, 2, 4, 8, 12],
 		"light_energy": [0, 0.5, 1, 2, 4],
+		"light_lift": 0.5,
+		"light_lift_min_m": 0.2,
 		"flicker_fast": 0.1,
 		"flicker_fast_hz": 8,
 		"flicker_slow": 0.1,
