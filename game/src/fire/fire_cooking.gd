@@ -1,0 +1,100 @@
+class_name FireCooking
+extends RefCounted
+## The grill of one fire (09 §3.5 "Cooking"): slots that each hold one piece
+## of food. A piece cooks by the hot game minutes it is given (the owner
+## counts only minutes at cooking heat); at its recipe's time it becomes the
+## recipe's output, fresh from then, and char_gmin later the fire's
+## charcoal_item. Grill recipes: the recipes of cook_station in game minutes
+## with one input of one piece. Numbers: the "fire" tuning group.
+
+const KEYS: Array[String] = ["cook_station", "char_gmin", "charcoal_item"]
+
+## Per slot: {"stack": ItemStack, "recipe": RecipeDef, "gmin": hot minutes
+## since the piece went on}, or an empty Dictionary.
+var grill: Array[Dictionary] = []
+var errors: PackedStringArray = []
+
+var _cfg := {}
+var _item_of: Callable
+## Input item id → grill recipe.
+var _recipes := {}
+
+
+## Uses the "fire" tuning group, `slots` grill slots, the recipes (Array of
+## RecipeDef) and `item_of` (item id → ItemDef); false with `errors`.
+func setup(cfg: Dictionary, slots: int, recipes: Array, item_of: Callable) -> bool:
+	errors.clear()
+	for key in KEYS:
+		if not cfg.has(key):
+			errors.append("fire cooking: missing %s" % key)
+	if not errors.is_empty():
+		return false
+	_cfg = cfg
+	_item_of = item_of
+	_recipes.clear()
+	for r: RecipeDef in recipes:
+		if is_grill_recipe(r, StringName(str(cfg.cook_station))):
+			_recipes[StringName(str(r.inputs[0][0].item))] = r
+	grill.clear()
+	for i in slots:
+		grill.append({})
+	return true
+
+
+## True for a recipe of `station` in game minutes with one input of one piece.
+static func is_grill_recipe(r: RecipeDef, station: StringName) -> bool:
+	if r.station != station or r.time_unit != &"gmin" or r.inputs.size() != 1:
+		return false
+	var options: Array = r.inputs[0]
+	return options.size() == 1 and int(options[0].qty) == 1
+
+
+## The grill recipe that takes `item_id`, or null.
+func recipe_for(item_id: StringName) -> RecipeDef:
+	return _recipes.get(item_id)
+
+
+## Puts one piece of `stack` on the empty slot `slot` (stack.n falls by 1;
+## the caller drops a stack left at 0); false, nothing taken, when the slot
+## is taken or out of range or no grill recipe takes the item.
+func put(slot: int, stack: ItemStack) -> bool:
+	if slot < 0 or slot >= grill.size() or not grill[slot].is_empty() or stack.n < 1:
+		return false
+	var r := recipe_for(stack.def.id)
+	if r == null:
+		return false
+	var piece := stack.duplicate_stack()
+	piece.n = 1
+	stack.n -= 1
+	grill[slot] = {"stack": piece, "recipe": r, "gmin": 0.0}
+	return true
+
+
+## Takes what lies on `slot` off the grill; null when empty.
+func take(slot: int) -> ItemStack:
+	if slot < 0 or slot >= grill.size() or grill[slot].is_empty():
+		return null
+	var s: ItemStack = grill[slot].stack
+	grill[slot] = {}
+	return s
+
+
+## Gives every piece `gmin` hot game minutes, ending at game minute `now`.
+func cook(gmin: float, now: float) -> void:
+	if gmin <= 0.0:
+		return
+	for slot in grill:
+		if slot.is_empty():
+			continue
+		var r: RecipeDef = slot.recipe
+		var before: float = slot.gmin
+		slot.gmin = before + gmin
+		var char_at := r.time + float(_cfg.char_gmin)
+		if before < char_at and slot.gmin >= char_at:
+			var coal := _item_of.call(StringName(str(_cfg.charcoal_item))) as ItemDef
+			if coal != null:
+				slot.stack = ItemStack.of(coal, 1, now - (slot.gmin - char_at))
+		elif before < r.time and slot.gmin >= r.time:
+			var out := _item_of.call(r.output) as ItemDef
+			if out != null:
+				slot.stack = ItemStack.of(out, r.qty, now - (slot.gmin - r.time))

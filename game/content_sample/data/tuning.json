@@ -891,7 +891,9 @@
 		"dries_gmin": [0, 0, 30, 15, 10],
 		"burn_core_m": 0.4,
 		"burn_min_heat": 2,
-		"burn_hp_s": 4
+		"burn_hp_s": 4,
+		"cook_station": "fire_pit",
+		"char_gmin": 45
 	},
 	"unstuck": {
 		"sample_s": 1,
