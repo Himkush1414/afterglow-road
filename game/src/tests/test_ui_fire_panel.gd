@@ -1,0 +1,147 @@
+extends TestCase
+## Fire panel display (09 §7) with made-up numbers: open paused and close
+## by back, the state word and warnings, the fuel bar, the lay slots, grill
+## progress, the pot's water and boiling, the Light button and its chance
+## word.
+
+const VIS := preload("res://src/tests/test_fire_visual.gd")
+const COOK := preload("res://src/tests/test_fire_cooking.gd")
+const IGN := preload("res://src/tests/test_fire_ignition.gd")
+const VIEW := {
+	"burning_words": ["small", "small", "small", "steady", "roaring"],
+	"chance_likely_pct": 70.0,
+	"chance_uncertain_pct": 30.0,
+	"place_radius_m": 0.6,
+}
+
+var _root: Node3D
+var _ui: FirePanel
+var _place: FirePlace
+var _items := {}
+var _held: Array = [null]
+var _weather := [Vector3.ZERO, 0.0, 0.0]
+
+
+func before_each() -> void:
+	if Game.current != null:
+		await App.show_title()
+	_held = [null]
+	_weather = [Vector3.ZERO, 0.0, 0.0]
+	_root = Node3D.new()
+	tree.root.add_child(_root)
+	var cfg := VIS.FIRE.duplicate(true)
+	cfg.merge(VIEW)
+	cfg.types.pit.grill = 2
+	cfg.types.pit.pot = 1
+	var item_of := func(id: StringName) -> ItemDef: return _items.get(String(id))
+	_item("raw", 0.0, "")
+	var pot := _item("pot", 0.0, "")
+	pot.effect = {"kind": "container", "liters": 2.0}
+	var recipes := [COOK.new()._recipe("k_raw", "raw", 1, "pit", "gmin")]
+	_place = FirePlace.new()
+	_root.add_child(_place)
+	check(_place.setup(cfg, "pit", VIS.FX, recipes, item_of), ", ".join(_place.errors))
+	_place.weather_at = func(_pos: Vector3) -> Array: return _weather
+	var view := FireView.new()
+	check(view.setup(cfg, IGN.CFG), ", ".join(view.errors))
+	var ign := Ignition.new()
+	check(ign.setup(IGN.CFG), ", ".join(ign.errors))
+	_ui = FirePanel.new()
+	_ui.item_of = item_of
+	_ui.held_of = func() -> ItemStack: return _held[0]
+	tree.root.add_child(_ui)
+	_ui.open_for(_place, view, ign)
+
+
+func after_each() -> void:
+	if is_instance_valid(_ui):
+		_ui.free()
+	_root.free()
+	UiState.reset()
+	tree.paused = false
+
+
+func _item(id: String, gmin: float, cls: String) -> ItemDef:
+	if not _items.has(id):
+		var d := ItemDef.new()
+		d.id = StringName(id)
+		d.name_key = "item." + id
+		d.stack = 10
+		d.fuel_gmin = gmin
+		d.fuel_class = StringName(cls)
+		_items[id] = d
+	return _items[id]
+
+
+func test_opens_paused_and_closes_by_back() -> void:
+	check(_ui.visible and tree.paused, "open and paused")
+	check_eq(UiState.panel, FirePanel.KIND)
+	check_eq(_ui.kindling_buttons.size(), 2, "kindling_max slots")
+	check_eq(_ui.grill_buttons.size(), 2, "the type's grill slots")
+	check(_ui.pot_button.visible, "a pot slot")
+	InputRouter.intent.emit(&"back", &"press")
+	check(not _ui.visible and not tree.paused, "closed")
+	check(UiState.playing(), "back to the game")
+
+
+func test_shows_the_lay_and_the_fuel() -> void:
+	var f := _place.fire
+	f.add(_item("bark", 2.0, "T"))
+	f.add(_item("twig", 5.0, "K"))
+	f.add(_item("wood", 20.0, "F"))
+	_ui.refresh()
+	check_eq(_ui.state_label.text, "fire.state.laid", "state word key")
+	check_eq(_ui.tinder_button.text, "item.bark", "tinder shown")
+	check_eq(_ui.kindling_buttons[0].text, "item.twig", "first kindling")
+	check_eq(_ui.kindling_buttons[1].text, "", "second empty")
+	check_near(_ui.fuel_bar.value, FireView.fuel_share(f), 1e-6, "fuel share")
+	check(_ui.fuel_bar.value > 0.0 and not _ui.fuel_bar.show_percentage, "no digits")
+
+
+func test_shows_warnings() -> void:
+	_place.fire.add(_item("bark", 2.0, "T"))
+	_weather = [Vector3.FORWARD, 9.0, 1.0]
+	_ui.refresh()
+	var shown := PackedStringArray()
+	for l: Label in _ui.warnings.get_children():
+		shown.append(l.text)
+	var want := _ui.view.warning_keys(_place.fire, 9.0, 1.0)
+	check(not want.is_empty(), "the weather warns")
+	check_eq(shown, want, "every warning shown")
+
+
+func test_shows_grill_progress_and_the_pot() -> void:
+	var c := _place.fire.cooking
+	check(c.put(1, ItemStack.of(_item("raw", 0.0, ""))), "on the grill")
+	c.grill[1].gmin = 5.0
+	var pot := ItemStack.of(_items.pot)
+	pot.liters = 1.0
+	check(c.put_pot(0, pot), "pot on")
+	_ui.refresh()
+	check_eq(_ui.grill_buttons[1].text, "item.raw", "the piece shown")
+	check_near(_ui.grill_bars[1].value, 0.5, 1e-6, "half its recipe time")
+	check_near(_ui.grill_bars[0].value, 0.0, 1e-6, "empty slot")
+	check_near(_ui.pot_bar.value, 0.5, 1e-6, "half full")
+	check_eq(_ui.pot_label.text, "", "not boiling on a cold fire")
+	(c.pots[0].stack as ItemStack).clean = true
+	_ui.refresh()
+	check_eq(_ui.pot_label.text, "fire.boiled", "boiled")
+
+
+func test_light_button_and_chance_word() -> void:
+	_ui.refresh()
+	check(_ui.light_button.disabled, "no igniter: disabled")
+	var spark := ItemStack.of(_item("spark", 0.0, ""))
+	spark.dur = 2
+	_held[0] = spark
+	_place.fire.add(_item("bark", 2.0, "T"))
+	_ui.refresh()
+	check(not _ui.light_button.disabled, "igniter on a laid fire")
+	var pct := _ui.ignition.chance("spark", 0.0, 0.0, 0.0, "bark")
+	check(
+		_ui.light_button.text.ends_with(tr(_ui.view.chance_key(pct))),
+		"chance word: " + _ui.light_button.text
+	)
+	_place.fire.ignite(0.0)
+	_ui.refresh()
+	check(_ui.light_button.disabled, "not laid: disabled")
