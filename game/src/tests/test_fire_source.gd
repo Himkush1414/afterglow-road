@@ -24,6 +24,10 @@ const CFG := {
 	"dry_gmin": 60.0,
 	"douse_liters": 1.0,
 	"smother_max_heat": 2,
+	"warmth_c": [0.0, 2.0, 6.0, 12.0],
+	"warmth_radius_m": [0.0, 1.0, 2.0, 4.0],
+	"warmth_enclosure": 0.5,
+	"warmth_enclosed_radius": 2.0,
 }
 
 var _items := {}
@@ -335,3 +339,18 @@ func test_smother_turns_a_small_fire_to_embers() -> void:
 	check_near(float(f.kindling[0][1]), 3.0, 1e-6, "embers burn nothing")
 	f.advance_to(12.0)
 	check_eq(f.state, FireSource.State.OUT, "then out")
+
+
+func test_warmth_falls_off_with_distance() -> void:
+	var f := _laid(3)
+	check_eq(f.warmth_at(0.0), 0.0, "a laid fire gives nothing")
+	check(f.ignite(0.0), "lit")
+	check_near(f.warmth_at(0.5), 1.0, 1e-6, "a tinder flame: the embers row, half way out")
+	f.advance_to(2.0)
+	check_eq(f.heat_level(), 3, "level 3 on the fuel")
+	check_near(f.warmth_at(0.0), 12.0, 1e-6, "full bonus at the centre")
+	check_near(f.warmth_at(2.0), 6.0, 1e-6, "half at half the radius")
+	check_eq(f.warmth_at(4.0), 0.0, "nothing at the radius")
+	check_eq(f.warmth_at(5.0), 0.0, "nothing beyond it")
+	check_near(f.warmth_at(2.0, 0.4), 6.0, 1e-6, "open below the enclosure threshold")
+	check_near(f.warmth_at(2.0, 0.5), 9.0, 1e-6, "enclosed: the radius doubled")

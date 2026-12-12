@@ -883,7 +883,11 @@
 		"wet_gain_gmin": 10,
 		"dry_gmin": 60,
 		"douse_liters": 1,
-		"smother_max_heat": 3
+		"smother_max_heat": 3,
+		"warmth_c": [0, 3, 8, 14, 20],
+		"warmth_radius_m": [0, 1, 2, 3, 5],
+		"warmth_enclosure": 0.7,
+		"warmth_enclosed_radius": 1.5
 	},
 	"unstuck": {
 		"sample_s": 1,
