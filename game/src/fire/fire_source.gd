@@ -46,6 +46,9 @@ const FIELDS := [
 	"warmth_enclosure",
 	"warmth_enclosed_radius",
 	"dries_gmin",
+	"burn_core_m",
+	"burn_min_heat",
+	"burn_hp_s",
 ]
 const TYPE_FIELDS := ["capacity_gmin", "classes", "max_heat"]
 
@@ -148,6 +151,14 @@ func dries_gmin_at(dist_m: float, enclosure := 0.0) -> float:
 	if dist_m >= _warmth_radius(lv, enclosure):
 		return 0.0
 	return _per_level(_cfg.dries_gmin, lv)
+
+
+## Health lost per real second at `dist_m` from the centre (09 §3.5): burn_hp_s
+## inside burn_core_m once the heat level reaches burn_min_heat, else 0.
+func burn_hp_s_at(dist_m: float) -> float:
+	if heat_level() < int(_cfg.burn_min_heat) or dist_m >= float(_cfg.burn_core_m):
+		return 0.0
+	return float(_cfg.burn_hp_s)
 
 
 func _warmth_radius(lv: int, enclosure: float) -> float:

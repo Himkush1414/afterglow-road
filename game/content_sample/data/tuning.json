@@ -888,7 +888,10 @@
 		"warmth_radius_m": [0, 1, 2, 3, 5],
 		"warmth_enclosure": 0.7,
 		"warmth_enclosed_radius": 1.5,
-		"dries_gmin": [0, 0, 30, 15, 10]
+		"dries_gmin": [0, 0, 30, 15, 10],
+		"burn_core_m": 0.4,
+		"burn_min_heat": 2,
+		"burn_hp_s": 4
 	},
 	"unstuck": {
 		"sample_s": 1,
