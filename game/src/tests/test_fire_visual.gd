@@ -29,6 +29,7 @@ const FIRE := {
 	"warmth_radius_m": [0.0, 1.0, 2.0, 4.0],
 	"warmth_enclosure": 0.5,
 	"warmth_enclosed_radius": 2.0,
+	"dries_gmin": [0.0, 0.0, 30.0, 10.0],
 }
 const FX := {
 	"flame_m": [0.0, 0.0, 0.4, 0.8, 1.2],

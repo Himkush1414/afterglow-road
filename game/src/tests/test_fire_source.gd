@@ -28,6 +28,7 @@ const CFG := {
 	"warmth_radius_m": [0.0, 1.0, 2.0, 4.0],
 	"warmth_enclosure": 0.5,
 	"warmth_enclosed_radius": 2.0,
+	"dries_gmin": [0.0, 0.0, 30.0, 10.0],
 }
 
 var _items := {}
@@ -354,3 +355,16 @@ func test_warmth_falls_off_with_distance() -> void:
 	check_eq(f.warmth_at(5.0), 0.0, "nothing beyond it")
 	check_near(f.warmth_at(2.0, 0.4), 6.0, 1e-6, "open below the enclosure threshold")
 	check_near(f.warmth_at(2.0, 0.5), 9.0, 1e-6, "enclosed: the radius doubled")
+
+
+func test_drying_inside_the_warmth_radius() -> void:
+	var f := _laid(3)
+	check_eq(f.dries_gmin_at(0.0), 0.0, "a laid fire does not dry")
+	check(f.ignite(0.0), "lit")
+	check_eq(f.dries_gmin_at(0.5), 0.0, "a tinder flame does not dry")
+	f.advance_to(2.0)
+	check_eq(f.heat_level(), 3, "level 3 on the fuel")
+	check_near(f.dries_gmin_at(1.0), 10.0, 1e-6, "level 3 rate inside the radius")
+	check_near(f.dries_gmin_at(3.9), 10.0, 1e-6, "the same rate near its edge")
+	check_eq(f.dries_gmin_at(4.0), 0.0, "none at the radius")
+	check_near(f.dries_gmin_at(5.0, 0.5), 10.0, 1e-6, "enclosed: the longer radius")
