@@ -4,7 +4,17 @@ extends TestCase
 ## embers relight, charcoal follows the F minutes, refusals, save and load.
 
 const CFG := {
-	"types": {"pit": {"capacity_gmin": 100.0, "classes": ["T", "K", "F", "H"], "max_heat": 3}},
+	"types":
+	{
+		"pit":
+		{
+			"capacity_gmin": 100.0,
+			"classes": ["T", "K", "F", "H"],
+			"max_heat": 3,
+			"grill": 2,
+			"pot": 1,
+		}
+	},
 	"kindling_max": 2,
 	"heat_by_fuel": [[10.0, 2], [50.0, 3]],
 	"heat_above": 4,
@@ -32,6 +42,11 @@ const CFG := {
 	"burn_core_m": 0.5,
 	"burn_min_heat": 2,
 	"burn_hp_s": 3.0,
+	"cook_station": "pit",
+	"char_gmin": 30.0,
+	"pot_item": "pot",
+	"boil_recipe": "",
+	"cook_min_heat": 2,
 }
 
 var _items := {}
@@ -411,3 +426,50 @@ func test_effects_of_several_fires() -> void:
 	check(r[0] < 12.0, "distance is measured in 3D")
 	check_eq(FireSource.effects_at(all, Vector3(10.0, 0.0, 0.0)), [0.0, 0.0, 0.0], "far away")
 	check_eq(FireSource.effects_at([], Vector3.ZERO), [0.0, 0.0, 0.0], "no fires")
+
+
+func test_cooking_gets_only_the_hot_minutes() -> void:
+	var f := _laid(1)
+	var raw := _item("raw", 0.0, "")
+	_item("done_raw", 0.0, "")
+	var recipe := (
+		RecipeDef
+		. from_dict(
+			{
+				"id": "k_raw",
+				"output": "done_raw",
+				"qty": 1,
+				"station": "pit",
+				"tool_class": [],
+				"inputs": [[{"item": "raw", "qty": 1}]],
+				"time": 25.0,
+				"time_unit": "gmin",
+				"unlock": ["start"],
+				"byproducts": [],
+			}
+		)
+	)
+	var item_of := func(id: StringName) -> ItemDef: return _items.get(String(id))
+	check(f.setup_cooking([recipe], item_of), ", ".join(f.errors))
+	check_eq([f.cooking.grill.size(), f.cooking.pots.size()], [2, 1], "the type's slots")
+	check(f.cooking.put(0, ItemStack.of(raw)), "on the grill")
+	f.advance_to(10.0)
+	check(f.ignite(10.0), "lit at 10: the laid minutes do not count")
+	f.advance_to(36.9)
+	check_eq((f.cooking.grill[0].stack as ItemStack).def.id, &"raw", "the tinder flame is too cool")
+	f.advance_to(37.1)
+	check_eq((f.cooking.grill[0].stack as ItemStack).def.id, &"done_raw", "25 hot minutes after 12")
+	f.advance_to(200.0)
+	check_eq(f.state, FireSource.State.OUT, "burned out")
+	check_eq((f.cooking.grill[0].stack as ItemStack).def.id, &"done_raw", "only 30 hot minutes")
+
+
+func test_a_type_without_slots_has_none() -> void:
+	var f := FireSource.new()
+	_fires.append(f)
+	var cfg := CFG.duplicate(true)
+	cfg.types.pit.erase("grill")
+	cfg.types.pit.erase("pot")
+	check(f.setup(cfg, "pit"), ", ".join(f.errors))
+	check(f.setup_cooking([], func(_id: StringName) -> ItemDef: return null), "set up")
+	check_eq([f.cooking.grill.size(), f.cooking.pots.size()], [0, 0], "no slots")

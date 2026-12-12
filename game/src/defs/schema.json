@@ -3510,6 +3510,16 @@
 				"max_heat": {
 					"type": "int",
 					"min": 0
+				},
+				"grill": {
+					"type": "int",
+					"min": 0,
+					"optional": true
+				},
+				"pot": {
+					"type": "int",
+					"min": 0,
+					"optional": true
 				}
 			}
 		},
@@ -3662,6 +3672,10 @@
 				},
 				"boil_recipe": {
 					"type": "string"
+				},
+				"cook_min_heat": {
+					"type": "int",
+					"min": 0
 				}
 			}
 		},

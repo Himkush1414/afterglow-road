@@ -52,6 +52,11 @@ const FIRE := {
 	"burn_core_m": 0.5,
 	"burn_min_heat": 2,
 	"burn_hp_s": 3.0,
+	"cook_station": "pit",
+	"char_gmin": 30.0,
+	"pot_item": "pot",
+	"boil_recipe": "",
+	"cook_min_heat": 2,
 }
 
 var _fires: Array[FireSource] = []

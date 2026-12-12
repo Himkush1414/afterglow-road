@@ -49,6 +49,7 @@ const FIELDS := [
 	"burn_core_m",
 	"burn_min_heat",
 	"burn_hp_s",
+	"cook_min_heat",
 ]
 const TYPE_FIELDS := ["capacity_gmin", "classes", "max_heat"]
 ## Node group every fire joins (03 §4 "Fires").
@@ -76,6 +77,8 @@ var relight_left_s := -1.0
 var attempts := 0
 ## Game minutes the rain has beaten the heat in a row (09 §3.4).
 var rain_gmin := 0.0
+## Grill and pot slots (setup_cooking); null without them.
+var cooking: FireCooking
 var errors: PackedStringArray = []
 
 var _cfg := {}
@@ -83,6 +86,21 @@ var _type := {}
 
 
 ## Reads the "fire" tuning for a fire of `fire_kind`; false with `errors`.
+## Builds the grill and pot slots of this fire's type ("grill", "pot";
+## none when absent) from `recipes` (Array of RecipeDef) and `item_of`; they
+## then get the game minutes this fire spends at cook_min_heat or above.
+## False with `errors`.
+func setup_cooking(recipes: Array, item_of: Callable) -> bool:
+	cooking = FireCooking.new()
+	var ok := cooking.setup(
+		_cfg, int(_type.get("grill", 0)), recipes, item_of, int(_type.get("pot", 0))
+	)
+	if not ok:
+		errors.append_array(cooking.errors)
+		cooking = null
+	return ok
+
+
 func _init() -> void:
 	add_to_group(GROUP)
 
@@ -327,8 +345,11 @@ func _weather_lay(span: float, rain_load: float) -> void:
 func _burn(now: float, rate: float) -> void:
 	var left := now - last_gmin
 	last_gmin = maxf(last_gmin, now)
+	var hot := 0.0
 	while left > 1e-9:
 		var at := now - left  # the game minute reached so far
+		var was_hot := heat_level() >= int(_cfg.cook_min_heat)
+		var before := left
 		match state:
 			State.IGNITING:
 				left = _burn_tinder(left, rate)
@@ -348,6 +369,10 @@ func _burn(now: float, rate: float) -> void:
 					_go_out()
 			_:
 				left = 0.0
+		if was_hot:
+			hot += before - left
+	if cooking != null:
+		cooking.cook(hot, now)
 
 
 ## Douses the fire at game minute `now` with the water container `water`
