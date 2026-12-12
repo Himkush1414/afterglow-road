@@ -1,8 +1,15 @@
 extends TestCase
 ## Fire grill (09 §3.5) with made-up items, recipes and numbers: what goes
-## on, cooking at the recipe time, charcoal later, taking off.
+## on, cooking at the recipe time, charcoal later, taking off; pots boil
+## dirty water clean.
 
-const CFG := {"cook_station": "pit", "char_gmin": 30.0, "charcoal_item": "coal"}
+const CFG := {
+	"cook_station": "pit",
+	"char_gmin": 30.0,
+	"charcoal_item": "coal",
+	"pot_item": "pot",
+	"boil_recipe": "k_boil",
+}
 
 var _items := {}
 
@@ -43,16 +50,18 @@ func _grill(slots := 2) -> FireCooking:
 		_item(id, 1.0)
 	_item("done_raw_a", 2.0)
 	_item("coal")
+	_item("pot").effect = {"kind": "container", "liters": 2.0}
 	var recipes := [
 		_recipe("k_a", "raw_a", 1, "pit", "gmin"),
 		_recipe("k_b", "raw_b", 2, "pit", "gmin"),
 		_recipe("k_c", "raw_c", 1, "hand", "gmin"),
 		_recipe("k_d", "raw_d", 1, "pit", "s"),
+		_recipe("k_boil", "dirty", 2, "pit", "gmin"),
 	]
 	var g := FireCooking.new()
 	check(
 		g.setup(
-			CFG, slots, recipes, func(id: StringName) -> ItemDef: return _items.get(String(id))
+			CFG, slots, recipes, func(id: StringName) -> ItemDef: return _items.get(String(id)), 1
 		),
 		", ".join(g.errors)
 	)
@@ -62,7 +71,7 @@ func _grill(slots := 2) -> FireCooking:
 func test_setup_needs_its_keys() -> void:
 	var g := FireCooking.new()
 	check(not g.setup({}, 1, [], func(_id: StringName) -> ItemDef: return null), "refused")
-	check_eq(g.errors.size(), 3, "every key reported")
+	check_eq(g.errors.size(), 5, "every key reported")
 
 
 func test_only_grill_recipes_take_food() -> void:
@@ -110,3 +119,43 @@ func test_one_long_span_goes_straight_to_charcoal() -> void:
 	g.put(0, ItemStack.of(_item("raw_a")))
 	g.cook(50.0, 50.0)
 	check_eq((g.grill[0].stack as ItemStack).def.id, &"coal", "past both times at once")
+
+
+func test_only_the_pot_item_goes_on_the_pot_slot() -> void:
+	var g := _grill()
+	check(not g.put_pot(0, ItemStack.of(_item("raw_a"))), "not a pot")
+	var pot := ItemStack.of(_item("pot"))
+	check(g.put_pot(0, pot), "the pot goes on")
+	check_eq(pot.n, 0, "taken from the hand")
+	check(not g.put_pot(0, ItemStack.of(_item("pot"))), "the slot is taken")
+	check(not g.put_pot(1, ItemStack.of(_item("pot"))), "no such slot")
+	check(g.recipe_for(&"dirty") == null, "the boil recipe is not a grill recipe")
+
+
+func test_a_pot_of_dirty_water_boils_clean() -> void:
+	var g := _grill()
+	var pot := ItemStack.of(_item("pot"))
+	pot.liters = 1.5
+	g.put_pot(0, pot)
+	g.cook(9.0, 9.0)
+	check(not (g.pots[0].stack as ItemStack).clean, "still dirty at 9")
+	g.cook(1.0, 10.0)
+	var off := g.take_pot(0)
+	check(off.clean, "clean at the recipe time")
+	check_near(off.liters, 1.5, 1e-6, "no water lost")
+	check(g.take_pot(0) == null, "the slot is free")
+
+
+func test_an_empty_pot_does_not_boil_and_taking_off_resets() -> void:
+	var g := _grill()
+	g.put_pot(0, ItemStack.of(_item("pot")))
+	g.cook(20.0, 20.0)
+	check_eq(float(g.pots[0].gmin), 0.0, "an empty pot gathers no time")
+	var pot := g.take_pot(0)
+	pot.liters = 1.0
+	g.put_pot(0, pot)
+	g.cook(6.0, 26.0)
+	pot = g.take_pot(0)
+	g.put_pot(0, pot)
+	g.cook(6.0, 32.0)
+	check(not (g.pots[0].stack as ItemStack).clean, "taking it off lost the first 6")

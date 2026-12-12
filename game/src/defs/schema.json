@@ -3656,6 +3656,12 @@
 				"char_gmin": {
 					"type": "number",
 					"min": 0
+				},
+				"pot_item": {
+					"type": "string"
+				},
+				"boil_recipe": {
+					"type": "string"
 				}
 			}
 		},
