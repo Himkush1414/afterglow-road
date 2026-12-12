@@ -36,6 +36,11 @@ func setup(fire_cfg: Dictionary, ignition_cfg: Dictionary) -> bool:
 	return true
 
 
+## Number of kindling slots (the fire's kindling_max).
+func kindling_slots() -> int:
+	return int(_cfg.get("kindling_max", 0))
+
+
 ## Text key of the state word of `f`.
 func state_key(f: FireSource) -> String:
 	var word := "empty"
