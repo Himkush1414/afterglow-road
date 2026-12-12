@@ -2,7 +2,8 @@ extends TestCase
 ## Fire panel display (09 §7) with made-up numbers: open paused and close
 ## by back, the state word and warnings, the fuel bar, the lay slots, grill
 ## progress, the pot's water and boiling, the Light button and its chance
-## word.
+## word; the bag beside it: adding from a bag slot, taking the grill piece
+## and the pot into the bag, no room.
 
 const VIS := preload("res://src/tests/test_fire_visual.gd")
 const COOK := preload("res://src/tests/test_fire_cooking.gd")
@@ -20,6 +21,8 @@ var _place: FirePlace
 var _items := {}
 var _held: Array = [null]
 var _weather := [Vector3.ZERO, 0.0, 0.0]
+var _inv: Inventory
+var _messages: Array[String] = []
 
 
 func before_each() -> void:
@@ -46,11 +49,15 @@ func before_each() -> void:
 	check(view.setup(cfg, IGN.CFG), ", ".join(view.errors))
 	var ign := Ignition.new()
 	check(ign.setup(IGN.CFG), ", ".join(ign.errors))
+	_inv = Inventory.new()
+	check(_inv.setup({"base_slots": 4, "belt_slots": 2, "base_kg": 12}), ", ".join(_inv.errors))
+	_messages.clear()
 	_ui = FirePanel.new()
+	_ui.message.connect(func(key: String, _a: Dictionary) -> void: _messages.append(key))
 	_ui.item_of = item_of
 	_ui.held_of = func() -> ItemStack: return _held[0]
 	tree.root.add_child(_ui)
-	_ui.open_for(_place, view, ign)
+	_ui.open_for(_place, view, ign, _inv)
 
 
 func after_each() -> void:
@@ -145,3 +152,55 @@ func test_light_button_and_chance_word() -> void:
 	_place.fire.ignite(0.0)
 	_ui.refresh()
 	check(_ui.light_button.disabled, "not laid: disabled")
+
+
+func test_shows_the_bag_and_adds_from_it() -> void:
+	check_eq(_ui.bag_buttons.size(), 4, "belt and bag")
+	check_eq(_ui.bag_belt.get_child_count(), 2, "belt row")
+	_inv.slots[3] = ItemStack.of(_item("wood", 20.0, "F"), 3)
+	_inv.slots[2] = ItemStack.of(_item("bark", 2.0, "T"), 1)
+	_ui.refresh()
+	check_eq(_ui.bag_buttons[3].text, InventoryUi.stack_text(_inv.slots[3]), "shown")
+	_ui.add_from_bag(3)
+	check_eq((_inv.slots[3] as ItemStack).n, 2, "one piece used")
+	check_eq(_place.fire.fuel.size(), 1, "on the fire")
+	check(_ui.bag_buttons[3].text.ends_with("2"), "refreshed: " + _ui.bag_buttons[3].text)
+	_ui.add_from_bag(2)
+	check(_inv.slots[2] == null, "the last piece leaves the slot")
+	check_eq(_ui.tinder_button.text, "item.bark", "tinder shown")
+	_inv.slots[2] = ItemStack.of(_item("bark", 2.0, "T"), 1)
+	_ui.add_from_bag(2)
+	check_eq(_messages, ["fire.full"] as Array[String], "refusal told")
+	check_eq((_inv.slots[2] as ItemStack).n, 1, "nothing used")
+
+
+func test_takes_grill_and_pot_into_the_bag() -> void:
+	var c := _place.fire.cooking
+	c.put(0, ItemStack.of(_items.raw))
+	var pot := ItemStack.of(_items.pot)
+	pot.liters = 1.5
+	c.put_pot(0, pot)
+	_ui.refresh()
+	_ui.grill_buttons[0].pressed.emit()
+	check(c.grill[0].is_empty(), "off the grill")
+	check_eq(_inv.count_of(&"raw"), 1, "in the bag")
+	_ui.pot_button.pressed.emit()
+	check(c.pots[0].is_empty(), "the pot is off")
+	var taken: ItemStack = null
+	for x: Variant in _inv.slots:
+		if x != null and (x as ItemStack).def.id == &"pot":
+			taken = x
+	check(taken != null and is_equal_approx(taken.liters, 1.5), "with its water")
+
+
+func test_no_room_leaves_it_on_the_fire() -> void:
+	var full := _item("stone", 0.0, "")
+	full.stack = 1
+	for i in _inv.slots.size():
+		_inv.slots[i] = ItemStack.of(full)
+	var c := _place.fire.cooking
+	c.put(1, ItemStack.of(_items.raw))
+	c.grill[1].gmin = 3.0
+	_ui.take_grill(1)
+	check(not c.grill[1].is_empty() and is_equal_approx(c.grill[1].gmin, 3.0), "still cooking")
+	check_eq(_messages, ["msg.no_room"] as Array[String], "told")
