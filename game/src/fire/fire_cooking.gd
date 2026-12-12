@@ -99,13 +99,18 @@ func take(slot: int) -> ItemStack:
 	return s
 
 
+## True for the item that goes on the pot slots.
+func is_pot(item_id: StringName) -> bool:
+	return item_id == StringName(str(_cfg.pot_item))
+
+
 ## Puts `stack`'s pot on the empty pot slot `slot` (stack.n falls by 1, as
 ## in put); false, nothing taken, when the slot is taken or out of range or
 ## the item is not pot_item.
 func put_pot(slot: int, stack: ItemStack) -> bool:
 	if slot < 0 or slot >= pots.size() or not pots[slot].is_empty() or stack.n < 1:
 		return false
-	if stack.def.id != StringName(str(_cfg.pot_item)):
+	if not is_pot(stack.def.id):
 		return false
 	var pot := stack.duplicate_stack()
 	pot.n = 1
@@ -199,5 +204,5 @@ func load_save(d: Dictionary) -> void:
 		if not e is Dictionary:
 			continue
 		var s := ItemStack.from_save(e.get("stack", {}), _item_of)
-		if s != null and s.def.id == StringName(str(_cfg.pot_item)):
+		if s != null and is_pot(s.def.id):
 			pots[i] = {"stack": s, "gmin": float(e.get("gmin", 0.0))}
