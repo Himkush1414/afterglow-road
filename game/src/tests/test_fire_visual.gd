@@ -208,3 +208,24 @@ func test_shadows_on_desktop_and_phone() -> void:
 	check(looks[1].light.shadow_enabled, "phone: the nearest lit fire")
 	check(not looks[0].light.shadow_enabled, "phone: the farther one casts none")
 	check(not looks[2].light.shadow_enabled, "phone: unlit, none")
+
+
+func test_own_meshes_on_the_fire_layer() -> void:
+	var fv := _fire_and_look(1)
+	var v: FireVisual = fv[1]
+	var fx := FireGround.fx_layer_mask()
+	var piece := FireGround.piece_layer_mask()
+	var seen := 0
+	for n in v.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		if gi == v.ground.ash:
+			check(gi.layers & (fx | piece) == 0, "the ash bed stays on the ground layers")
+		elif v.pieces.is_ancestor_of(gi):
+			check_eq(gi.layers, piece, "%s on the piece layer" % gi.name)
+			seen += 1
+		else:
+			check_eq(gi.layers, fx, "%s on the fire layer" % gi.name)
+			seen += 1
+	check(seen >= 8, "flame cards, particles, haze and pieces: %d" % seen)
+	check(v.light.light_cull_mask & piece == 0, "the fire light skips the pieces")
+	check(v.light.light_cull_mask & fx != 0, "and lights the smoke")

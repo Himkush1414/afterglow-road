@@ -9,7 +9,9 @@ extends Node3D
 ## heat. A night frame and a day frame.
 ## Checks (night): the bright flame pixels rise from laid through levels
 ## 2, 3 and 4; the rainy level-4 fire shows under 70 % of the dry one in
-## the same wind.
+## the same wind. By day on desktop, with flames and particles hidden, the
+## haze above the level-2 and level-3 fires keeps the mean brightness behind
+## it (shift under 0.02).
 ## Needs a display:
 ##   tools/godot.sh res://scenes/debug/fire_review.tscn [--rendering-method mobile] \
 ##       -- [--out <dir>]
@@ -92,6 +94,20 @@ func _run() -> void:
 	_expect(counts.rain < counts.wind * 0.7, "rain shows less flame than the same wind")
 	_set_day(true)
 	await _shot("day")
+	if not phone:
+		for v: FireVisual in looks:
+			v.set_process(false)
+			for part: Node3D in [v.flame, v.embers, v.smoke, v.steam]:
+				part.visible = false
+		var hazy := await _shot("day_haze_only")
+		for v: FireVisual in looks:
+			v.haze.visible = false
+		var bare := await _shot("day_no_haze")
+		for name: String in ["l2", "l3"]:
+			var v: FireVisual = looks[NAMES.find(name)]
+			var shift := _mean_shift(hazy, bare, v.position.x, v.haze.position.y, v.haze.height_m)
+			print("day haze brightness shift %s: %.4f" % [name, shift])
+			_expect(absf(shift) < 0.02, "the haze keeps the brightness behind it (%s)" % name)
 	print("RESULT %s" % ("PASS" if _bad == 0 else "FAIL"))
 	get_tree().quit(0 if _bad == 0 else 1)
 
@@ -185,6 +201,20 @@ func _bright(img: Image, x: float) -> int:
 			if img.get_pixel(px, py).get_luminance() > FLAME:
 				n += 1
 	return n
+
+
+## Mean luminance of `a` minus `b` in the screen box of half width 0.2 m
+## from `y0` up `h` metres above the fire at `x`.
+func _mean_shift(a: Image, b: Image, x: float, y0: float, h: float) -> float:
+	var p := _cam.unproject_position(Vector3(x - 0.2, y0, 0.0))
+	var q := _cam.unproject_position(Vector3(x + 0.2, y0 + h, 0.0))
+	var sum := 0.0
+	var n := 0
+	for py in range(int(q.y), int(p.y)):
+		for px in range(int(p.x), int(q.x)):
+			sum += a.get_pixel(px, py).get_luminance() - b.get_pixel(px, py).get_luminance()
+			n += 1
+	return sum / maxf(n, 1.0)
 
 
 func _expect(ok: bool, what: String) -> void:

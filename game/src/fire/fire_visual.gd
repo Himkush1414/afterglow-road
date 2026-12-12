@@ -9,7 +9,10 @@ extends Node3D
 ## burn time. The pieces are the tinder, kindling and fuel with their shares
 ## left; added kindling or fuel fires the ember burst. The scorch mark shows
 ## once the fire has burned (kept by this node), the ash bed while embers or
-## out after a burn.
+## out after a burn. The fire's own meshes sit on FireGround.FX_LAYER and
+## PIECE_LAYER, so the ground decals mark only the ground; the fire light
+## skips the pieces it sits inside (they would glare; burning wood reads
+## dark with glowing cracks).
 
 var fire: FireSource
 var flame: FireFlame
@@ -55,6 +58,9 @@ func setup(cfg: Dictionary, phone: bool, item_of: Callable, seed := 0) -> bool:
 	)
 	for part: Node3D in [ground, pieces, flame, light, embers, smoke, haze, steam]:
 		add_child(part)
+	for part: Node3D in [flame, embers, smoke, haze, steam]:
+		FireGround.to_fx_layer(part)
+	light.light_cull_mask = FireGround.ALL_LAYERS & ~FireGround.piece_layer_mask()
 	return ok
 
 
