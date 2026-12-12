@@ -901,7 +901,8 @@
 		"cook_min_heat": 2,
 		"burning_words": ["small", "small", "small", "steady", "roaring"],
 		"chance_likely_pct": 70,
-		"chance_uncertain_pct": 35
+		"chance_uncertain_pct": 35,
+		"place_radius_m": 0.5
 	},
 	"unstuck": {
 		"sample_s": 1,

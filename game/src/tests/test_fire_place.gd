@@ -1,0 +1,88 @@
+extends TestCase
+## A fire in the world (09 §2, §5) with the made-up numbers of
+## test_fire_visual: its parts, focus at fire priority, burning on the
+## clock, the weather passed to the fire and its look.
+
+const VIS := preload("res://src/tests/test_fire_visual.gd")
+
+var _root: Node3D
+var _items := {}
+var _now := [0.0]
+
+
+func before_each() -> void:
+	_root = Node3D.new()
+	tree.root.add_child(_root)
+	_now = [0.0]
+
+
+func after_each() -> void:
+	_root.free()
+
+
+func _item(id: String, gmin: float, cls: String) -> ItemDef:
+	if not _items.has(id):
+		var d := ItemDef.new()
+		d.id = StringName(id)
+		d.fuel_gmin = gmin
+		d.fuel_class = StringName(cls)
+		_items[id] = d
+	return _items[id]
+
+
+func _cfg() -> Dictionary:
+	var cfg := VIS.FIRE.duplicate(true)
+	cfg.place_radius_m = 0.6
+	return cfg
+
+
+func _place() -> FirePlace:
+	var p := FirePlace.new()
+	p.name_key = "piece.test_fire"
+	_root.add_child(p)
+	var item_of := func(id: StringName) -> ItemDef: return _items.get(String(id))
+	check(p.setup(_cfg(), "pit", VIS.FX, [], item_of), ", ".join(p.errors))
+	p.clock_now = func() -> float: return _now[0]
+	return p
+
+
+func test_setup_builds_the_parts() -> void:
+	var p := _place()
+	check(p.get_meta(Interactable.META, null) == p.interactable, "focusable")
+	check_eq(p.interactable.priority, Interactable.PRIORITY_FIRE, "fire priority")
+	check_eq(p.interactable.name_key, "piece.test_fire", "its name")
+	check(p.visual.fire == p.fire, "the look follows the fire")
+	check(p.fire.cooking != null, "grill and pots set up")
+	var shapes := p.find_children("*", "CollisionShape3D", false, false)
+	check(
+		(
+			shapes.size() == 1
+			and is_equal_approx(
+				((shapes[0] as CollisionShape3D).shape as CylinderShape3D).radius, 0.6
+			)
+		),
+		"a body of the tuned radius"
+	)
+	check(p.fire.is_in_group(FireSource.GROUP), "in the fire group")
+
+
+func test_setup_refuses_missing_data() -> void:
+	var p := FirePlace.new()
+	_root.add_child(p)
+	var none := func(_id: StringName) -> ItemDef: return null
+	check(not p.setup(VIS.FIRE, "pit", VIS.FX, [], none), "no radius: refused")
+	check(not p.errors.is_empty(), "with errors")
+
+
+func test_burns_on_the_clock_in_the_weather() -> void:
+	var p := _place()
+	p.fire.add(_item("bark", 2.0, "T"))
+	p.fire.add(_item("twig", 5.0, "K"))
+	p.fire.ignite(0.0)
+	p.weather_at = func(_pos: Vector3) -> Array: return [Vector3.FORWARD, 3.0, 0.2]
+	_now[0] = 4.0
+	await tree.process_frame
+	await tree.process_frame
+	check_near(p.fire.last_gmin, 4.0, 1e-6, "advanced to the clock")
+	check_eq(p.fire.state, FireSource.State.BURNING, "the tinder burned")
+	check_near(p.visual.rain_load, 0.2, 1e-6, "the look gets the rain")
