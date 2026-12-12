@@ -159,3 +159,38 @@ func test_an_empty_pot_does_not_boil_and_taking_off_resets() -> void:
 	g.put_pot(0, pot)
 	g.cook(6.0, 32.0)
 	check(not (g.pots[0].stack as ItemStack).clean, "taking it off lost the first 6")
+
+
+func test_save_and_load_round_trip() -> void:
+	var g := _grill()
+	g.put(1, ItemStack.of(_item("raw_a")))
+	var pot := ItemStack.of(_item("pot"))
+	pot.liters = 1.0
+	g.put_pot(0, pot)
+	g.cook(4.0, 104.0)
+	var saved := g.to_save()
+	var h := _grill()
+	h.load_save(saved)
+	check_eq(h.to_save(), saved, "round trip")
+	check(h.grill[0].is_empty(), "the empty slot stays empty")
+	h.cook(6.0, 110.0)
+	check_eq((h.grill[1].stack as ItemStack).def.id, &"done_raw_a", "cooks on from 4")
+	check((h.pots[0].stack as ItemStack).clean, "boils on from 4")
+
+
+func test_load_drops_unknown_slots() -> void:
+	var g := _grill()
+	g.put(0, ItemStack.of(_item("raw_a")))
+	g.put(1, ItemStack.of(_item("raw_a")))
+	g.put_pot(0, ItemStack.of(_item("pot")))
+	var saved := g.to_save()
+	saved.grill[0].recipe = "k_gone"
+	saved.grill[1].stack.id = "gone"
+	saved.pots[0].stack.id = "raw_a"
+	var h := _grill()
+	h.load_save(saved)
+	check(h.grill[0].is_empty(), "unknown recipe: empty")
+	check(h.grill[1].is_empty(), "unknown item: empty")
+	check(h.pots[0].is_empty(), "not the pot item: empty")
+	h.load_save({})
+	check_eq(h.to_save(), {"grill": [null, null], "pots": [null]}, "an old save without cooking")

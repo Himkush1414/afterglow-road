@@ -25,6 +25,8 @@ var _cfg := {}
 var _item_of: Callable
 ## Input item id → grill recipe.
 var _recipes := {}
+## Recipe id → grill recipe.
+var _by_id := {}
 ## The boil recipe's time; 0: no such recipe, nothing boils.
 var _boil_gmin := 0.0
 
@@ -43,11 +45,13 @@ func setup(cfg: Dictionary, slots: int, recipes: Array, item_of: Callable, pot_s
 	_item_of = item_of
 	_recipes.clear()
 	_boil_gmin = 0.0
+	_by_id.clear()
 	for r: RecipeDef in recipes:
 		if r.id == StringName(str(cfg.boil_recipe)):
 			_boil_gmin = r.time
 		elif is_grill_recipe(r, StringName(str(cfg.cook_station))):
 			_recipes[StringName(str(r.inputs[0][0].item))] = r
+			_by_id[r.id] = r
 	grill.clear()
 	for i in slots:
 		grill.append({})
@@ -146,3 +150,54 @@ func cook(gmin: float, now: float) -> void:
 			var out := _item_of.call(r.output) as ItemDef
 			if out != null:
 				slot.stack = ItemStack.of(out, r.qty, now - (slot.gmin - r.time))
+
+
+## {"grill": [per slot: null or {"stack", "recipe", "gmin"}], "pots": [per
+## slot: null or {"stack", "gmin"}]}, the stacks in ItemStack save form.
+func to_save() -> Dictionary:
+	var grill_out: Array = []
+	for slot in grill:
+		if slot.is_empty():
+			grill_out.append(null)
+		else:
+			(
+				grill_out
+				. append(
+					{
+						"stack": (slot.stack as ItemStack).to_save(),
+						"recipe": String((slot.recipe as RecipeDef).id),
+						"gmin": float(slot.gmin),
+					}
+				)
+			)
+	var pots_out: Array = []
+	for pot in pots:
+		if pot.is_empty():
+			pots_out.append(null)
+		else:
+			pots_out.append({"stack": (pot.stack as ItemStack).to_save(), "gmin": float(pot.gmin)})
+	return {"grill": grill_out, "pots": pots_out}
+
+
+## Restores `d` from to_save() into the slots set up (extra saved slots are
+## dropped); a slot whose item or recipe is unknown loads empty.
+func load_save(d: Dictionary) -> void:
+	var grill_in: Array = d.get("grill", [])
+	for i in grill.size():
+		grill[i] = {}
+		var e: Variant = grill_in[i] if i < grill_in.size() else null
+		if not e is Dictionary:
+			continue
+		var r: RecipeDef = _by_id.get(StringName(str(e.get("recipe", ""))))
+		var s := ItemStack.from_save(e.get("stack", {}), _item_of)
+		if r != null and s != null:
+			grill[i] = {"stack": s, "recipe": r, "gmin": float(e.get("gmin", 0.0))}
+	var pots_in: Array = d.get("pots", [])
+	for i in pots.size():
+		pots[i] = {}
+		var e: Variant = pots_in[i] if i < pots_in.size() else null
+		if not e is Dictionary:
+			continue
+		var s := ItemStack.from_save(e.get("stack", {}), _item_of)
+		if s != null and s.def.id == StringName(str(_cfg.pot_item)):
+			pots[i] = {"stack": s, "gmin": float(e.get("gmin", 0.0))}

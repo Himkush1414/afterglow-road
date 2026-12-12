@@ -437,11 +437,13 @@ func to_save() -> Dictionary:
 		"charcoal": charcoal,
 		"attempts": attempts,
 		"rain_gmin": rain_gmin,
+		"cooking": cooking.to_save() if cooking != null else {},
 	}
 
 
 ## Restores `d` from to_save(); `item_of(id) -> ItemDef` gives the fuel
-## classes. Unknown items are dropped. False when the state is unknown.
+## classes. Unknown items are dropped. The grill and pots load only when
+## setup_cooking ran first. False when the state is unknown.
 func load_save(d: Dictionary, item_of: Callable) -> bool:
 	var i := State.keys().find(str(d.get("state", "")).to_upper())
 	if i < 0:
@@ -469,6 +471,8 @@ func load_save(d: Dictionary, item_of: Callable) -> bool:
 	charcoal = int(d.get("charcoal", 0))
 	attempts = int(d.get("attempts", 0))
 	rain_gmin = float(d.get("rain_gmin", 0.0))
+	if cooking != null:
+		cooking.load_save(d.get("cooking", {}))
 	relight_left_s = -1.0
 	changed.emit()
 	return true
