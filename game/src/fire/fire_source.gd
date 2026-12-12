@@ -45,6 +45,7 @@ const FIELDS := [
 	"warmth_radius_m",
 	"warmth_enclosure",
 	"warmth_enclosed_radius",
+	"dries_gmin",
 ]
 const TYPE_FIELDS := ["capacity_gmin", "classes", "max_heat"]
 
@@ -133,12 +134,27 @@ func heat_level() -> int:
 ## × warmth_enclosed_radius once `enclosure` reaches warmth_enclosure.
 func warmth_at(dist_m: float, enclosure := 0.0) -> float:
 	var lv := heat_level()
-	var radius := _per_level(_cfg.warmth_radius_m, lv)
-	if enclosure >= float(_cfg.warmth_enclosure):
-		radius *= float(_cfg.warmth_enclosed_radius)
+	var radius := _warmth_radius(lv, enclosure)
 	if radius <= 0.0:
 		return 0.0
 	return _per_level(_cfg.warmth_c, lv) * maxf(0.0, 1.0 - maxf(dist_m, 0.0) / radius)
+
+
+## Game minutes to dry fully from soaked at `dist_m` from the centre (09
+## §3.5): the level's dries_gmin inside its warmth radius (scaled as in
+## warmth_at); 0 where the fire does not dry.
+func dries_gmin_at(dist_m: float, enclosure := 0.0) -> float:
+	var lv := heat_level()
+	if dist_m >= _warmth_radius(lv, enclosure):
+		return 0.0
+	return _per_level(_cfg.dries_gmin, lv)
+
+
+func _warmth_radius(lv: int, enclosure: float) -> float:
+	var radius := _per_level(_cfg.warmth_radius_m, lv)
+	if enclosure >= float(_cfg.warmth_enclosure):
+		radius *= float(_cfg.warmth_enclosed_radius)
+	return radius
 
 
 func is_lit() -> bool:
