@@ -371,6 +371,10 @@ func spawn_player() -> void:
 		death.returned.connect(_return_from_death)
 	_spawn_packs()
 	player.climate_at = climate_at
+	player.fire_at = func(pos: Vector3, enclosure: float) -> Array:
+		return FireSource.effects_at(
+			get_tree().get_nodes_in_group(FireSource.GROUP), pos, enclosure
+		)
 	player.cam.current = true
 	if prompt == null:
 		prompt = InteractionPrompt.new()

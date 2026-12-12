@@ -119,6 +119,14 @@ func warmth_rate(felt: float, cold_mult := 1.0) -> float:
 	return r * cold_mult if r < 0.0 else r
 
 
+## Drying multiplier near a fire that dries fully in `fire_gmin` game
+## minutes (0: no fire dries here): dry_gmin / fire_gmin, never below 1.
+func fire_dry_mult(fire_gmin: float) -> float:
+	if fire_gmin <= 0.0:
+		return 1.0
+	return maxf(float(_cfg.dry_gmin) / fire_gmin, 1.0)
+
+
 ## Wetness `w` after `gmin` game minutes with rain `rain` on the player
 ## (intensity × exposure), within 0..1.
 func wetness_after(

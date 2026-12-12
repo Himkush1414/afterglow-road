@@ -8,7 +8,8 @@ extends Node3D
 ## wishes (18 §3.2): move, view yaw, walk, jump press and hold, crouch and
 ## sprint. The vitals run on the clock's game minutes each tick, with
 ## warmth and wetness from the surroundings (climate_at, shelter_at,
-## fire_at), the worn garments and the water.
+## fire_at), the worn garments and the water; standing in a fire's core
+## costs health each tick (fire_at's burn rate × delta).
 ## `crouch` toggles; `crouch_hold` holds, or toggles with the
 ## controls setting toggle_crouch; `sprint` holds, or toggles with
 ## toggle_sprint (a toggled sprint ends when the move input stops).
@@ -80,13 +81,16 @@ var climate_at := Callable()
 ## [shelter kind, enclosure 0..1] at an engine position (Q-170: none until
 ## shelters exist).
 var shelter_at: Callable = func(_pos: Vector3) -> Array: return ["", 0.0]
-## [fire bonus °C, drying multiplier] at an engine position (Q-170: none
-## until fires exist).
-var fire_at: Callable = func(_pos: Vector3) -> Array: return [0.0, 1.0]
+## What fires give at an engine position with the enclosure there:
+## [warmth bonus °C, drying time in game minutes (0: none), burn HP per real
+## second] (FireSource.effects_at; none until the game connects the fires).
+var fire_at: Callable = func(_pos: Vector3, _enclosure: float) -> Array: return [0.0, 0.0, 0.0]
 ## True when an engine position is inside a player structure's cells (none
 ## until structures exist).
 var in_structure_at: Callable = func(_pos: Vector3) -> bool: return false
 
+## The last fire_at answer.
+var _fire: Array = [0.0, 0.0, 0.0]
 var _crouch_latched := false
 var _crouch_hold_latched := false
 var _sprint_latched := false
@@ -670,6 +674,7 @@ func _physics_process(delta: float) -> void:
 			_use_left_s = -1.0
 			_consume_held()
 	if motor != null:
+		_feel_fires(delta)
 		_tick_vitals()
 		if safe.due(delta):
 			_sample_safe()
@@ -734,6 +739,17 @@ func _ground_height(space: PhysicsDirectSpaceState3D, at: Vector3, x: float, z: 
 	return (hit.position as Vector3).y if not hit.is_empty() else bottom
 
 
+## Asks fire_at what the fires give here and applies their burn for
+## `delta` real seconds (09 §3.5); the warmth and drying go to the thermal
+## feed.
+func _feel_fires(delta: float) -> void:
+	var pos := motor.global_position
+	_fire = fire_at.call(pos, float((shelter_at.call(pos) as Array)[1]))
+	var burn := float(_fire[2])
+	if burn > 0.0:
+		vitals.hurt(burn * delta)
+
+
 ## Gives the vitals the thermal conditions here (13 §4): climate, worn
 ## garments, shelter, fire, rain and water. No climate source: none.
 func _feed_thermal() -> void:
@@ -751,9 +767,8 @@ func _feed_thermal() -> void:
 	var shelter: Array = shelter_at.call(pos)
 	c.shelter = String(shelter[0])
 	c.enclosure = float(shelter[1])
-	var fire: Array = fire_at.call(pos)
-	c.fire_c = float(fire[0])
-	vitals.dry_mult = float(fire[1])
+	c.fire_c = float(_fire[0])
+	vitals.dry_mult = thermal.fire_dry_mult(float(_fire[1]))
 	vitals.thermal = thermal
 	vitals.climate = c
 	vitals.rain_on = float(e.rain_on)
