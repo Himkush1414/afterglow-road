@@ -1,7 +1,7 @@
 extends TestCase
 ## The player's vitals in play (13 §2, §3): each physics tick runs them on
 ## the clock's game minutes with the motor's sprint and gives their needs
-## to stamina; falls and drowning cost health.
+## to stamina; falls, drowning and a fire's core cost health.
 
 var _root: Node3D
 var _player: Player
@@ -130,7 +130,7 @@ func test_no_climate_source_no_warmth_or_wetness_change() -> void:
 func test_climate_garments_and_fire_reach_the_vitals() -> void:
 	if not await _ready_player():
 		return
-	_climate()
+	var th := _climate()
 	var hat := (
 		ItemDef
 		. from_dict(
@@ -153,7 +153,8 @@ func test_climate_garments_and_fire_reach_the_vitals() -> void:
 		)
 	)
 	_player.equipment.equip(ItemStack.of(hat))
-	_player.fire_at = func(_pos: Vector3) -> Array: return [5.0, 2.0]
+	_player.fire_at = func(_pos: Vector3, _enclosure: float) -> Array:
+		return [5.0, float(th.dry_gmin) / 2.0, 0.0]
 	await tree.physics_frame
 	var c := _player.vitals.climate
 	check(c != null, "conditions handed over")
@@ -178,3 +179,26 @@ func test_rain_on_the_player_wets() -> void:
 	_now += float(th.rain_soak_gmin) / 2.0
 	await tree.physics_frame
 	check_near(_player.vitals.wetness, 0.5, 1e-3, "half soaked")
+
+
+func test_a_fire_core_burns_by_real_time() -> void:
+	if not await _ready_player():
+		return
+	var seen := []
+	_player.shelter_at = func(_pos: Vector3) -> Array: return ["", 0.8]
+	_player.fire_at = func(_pos: Vector3, enclosure: float) -> Array:
+		seen.append(enclosure)
+		return [0.0, 0.0, 6.0]
+	var health := _player.vitals.health
+	var hurts := _player.vitals.hurts
+	var ticks := 30
+	for i in ticks:
+		await tree.physics_frame
+	var lost := 6.0 * ticks / float(Engine.physics_ticks_per_second)
+	check_near(_player.vitals.health, health - lost, 6.0 / 60.0 + 1e-4, "6 HP/s for half a second")
+	check(_player.vitals.hurts > hurts, "counts as damage")
+	check(not seen.is_empty() and is_equal_approx(float(seen[-1]), 0.8), "the enclosure is passed")
+	_player.fire_at = func(_pos: Vector3, _enclosure: float) -> Array: return [0.0, 0.0, 0.0]
+	health = _player.vitals.health
+	await tree.physics_frame
+	check_near(_player.vitals.health, health, 1e-6, "out of the core: no burn")

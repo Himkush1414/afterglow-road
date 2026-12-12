@@ -108,6 +108,13 @@ func test_rain_wets_and_dry_weather_dries() -> void:
 	)
 
 
+func test_fire_drying_multiplier() -> void:
+	var dry := float(_cfg.dry_gmin)
+	check_eq(_t.fire_dry_mult(0.0), 1.0, "no fire: 1")
+	check_near(_t.fire_dry_mult(dry / 4.0), 4.0, 1e-6, "four times faster")
+	check_eq(_t.fire_dry_mult(dry * 2.0), 1.0, "a slow fire never slows drying")
+
+
 func test_water_soaks_or_sets_a_floor() -> void:
 	var wade := float(_cfg.wade_wet)
 	var boots := float(_cfg.wade_wet_boots)

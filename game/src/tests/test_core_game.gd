@@ -240,6 +240,7 @@ func _check_player(game: Game) -> void:
 		check_near(float(wet.rain_on), want, 1e-6, "rain intensity times exposure")
 		check(want > 0.0, "the start place is open to the rain")
 		game.rain.intensity = dry
+	_check_fire(game, p, at)
 	_check_eating(game, p)
 	_check_sleep(game, p)
 	await _check_death(game, p)
@@ -379,6 +380,38 @@ func _check_sleep(game: Game, p: Player) -> void:
 
 ## The bag's eat action consumes one food item through the player's vitals
 ## (13 §9, Q-172); "use" has the same handler.
+## A lit fire at the player's feet reaches the player through fire_at.
+func _check_fire(game: Game, p: Player, at: Vector3) -> void:
+	var cfg := ContentDB.tuning("fire")
+	var kind := ""
+	for k: String in cfg.get("types", {}):
+		var classes: Array = cfg.types[k].get("classes", [])
+		if classes.has("T") and classes.has("K"):
+			kind = k
+			break
+	var first := {}
+	for id: Variant in ContentDB.ids("items"):
+		var def := ContentDB.item(StringName(str(id)))
+		if def != null and def.fuel_gmin > 0.0 and not first.has(def.fuel_class):
+			first[def.fuel_class] = def
+	if kind == "" or not first.has(&"T") or not first.has(&"K"):
+		check(true, "skipped: no fire type or fuel in the content")
+		return
+	var f := FireSource.new()
+	check(f.setup(cfg, kind), ", ".join(f.errors))
+	f.add(first[&"T"])
+	f.add(first[&"K"])
+	f.ignite(0.0)
+	f.advance_to((first[&"T"] as ItemDef).fuel_gmin + 0.01)
+	game.add_child(f)
+	f.global_position = at
+	var r: Array = p.fire_at.call(at, 0.0)
+	check(f.warmth_at(0.0) > 0.0, "a lit fire warms")
+	check_near(float(r[0]), f.warmth_at(0.0), 1e-6, "the player feels the fire at its centre")
+	f.free()
+	check_eq(p.fire_at.call(at, 0.0), [0.0, 0.0, 0.0], "no fire, nothing")
+
+
 func _check_eating(game: Game, p: Player) -> void:
 	var handlers := game.inventory_ui.handlers
 	check(handlers.has(&"eat") and handlers.has(&"use"), "eat and use are handled")
