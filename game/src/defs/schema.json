@@ -3524,6 +3524,11 @@
 					"type": "int",
 					"min": 0,
 					"optional": true
+				},
+				"ring_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
 				}
 			}
 		},
@@ -3742,6 +3747,18 @@
 						"type": "id",
 						"ref": "materials"
 					}
+				},
+				"spread_radius_m": {
+					"type": "list",
+					"of": {
+						"type": "number",
+						"min": 0
+					},
+					"min_len": 1
+				},
+				"ring_wind_ms": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
