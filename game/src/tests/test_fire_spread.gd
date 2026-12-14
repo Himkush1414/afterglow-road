@@ -1,0 +1,147 @@
+extends TestCase
+## Fire spread (09 §6) with made-up numbers: reach by heat level, the
+## ring limit and the wind above it, exposure to ignition by the nearest
+## point, reset outside the reach, rain at the object, and things that
+## never burn.
+
+const SRC := preload("res://src/tests/test_fire_source.gd")
+const BURN := preload("res://src/tests/test_burnable.gd")
+const RADII := [0.0, 0.0, 0.8, 1.2, 1.8]
+
+var _root: Node3D
+var _spread: FireSpread
+var _items := {}
+var _weather := [Vector3.ZERO, 0.0, 0.0]
+
+
+func before_each() -> void:
+	_root = Node3D.new()
+	tree.root.add_child(_root)
+	_spread = FireSpread.new()
+	_root.add_child(_spread)
+	_spread.set_process(false)  # stepped by the tests
+	_weather = [Vector3.ZERO, 0.0, 0.0]
+	_spread.weather_at = func(_pos: Vector3) -> Array: return _weather
+	check(_spread.setup(_cfg()), ", ".join(_spread.errors))
+
+
+func after_each() -> void:
+	_root.free()
+
+
+func _cfg() -> Dictionary:
+	var cfg := SRC.CFG.duplicate(true)
+	cfg.types.ringed = cfg.types.pit.duplicate()
+	cfg.types.ringed.ring_m = 0.6
+	cfg.spread_radius_m = RADII
+	cfg.ring_wind_ms = 8.0
+	return cfg
+
+
+func _item(id: String, gmin: float, cls: String) -> ItemDef:
+	if not _items.has(id):
+		var d := ItemDef.new()
+		d.id = StringName(id)
+		d.fuel_gmin = gmin
+		d.fuel_class = StringName(cls)
+		_items[id] = d
+	return _items[id]
+
+
+## A burning fire of type `kind` at heat level 3 at the origin.
+func _fire(kind: String) -> FireSource:
+	var f := FireSource.new()
+	check(f.setup(_cfg(), kind), ", ".join(f.errors))
+	f.add(_item("bark", 2.0, "T"))
+	f.add(_item("twig", 5.0, "K"))
+	f.add(_item("twig", 5.0, "K"))
+	for i in 3:
+		f.add(_item("log", 20.0, "F"))
+	f.ignite(0.0)
+	f.advance_to(2.0)
+	_root.add_child(f)
+	check_eq(f.heat_level(), 3, "a level-3 fire")
+	return f
+
+
+## A plank 2 m long along x whose near end is `gap` m from the origin.
+func _plank(gap: float, flammable := true) -> Burnable:
+	var m := MaterialDef.new()
+	m.id = &"timber" if flammable else &"cement"
+	m.flammable = flammable
+	m.ignite_s = 8.0 if flammable else 0.0
+	m.burn_gmin_per_kg = 30.0
+	var b := Burnable.new()
+	b.size = Vector3(2.0, 0.1, 0.3)
+	check(b.setup(m, 3.0, BURN.CFG), ", ".join(b.errors))
+	_root.add_child(b)
+	b.position = Vector3(gap + 1.0, 0.0, 0.0)
+	return b
+
+
+## Steps the spread for `seconds` in 0.5 s steps.
+func _run(seconds: float, fires: Array, things: Array) -> void:
+	for i in roundi(seconds / 0.5):
+		_spread.step(0.5, fires, things)
+
+
+func test_setup_needs_its_keys() -> void:
+	var s := FireSpread.new()
+	_root.add_child(s)
+	check(not s.setup({}), "empty tuning")
+	check_eq(s.errors.size(), FireSpread.KEYS.size(), "every key named")
+
+
+func test_reach_by_level_and_the_ring() -> void:
+	check_eq(_spread.radius_m("pit", 1, 0.0), 0.0, "level 1 does not spread")
+	check_eq(_spread.radius_m("pit", 3, 0.0), 1.2, "level 3")
+	check_eq(_spread.radius_m("pit", 9, 0.0), 1.8, "above the table: its last entry")
+	check_eq(_spread.radius_m("ringed", 3, 0.0), 0.6, "the ring limits it")
+	check_eq(_spread.radius_m("ringed", 3, 8.0), 0.6, "up to the wind threshold")
+	check_eq(_spread.radius_m("ringed", 3, 8.5), 1.2, "a stronger wind carries over the ring")
+	check_eq(_spread.radius_m("ringed", 2, 0.0), 0.6, "the ring only limits")
+
+
+func test_a_plank_inside_the_ring_ignites_after_its_time() -> void:
+	var fire := _fire("ringed")
+	var near := _plank(0.5)
+	var far := _plank(0.7)
+	far.position = Vector3(0.0, 0.0, 0.7 + 1.0)  # along z, clear of the other
+	far.rotation.y = PI * 0.5
+	_run(7.5, [fire], [near, far])
+	check_eq(near.state, Burnable.State.IDLE, "not yet at 7.5 s")
+	_run(0.5, [fire], [near, far])
+	check_eq(near.state, Burnable.State.BURNING, "lit at 8 s")
+	_run(60.0, [fire], [near, far])
+	check_eq(far.state, Burnable.State.IDLE, "0.7 m from a ringed fire: never")
+	check_eq(far.exposure_s, 0.0, "and gathers nothing")
+
+
+func test_a_wall_never_ignites() -> void:
+	var fire := _fire("pit")
+	var wall := _plank(0.1, false)
+	_run(60.0, [fire], [wall])
+	check_eq(wall.state, Burnable.State.IDLE, "not flammable")
+
+
+func test_leaving_the_reach_resets_the_exposure() -> void:
+	var fire := _fire("pit")
+	var plank := _plank(1.0)
+	_run(6.0, [fire], [plank])
+	check_near(plank.exposure_s, 6.0, 1e-6, "gathered inside the reach")
+	plank.position.x += 1.0
+	_run(0.5, [fire], [plank])
+	check_eq(plank.exposure_s, 0.0, "outside: back to 0")
+	plank.position.x -= 1.0
+	_run(6.0, [fire], [plank])
+	check_eq(plank.state, Burnable.State.IDLE, "6 s again is not enough")
+
+
+func test_rain_at_the_object_slows_it() -> void:
+	var fire := _fire("pit")
+	var plank := _plank(0.5)
+	_weather = [Vector3.ZERO, 0.0, 0.5]
+	_run(15.5, [fire], [plank])
+	check_eq(plank.state, Burnable.State.IDLE, "rain load 0.5: not at 15.5 s")
+	_run(0.5, [fire], [plank])
+	check_eq(plank.state, Burnable.State.BURNING, "lit at 16 s")

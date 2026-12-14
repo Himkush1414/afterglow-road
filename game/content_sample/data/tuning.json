@@ -859,6 +859,7 @@
 					"H"
 				],
 				"max_heat": 3,
+				"ring_m": 0.6,
 				"grill": 1,
 				"pot": 1
 			}
@@ -910,7 +911,9 @@
 		"burn_levels": [2, 3],
 		"burn_char_chance": 0.25,
 		"burn_char_min_kg": 1,
-		"burn_char_materials": ["wood"]
+		"burn_char_materials": ["wood"],
+		"spread_radius_m": [0, 0, 0.8, 1.2, 1.8, 1.8],
+		"ring_wind_ms": 8
 	},
 	"unstuck": {
 		"sample_s": 1,

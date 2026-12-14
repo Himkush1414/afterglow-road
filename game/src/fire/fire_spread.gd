@@ -1,0 +1,78 @@
+class_name FireSpread
+extends Node
+## Fire spread (09 §6). Each fire reaches spread_radius_m[heat level]; a
+## fire type with "ring_m" (a stone ring) is limited to that while the
+## effective wind at the fire is at most ring_wind_ms. Every frame a
+## burnable whose nearest point is inside some fire's reach gathers the
+## frame's real seconds of exposure with the rain load at its own position
+## and is lit once ready (Burnable.expose); outside every reach its
+## exposure starts again from 0. Numbers: the "fire" tuning group.
+
+const KEYS: Array[String] = ["types", "spread_radius_m", "ring_wind_ms"]
+
+## Game minute now.
+var clock_now: Callable = func() -> float: return 0.0
+## [wind direction (Vector3), effective wind m/s, rain load] at a global
+## position (as FirePlace.weather_at).
+var weather_at: Callable = func(_pos: Vector3) -> Array: return [Vector3.ZERO, 0.0, 0.0]
+var errors: PackedStringArray = []
+
+var _cfg := {}
+
+
+## Uses the "fire" tuning group; false with `errors`.
+func setup(cfg: Dictionary) -> bool:
+	errors.clear()
+	for key in KEYS:
+		if not cfg.has(key):
+			errors.append("fire spread: missing %s" % key)
+	if not errors.is_empty():
+		return false
+	_cfg = cfg
+	return true
+
+
+## Reach (m) of a fire of type `kind` at heat `level` with effective wind
+## `w_eff` m/s at the fire.
+func radius_m(kind: String, level: int, w_eff: float) -> float:
+	var radii: Array = _cfg.spread_radius_m
+	if radii.is_empty():
+		return 0.0
+	var r := float(radii[clampi(level, 0, radii.size() - 1)])
+	var type: Dictionary = (_cfg.types as Dictionary).get(kind, {})
+	if type.has("ring_m") and w_eff <= float(_cfg.ring_wind_ms):
+		r = minf(r, float(type.ring_m))
+	return r
+
+
+## One step of `dt` real seconds: `fires` (FireSource) reach `burnables`
+## (Burnable), all in the tree.
+func step(dt: float, fires: Array, burnables: Array) -> void:
+	if _cfg.is_empty():
+		return
+	var reach: Array = []  # [global position, radius]
+	for f: FireSource in fires:
+		var w: Array = weather_at.call(f.global_position)
+		var r := radius_m(f.kind, f.heat_level(), float(w[1]))
+		if r > 0.0:
+			reach.append([f.global_position, r])
+	var now := float(clock_now.call())
+	for b: Burnable in burnables:
+		if b.state != Burnable.State.IDLE or not b.can_burn():
+			continue
+		var inside := false
+		for s: Array in reach:
+			if b.distance_to(s[0]) < float(s[1]):
+				inside = true
+				break
+		if not inside:
+			b.exposure_s = 0.0
+			continue
+		var w: Array = weather_at.call(b.global_position)
+		if b.expose(dt, float(w[2])):
+			b.ignite(now)
+
+
+func _process(delta: float) -> void:
+	var t := get_tree()
+	step(delta, t.get_nodes_in_group(FireSource.GROUP), t.get_nodes_in_group(Burnable.GROUP))
