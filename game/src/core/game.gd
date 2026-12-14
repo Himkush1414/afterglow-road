@@ -44,6 +44,9 @@ var container_ui: ContainerUi
 var fire_panel: FirePanel
 ## The fire panel's words (09 §7); null when the tuning is missing.
 var fire_view: FireView
+## Spreads fire from fires and burning objects to burnable ones; null when
+## the fire tuning is missing.
+var fire_spread: FireSpread
 var sleep_panel: SleepPanel
 var sleep_fade: ScreenFade
 ## Death and return (13 §7); ticked each physics frame.
@@ -190,6 +193,7 @@ func _ready() -> void:
 		rain.world = world
 		sky_dome.find_glow_target(world)
 		SaveGame.region_source = streamer.deltas
+	_setup_fire_spread()
 	var capture := MouseCapture.new()
 	capture.name = "MouseCapture"
 	capture.game = self
@@ -636,12 +640,33 @@ func add_fire(kind: String, xform: Transform3D) -> FirePlace:
 		place.free()
 		return null
 	place.clock_now = func() -> float: return clock.now_gmin
-	place.weather_at = func(pos: Vector3) -> Array:
-		var wr := _wind_rain(pos)
-		return [Vector3(wind.dir.x, 0.0, wind.dir.y), wr[0], wr[1]]
+	place.weather_at = _weather_at
 	add_child(place)
 	place.global_transform = xform
 	return place
+
+
+## [wind direction (toward, Vector3), effective wind m/s, rain load] at
+## engine position `pos`, as fire places and the fire spread read it.
+func _weather_at(pos: Vector3) -> Array:
+	var wr := _wind_rain(pos)
+	return [Vector3(wind.dir.x, 0.0, wind.dir.y), wr[0], wr[1]]
+
+
+## One FireSpread on the game clock, the weather at a point and the
+## world's regions.
+func _setup_fire_spread() -> void:
+	var spread := FireSpread.new()
+	spread.name = "FireSpread"
+	if not spread.setup(ContentDB.tuning("fire")):
+		Log.warn("fire", "; ".join(spread.errors))
+		spread.free()
+		return
+	spread.clock_now = func() -> float: return clock.now_gmin
+	spread.weather_at = _weather_at
+	spread.region_of = func(pos: Vector3) -> Vector2i: return world.region_of(pos)
+	add_child(spread)
+	fire_spread = spread
 
 
 ## [effective wind m/s (speed × exposure), rain load (intensity ×

@@ -448,8 +448,24 @@ func _check_add_fire(game: Game, p: Player, at: Vector3) -> void:
 		await game.get_tree().process_frame
 	check_eq(game.vitals_hud.fire_fuel, -1.0, "out of reach: no indicator")
 	_check_fire_panel(game, p, place)
+	_check_fire_spread(game, place)
 	place.free()
 	check(game.add_fire("no_such_fire", xform) == null, "an unknown type: nothing")
+
+
+## The game's fire spread runs in the world on the game clock, with the
+## same weather as the fire place and the world's regions.
+func _check_fire_spread(game: Game, place: FirePlace) -> void:
+	var spread := game.fire_spread
+	check(spread != null and spread.is_inside_tree(), "one fire spread in the world")
+	if spread == null:
+		return
+	check(spread.is_processing(), "stepping every frame")
+	check_near(float(spread.clock_now.call()), game.clock.now_gmin, 1e-6, "on the game clock")
+	var pos := place.global_position
+	check_eq(spread.weather_at.call(pos), place.weather_at.call(pos), "the fire place's weather")
+	var far := pos + Vector3(WorldData.REGION_M, 0.0, 0.0)
+	check_eq(spread.region_of.call(far), game.world.region_of(far), "the world's regions")
 
 
 ## The player's panel request opens the game's fire panel on that fire with
