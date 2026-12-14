@@ -3759,6 +3759,10 @@
 				"ring_wind_ms": {
 					"type": "number",
 					"min": 0
+				},
+				"spread_region_cap": {
+					"type": "int",
+					"min": 1
 				}
 			}
 		},
