@@ -3710,6 +3710,38 @@
 				"place_radius_m": {
 					"type": "number",
 					"min": 0
+				},
+				"burn_rain_mult": {
+					"type": "number",
+					"min": 0
+				},
+				"burn_heavy_kg": {
+					"type": "number",
+					"min": 0
+				},
+				"burn_levels": {
+					"type": "list",
+					"of": {
+						"type": "int",
+						"min": 0
+					},
+					"min_len": 2
+				},
+				"burn_char_chance": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"burn_char_min_kg": {
+					"type": "number",
+					"min": 0
+				},
+				"burn_char_materials": {
+					"type": "list",
+					"of": {
+						"type": "id",
+						"ref": "materials"
+					}
 				}
 			}
 		},
