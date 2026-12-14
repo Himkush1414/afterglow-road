@@ -241,7 +241,7 @@ func _check_player(game: Game) -> void:
 		check(want > 0.0, "the start place is open to the rain")
 		game.rain.intensity = dry
 	_check_fire(game, p, at)
-	_check_add_fire(game, p, at)
+	await _check_add_fire(game, p, at)
 	_check_eating(game, p)
 	_check_sleep(game, p)
 	await _check_death(game, p)
@@ -438,6 +438,15 @@ func _check_add_fire(game: Game, p: Player, at: Vector3) -> void:
 	check((w[0] as Vector3).is_equal_approx(d), "the wind direction")
 	check_near(float(w[1]), float(c.wind_eff_ms), 1e-6, "the wind the climate reports")
 	check_near(float(w[2]), float(c.rain_on), 1e-6, "the rain the climate reports")
+	for i in 2:  # process_frame comes before the frame's _process
+		await game.get_tree().process_frame
+	var share := FireView.fuel_share(place.fire)
+	check_near(game.vitals_hud.fire_fuel, share, 1e-6, "the HUD shows the fire's fuel")
+	var reach := float(ContentDB.tuning("hud").fire_near_m)
+	place.global_position = p.motor.global_position + Vector3(reach + 1.0, 0.0, 0.0)
+	for i in 2:  # process_frame comes before the frame's _process
+		await game.get_tree().process_frame
+	check_eq(game.vitals_hud.fire_fuel, -1.0, "out of reach: no indicator")
 	_check_fire_panel(game, p, place)
 	place.free()
 	check(game.add_fire("no_such_fire", xform) == null, "an unknown type: nothing")

@@ -107,3 +107,17 @@ func test_warnings() -> void:
 	f.add(_item("twig", 5.0, "K"))
 	f.ignite(0.0)
 	check_eq(v.warning_keys(f, 0.0, 0.0), PackedStringArray(), "a flame dries the lay")
+
+
+func test_nearest_fire_within_reach() -> void:
+	var fires: Array = []
+	for x: float in [6.0, 3.0, 30.0]:
+		var f := _fire()
+		f.position = Vector3(x, 0.0, 0.0)
+		tree.root.add_child(f)
+		fires.append(f)
+	check(FireView.nearest(fires, Vector3.ZERO, 20.0) == fires[1], "the nearest of two in reach")
+	check(FireView.nearest(fires, Vector3(29.0, 0.0, 0.0), 20.0) == fires[2], "from elsewhere")
+	check(FireView.nearest(fires, Vector3(0.0, 4.0, 0.0), 5.0) == fires[1], "at exactly the reach")
+	check(FireView.nearest(fires, Vector3(0.0, 0.0, -10.0), 5.0) == null, "none in reach")
+	check(FireView.nearest([], Vector3.ZERO, 20.0) == null, "no fires")

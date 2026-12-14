@@ -735,7 +735,8 @@
 		"critical": 10,
 		"windy_ms": 4,
 		"minimal_idle_s": 5,
-		"minimal_fade_s": 0.2
+		"minimal_fade_s": 0.2,
+		"fire_near_m": 20
 	},
 	"screen_fx": {
 		"thirst_below": 25,
