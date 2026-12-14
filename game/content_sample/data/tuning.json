@@ -914,7 +914,14 @@
 		"burn_char_materials": ["wood"],
 		"spread_radius_m": [0, 0, 0.8, 1.2, 1.8, 1.8],
 		"ring_wind_ms": 8,
-		"spread_region_cap": 12
+		"spread_region_cap": 12,
+		"spark_level": 3,
+		"spark_wind_ms": 8,
+		"spark_wind_span_ms": 12,
+		"spark_every_gmin": 30,
+		"spark_chance": 0.1,
+		"spark_range_m": 6,
+		"spark_cone_deg": 30
 	},
 	"unstuck": {
 		"sample_s": 1,

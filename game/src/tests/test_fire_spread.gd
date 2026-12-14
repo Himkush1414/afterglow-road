@@ -3,7 +3,7 @@ extends TestCase
 ## ring limit and the wind above it, exposure to ignition by the nearest
 ## point, reset outside the reach, rain at the object, things that never
 ## burn, the cap on burning objects per region, and burning objects as
-## sources until they burn out.
+## sources until they burn out, and wind-blown sparks.
 
 const SRC := preload("res://src/tests/test_fire_source.gd")
 const BURN := preload("res://src/tests/test_burnable.gd")
@@ -40,6 +40,15 @@ func _cfg() -> Dictionary:
 	cfg.spread_radius_m = RADII
 	cfg.ring_wind_ms = 8.0
 	cfg.spread_region_cap = 3
+	cfg.types.shut = cfg.types.pit.duplicate()
+	cfg.types.shut.enclosed = true
+	cfg.spark_level = 3
+	cfg.spark_wind_ms = 8.0
+	cfg.spark_wind_span_ms = 12.0
+	cfg.spark_every_gmin = 30.0
+	cfg.spark_chance = 1.0  # so 20 m/s always sparks
+	cfg.spark_range_m = 6.0
+	cfg.spark_cone_deg = 30.0
 	return cfg
 
 
@@ -226,3 +235,76 @@ func test_a_burnt_object_no_longer_spreads() -> void:
 	check_eq(lit.state, Burnable.State.BURNT, "moved on to burnt by the spread")
 	_run(60.0, [], [lit, near])
 	check_eq(near.state, Burnable.State.IDLE, "nothing reaches it from a burnt one")
+
+
+## A plank pointing away from the origin whose near end is `gap` m from it
+## at `deg` degrees from +x (towards +z).
+func _plank_toward(deg: float, gap: float) -> Burnable:
+	var a := deg_to_rad(deg)
+	var b := _plank(gap)
+	b.position = Vector3(cos(a), 0.0, sin(a)) * (gap + 1.0)
+	b.rotation.y = -a
+	return b
+
+
+## Game minutes 0 (first step), 29 and 30 (the next spark check).
+func _to_first_spark_check(fires: Array, things: Array) -> void:
+	for t: float in [0.0, 29.0, 30.0]:
+		_now = t
+		_spread.step(0.5, fires, things)
+
+
+func test_spark_chance_grows_with_the_wind() -> void:
+	check_eq(_spread.spark_chance(8.0), 0.0, "at the threshold: none")
+	check_near(_spread.spark_chance(14.0), 0.5, 1e-6, "halfway up the span")
+	check_eq(_spread.spark_chance(40.0), 1.0, "never above 1")
+
+
+func test_a_spark_lights_one_object_downwind_in_range() -> void:
+	var fire := _fire("pit")
+	_weather = [Vector3(1.0, 0.0, 0.0), 20.0, 0.0]
+	var down := _plank_toward(0.0, 4.0)
+	var down_too := _plank_toward(6.0, 4.0)
+	var up := _plank_toward(180.0, 4.0)
+	var aside := _plank_toward(30.0, 4.0)
+	var beyond := _plank_toward(0.0, 7.0)
+	_to_first_spark_check([fire], [up, aside, beyond])
+	check_eq(_count([up, aside, beyond], Burnable.State.BURNING), 0, "alone: none lit either")
+	var things := [down, down_too, up, aside, beyond]
+	_now = 0.0
+	_spread.step(0.5, [fire], things)
+	_now = 29.0
+	_spread.step(0.5, [fire], things)
+	check_eq(_count(things, Burnable.State.BURNING), 0, "nothing before the check")
+	_now = 30.0
+	_spread.step(0.5, [fire], things)
+	check_eq(_count([down, down_too], Burnable.State.BURNING), 1, "one of the two downwind")
+	check_eq(_count([up, aside, beyond], Burnable.State.BURNING), 0, "none upwind, aside or beyond")
+
+
+func test_no_sparks_in_weak_wind_from_a_small_or_enclosed_fire() -> void:
+	var things := [_plank_toward(0.0, 4.0)]
+	_weather = [Vector3(1.0, 0.0, 0.0), 8.0, 0.0]
+	_to_first_spark_check([_fire("pit")], things)
+	check_eq(things[0].state, Burnable.State.IDLE, "wind at the threshold")
+	_weather = [Vector3(1.0, 0.0, 0.0), 20.0, 0.0]
+	_to_first_spark_check([_fire("shut")], things)
+	check_eq(things[0].state, Burnable.State.IDLE, "an enclosed fire")
+	var cfg := _cfg()
+	cfg.spark_level = 4
+	check(_spread.setup(cfg), "a higher spark level")
+	_to_first_spark_check([_fire("pit")], things)
+	check_eq(things[0].state, Burnable.State.IDLE, "a fire below the spark level")
+
+
+func test_the_first_step_only_starts_the_spark_count() -> void:
+	var fire := _fire("pit")
+	_weather = [Vector3(1.0, 0.0, 0.0), 20.0, 0.0]
+	var down := _plank_toward(0.0, 4.0)
+	for t: float in [45.0, 59.0]:
+		_now = t
+		_spread.step(0.5, [fire], [down])
+	check_eq(down.state, Burnable.State.IDLE, "no check on the first step or before the next")
+	_now = 60.0
+	_spread.step(0.5, [fire], [down])
+	check_eq(down.state, Burnable.State.BURNING, "lit at the next check")

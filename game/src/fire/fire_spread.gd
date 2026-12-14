@@ -11,9 +11,26 @@ extends Node
 ## lit once one there has burnt out. A burning object reaches its
 ## neighbours by its own heat level (no ring), from the nearest point of
 ## its box; it is moved on to burnt when its time is up and stops
-## spreading. Numbers: the "fire" tuning group.
+## spreading. Sparks: every spark_every_gmin game minutes each open fire
+## (a type without "enclosed") at spark_level or above in an effective
+## wind above spark_wind_ms rolls spark_chance(); on success one idle
+## burnable within spark_range_m inside the spark_cone_deg cone downwind
+## of it is lit, if its region is under the cap (else the spark is lost).
+## Numbers: the "fire" tuning group.
 
-const KEYS: Array[String] = ["types", "spread_radius_m", "ring_wind_ms", "spread_region_cap"]
+const KEYS: Array[String] = [
+	"types",
+	"spread_radius_m",
+	"ring_wind_ms",
+	"spread_region_cap",
+	"spark_level",
+	"spark_wind_ms",
+	"spark_wind_span_ms",
+	"spark_every_gmin",
+	"spark_chance",
+	"spark_range_m",
+	"spark_cone_deg",
+]
 
 ## Game minute now.
 var clock_now: Callable = func() -> float: return 0.0
@@ -25,6 +42,9 @@ var region_of: Callable = func(_pos: Vector3) -> Vector2i: return Vector2i.ZERO
 var errors: PackedStringArray = []
 
 var _cfg := {}
+## Spark check last seen (floor of game minute / spark_every_gmin); -1
+## until the first step.
+var _spark_check := -1
 
 
 ## Uses the "fire" tuning group; false with `errors`.
@@ -50,6 +70,13 @@ func radius_m(kind: String, level: int, w_eff: float) -> float:
 	if type.has("ring_m") and w_eff <= float(_cfg.ring_wind_ms):
 		r = minf(r, float(type.ring_m))
 	return r
+
+
+## Chance that one spark check of a fire in effective wind `w_eff` m/s
+## lights something.
+func spark_chance(w_eff: float) -> float:
+	var over := (w_eff - float(_cfg.spark_wind_ms)) / float(_cfg.spark_wind_span_ms)
+	return clampf(float(_cfg.spark_chance) * over, 0.0, 1.0)
 
 
 ## One step of `dt` real seconds: `fires` (FireSource) reach `burnables`
@@ -94,6 +121,48 @@ func step(dt: float, fires: Array, burnables: Array) -> void:
 		var region: Vector2i = region_of.call(b.global_position)
 		if int(burning.get(region, 0)) < cap and b.ignite(now):
 			burning[region] = int(burning.get(region, 0)) + 1
+	var check := floori(now / float(_cfg.spark_every_gmin))
+	if _spark_check >= 0 and check > _spark_check:
+		for f: FireSource in fires:
+			_spark(f, check, now, burnables, burning)
+	_spark_check = check
+
+
+## One spark check (number `check`) of fire `f`.
+func _spark(f: FireSource, check: int, now: float, burnables: Array, burning: Dictionary) -> void:
+	var type: Dictionary = (_cfg.types as Dictionary).get(f.kind, {})
+	if bool(type.get("enclosed", false)) or f.heat_level() < int(_cfg.spark_level):
+		return
+	var pos := f.global_position
+	var w: Array = weather_at.call(pos)
+	var p := spark_chance(float(w[1]))
+	if p <= 0.0:
+		return
+	var rng := Rng.for_save_key(hash([Vector3i(pos.round()), check]))
+	if rng.randf() >= p:
+		return
+	var down: Vector3 = w[0]
+	down.y = 0.0
+	var half := deg_to_rad(float(_cfg.spark_cone_deg) * 0.5)
+	var range_m := float(_cfg.spark_range_m)
+	var cap := int(_cfg.spread_region_cap)
+	var hits: Array[Burnable] = []
+	for b: Burnable in burnables:
+		if b.state != Burnable.State.IDLE or not b.can_burn():
+			continue
+		var to := b.closest_point(pos) - pos
+		if to.length() > range_m:
+			continue
+		to.y = 0.0
+		if to.length() > 1e-4 and down.length() > 1e-4 and to.angle_to(down) > half:
+			continue
+		hits.append(b)
+	if hits.is_empty():
+		return
+	var hit := hits[rng.randi_range(0, hits.size() - 1)]
+	var region: Vector2i = region_of.call(hit.global_position)
+	if int(burning.get(region, 0)) < cap and hit.ignite(now):
+		burning[region] = int(burning.get(region, 0)) + 1
 
 
 ## Distance from a source (a fire's centre, or the nearest point of a
