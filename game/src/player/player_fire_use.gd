@@ -6,8 +6,9 @@ extends RefCounted
 ## empty hands, else dropped), a message shows. A hold with an igniter on a
 ## laid fire starts the lighting hold: the igniter's hold time in the fire's
 ## wind, less the hold already made; letting go cancels; at its end one
-## attempt (FireActions.light) pays the igniter and its stamina. A hold
-## without one asks for the panel (Player.fire_panel_requested).
+## attempt (FireActions.light, attempt()) pays the igniter and its
+## stamina. A hold without one asks for the panel
+## (Player.fire_panel_requested), whose Light makes the same attempt.
 
 var _p: Player
 ## A lighting hold under way: {"place": FirePlace, "left_s": seconds}.
@@ -80,8 +81,16 @@ func tick(delta: float) -> void:
 func _finish() -> void:
 	var place: FirePlace = _lighting.get("place")
 	_lighting = {}
+	if is_instance_valid(place):
+		attempt(place)
+
+
+## One lighting attempt on `place` with the held igniter (the end of the
+## hold, or the panel's Light): the igniter and its stamina are paid, the
+## result shown. Nothing happens without an igniter or on an unlaid fire.
+func attempt(place: FirePlace) -> void:
 	var held := _p.held_stack
-	if not is_instance_valid(place) or held == null:
+	if held == null:
 		return
 	var now: float = _p.clock_now.call()
 	var igniter := _p.ignition.igniter_of(held, now)

@@ -3,7 +3,8 @@ extends TestCase
 ## by back, the state word and warnings, the fuel bar, the lay slots, grill
 ## progress, the pot's water and boiling, the Light button and its chance
 ## word; the bag beside it: adding from a bag slot, taking the grill piece
-## and the pot into the bag, no room.
+## and the pot into the bag, no room; Light through the player's attempt;
+## the Smother hold, cancelled, and refused on a big fire.
 
 const VIS := preload("res://src/tests/test_fire_visual.gd")
 const COOK := preload("res://src/tests/test_fire_cooking.gd")
@@ -12,6 +13,7 @@ const VIEW := {
 	"burning_words": ["small", "small", "small", "steady", "roaring"],
 	"chance_likely_pct": 70.0,
 	"chance_uncertain_pct": 30.0,
+	"smother_hold_s": 4.0,
 	"place_radius_m": 0.6,
 }
 
@@ -204,3 +206,56 @@ func test_no_room_leaves_it_on_the_fire() -> void:
 	_ui.take_grill(1)
 	check(not c.grill[1].is_empty() and is_equal_approx(c.grill[1].gmin, 3.0), "still cooking")
 	check_eq(_messages, ["msg.no_room"] as Array[String], "told")
+
+
+func test_light_asks_for_one_attempt() -> void:
+	var asked := []
+	_ui.light_with = func(p: FirePlace) -> void: asked.append(p)
+	_ui.light_button.pressed.emit()
+	check(asked.size() == 1 and asked[0] == _place, "one attempt on this fire")
+
+
+func _burning() -> FireSource:
+	var f := _place.fire
+	f.add(_item("bark", 2.0, "T"))
+	f.add(_item("twig", 5.0, "K"))
+	f.ignite(0.0)
+	f.advance_to(3.0)
+	check_eq(f.state, FireSource.State.BURNING, "burning on kindling")
+	_ui.clock_now = func() -> float: return 3.0
+	_ui.refresh()
+	return f
+
+
+func test_smother_after_the_hold() -> void:
+	_ui.refresh()
+	check(_ui.smother_button.disabled, "nothing to smother")
+	var f := _burning()
+	check(not _ui.smother_button.disabled, "a burning fire")
+	_ui.smother_button.button_down.emit()
+	_ui._process(1.0)
+	check_near(_ui.smother_bar.value, 0.25, 1e-6, "the hold shows")
+	check_eq(f.state, FireSource.State.BURNING, "not yet")
+	_ui._process(3.0)
+	check_eq(f.state, FireSource.State.EMBERS, "smothered")
+	check_near(_ui.smother_bar.value, 0.0, 1e-6, "hold reset")
+
+
+func test_letting_go_cancels_the_smother() -> void:
+	var f := _burning()
+	_ui.smother_button.button_down.emit()
+	_ui._process(3.0)
+	_ui.smother_button.button_up.emit()
+	_ui._process(3.0)
+	check_eq(f.state, FireSource.State.BURNING, "still burning")
+
+
+func test_a_big_fire_is_not_smothered() -> void:
+	var f := _burning()
+	for i in 3:
+		f.add(_item("wood", 20.0, "F"))
+	check(f.heat_level() > 2, "too big")
+	_ui.smother_button.button_down.emit()
+	_ui._process(5.0)
+	check_eq(f.state, FireSource.State.BURNING, "still burning")
+	check_eq(_messages, ["fire.too_big"] as Array[String], "told")

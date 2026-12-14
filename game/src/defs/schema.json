@@ -3615,6 +3615,10 @@
 					"type": "int",
 					"min": 0
 				},
+				"smother_hold_s": {
+					"type": "number",
+					"min": 0
+				},
 				"warmth_c": {
 					"type": "list",
 					"min_len": 1,

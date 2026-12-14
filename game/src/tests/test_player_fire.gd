@@ -159,3 +159,18 @@ func test_letting_go_cancels_the_lighting() -> void:
 		await tree.physics_frame
 	check_eq(_place.fire.state, FireSource.State.LAID, "no attempt")
 	check_eq(spark.dur, 2, "nothing paid")
+
+
+func test_an_attempt_from_the_panel_lights_at_once() -> void:
+	if not _ready_scene():
+		return
+	_place.fire.add(_item("bark", 2.0, "T"))
+	var spark := ItemStack.of(_item("spark"))
+	spark.dur = 2
+	_hold_in_hands(spark)
+	_player.fire_use.attempt(_place)
+	check_eq(_place.fire.state, FireSource.State.IGNITING, "lit without a hold")
+	check_eq(spark.dur, 1, "the igniter paid")
+	_player.held_stack = null
+	_player.fire_use.attempt(_place)
+	check_eq(_messages, ["fire.caught"] as Array[String], "empty hands: nothing")

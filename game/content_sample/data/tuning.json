@@ -886,6 +886,7 @@
 		"dry_gmin": 60,
 		"douse_liters": 1,
 		"smother_max_heat": 3,
+		"smother_hold_s": 3,
 		"warmth_c": [0, 3, 8, 14, 20],
 		"warmth_radius_m": [0, 1, 2, 3, 5],
 		"warmth_enclosure": 0.7,

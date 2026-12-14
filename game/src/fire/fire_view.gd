@@ -9,7 +9,9 @@ extends RefCounted
 ## the "fire" tuning group; thresholds of the warnings: the "ignition"
 ## group (wind_free_ms, rain_above).
 
-const KEYS: Array[String] = ["burning_words", "chance_likely_pct", "chance_uncertain_pct"]
+const KEYS: Array[String] = [
+	"burning_words", "chance_likely_pct", "chance_uncertain_pct", "smother_hold_s"
+]
 const STATE := "fire.state."
 
 var errors: PackedStringArray = []
@@ -34,6 +36,11 @@ func setup(fire_cfg: Dictionary, ignition_cfg: Dictionary) -> bool:
 	_wind_free_ms = float(ignition_cfg.wind_free_ms)
 	_rain_above = float(ignition_cfg.rain_above)
 	return true
+
+
+## Real seconds the Smother button is held.
+func smother_hold_s() -> float:
+	return float(_cfg.smother_hold_s)
 
 
 ## Number of kindling slots (the fire's kindling_max).
