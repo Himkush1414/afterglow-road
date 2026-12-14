@@ -8,7 +8,10 @@ extends Node
 ## and is lit once ready (Burnable.expose); outside every reach its
 ## exposure starts again from 0. At most spread_region_cap objects burn
 ## in one region: a ready object over the cap waits, still ready, and is
-## lit once one there has burnt out. Numbers: the "fire" tuning group.
+## lit once one there has burnt out. A burning object reaches its
+## neighbours by its own heat level (no ring), from the nearest point of
+## its box; it is moved on to burnt when its time is up and stops
+## spreading. Numbers: the "fire" tuning group.
 
 const KEYS: Array[String] = ["types", "spread_radius_m", "ring_wind_ms", "spread_region_cap"]
 
@@ -54,25 +57,32 @@ func radius_m(kind: String, level: int, w_eff: float) -> float:
 func step(dt: float, fires: Array, burnables: Array) -> void:
 	if _cfg.is_empty():
 		return
-	var reach: Array = []  # [global position, radius]
+	var now := float(clock_now.call())
+	var reach: Array = []  # [source (FireSource or Burnable), radius]
 	for f: FireSource in fires:
 		var w: Array = weather_at.call(f.global_position)
 		var r := radius_m(f.kind, f.heat_level(), float(w[1]))
 		if r > 0.0:
-			reach.append([f.global_position, r])
-	var now := float(clock_now.call())
+			reach.append([f, r])
 	var cap := int(_cfg.spread_region_cap)
 	var burning := {}  # region -> objects burning there
 	for b: Burnable in burnables:
-		if b.state == Burnable.State.BURNING:
-			var at: Vector2i = region_of.call(b.global_position)
-			burning[at] = int(burning.get(at, 0)) + 1
+		if b.state != Burnable.State.BURNING:
+			continue
+		b.advance_to(now)
+		if b.state != Burnable.State.BURNING:
+			continue
+		var at: Vector2i = region_of.call(b.global_position)
+		burning[at] = int(burning.get(at, 0)) + 1
+		var r := radius_m("", b.heat_level(), 0.0)
+		if r > 0.0:
+			reach.append([b, r])
 	for b: Burnable in burnables:
 		if b.state != Burnable.State.IDLE or not b.can_burn():
 			continue
 		var inside := false
 		for s: Array in reach:
-			if b.distance_to(s[0]) < float(s[1]):
+			if _gap(s[0], b) < float(s[1]):
 				inside = true
 				break
 		if not inside:
@@ -84,6 +94,15 @@ func step(dt: float, fires: Array, burnables: Array) -> void:
 		var region: Vector2i = region_of.call(b.global_position)
 		if int(burning.get(region, 0)) < cap and b.ignite(now):
 			burning[region] = int(burning.get(region, 0)) + 1
+
+
+## Distance from a source (a fire's centre, or the nearest point of a
+## burning object's box) to the nearest point of `b`.
+static func _gap(source: Node3D, b: Burnable) -> float:
+	var p := source.global_position
+	if source is Burnable:
+		p = (source as Burnable).closest_point(b.global_position)
+	return b.distance_to(p)
 
 
 func _process(delta: float) -> void:
