@@ -108,3 +108,34 @@ func test_minimal_fades_until_something_changes() -> void:
 	_hud.minimal = false
 	_hud.show_vitals(_v, 3.0, quiet)
 	check_eq(_hud.modulate.a, 1.0, "setting off: stays")
+
+
+func test_fire_indicator_shows_the_fuel_share() -> void:
+	_hud.show_vitals(_v, 0.0)
+	check_eq(_hud.fire_fuel, -1.0, "no fire: hidden")
+	_hud.show_fire(0.4)
+	check_near(_hud.fire_fuel, 0.4, 1e-6, "the share given")
+	_hud.show_fire(1.5)
+	check_eq(_hud.fire_fuel, 1.0, "clamped to full")
+	_hud.show_fire(0.0)
+	check_eq(_hud.fire_fuel, 0.0, "an empty fire still shows")
+	_hud.show_fire(-1.0)
+	check_eq(_hud.fire_fuel, -1.0, "hidden again")
+
+
+func test_fire_indicator_wakes_the_minimal_hud() -> void:
+	var quiet := float(_cfg.minimal_idle_s) + float(_cfg.minimal_fade_s) + 0.1
+	_hud.minimal = true
+	_hud.show_vitals(_v, 0.0, 0.0)
+	_hud.show_vitals(_v, 1.0, quiet)
+	check_eq(_hud.modulate.a, 0.0, "unchanged: faded out")
+	_hud.show_fire(0.5)
+	_hud.show_vitals(_v, 2.0, 0.1)
+	check_eq(_hud.modulate.a, 1.0, "the indicator appears: shown again")
+	_hud.show_vitals(_v, 3.0, quiet)
+	_hud.show_fire(0.4)
+	_hud.show_vitals(_v, 4.0, 0.1)
+	check_eq(_hud.modulate.a, 0.0, "only the fuel going down: stays faded")
+	_hud.show_fire(-1.0)
+	_hud.show_vitals(_v, 5.0, 0.1)
+	check_eq(_hud.modulate.a, 1.0, "it goes: shown again")
