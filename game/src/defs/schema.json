@@ -3529,6 +3529,10 @@
 					"type": "number",
 					"min": 0,
 					"optional": true
+				},
+				"enclosed": {
+					"type": "bool",
+					"optional": true
 				}
 			}
 		},
@@ -3763,6 +3767,34 @@
 				"spread_region_cap": {
 					"type": "int",
 					"min": 1
+				},
+				"spark_level": {
+					"type": "int",
+					"min": 0
+				},
+				"spark_wind_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"spark_wind_span_ms": {
+					"type": "number",
+					"min": 0.001
+				},
+				"spark_every_gmin": {
+					"type": "number",
+					"min": 0.001
+				},
+				"spark_chance": {
+					"type": "number",
+					"min": 0
+				},
+				"spark_range_m": {
+					"type": "number",
+					"min": 0
+				},
+				"spark_cone_deg": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
