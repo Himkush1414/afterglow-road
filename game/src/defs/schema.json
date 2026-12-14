@@ -3402,6 +3402,10 @@
 				"minimal_fade_s": {
 					"type": "number",
 					"min": 0
+				},
+				"fire_near_m": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},

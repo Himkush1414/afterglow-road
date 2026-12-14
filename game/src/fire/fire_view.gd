@@ -75,6 +75,20 @@ func chance_key(pct: float) -> String:
 	return "fire.chance.unlikely"
 
 
+## The nearest of `fires` (FireSource nodes in the tree) within `reach_m`
+## of global position `pos`, or null; the first of equals wins. The HUD
+## fire indicator (18 §4) shows its fuel.
+static func nearest(fires: Array, pos: Vector3, reach_m: float) -> FireSource:
+	var best: FireSource = null
+	var best_d := reach_m
+	for f: FireSource in fires:
+		var d := f.global_position.distance_to(pos)
+		if d < best_d or (best == null and d <= best_d):
+			best = f
+			best_d = d
+	return best
+
+
 ## The fuel bar's share: minutes of fuel over the type's capacity, 0..1.
 static func fuel_share(f: FireSource) -> float:
 	var cap := f.capacity_gmin()

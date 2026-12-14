@@ -222,11 +222,21 @@ func _process(delta: float) -> void:
 	if vitals_hud != null and player != null:
 		vitals_hud.always = Settings.get_value("gameplay", "always_vitals") == true
 		vitals_hud.minimal = Settings.get_value("gameplay", "minimal_hud") == true
+		vitals_hud.show_fire(_near_fire_share())
 		vitals_hud.show_vitals(player.vitals, clock.now_gmin, delta)
 	if screen_fx != null and player != null:
 		screen_fx.show_vitals(player.vitals, delta)
 	if prompt != null:
 		prompt.minimal = Settings.get_value("gameplay", "minimal_hud") == true
+
+
+## Fuel share of the nearest fire within the "hud" fire_near_m of the
+## player (18 §4), or -1 when none is in reach.
+func _near_fire_share() -> float:
+	var reach := float(ContentDB.tuning("hud").get("fire_near_m", 0.0))
+	var fires := get_tree().get_nodes_in_group(FireSource.GROUP)
+	var f := FireView.nearest(fires, player.motor.global_position, reach)
+	return FireView.fuel_share(f) if f != null else -1.0
 
 
 func _physics_process(delta: float) -> void:
