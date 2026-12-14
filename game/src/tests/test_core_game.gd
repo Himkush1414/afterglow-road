@@ -241,6 +241,7 @@ func _check_player(game: Game) -> void:
 		check(want > 0.0, "the start place is open to the rain")
 		game.rain.intensity = dry
 	_check_fire(game, p, at)
+	_check_add_fire(game, at)
 	_check_eating(game, p)
 	_check_sleep(game, p)
 	await _check_death(game, p)
@@ -410,6 +411,35 @@ func _check_fire(game: Game, p: Player, at: Vector3) -> void:
 	check_near(float(r[0]), f.warmth_at(0.0), 1e-6, "the player feels the fire at its centre")
 	f.free()
 	check_eq(p.fire_at.call(at, 0.0), [0.0, 0.0, 0.0], "no fire, nothing")
+
+
+## A fire added through the game stands where asked, runs on the game
+## clock and gets the wind and rain the climate reports there; an unknown
+## type adds nothing.
+func _check_add_fire(game: Game, at: Vector3) -> void:
+	var kinds: Array = (ContentDB.tuning("fire").get("types", {}) as Dictionary).keys()
+	if kinds.is_empty():
+		check(true, "skipped: no fire type in the content")
+		return
+	var xform := Transform3D(Basis(Vector3.UP, 0.5), at + Vector3(2.0, 0.0, 0.0))
+	var place := game.add_fire(str(kinds[0]), xform)
+	check(place != null, "the fire is built")
+	if place == null:
+		return
+	check(place.is_inside_tree(), "it is in the world")
+	check(place.global_transform.is_equal_approx(xform), "at the transform asked")
+	check(place.fire.is_in_group(FireSource.GROUP), "in the fire group")
+	check(place.uid > 0, "it has a dynamic id")
+	check_near(float(place.clock_now.call()), game.clock.now_gmin, 1e-6, "on the game clock")
+	var pos := place.global_position
+	var w: Array = place.weather_at.call(pos)
+	var c: Dictionary = game.climate_at(pos)
+	var d := Vector3(game.wind.dir.x, 0.0, game.wind.dir.y)
+	check((w[0] as Vector3).is_equal_approx(d), "the wind direction")
+	check_near(float(w[1]), float(c.wind_eff_ms), 1e-6, "the wind the climate reports")
+	check_near(float(w[2]), float(c.rain_on), 1e-6, "the rain the climate reports")
+	place.free()
+	check(game.add_fire("no_such_fire", xform) == null, "an unknown type: nothing")
 
 
 func _check_eating(game: Game, p: Player) -> void:
