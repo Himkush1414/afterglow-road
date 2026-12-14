@@ -6,15 +6,19 @@ extends Node
 ## burnable whose nearest point is inside some fire's reach gathers the
 ## frame's real seconds of exposure with the rain load at its own position
 ## and is lit once ready (Burnable.expose); outside every reach its
-## exposure starts again from 0. Numbers: the "fire" tuning group.
+## exposure starts again from 0. At most spread_region_cap objects burn
+## in one region: a ready object over the cap waits, still ready, and is
+## lit once one there has burnt out. Numbers: the "fire" tuning group.
 
-const KEYS: Array[String] = ["types", "spread_radius_m", "ring_wind_ms"]
+const KEYS: Array[String] = ["types", "spread_radius_m", "ring_wind_ms", "spread_region_cap"]
 
 ## Game minute now.
 var clock_now: Callable = func() -> float: return 0.0
 ## [wind direction (Vector3), effective wind m/s, rain load] at a global
 ## position (as FirePlace.weather_at).
 var weather_at: Callable = func(_pos: Vector3) -> Array: return [Vector3.ZERO, 0.0, 0.0]
+## World region of a global position (as WorldData.region_of).
+var region_of: Callable = func(_pos: Vector3) -> Vector2i: return Vector2i.ZERO
 var errors: PackedStringArray = []
 
 var _cfg := {}
@@ -57,6 +61,12 @@ func step(dt: float, fires: Array, burnables: Array) -> void:
 		if r > 0.0:
 			reach.append([f.global_position, r])
 	var now := float(clock_now.call())
+	var cap := int(_cfg.spread_region_cap)
+	var burning := {}  # region -> objects burning there
+	for b: Burnable in burnables:
+		if b.state == Burnable.State.BURNING:
+			var at: Vector2i = region_of.call(b.global_position)
+			burning[at] = int(burning.get(at, 0)) + 1
 	for b: Burnable in burnables:
 		if b.state != Burnable.State.IDLE or not b.can_burn():
 			continue
@@ -69,8 +79,11 @@ func step(dt: float, fires: Array, burnables: Array) -> void:
 			b.exposure_s = 0.0
 			continue
 		var w: Array = weather_at.call(b.global_position)
-		if b.expose(dt, float(w[2])):
-			b.ignite(now)
+		if not b.expose(dt, float(w[2])):
+			continue
+		var region: Vector2i = region_of.call(b.global_position)
+		if int(burning.get(region, 0)) < cap and b.ignite(now):
+			burning[region] = int(burning.get(region, 0)) + 1
 
 
 func _process(delta: float) -> void:

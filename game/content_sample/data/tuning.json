@@ -913,7 +913,8 @@
 		"burn_char_min_kg": 1,
 		"burn_char_materials": ["wood"],
 		"spread_radius_m": [0, 0, 0.8, 1.2, 1.8, 1.8],
-		"ring_wind_ms": 8
+		"ring_wind_ms": 8,
+		"spread_region_cap": 12
 	},
 	"unstuck": {
 		"sample_s": 1,

@@ -1,8 +1,8 @@
 extends TestCase
 ## Fire spread (09 §6) with made-up numbers: reach by heat level, the
 ## ring limit and the wind above it, exposure to ignition by the nearest
-## point, reset outside the reach, rain at the object, and things that
-## never burn.
+## point, reset outside the reach, rain at the object, things that never
+## burn, and the cap on burning objects per region.
 
 const SRC := preload("res://src/tests/test_fire_source.gd")
 const BURN := preload("res://src/tests/test_burnable.gd")
@@ -35,6 +35,7 @@ func _cfg() -> Dictionary:
 	cfg.types.ringed.ring_m = 0.6
 	cfg.spread_radius_m = RADII
 	cfg.ring_wind_ms = 8.0
+	cfg.spread_region_cap = 3
 	return cfg
 
 
@@ -77,6 +78,23 @@ func _plank(gap: float, flammable := true) -> Burnable:
 	_root.add_child(b)
 	b.position = Vector3(gap + 1.0, 0.0, 0.0)
 	return b
+
+
+## `n` planks 0.5 m from the origin, pointing away from it, none on the
+## x = 0 line.
+func _ring_of_planks(n: int) -> Array:
+	var out := []
+	for i in n:
+		var a := (i + 0.5) * TAU / n
+		var b := _plank(0.5)
+		b.position = Vector3(cos(a), 0.0, sin(a)) * 1.5
+		b.rotation.y = -a
+		out.append(b)
+	return out
+
+
+func _count(things: Array, state: Burnable.State) -> int:
+	return things.filter(func(b: Burnable) -> bool: return b.state == state).size()
 
 
 ## Steps the spread for `seconds` in 0.5 s steps.
@@ -145,3 +163,30 @@ func test_rain_at_the_object_slows_it() -> void:
 	check_eq(plank.state, Burnable.State.IDLE, "rain load 0.5: not at 15.5 s")
 	_run(0.5, [fire], [plank])
 	check_eq(plank.state, Burnable.State.BURNING, "lit at 16 s")
+
+
+func test_the_region_cap_holds_and_a_freed_slot_is_taken() -> void:
+	var fire := _fire("pit")
+	var planks := _ring_of_planks(8)
+	_run(8.0, [fire], planks)
+	check_eq(_count(planks, Burnable.State.BURNING), 3, "the cap: 3 burn")
+	_run(30.0, [fire], planks)
+	check_eq(_count(planks, Burnable.State.BURNING), 3, "the rest wait")
+	var lit: Array = planks.filter(
+		func(b: Burnable) -> bool: return b.state == Burnable.State.BURNING
+	)
+	(lit[0] as Burnable).advance_to(1.0e6)
+	check_eq(_count(planks, Burnable.State.BURNT), 1, "one burnt out")
+	_run(0.5, [fire], planks)
+	check_eq(_count(planks, Burnable.State.BURNING), 3, "a waiting one takes its slot at once")
+
+
+func test_each_region_has_its_own_cap() -> void:
+	_spread.region_of = func(pos: Vector3) -> Vector2i: return Vector2i(0 if pos.x >= 0.0 else 1, 0)
+	var fire := _fire("pit")
+	var planks := _ring_of_planks(8)
+	_run(8.0, [fire], planks)
+	var east := planks.filter(func(b: Burnable) -> bool: return b.position.x > 0.0)
+	var west := planks.filter(func(b: Burnable) -> bool: return b.position.x < 0.0)
+	check_eq(_count(east, Burnable.State.BURNING), 3, "3 in one region")
+	check_eq(_count(west, Burnable.State.BURNING), 3, "and 3 in the other")
