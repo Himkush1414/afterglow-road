@@ -10,8 +10,10 @@ extends Control
 ## for the share of its defined duration left (Q-177: a plain disc until the
 ## icon set exists), then the conditions that change the felt temperature:
 ## sheltered, wet, windy (effective wind ≥ windy_ms), by a fire, drawn as
-## plain line marks until the icon set exists (Q-179). With `minimal` on it
-## fades out while its shown state stays the same (HudFade, Q-180).
+## plain line marks until the icon set exists (Q-179). Last, the fire
+## indicator (18 §4): a flame mark with a ring for the fuel share of the
+## nearest own fire (show_fire). With `minimal` on it fades out while its
+## shown state stays the same (HudFade, Q-180).
 ## Numbers: the "hud" tuning group.
 
 const NEEDS: Array[String] = ["hunger", "thirst", "warmth", "rest"]
@@ -41,6 +43,8 @@ var always := false
 var minimal := false
 var fade := HudFade.new()
 var top := 100.0
+## Fuel share 0..1 of the fire the indicator shows; < 0: no indicator.
+var fire_fuel := -1.0
 
 var _cfg := {}
 var _samples := {}  # need -> [gmin, value] of the rate window start
@@ -138,6 +142,12 @@ func show_vitals(v: Vitals, now_gmin: float, delta := 0.0) -> void:
 	queue_redraw()
 
 
+## Shows the fire indicator with fuel share `share` (clamped to 0..1); a
+## negative share hides it. Takes effect at the next show_vitals.
+func show_fire(share: float) -> void:
+	fire_fuel = clampf(share, 0.0, 1.0) if share >= 0.0 else -1.0
+
+
 ## What a change means for the minimal HUD: an element appearing or going,
 ## an arrow, a colour level, whole health points, effects and conditions.
 func shown_state() -> Array:
@@ -148,6 +158,7 @@ func shown_state() -> Array:
 	for e in effects:
 		out.append(e.id)
 	out.append(conditions.duplicate())
+	out.append(fire_fuel >= 0.0)
 	return out
 
 
@@ -191,6 +202,12 @@ func _draw() -> void:
 	for id in conditions:
 		_draw_condition(id, Vector2(cx, cy), rad, RING_WIDTH * s * 0.75)
 		cx += ring + RING_GAP_PX * s
+	if fire_fuel >= 0.0:
+		var c := Vector2(cx, cy)
+		_draw_condition("fire", c, rad * 0.6, RING_WIDTH * s * 0.75)
+		draw_arc(c, rad, 0.0, TAU, 48, TRACK, RING_WIDTH * s, true)
+		if fire_fuel > 0.0:
+			draw_arc(c, rad, a0, a0 + TAU * fire_fuel, 48, FILL, RING_WIDTH * s, true)
 
 
 ## A plain line mark for condition `id` centred at `c` within radius `r`.
