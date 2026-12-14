@@ -241,7 +241,7 @@ func _check_player(game: Game) -> void:
 		check(want > 0.0, "the start place is open to the rain")
 		game.rain.intensity = dry
 	_check_fire(game, p, at)
-	_check_add_fire(game, at)
+	_check_add_fire(game, p, at)
 	_check_eating(game, p)
 	_check_sleep(game, p)
 	await _check_death(game, p)
@@ -416,7 +416,7 @@ func _check_fire(game: Game, p: Player, at: Vector3) -> void:
 ## A fire added through the game stands where asked, runs on the game
 ## clock and gets the wind and rain the climate reports there; an unknown
 ## type adds nothing.
-func _check_add_fire(game: Game, at: Vector3) -> void:
+func _check_add_fire(game: Game, p: Player, at: Vector3) -> void:
 	var kinds: Array = (ContentDB.tuning("fire").get("types", {}) as Dictionary).keys()
 	if kinds.is_empty():
 		check(true, "skipped: no fire type in the content")
@@ -438,8 +438,37 @@ func _check_add_fire(game: Game, at: Vector3) -> void:
 	check((w[0] as Vector3).is_equal_approx(d), "the wind direction")
 	check_near(float(w[1]), float(c.wind_eff_ms), 1e-6, "the wind the climate reports")
 	check_near(float(w[2]), float(c.rain_on), 1e-6, "the rain the climate reports")
+	_check_fire_panel(game, p, place)
 	place.free()
 	check(game.add_fire("no_such_fire", xform) == null, "an unknown type: nothing")
+
+
+## The player's panel request opens the game's fire panel on that fire with
+## the player's lighting rules and bag, paused; it reads the player's hand
+## and the game clock, and its messages reach the toasts.
+func _check_fire_panel(game: Game, p: Player, place: FirePlace) -> void:
+	var ui := game.fire_panel
+	check(ui != null and ui.get_parent() == game.get_node("UI"), "the panel is in the UI")
+	check(ui.get_index() < game.get_node("UI/PauseMenu").get_index(), "under the pause menu")
+	check(not ui.visible, "closed at the start")
+	check(game.fire_view != null, "the panel words are set up")
+	p.fire_panel_requested.emit(place)
+	check(ui.visible, "a request opens it")
+	check(ui.place == place, "on that fire")
+	check(ui.inventory == p.inventory and ui.ignition == p.ignition, "the player's bag and rules")
+	check(ui.view == game.fire_view, "the game's panel words")
+	check(game.get_tree().paused, "the game is paused")
+	check(ui.held_of.call() == p.held_stack, "the player's hand")
+	check_near(float(ui.clock_now.call()), game.clock.now_gmin, 1e-6, "the game clock")
+	check(ui.message.is_connected(game.toasts.show_key), "messages become toasts")
+	var real := p.fire_use
+	var spy := SpyFireUse.new(p)
+	p.fire_use = spy
+	ui.light_with.call(place)
+	p.fire_use = real
+	check_eq(spy.asked, [place], "Light is the player's lighting attempt")
+	ui.close()
+	check(not ui.visible and not game.get_tree().paused, "closing resumes the game")
 
 
 func _check_eating(game: Game, p: Player) -> void:
@@ -494,3 +523,12 @@ func _fill(inv: Inventory) -> void:
 			"garment":
 				s.variant = 2
 		inv.take(s, false)
+
+
+## Records the lighting attempts it is asked for.
+class SpyFireUse:
+	extends PlayerFireUse
+	var asked: Array = []
+
+	func attempt(place: FirePlace) -> void:
+		asked.append(place)

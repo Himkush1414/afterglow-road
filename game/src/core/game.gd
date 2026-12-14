@@ -41,6 +41,9 @@ var toasts: Toasts
 var inventory_ui: InventoryUi
 var bag_button: BagButton
 var container_ui: ContainerUi
+var fire_panel: FirePanel
+## The fire panel's words (09 §7); null when the tuning is missing.
+var fire_view: FireView
 var sleep_panel: SleepPanel
 var sleep_fade: ScreenFade
 ## Death and return (13 §7); ticked each physics frame.
@@ -416,6 +419,24 @@ func spawn_player() -> void:
 	player.container_opened.connect(
 		func(c: ItemContainer) -> void: container_ui.open_for(c, player.inventory)
 	)
+	if fire_panel == null:
+		fire_panel = FirePanel.new()
+		fire_panel.name = "FirePanel"
+		$UI.add_child(fire_panel)
+		$UI.move_child(fire_panel, $UI/PauseMenu.get_index())  # under the pause menu
+		fire_panel.held_of = func() -> ItemStack: return player.held_stack
+		fire_panel.clock_now = func() -> float: return clock.now_gmin
+		fire_panel.light_with = func(p: FirePlace) -> void: player.fire_use.attempt(p)
+		fire_panel.message.connect(toasts.show_key)
+		fire_view = FireView.new()
+		if not fire_view.setup(ContentDB.tuning("fire"), ContentDB.tuning("ignition")):
+			Log.warn("fire", "; ".join(fire_view.errors) + ": no fire panel")
+			fire_view = null
+	if fire_view != null:
+		player.fire_panel_requested.connect(
+			func(place: FirePlace) -> void:
+				fire_panel.open_for(place, fire_view, player.ignition, player.inventory)
+		)
 	if sleep_panel == null:
 		sleep_panel = SleepPanel.new()
 		sleep_panel.name = "SleepPanel"
