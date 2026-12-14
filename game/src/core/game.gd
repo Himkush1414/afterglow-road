@@ -574,19 +574,55 @@ func climate_at(pos: Vector3) -> Dictionary:
 	if weather.is_configured() and player != null:
 		var p := weather.params(clock.now_gmin)
 		offset = player.thermal.weather_offset_c(hours, p.temp_day_c, p.temp_night_c)
+	var wr := _wind_rain(pos)
+	return {
+		"hours": hours,
+		"weather_offset_c": offset,
+		"height_m": pos.y - (water.sea_level if water != null else 0.0),
+		"wind_eff_ms": wr[0],
+		"rain_on": wr[1],
+	}
+
+
+## Places a fire of type `kind` (the "fire" tuning types) at engine
+## transform `xform` (09 §2, §6): named after the build piece of the same
+## id when there is one, running on the game clock with the wind and rain
+## at its position. Null, with the errors logged, when it cannot be built.
+func add_fire(kind: String, xform: Transform3D) -> FirePlace:
+	var place := FirePlace.new()
+	place.uid = Ids.next()
+	var piece := ContentDB.piece(StringName(kind))
+	place.name_key = piece.name_key if piece != null else ""
+	var recipes: Array = ContentDB.ids("recipes").map(
+		func(id: String) -> RecipeDef: return ContentDB.recipe(StringName(id))
+	)
+	var phone := Quality.preset_id.begins_with("phone")
+	var fx := ContentDB.tuning("fire_fx")
+	if not place.setup(
+		ContentDB.tuning("fire"), kind, fx, recipes, ContentDB.item, phone, place.uid
+	):
+		Log.error("fire", "; ".join(place.errors))
+		place.free()
+		return null
+	place.clock_now = func() -> float: return clock.now_gmin
+	place.weather_at = func(pos: Vector3) -> Array:
+		var wr := _wind_rain(pos)
+		return [Vector3(wind.dir.x, 0.0, wind.dir.y), wr[0], wr[1]]
+	add_child(place)
+	place.global_transform = xform
+	return place
+
+
+## [effective wind m/s (speed × exposure), rain load (intensity ×
+## exposure)] at engine position `pos`.
+func _wind_rain(pos: Vector3) -> Array:
 	var wind_eff := 0.0
 	if wind.is_configured():
 		wind_eff = wind.speed_at(pos) * wind.exposure_at(pos)
 	var rain_on := 0.0
 	if rain.is_configured() and rain.intensity > 0.0:
 		rain_on = rain.intensity * rain.exposure_at(pos)
-	return {
-		"hours": hours,
-		"weather_offset_c": offset,
-		"height_m": pos.y - (water.sea_level if water != null else 0.0),
-		"wind_eff_ms": wind_eff,
-		"rain_on": rain_on,
-	}
+	return [wind_eff, rain_on]
 
 
 ## Sleeps the player at `place` ({kind, uid, pos} with pos an engine
