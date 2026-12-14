@@ -2,7 +2,8 @@ extends TestCase
 ## Fire spread (09 §6) with made-up numbers: reach by heat level, the
 ## ring limit and the wind above it, exposure to ignition by the nearest
 ## point, reset outside the reach, rain at the object, things that never
-## burn, and the cap on burning objects per region.
+## burn, the cap on burning objects per region, and burning objects as
+## sources until they burn out.
 
 const SRC := preload("res://src/tests/test_fire_source.gd")
 const BURN := preload("res://src/tests/test_burnable.gd")
@@ -12,6 +13,7 @@ var _root: Node3D
 var _spread: FireSpread
 var _items := {}
 var _weather := [Vector3.ZERO, 0.0, 0.0]
+var _now := 0.0
 
 
 func before_each() -> void:
@@ -22,6 +24,8 @@ func before_each() -> void:
 	_spread.set_process(false)  # stepped by the tests
 	_weather = [Vector3.ZERO, 0.0, 0.0]
 	_spread.weather_at = func(_pos: Vector3) -> Array: return _weather
+	_now = 0.0
+	_spread.clock_now = func() -> float: return _now
 	check(_spread.setup(_cfg()), ", ".join(_spread.errors))
 
 
@@ -124,8 +128,7 @@ func test_a_plank_inside_the_ring_ignites_after_its_time() -> void:
 	var fire := _fire("ringed")
 	var near := _plank(0.5)
 	var far := _plank(0.7)
-	far.position = Vector3(0.0, 0.0, 0.7 + 1.0)  # along z, clear of the other
-	far.rotation.y = PI * 0.5
+	far.position = Vector3(-(0.7 + 1.0), 0.0, 0.0)  # the other side, out of near's reach
 	_run(7.5, [fire], [near, far])
 	check_eq(near.state, Burnable.State.IDLE, "not yet at 7.5 s")
 	_run(0.5, [fire], [near, far])
@@ -190,3 +193,36 @@ func test_each_region_has_its_own_cap() -> void:
 	var west := planks.filter(func(b: Burnable) -> bool: return b.position.x < 0.0)
 	check_eq(_count(east, Burnable.State.BURNING), 3, "3 in one region")
 	check_eq(_count(west, Burnable.State.BURNING), 3, "and 3 in the other")
+
+
+## A plank like _plank(0.5), side by side with `other` with a gap of `gap`
+## m between their long sides.
+func _beside(other: Burnable, gap: float) -> Burnable:
+	var b := _plank(0.5)
+	b.position = other.position + Vector3(0.0, 0.0, other.size.z + gap)
+	return b
+
+
+func test_a_burning_object_lights_its_neighbours_within_its_reach() -> void:
+	var lit := _plank(0.5)
+	check(lit.ignite(0.0), "lit by hand")
+	check_eq(lit.heat_level(), 2, "a light object burns at level 2")
+	var near := _beside(lit, 0.5)  # centres 0.8 m apart: box to box counts
+	var far := _beside(near, 0.0)  # 0.8 m from the lit one's side
+	var ahead := _plank(0.5)  # end to end: 0.5 m from its end, 1.5 m from its centre
+	ahead.position = lit.position + Vector3(lit.size.x + 0.5, 0.0, 0.0)
+	_run(8.0, [], [lit, near, far, ahead])
+	check_eq(near.state, Burnable.State.BURNING, "0.5 m away: lit at 8 s")
+	check_eq(ahead.state, Burnable.State.BURNING, "from the nearest point, not the centre")
+	check_eq(far.state, Burnable.State.IDLE, "0.8 m away: not yet")
+
+
+func test_a_burnt_object_no_longer_spreads() -> void:
+	var lit := _plank(0.5)
+	lit.ignite(0.0)  # burns 3 kg x 30 = 90 game minutes
+	var near := _beside(lit, 0.5)
+	_now = 90.0
+	_run(0.5, [], [lit, near])
+	check_eq(lit.state, Burnable.State.BURNT, "moved on to burnt by the spread")
+	_run(60.0, [], [lit, near])
+	check_eq(near.state, Burnable.State.IDLE, "nothing reaches it from a burnt one")

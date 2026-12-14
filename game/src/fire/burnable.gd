@@ -123,7 +123,10 @@ func charcoal() -> int:
 
 ## Distance from global point `p` to the nearest point of its box.
 func distance_to(p: Vector3) -> float:
-	var local := global_transform.affine_inverse() * p
+	return closest_point(p).distance_to(p)
+
+
+## The point of its box (global) nearest to global point `p`.
+func closest_point(p: Vector3) -> Vector3:
 	var half := size * 0.5
-	var near := local.clamp(-half, half)
-	return (global_transform * near).distance_to(p)
+	return global_transform * (global_transform.affine_inverse() * p).clamp(-half, half)
