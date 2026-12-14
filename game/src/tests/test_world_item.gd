@@ -1,32 +1,29 @@
 extends TestCase
 ## WorldItem (12 §3, §10, 04 §3.3): interactable fields, mass, stand-in and
 ## pile copies, collision around the copies, region save round trip in map
-## coordinates.
+## coordinates, a Burnable for flammable materials.
 
 const OFFSET := Vector3(1000.0, 0.0, 2000.0)  # any shift: the converters are fakes
 
+const STONE := {
+	"id": "stone",
+	"name_key": "item.stone",
+	"category": "resource",
+	"stack": 5,
+	"weight_kg": 1.0,
+	"material": "stone",
+	"hold": "1h",
+	"held_pose": "small_1h",
+	"world_scene": "",
+	"icon": "",
+	"tool": null,
+	"fuel": null,
+	"effect": null,
+	"place": null,
+}
+
 var _root: Node3D
-var _stone := (
-	ItemDef
-	. from_dict(
-		{
-			"id": "stone",
-			"name_key": "item.stone",
-			"category": "resource",
-			"stack": 5,
-			"weight_kg": 1.0,
-			"material": "stone",
-			"hold": "1h",
-			"held_pose": "small_1h",
-			"world_scene": "",
-			"icon": "",
-			"tool": null,
-			"fuel": null,
-			"effect": null,
-			"place": null,
-		}
-	)
-)
+var _stone := ItemDef.from_dict(STONE)
 
 
 func before_each() -> void:
@@ -110,3 +107,48 @@ func test_save_round_trip_in_map_coordinates() -> void:
 	check(
 		WorldItem.from_save({"stack": {"id": "nothing", "n": 1}}, _lookup) == null, "unknown item"
 	)
+
+
+## An item like the stone made of the first flammable material in the
+## content, or null when there is none.
+func _flammable_item() -> ItemDef:
+	for id: String in ContentDB.ids("materials"):
+		var m := ContentDB.material(StringName(id))
+		if m.flammable and m.ignite_s > 0.0:
+			var d := STONE.duplicate()
+			d.id = "plank"
+			d.material = str(m.id)
+			return ItemDef.from_dict(d)
+	return null
+
+
+func test_a_flammable_item_carries_a_burnable() -> void:
+	var stone := WorldItem.new()
+	stone.setup(ItemStack.of(_stone, 1))
+	_root.add_child(stone)
+	if ContentDB.material(&"stone") != null and not ContentDB.material(&"stone").flammable:
+		check(stone.burnable == null, "stone: none")
+	var plank := _flammable_item()
+	if plank == null:
+		check(true, "skipped: no flammable material in the content")
+		return
+	var w := WorldItem.new()
+	w.setup(ItemStack.of(plank, 2), 55)
+	_root.add_child(w)
+	check(w.burnable != null and w.burnable.is_in_group(Burnable.GROUP), "a burnable in the group")
+	if w.burnable == null:
+		return
+	check_eq(w.burnable.uid, 55, "the item's uid")
+	check_near(w.burnable.mass_kg, 2.0, 1e-6, "the stack's weight")
+	var shape := w.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D
+	check(w.burnable.size.is_equal_approx((shape.shape as BoxShape3D).size), "the collision box")
+	check(w.burnable.position.is_equal_approx(shape.position), "centred on it")
+	w.burnable.ignite(0.0)
+	var b := w.burnable
+	w.stack.n = 5
+	w.refresh()
+	shape = w.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D
+	check(w.burnable == b and b.state == Burnable.State.BURNING, "a refresh keeps it burning")
+	check(b.get_parent() == w and not b.is_queued_for_deletion(), "still on the item")
+	check_near(b.mass_kg, 5.0, 1e-6, "with the new weight")
+	check(b.size.is_equal_approx((shape.shape as BoxShape3D).size), "and the new box")
