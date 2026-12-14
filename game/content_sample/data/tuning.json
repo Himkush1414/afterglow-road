@@ -904,7 +904,13 @@
 		"burning_words": ["small", "small", "small", "steady", "roaring"],
 		"chance_likely_pct": 70,
 		"chance_uncertain_pct": 35,
-		"place_radius_m": 0.5
+		"place_radius_m": 0.5,
+		"burn_rain_mult": 2,
+		"burn_heavy_kg": 20,
+		"burn_levels": [2, 3],
+		"burn_char_chance": 0.25,
+		"burn_char_min_kg": 1,
+		"burn_char_materials": ["wood"]
 	},
 	"unstuck": {
 		"sample_s": 1,
