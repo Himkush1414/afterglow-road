@@ -484,6 +484,16 @@ func load_save(d: Dictionary, item_of: Callable) -> bool:
 	return true
 
 
+## Loads `d` (load_save) and catches up to game minute `now` at rate 1.0
+## with no rain (09 §3.1: the weather while away is ignored; cooking
+## finishes or chars by the minutes). False when the save is refused.
+func restore(d: Dictionary, item_of: Callable, now: float) -> bool:
+	if not load_save(d, item_of):
+		return false
+	advance_to(now)
+	return true
+
+
 func _burn_tinder(left: float, rate: float) -> float:
 	var need := float(tinder[1]) / rate
 	if left < need:
