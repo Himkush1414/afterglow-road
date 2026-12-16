@@ -16,7 +16,7 @@ func before_each() -> void:
 	_inv = Inventory.new()
 	check(_inv.setup({"base_slots": 8, "belt_slots": 6, "base_kg": 12}), ", ".join(_inv.errors))
 	_rules = TorchRules.new()
-	var cfg := {"item": "brand", "burn_gmin": 50.0, "out_gmin": 3.0, "rain_above": 0.4}
+	var cfg := {"item": "brand", "burn_gmin": 50.0, "out_gmin": 3.0, "rain_above": 0.4, "level": 2}
 	check(_rules.setup(cfg), ", ".join(_rules.errors))
 	_off = OffhandTorch.new(_inv, _rules)
 	_brand.id = &"brand"

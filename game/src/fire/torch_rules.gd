@@ -4,9 +4,10 @@ extends RefCounted
 ## minutes (until `lit_until` on its stack) and is then used up. Held wet
 ## (swimming, or a rain load above rain_above) for out_gmin game minutes
 ## in a row it goes out and can be lit again, for a full burn. A lit torch
-## is a stack of one. Numbers: the "torch" entry of the "fire" tuning.
+## is a stack of one; lit, it gives light at its heat level (`level`).
+## Numbers: the "torch" entry of the "fire" tuning.
 
-const KEYS: Array[String] = ["item", "burn_gmin", "out_gmin", "rain_above"]
+const KEYS: Array[String] = ["item", "burn_gmin", "out_gmin", "rain_above", "level"]
 
 ## Game minutes the held torch has been wet in a row.
 var wet_gmin := 0.0
@@ -24,6 +25,11 @@ func setup(cfg: Dictionary) -> bool:
 	if errors.is_empty():
 		_cfg = cfg
 	return errors.is_empty()
+
+
+## The heat level a lit torch shows (its light).
+func level() -> int:
+	return int(_cfg.get("level", 0))
 
 
 ## Whether `def` is the torch item.

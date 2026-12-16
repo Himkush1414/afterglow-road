@@ -712,6 +712,7 @@ func _physics_process(delta: float) -> void:
 		_tick_vitals()
 		_tick_torches()
 		_show_offhand()
+		_light_torches()
 		if safe.due(delta):
 			_sample_safe()
 	if reads_input and motor != null:
@@ -830,6 +831,34 @@ func _show_offhand() -> void:
 	if not hands.hold_left(look, pose):
 		Log.warn("player", "; ".join(hands.errors))
 		look.free()
+
+
+## A held lit torch shows a fire light at the torch level (09 §2, §8) on
+## its look, in either hand; an unlit one none.
+func _light_torches() -> void:
+	if hands == null:
+		return
+	var now: float = clock_now.call()
+	_torch_light(hands.held, held_stack, now)
+	_torch_light(hands.held_left, offhand.held(), now)
+
+
+func _torch_light(look: Node3D, s: ItemStack, now: float) -> void:
+	if look == null:
+		return
+	var light := look.get_node_or_null(^"TorchLight") as FireLight
+	var lit := s != null and torch_rules.is_torch(s.def) and TorchRules.is_lit(s, now)
+	if lit and light == null:
+		light = FireLight.new()
+		light.name = "TorchLight"
+		if not light.setup(ContentDB.tuning("fire_fx")):
+			light.free()
+			return
+		look.add_child(light)
+		light.show_level(torch_rules.level())
+	elif not lit and light != null:
+		look.remove_child(light)
+		light.queue_free()
 
 
 ## Gives the vitals the thermal conditions here (13 §4): climate, worn

@@ -8,7 +8,7 @@ var _player: Player
 var _messages: Array[String] = []
 var _torch: ItemDef
 var _now := 0.0
-var _cfg := {"item": "brand", "burn_gmin": 50.0, "out_gmin": 3.0, "rain_above": 0.4}
+var _cfg := {"item": "brand", "burn_gmin": 50.0, "out_gmin": 3.0, "rain_above": 0.4, "level": 2}
 
 
 func before_each() -> void:
@@ -99,3 +99,32 @@ func test_a_burnt_out_torch_is_used_up() -> void:
 	check(_player.inventory.slots[3] == null, "used up in the bag")
 	check(_player.held_stack == null, "and in the hands")
 	check(_messages.has("msg.torch_out"), "told")
+
+
+func _light_on(look: Node3D) -> FireLight:
+	return look.get_node_or_null(^"TorchLight") as FireLight if look != null else null
+
+
+func test_a_held_lit_torch_gives_light() -> void:
+	if not _ready_player():
+		return
+	var unlit := ItemStack.of(_torch)
+	_player.inventory.slots[0] = unlit
+	_player.select_belt(0)
+	await _to(1.0)
+	check(_light_on(_player.hands.held) == null, "an unlit torch: no light")
+	_player.torch_rules.light(unlit, 1.0)
+	await _to(2.0)
+	var light := _light_on(_player.hands.held)
+	check(light != null and light.visible, "lit: a light on it")
+	if light != null:
+		check_eq(light.level, 2, "at the torch level")
+	unlit.lit_until = -1.0  # put out
+	await _to(3.0)
+	check(_light_on(_player.hands.held) == null, "out: no light")
+	_player.release_held()
+	var off := _lit_torch(1)
+	off.lit_until = 100.0
+	_player.offhand.toggle(null, -1, 3.0)
+	await _to(4.0)
+	check(_light_on(_player.hands.held_left) != null, "in the off hand too")
