@@ -112,6 +112,7 @@ var _taking: WorldItem
 var _charge_s := -1.0
 var _hurts_seen := 0
 var _use_left_s := -1.0  # eating or healing with the held item; -1 idle
+var _torch_gmin := -1.0  # game minute of the last torch tick; -1 before the first
 
 
 func _init() -> void:
@@ -708,6 +709,7 @@ func _physics_process(delta: float) -> void:
 	if motor != null:
 		_feel_fires(delta)
 		_tick_vitals()
+		_tick_torches()
 		if safe.due(delta):
 			_sample_safe()
 	if reads_input and motor != null:
@@ -780,6 +782,30 @@ func _feel_fires(delta: float) -> void:
 	var burn := float(_fire[2])
 	if burn > 0.0:
 		vitals.hurt(burn * delta)
+
+
+## Torches (09 §3.1): the one held (the off hand's, else a lit one in the
+## right hand) goes out after being wet long enough (swimming, or the rain
+## on the player); a lit torch that burned to its end is used up, in the
+## bag or in the hands.
+func _tick_torches() -> void:
+	var now: float = clock_now.call()
+	var dt := now - _torch_gmin if _torch_gmin >= 0.0 else 0.0
+	_torch_gmin = now
+	var held := offhand.held()
+	if held == null and TorchRules.is_lit(held_stack, now) and torch_rules.is_torch(held_stack.def):
+		held = held_stack
+	if held != null and torch_rules.tick_wet(held, dt, now, motor.is_swimming(), vitals.rain_on):
+		message.emit("msg.torch_out", {})
+	for i in inventory.slots.size():
+		var s: ItemStack = inventory.slots[i]
+		if s != null and torch_rules.is_torch(s.def) and TorchRules.burnt_out(s, now):
+			inventory.remove(i)
+			message.emit("msg.torch_out", {})
+	if held_slot < 0 and held_stack != null and torch_rules.is_torch(held_stack.def):
+		if TorchRules.burnt_out(held_stack, now):
+			release_held()
+			message.emit("msg.torch_out", {})
 
 
 ## Gives the vitals the thermal conditions here (13 §4): climate, worn
