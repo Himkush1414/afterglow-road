@@ -92,3 +92,28 @@ func test_the_right_hand_stows_or_refuses_it() -> void:
 	_offhand()
 	_player.select_belt(0)
 	check_eq(_player.offhand.slot, -1, "the right hand took the torch")
+
+
+func _frames(n := 2) -> void:
+	for i in n:
+		await tree.physics_frame
+
+
+func test_the_left_hand_shows_the_off_hand_torch() -> void:
+	if not _ready_player():
+		return
+	_offhand()
+	await _frames()
+	var shown := _player.hands.held_left
+	check(shown != null and shown.get_parent() != null, "shown in the left hand")
+	await _frames()
+	check(_player.hands.held_left == shown, "the same look, not rebuilt")
+	_offhand()
+	await _frames()
+	check(_player.hands.held_left == null, "gone when stowed")
+	check(not is_instance_valid(shown), "and freed")
+	_offhand()
+	await _frames()
+	_player.inventory.remove(0)
+	await _frames()
+	check(_player.hands.held_left == null, "gone with its slot")

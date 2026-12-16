@@ -113,6 +113,7 @@ var _charge_s := -1.0
 var _hurts_seen := 0
 var _use_left_s := -1.0  # eating or healing with the held item; -1 idle
 var _torch_gmin := -1.0  # game minute of the last torch tick; -1 before the first
+var _left_shown: ItemStack  # the off-hand stack whose look the left hand shows
 
 
 func _init() -> void:
@@ -710,6 +711,7 @@ func _physics_process(delta: float) -> void:
 		_feel_fires(delta)
 		_tick_vitals()
 		_tick_torches()
+		_show_offhand()
 		if safe.due(delta):
 			_sample_safe()
 	if reads_input and motor != null:
@@ -806,6 +808,28 @@ func _tick_torches() -> void:
 		if TorchRules.burnt_out(held_stack, now):
 			release_held()
 			message.emit("msg.torch_out", {})
+
+
+## Keeps the left hand showing the off-hand torch (its held_pose, mirrored;
+## small_1h without an offset for it), or nothing.
+func _show_offhand() -> void:
+	var s := offhand.held()
+	if s == _left_shown or hands == null:
+		return
+	var old := hands.release_left()
+	if old != null:
+		old.queue_free()
+	_left_shown = null
+	if s == null:
+		return
+	var pose := String(s.def.held_pose)
+	if not (ContentDB.tuning("hands").get("held_offsets", {}) as Dictionary).has(pose):
+		pose = "small_1h"
+	var look := WorldItem.visual_of(s.def)
+	_left_shown = s  # shown, or refused once (not retried every frame)
+	if not hands.hold_left(look, pose):
+		Log.warn("player", "; ".join(hands.errors))
+		look.free()
 
 
 ## Gives the vitals the thermal conditions here (13 §4): climate, worn
