@@ -87,6 +87,22 @@ func place_item(w: WorldItem, at: Transform3D) -> void:
 	w.free()
 
 
+## Adds a scorch mark at engine position `at` (radius `r` metres) to the
+## region there: a loaded region takes it; otherwise it joins that
+## region's kept change set (map coordinates).
+func add_scorch(at: Vector3, r: float) -> void:
+	var rg := _world.region_of(at)
+	var region: Region = _regions.get(rg)
+	if region != null:
+		region.add_scorch(at, r)
+		return
+	var d: Dictionary = _kept.get(rg, {})
+	var marks: Array = d.get("burnt", [])
+	marks.append({"pos": _world.world_to_map(at), "r": r})
+	d["burnt"] = marks
+	_kept[rg] = d
+
+
 func _entry_of(w: WorldItem, at: Transform3D) -> Dictionary:
 	var xf := at
 	xf.origin = _world.world_to_map(at.origin)

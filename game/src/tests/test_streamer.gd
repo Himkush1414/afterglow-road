@@ -182,3 +182,30 @@ func test_place_item_into_loaded_or_kept_region() -> void:
 		var kept: Array = (_streamer.deltas().get(far, {}) as Dictionary).get("items", [])
 		check(kept.size() == 1 and kept[0].uid == 909, "unloaded region keeps the entry")
 		check((kept[0].xform as Transform3D).origin.is_equal_approx(mp), "entry in map coordinates")
+
+
+func test_scorch_marks_go_to_the_loaded_or_kept_region() -> void:
+	if not _load(WorldData.default_dir()):
+		return
+	var m := _middle()
+	_inside(m)
+	_streamer.update()
+	while _streamer.state_of(m) != Region.State.ACTIVE:
+		_streamer.update()
+	var at := _body.global_position + Vector3(1, 0, 1)
+	_streamer.add_scorch(at, 0.4)
+	var marks := _streamer.region_node(m).scorches()
+	check_eq(marks.size(), 1, "the loaded region holds it")
+	if marks.size() == 1:
+		check((marks[0].pos as Vector3).is_equal_approx(_world.world_to_map(at)), "map coordinates")
+		check_near(float(marks[0].r), 0.4, 1e-6, "radius")
+	var saved: Array = (_streamer.deltas().get(m, {}) as Dictionary).get("burnt", [])
+	check_eq(saved.size(), 1, "saved with the region")
+	var far := Vector2i(0, 0) if m != Vector2i(0, 0) else Vector2i(1, 1)
+	if _streamer.state_of(far) == Region.State.UNLOADED:
+		var mp := (Vector3(far.x, 0.0, far.y) + Vector3(0.5, 0.0, 0.5)) * WorldData.REGION_M
+		_streamer.add_scorch(_world.map_to_world(mp), 0.6)
+		var kept: Array = (_streamer.deltas().get(far, {}) as Dictionary).get("burnt", [])
+		check(kept.size() == 1 and float(kept[0].r) == 0.6, "unloaded region keeps the mark")
+		if kept.size() == 1:
+			check((kept[0].pos as Vector3).is_equal_approx(mp), "kept in map coordinates")
