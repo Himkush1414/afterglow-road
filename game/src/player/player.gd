@@ -53,6 +53,9 @@ var thermal := Thermal.new()
 var interactor: Interactor
 var placement := Placement.new()
 var inventory := Inventory.new()
+## The torch rules and the torch in the left hand (12 §5).
+var torch_rules := TorchRules.new()
+var offhand := OffhandTorch.new(inventory, torch_rules)
 var equipment := Equipment.new()
 ## The last safe ground position for Unstuck (10 §9).
 var safe := SafeGround.new()
@@ -149,6 +152,8 @@ func setup(look: Dictionary, cust: Dictionary) -> bool:
 		Log.warn("player", "breath tuning missing: no breath puffs")
 	if not ignition.setup(ContentDB.tuning("ignition")):
 		Log.warn("player", "ignition tuning missing: nothing lights")
+	if not torch_rules.setup(ContentDB.tuning("fire").get("torch", {})):
+		Log.warn("player", "torch tuning missing: no torches")
 	var ok := body.setup(
 		motor,
 		cam,
@@ -315,6 +320,8 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 		_charge_s = -1.0
 	elif intent == &"secondary" and kind == &"press":
 		toggle_placement()
+	elif intent == &"offhand" and kind == &"press":
+		_toggle_offhand()
 	elif placing() and intent == &"primary" and kind == &"press":
 		confirm_placement()
 	elif intent == &"primary" and kind == &"press":
@@ -353,6 +360,13 @@ func select_belt(n: int) -> void:
 	hold_stack(s, n)
 
 
+## Takes a torch from the belt into the left hand, or stows it (12 §5).
+func _toggle_offhand() -> void:
+	var r := offhand.toggle(held_stack, held_slot, float(clock_now.call()))
+	if r.begins_with("msg."):
+		message.emit(r, {})
+
+
 ## Steps the held belt slot by `dir` (wrapping).
 func step_belt(dir: int) -> void:
 	var count := inventory.belt_slots
@@ -378,6 +392,7 @@ func hold_stack(stack: ItemStack, slot: int) -> bool:
 	held_stack = stack
 	held_slot = slot
 	motor.carry_mode = PlayerMotor.Carry.SHOULDER if carry else PlayerMotor.Carry.NONE
+	offhand.right_hand_changed(held_stack, held_slot)
 	return true
 
 
