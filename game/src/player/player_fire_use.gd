@@ -7,8 +7,10 @@ extends RefCounted
 ## laid fire starts the lighting hold: the igniter's hold time in the fire's
 ## wind, less the hold already made; letting go cancels; at its end one
 ## attempt (FireActions.light, attempt()) pays the igniter and its
-## stamina. A hold without one asks for the panel
-## (Player.fire_panel_requested), whose Light makes the same attempt.
+## stamina. A hold with the unlit carry item at a burning fire takes a
+## flame after carry_hold_s (_take_flame). A hold without either asks for
+## the panel (Player.fire_panel_requested), whose Light makes the same
+## attempt.
 
 var _p: Player
 ## A lighting hold under way: {"place": FirePlace, "left_s": seconds}.
@@ -52,16 +54,24 @@ func hold() -> bool:
 	var place := focused()
 	if place == null:
 		return false
+	if _p.ignition.can_take_flame(_p.held_stack, place.fire, _p.clock_now.call()):
+		_start_hold(place, _p.ignition.carry_hold_s(), true)
+		return true
 	var igniter := _p.ignition.igniter_of(_p.held_stack, _p.clock_now.call())
 	if igniter == "" or place.fire.state != FireSource.State.LAID:
 		_p.fire_panel_requested.emit(place)
 		return true
 	var w: Array = place.weather_at.call(place.global_position)
-	var left := _p.ignition.hold_s(igniter, float(w[1])) - InputRouter.HOLD_SECONDS
-	_lighting = {"place": place, "left_s": left}
-	if left <= 0.0:
-		_finish()
+	_start_hold(place, _p.ignition.hold_s(igniter, float(w[1])), false)
 	return true
+
+
+## Starts a hold of `seconds` (the press already held counts) on `place`:
+## lighting it, or with `flame` taking a flame from it.
+func _start_hold(place: FirePlace, seconds: float, flame: bool) -> void:
+	_lighting = {"place": place, "left_s": seconds - InputRouter.HOLD_SECONDS, "flame": flame}
+	if float(_lighting.left_s) <= 0.0:
+		_finish()
 
 
 ## Interact let go: a lighting hold ends without an attempt.
@@ -80,9 +90,32 @@ func tick(delta: float) -> void:
 
 func _finish() -> void:
 	var place: FirePlace = _lighting.get("place")
+	var flame := bool(_lighting.get("flame", false))
 	_lighting = {}
-	if is_instance_valid(place):
+	if not is_instance_valid(place):
+		return
+	if flame:
+		_take_flame(place)
+	else:
 		attempt(place)
+
+
+## Lights one unit of the held carry item at `place` if it still burns
+## (09 §5): a single unit in place; from a stack one unit is split off into
+## the hands and the rest stays in its bag slot (or, held from the world,
+## goes to the bag).
+func _take_flame(place: FirePlace) -> void:
+	var held := _p.held_stack
+	var now: float = _p.clock_now.call()
+	if not _p.ignition.can_take_flame(held, place.fire, now):
+		return
+	var from_world := _p.held_slot < 0
+	var lit := _p.ignition.take_flame(held, now)
+	if lit == held:
+		return
+	_p.hold_stack(lit, -1)
+	if from_world:
+		_give(held)
 
 
 ## One lighting attempt on `place` with the held igniter (the end of the

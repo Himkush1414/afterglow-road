@@ -161,6 +161,67 @@ func test_letting_go_cancels_the_lighting() -> void:
 	check_eq(spark.dur, 2, "nothing paid")
 
 
+## A burning fire at game minute 5 (lit at 0 on 2 minutes of tinder) and
+## a carry hold of 0.5 s.
+func _burning_fire() -> void:
+	_place.fire.add(_item("bark", 2.0, "T"))
+	_place.fire.add(_item("twig", 30.0, "K"))
+	_place.fire.ignite(0.0)
+	_place.fire.advance_to(5.0)
+	_place.clock_now = func() -> float: return 5.0
+	_player.clock_now = func() -> float: return 5.0
+	var ign := _player.ignition._cfg.duplicate(true)
+	ign.carry_hold_s = 0.5
+	check(_player.ignition.setup(ign), ", ".join(_player.ignition.errors))
+	check_eq(_place.fire.state, FireSource.State.BURNING, "burning")
+
+
+func test_a_hold_with_the_carry_item_takes_a_flame() -> void:
+	if not _ready_scene():
+		return
+	_burning_fire()
+	var carry := _item(str(_player.ignition._cfg.carry_item))
+	_player.inventory.slots[0] = ItemStack.of(carry, 3)
+	_player.select_belt(0)
+	var asked := []
+	_player.fire_panel_requested.connect(func(p: FirePlace) -> void: asked.append(p))
+	check(_player.fire_use.hold(), "taken")
+	check(_player.fire_use.lighting() and asked.is_empty(), "a hold, not the panel")
+	for i in 20:
+		await tree.physics_frame
+	var lit := _player.held_stack
+	check(lit != null and lit.n == 1 and lit.lit_until > 5.0, "one lit unit in the hands")
+	check_eq(_player.held_slot, -1, "split off its slot")
+	check_eq((_player.inventory.slots[0] as ItemStack).n, 2, "the rest stays in the bag")
+	var single := ItemStack.of(carry, 1)
+	_hold_in_hands(single)
+	_player.fire_use.hold()
+	for i in 20:
+		await tree.physics_frame
+	check(_player.held_stack == single and single.lit_until > 5.0, "a single unit lit in place")
+
+
+func test_a_flame_hold_from_the_world_keeps_the_rest_and_needs_the_fire() -> void:
+	if not _ready_scene():
+		return
+	_burning_fire()
+	var carry := _item(str(_player.ignition._cfg.carry_item))
+	var pair := ItemStack.of(carry, 2)
+	_hold_in_hands(pair)
+	_player.fire_use.hold()
+	for i in 20:
+		await tree.physics_frame
+	check(_player.held_stack != pair and _player.held_stack.n == 1, "one lit unit held")
+	check_eq(_player.inventory.count_of(carry.id), 1, "the rest went to the bag")
+	var more := ItemStack.of(carry, 1)
+	_hold_in_hands(more)
+	_player.fire_use.hold()
+	_place.fire.smother(5.0)  # the fire stops burning before the end
+	for i in 20:
+		await tree.physics_frame
+	check(more.lit_until <= 5.0, "no flame from a fire that went down")
+
+
 func test_an_attempt_from_the_panel_lights_at_once() -> void:
 	if not _ready_scene():
 		return
