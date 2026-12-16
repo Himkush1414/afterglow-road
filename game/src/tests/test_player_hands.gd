@@ -128,6 +128,46 @@ func test_hold_places_the_grip_at_the_pose_offset() -> void:
 	item.free()
 
 
+## A held item with its grip_r marker 0.1 m up.
+func _gripped() -> Node3D:
+	var item := Node3D.new()
+	var grip := Node3D.new()
+	grip.name = PlayerHands.GRIP_R
+	grip.position = Vector3(0, 0.1, 0)
+	item.add_child(grip)
+	return item
+
+
+func test_the_left_hand_holds_at_the_mirrored_offset() -> void:
+	_cfg.held_offsets["torch"] = [0.05, 0.02, -0.03, 10.0, 30.0, -20.0]
+	# a mirror-symmetric rig with turned rests: the right hand turned one way,
+	# the left the mirror way
+	var turn := Basis.from_euler(Vector3(0.2, 0.5, -0.3))
+	var m := Basis.from_scale(Vector3(-1, 1, 1))
+	_skel.set_bone_rest(_skel.find_bone("RightHand"), Transform3D(turn, Vector3(-0.25, 0, 0)))
+	_skel.set_bone_rest(_skel.find_bone("LeftHand"), Transform3D(m * turn * m, Vector3(0.25, 0, 0)))
+	_skel.reset_bone_poses()
+	if not check(_hands.setup(_skel, _cfg), ", ".join(_hands.errors)):
+		return
+	var right := _gripped()
+	var left := _gripped()
+	check(not _hands.hold_left(left, "no_such_pose"), "unknown pose refused")
+	check(_hands.hold(right, "torch") and _hands.hold_left(left, "torch"), "both held")
+	await tree.process_frame
+	var r := (
+		_skel.global_transform.affine_inverse() * (right.get_child(0) as Node3D).global_transform
+	)
+	var l := (
+		_skel.global_transform.affine_inverse() * (left.get_child(0) as Node3D).global_transform
+	)
+	check(l.origin.is_equal_approx(Vector3(-r.origin.x, r.origin.y, r.origin.z)), "mirrored place")
+	check(l.basis.is_equal_approx(m * r.basis * m), "mirrored turn")
+	check(_hands.held == right, "the right hand keeps its own")
+	check(_hands.release_left() == left and _hands.held_left == null, "released")
+	check(left.get_parent() == null and right.get_parent() != null, "only the left")
+	left.free()
+
+
 func test_two_handed_pose_puts_the_left_hand_on_grip_l() -> void:
 	_cfg.held_offsets["tool_2h"] = [0.3, 0.0, -0.3, 0.0, 0.0, 0.0]
 	if not check(_hands.setup(_skel, _cfg), ", ".join(_hands.errors)):

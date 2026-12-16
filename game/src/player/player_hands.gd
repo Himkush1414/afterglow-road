@@ -8,7 +8,9 @@ extends Node
 ## happens then) and returns over reach_s. IK blends over the animated pose
 ## by its influence. Each arm's IK bends its elbow toward a pole below,
 ## outside and behind the shoulder (TwoBoneIK3D does nothing without a pole
-## node in 4.7). Numbers: the "hands" tuning group.
+## node in 4.7). The left hand can hold one item of its own (the off-hand
+## torch, 12 §7) at the pose's offset mirrored across the body's x axis.
+## Numbers: the "hands" tuning group.
 
 ## The right hand touches the reach target.
 signal reached
@@ -29,12 +31,15 @@ var skeleton: Skeleton3D
 ## The item in the right hand, or null.
 var held: Node3D
 var held_pose := ""
+## The item in the left hand, or null.
+var held_left: Node3D
 
 var _cfg := {}
 var _right_ik: TwoBoneIK3D
 var _left_ik: TwoBoneIK3D
 var _reach_target: Node3D
 var _attach: BoneAttachment3D
+var _attach_left: BoneAttachment3D
 ## Reach: 0 idle, 1 going out, 2 coming back; _t in 0..1 within the phase.
 var _phase := 0
 var _t := 0.0
@@ -65,6 +70,10 @@ func setup(skel: Skeleton3D, cfg: Dictionary) -> bool:
 	_attach.name = "RightHandAttachment"
 	skeleton.add_child(_attach)
 	_attach.bone_name = RIGHT_ARM[2]
+	_attach_left = BoneAttachment3D.new()
+	_attach_left.name = "LeftHandAttachment"
+	skeleton.add_child(_attach_left)
+	_attach_left.bone_name = LEFT_ARM[2]
 	_right_ik = _arm_ik("RightArmIK", RIGHT_ARM, _reach_target)
 	_left_ik = _arm_ik("LeftArmIK", LEFT_ARM, null)
 	return true
@@ -94,13 +103,7 @@ func hold(item: Node3D, pose: String) -> bool:
 		errors.append("hands: no held offset for pose '%s'" % pose)
 		return false
 	release()
-	var o: Array = offsets[pose]
-	var rot := Vector3(float(o[3]), float(o[4]), float(o[5])) * (PI / 180.0)
-	var offset := Transform3D(Basis.from_euler(rot), Vector3(float(o[0]), float(o[1]), float(o[2])))
-	var grip_r := item.find_child(GRIP_R, true, false) as Node3D
-	var grip := _local_to(item, grip_r) if grip_r else Transform3D.IDENTITY
-	item.transform = offset * grip.affine_inverse()
-	_attach.add_child(item)
+	_place(item, _offset(pose), _attach)
 	held = item
 	held_pose = pose
 	var grip_l := item.find_child(GRIP_L, true, false) as Node3D
@@ -108,6 +111,50 @@ func hold(item: Node3D, pose: String) -> bool:
 		_left_ik.set_target_node(0, _left_ik.get_path_to(grip_l))
 		_left_ik.influence = 1.0
 	return true
+
+
+## Puts `item` in the left hand in `pose`: the right hand's offset for the
+## pose mirrored across x; false with `errors` for an unknown pose. A held
+## left item is released first.
+func hold_left(item: Node3D, pose: String) -> bool:
+	errors.clear()
+	if not (_cfg.held_offsets as Dictionary).has(pose):
+		errors.append("hands: no held offset for pose '%s'" % pose)
+		return false
+	release_left()
+	_place(item, mirror_x(_offset(pose)), _attach_left)
+	held_left = item
+	return true
+
+
+## Lets go of the left item (removed from the hand and returned).
+func release_left() -> Node3D:
+	var item := held_left
+	if item != null:
+		_attach_left.remove_child(item)
+	held_left = null
+	return item
+
+
+## `t` mirrored across the x axis (a right-hand offset made a left one).
+static func mirror_x(t: Transform3D) -> Transform3D:
+	var m := Basis.from_scale(Vector3(-1.0, 1.0, 1.0))
+	return Transform3D(m * t.basis * m, Vector3(-t.origin.x, t.origin.y, t.origin.z))
+
+
+## The hand-bone offset of `pose` (held_offsets: x, y, z m, then degrees).
+func _offset(pose: String) -> Transform3D:
+	var o: Array = _cfg.held_offsets[pose]
+	var rot := Vector3(float(o[3]), float(o[4]), float(o[5])) * (PI / 180.0)
+	return Transform3D(Basis.from_euler(rot), Vector3(float(o[0]), float(o[1]), float(o[2])))
+
+
+## Hangs `item` from `attach` with its grip_r marker at `offset`.
+func _place(item: Node3D, offset: Transform3D, attach: BoneAttachment3D) -> void:
+	var grip_r := item.find_child(GRIP_R, true, false) as Node3D
+	var grip := _local_to(item, grip_r) if grip_r else Transform3D.IDENTITY
+	item.transform = offset * grip.affine_inverse()
+	attach.add_child(item)
 
 
 ## Lets go of the held item (it is removed from the hand and returned).
