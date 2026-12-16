@@ -16,6 +16,8 @@ const CLIFF_LAYERS := (1 << 1) | (1 << 8)
 var coord := Vector2i.ZERO
 ## Loose items of the region (WorldItem children).
 var items_root := Node3D.new()
+## Scorch mark decals, one per `burnt` entry.
+var marks_root := Node3D.new()
 ## Applied to the saved item entries on load and save (ItemRules via the
 ## Streamer); identity by default.
 var item_filter: Callable = func(entries: Array) -> Array: return entries
@@ -39,6 +41,8 @@ func _init(region: Vector2i = Vector2i.ZERO) -> void:
 	name = "Region_%d_%d" % [region.x, region.y]
 	items_root.name = "Items"
 	add_child(items_root)
+	marks_root.name = "Scorch"
+	add_child(marks_root)
 
 
 ## Starts loading with the saved `delta`; the work is done by load_step().
@@ -102,11 +106,22 @@ func add_scorch(at: Vector3, r: float) -> void:
 	var marks: Array = _delta.get("burnt", [])
 	marks.append({"pos": _to_map(at), "r": r})
 	_delta["burnt"] = marks
+	_show_scorch(at, r)
 
 
 ## The scorch marks: [{pos (map coordinates), r}].
 func scorches() -> Array:
 	return _delta.get("burnt", [])
+
+
+## A scorch decal of radius `r` at engine position `at`.
+func _show_scorch(at: Vector3, r: float) -> void:
+	var d := FireGround.scorch_decal(r)
+	marks_root.add_child(d)
+	if d.is_inside_tree():
+		d.global_position = at
+	else:
+		d.position = at
 
 
 ## Adds a loose item (its global transform is kept).
@@ -129,6 +144,9 @@ func _apply_delta() -> void:
 			w.global_transform = WorldItem.transform_of(e, _to_node)
 	_had_items = _delta.has("items")
 	_delta.erase("items")  # live in items_root from now on
+	for e: Variant in _delta.get("burnt", []):
+		if e is Dictionary and e.get("pos") is Vector3:
+			_show_scorch(_to_node(e.pos), float(e.get("r", 0.0)))
 
 
 func _to_map(v: Vector3) -> Vector3:
