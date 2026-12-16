@@ -90,6 +90,19 @@ func test_burns_by_mass_then_is_gone() -> void:
 	check_eq(beam.heat_level(), 3, "at the heavy mass: the second level")
 
 
+func test_resume_burns_on_to_a_saved_end() -> void:
+	var plank := _burnable(_mat("timber", true, 8.0, 30.0), 3.0)
+	check(plank.resume(55.0), "resumed")
+	check(plank.state == Burnable.State.BURNING and plank.ends_gmin == 55.0, "to the saved end")
+	check(not plank.resume(70.0), "once")
+	var gone := []
+	plank.burnt.connect(func(c: int) -> void: gone.append(c))
+	plank.advance_to(60.0)
+	check_eq(gone.size(), 1, "an end passed while away: gone at the next step")
+	var wall := _burnable(_mat("cement", false, 0.0, 0.0), 50.0)
+	check(not wall.resume(55.0) and wall.state == Burnable.State.IDLE, "never for a wall")
+
+
 func test_charcoal_by_material_mass_and_chance() -> void:
 	var cloth := _burnable(_mat("cloth", true, 4.0, 12.0), 5.0)
 	check_eq(cloth.charcoal(), 0, "not a listed material")

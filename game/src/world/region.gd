@@ -66,7 +66,8 @@ func load_step() -> bool:
 
 
 ## The change set to save for this region (empty while nothing changed);
-## "items" holds the loose items still in the region, filtered.
+## "items" holds the loose items still in the region, filtered, and
+## "burning" those of them on fire ({id: uid, ends_gmin}).
 func delta() -> Dictionary:
 	var d := _delta.duplicate(true)
 	var entries: Array = []
@@ -76,6 +77,13 @@ func delta() -> Dictionary:
 	entries = item_filter.call(entries)
 	if not entries.is_empty() or _had_items:
 		d["items"] = entries  # an emptied list must still overwrite the old save
+	var burning: Array = []
+	for w: Node in items_root.get_children():
+		var b := (w as WorldItem).burnable if w is WorldItem else null
+		if b != null and b.state == Burnable.State.BURNING and not w.is_queued_for_deletion():
+			burning.append({"id": (w as WorldItem).uid, "ends_gmin": b.ends_gmin})
+	if not burning.is_empty():
+		d["burning"] = burning
 	var saved: Dictionary = d.get("containers", {})
 	for sid: int in containers:
 		if (containers[sid] as ItemContainer).opened:
@@ -144,6 +152,15 @@ func _apply_delta() -> void:
 			w.global_transform = WorldItem.transform_of(e, _to_node)
 	_had_items = _delta.has("items")
 	_delta.erase("items")  # live in items_root from now on
+	var by_uid := {}
+	for w: Node in items_root.get_children():
+		if w is WorldItem:
+			by_uid[(w as WorldItem).uid] = w
+	for e: Variant in _delta.get("burning", []):
+		var w: WorldItem = by_uid.get(int(e.get("id", 0))) if e is Dictionary else null
+		if w != null and w.burnable != null:
+			w.burnable.resume(float(e.get("ends_gmin", 0.0)))
+	_delta.erase("burning")  # saved again from the items that still burn
 	for e: Variant in _delta.get("burnt", []):
 		if e is Dictionary and e.get("pos") is Vector3:
 			_show_scorch(_to_node(e.pos), float(e.get("r", 0.0)))

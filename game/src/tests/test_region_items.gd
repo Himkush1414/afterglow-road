@@ -120,3 +120,59 @@ func test_region_round_trip_applies_the_filter() -> void:
 	back.queue_free()
 	await tree.process_frame
 	check_eq(again.delta().get("items"), [], "a taken item leaves the saved list")
+
+
+## A plank-like item of the first flammable material in the content, or
+## null when there is none.
+func _flammable() -> ItemDef:
+	for id: String in ContentDB.ids("materials"):
+		var m := ContentDB.material(StringName(id))
+		if m.flammable and m.ignite_s > 0.0:
+			var d := ItemDef.new()
+			d.id = &"plank"
+			d.name_key = "item.stone"
+			d.weight_kg = 2.0
+			d.stack = 1
+			d.material = str(m.id)
+			return d
+	return null
+
+
+func test_burning_items_are_saved_and_burn_on_after_load() -> void:
+	var plank := _flammable()
+	if plank == null:
+		check(true, "skipped: no flammable material in the content")
+		return
+	var lookup := func(id: StringName) -> ItemDef: return plank if id == &"plank" else _lookup(id)
+	var region := Region.new(Vector2i(1, 2))
+	region.item_lookup = lookup
+	_root.add_child(region)
+	region.begin_load({})
+	while not region.load_step():
+		pass
+	var lit := WorldItem.new()
+	lit.setup(ItemStack.of(plank, 1), 71)
+	region.add_item(lit)
+	var cold := WorldItem.new()
+	cold.setup(ItemStack.of(plank, 1), 72)
+	region.add_item(cold)
+	check(lit.burnable != null and lit.burnable.ignite(100.0), "lit")
+	var ends := lit.burnable.ends_gmin
+	var d := region.delta()
+	check_eq(d.get("burning"), [{"id": 71, "ends_gmin": ends}], "only the burning one saved")
+	(d.burning as Array).append({"id": 999, "ends_gmin": 5.0})
+	var again := Region.new(Vector2i(1, 2))
+	again.item_lookup = lookup
+	_root.add_child(again)
+	again.begin_load(d)
+	while not again.load_step():
+		pass
+	var states := {}
+	for w: WorldItem in again.items_root.get_children():
+		states[w.uid] = [w.burnable.state, w.burnable.ends_gmin]
+	check_eq(states.get(71), [Burnable.State.BURNING, ends], "burns on to the same end")
+	check_eq((states.get(72, []) as Array)[0], Burnable.State.IDLE, "the other stays cold")
+	check_eq(again.delta().get("burning"), [{"id": 71, "ends_gmin": ends}], "unknown id dropped")
+	for w: WorldItem in again.items_root.get_children():
+		w.burnable.advance_to(ends)  # burns out
+	check(not again.delta().has("burning"), "nothing burning: nothing saved")
