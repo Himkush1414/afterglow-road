@@ -2,7 +2,7 @@ extends TestCase
 ## Torch rules (09 §2, §3.1) with made-up numbers: lighting one torch,
 ## burning to the end, going out after being wet long enough, relighting.
 
-const CFG := {"item": "brand", "burn_gmin": 50.0, "out_gmin": 3.0, "rain_above": 0.4}
+const CFG := {"item": "brand", "burn_gmin": 50.0, "out_gmin": 3.0, "rain_above": 0.4, "level": 2}
 
 var _rules := TorchRules.new()
 var _brand := ItemDef.new()
@@ -20,7 +20,7 @@ func before_each() -> void:
 func test_setup_needs_its_keys() -> void:
 	var r := TorchRules.new()
 	check(not r.setup({"item": "brand"}), "missing keys refused")
-	check_eq(r.errors.size(), 3, "one error per missing key")
+	check_eq(r.errors.size(), 4, "one error per missing key")
 	check(not r.is_torch(_brand), "no torch before setup")
 	var content := TorchRules.new()
 	var cfg: Dictionary = ContentDB.tuning("fire").get("torch", {})

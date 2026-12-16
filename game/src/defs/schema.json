@@ -3508,6 +3508,10 @@
 				"rain_above": {
 					"type": "number",
 					"min": 0
+				},
+				"level": {
+					"type": "int",
+					"min": 0
 				}
 			}
 		},
