@@ -654,7 +654,7 @@ func _weather_at(pos: Vector3) -> Array:
 
 
 ## One FireSpread on the game clock, the weather at a point and the
-## world's regions.
+## world's regions; its scorch marks go to the streamer's regions.
 func _setup_fire_spread() -> void:
 	var spread := FireSpread.new()
 	spread.name = "FireSpread"
@@ -665,6 +665,8 @@ func _setup_fire_spread() -> void:
 	spread.clock_now = func() -> float: return clock.now_gmin
 	spread.weather_at = _weather_at
 	spread.region_of = func(pos: Vector3) -> Vector2i: return world.region_of(pos)
+	if world.is_loaded():
+		spread.scorched.connect(streamer.add_scorch)
 	add_child(spread)
 	fire_spread = spread
 

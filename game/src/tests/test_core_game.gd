@@ -454,7 +454,8 @@ func _check_add_fire(game: Game, p: Player, at: Vector3) -> void:
 
 
 ## The game's fire spread runs in the world on the game clock, with the
-## same weather as the fire place and the world's regions.
+## same weather as the fire place and the world's regions; its scorch
+## marks are saved with their region.
 func _check_fire_spread(game: Game, place: FirePlace) -> void:
 	var spread := game.fire_spread
 	check(spread != null and spread.is_inside_tree(), "one fire spread in the world")
@@ -466,6 +467,13 @@ func _check_fire_spread(game: Game, place: FirePlace) -> void:
 	check_eq(spread.weather_at.call(pos), place.weather_at.call(pos), "the fire place's weather")
 	var far := pos + Vector3(WorldData.REGION_M, 0.0, 0.0)
 	check_eq(spread.region_of.call(far), game.world.region_of(far), "the world's regions")
+	spread.scorched.emit(pos, 0.45)
+	var saved: Dictionary = game.streamer.deltas().get(game.world.region_of(pos), {})
+	var marks: Array = saved.get("burnt", [])
+	check(
+		marks.any(func(m: Dictionary) -> bool: return is_equal_approx(float(m.r), 0.45)),
+		"a scorch mark is saved with its region"
+	)
 
 
 ## The player's panel request opens the game's fire panel on that fire with
