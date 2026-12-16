@@ -96,6 +96,19 @@ func container(sid: int, capacity: int, table: StringName = &"") -> ItemContaine
 	return c
 
 
+## Adds a scorch mark (09 §6) at engine position `at` with radius `r`
+## metres to the change set (`burnt`, map coordinates).
+func add_scorch(at: Vector3, r: float) -> void:
+	var marks: Array = _delta.get("burnt", [])
+	marks.append({"pos": _to_map(at), "r": r})
+	_delta["burnt"] = marks
+
+
+## The scorch marks: [{pos (map coordinates), r}].
+func scorches() -> Array:
+	return _delta.get("burnt", [])
+
+
 ## Adds a loose item (its global transform is kept).
 func add_item(w: WorldItem) -> void:
 	_had_items = true
