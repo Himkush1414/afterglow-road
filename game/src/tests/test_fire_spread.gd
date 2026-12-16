@@ -237,6 +237,29 @@ func test_a_burnt_object_no_longer_spreads() -> void:
 	check_eq(near.state, Burnable.State.IDLE, "nothing reaches it from a burnt one")
 
 
+func test_a_burnt_object_reports_its_scorch_mark_once() -> void:
+	var marks: Array = []
+	_spread.scorched.connect(func(at: Vector3, r: float) -> void: marks.append([at, r]))
+	var lit := _plank(0.5)  # at (1.5, 0, 0)
+	lit.size = Vector3(0.3, 0.5, 1.6)  # longest side across
+	lit.ignite(0.0)  # burns 90 game minutes
+	lit.burnt.connect(func(_c: int) -> void: _root.remove_child(lit))  # as a loose item does
+	_now = 89.0
+	_run(0.5, [], [lit])
+	check(marks.is_empty(), "nothing while it burns")
+	_now = 90.0
+	_run(0.5, [], [lit])
+	check_eq(marks.size(), 1, "one mark when it burns away")
+	if marks.size() == 1:
+		check(
+			(marks[0][0] as Vector3).is_equal_approx(Vector3(1.5, -0.25, 0.0)), "under its centre"
+		)
+		check_near(float(marks[0][1]), 0.8, 1e-6, "half its longer horizontal side")
+	_spread.step(0.5, [], [lit])
+	check_eq(marks.size(), 1, "only once")
+	lit.free()
+
+
 ## A plank pointing away from the origin whose near end is `gap` m from it
 ## at `deg` degrees from +x (towards +z).
 func _plank_toward(deg: float, gap: float) -> Burnable:
