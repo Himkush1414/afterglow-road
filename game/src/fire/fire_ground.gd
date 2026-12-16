@@ -3,8 +3,9 @@ extends Node3D
 ## The ground under one fire (09 §8): a warm glow decal whose radius and
 ## emission follow the heat level (glow_m[level], glow_energy[level],
 ## glow_colour; hidden where either is 0), a scorch decal of radius scorch_m
-## that stays once shown, and an ash bed disc of radius ash_m switched by
-## the owner. Textures and the ash material are shared by all fires. The
+## that stays once shown (scorch_decal, also used for other scorch marks),
+## and an ash bed disc of radius ash_m switched by the owner. Textures
+## and the ash material are shared by all fires. The
 ## decals skip FX_LAYER (flame, haze, particles) and PIECE_LAYER (the fuel
 ## pieces, which fire lights skip too), so they mark only the ground (and
 ## the ash).
@@ -47,12 +48,7 @@ func setup(cfg: Dictionary) -> bool:
 	glow.texture_emission = _radial(Color.from_string(str(cfg.glow_colour), Color.ORANGE))
 	glow.cull_mask = ALL_LAYERS & ~(fx_layer_mask() | piece_layer_mask())
 	add_child(glow)
-	scorch = Decal.new()
-	scorch.texture_albedo = _radial()
-	scorch.modulate = SCORCH_COLOUR
-	scorch.cull_mask = ALL_LAYERS & ~(fx_layer_mask() | piece_layer_mask())
-	var r := float(cfg.scorch_m)
-	scorch.size = Vector3(2.0 * r, 2.0 * DEPTH_M, 2.0 * r)
+	scorch = scorch_decal(float(cfg.scorch_m))
 	scorch.visible = false
 	add_child(scorch)
 	ash = MeshInstance3D.new()
@@ -63,6 +59,17 @@ func setup(cfg: Dictionary) -> bool:
 	add_child(ash)
 	show_level(0)
 	return true
+
+
+## A scorch mark of radius `r` metres: the shared mark texture in the
+## scorch colour, projected down onto the ground (not the fire's layers).
+static func scorch_decal(r: float) -> Decal:
+	var d := Decal.new()
+	d.texture_albedo = _radial()
+	d.modulate = SCORCH_COLOUR
+	d.cull_mask = ALL_LAYERS & ~(fx_layer_mask() | piece_layer_mask())
+	d.size = Vector3(2.0 * r, 2.0 * DEPTH_M, 2.0 * r)
+	return d
 
 
 ## Layer mask of FX_LAYER.

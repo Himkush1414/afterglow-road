@@ -61,6 +61,17 @@ func test_scorch_stays_and_ash_switches() -> void:
 	check(g.scorch.texture_albedo == other.scorch.texture_albedo, "one mark texture for all")
 
 
+func test_a_scorch_decal_of_any_radius() -> void:
+	var d := FireGround.scorch_decal(0.25)
+	_nodes.append(d)
+	check(d.size.is_equal_approx(Vector3(0.5, 2.0 * FireGround.DEPTH_M, 0.5)), "its radius")
+	check(d.texture_albedo == _ground().scorch.texture_albedo, "the fire's mark texture")
+	check(d.modulate.is_equal_approx(FireGround.SCORCH_COLOUR), "the scorch colour")
+	check(d.cull_mask & FireGround.fx_layer_mask() == 0, "skips the fire layer")
+	check(d.cull_mask & FireGround.piece_layer_mask() == 0, "skips the pieces")
+	check(d.cull_mask & 1 != 0, "marks the default layer")
+
+
 func test_each_colour_keeps_its_glow() -> void:
 	var blue := CFG.duplicate()
 	blue.glow_colour = "#4060FF"
