@@ -152,3 +152,39 @@ func test_a_flammable_item_carries_a_burnable() -> void:
 	check(b.get_parent() == w and not b.is_queued_for_deletion(), "still on the item")
 	check_near(b.mass_kg, 5.0, 1e-6, "with the new weight")
 	check(b.size.is_equal_approx((shape.shape as BoxShape3D).size), "and the new box")
+
+
+func test_a_burnt_item_leaves_the_world() -> void:
+	var plank := _flammable_item()
+	if plank == null:
+		check(true, "skipped: no flammable material in the content")
+		return
+	var w := WorldItem.new()
+	w.setup(ItemStack.of(plank, 1), 56)
+	w.position = Vector3(3.0, 1.0, -2.0)
+	_root.add_child(w)
+	w.burnable.ignite(100.0)
+	w.burnable.burnt.emit(0)
+	check(w.get_parent() == null and w.is_queued_for_deletion(), "gone at once")
+	check_eq(_root.get_child_count(), 0, "nothing left without charcoal")
+	var coal_id := StringName(str(ContentDB.tuning("fire").get("charcoal_item", "")))
+	if ContentDB.item(coal_id) == null:
+		check(true, "skipped: no charcoal item in the content")
+		return
+	var v := WorldItem.new()
+	v.setup(ItemStack.of(plank, 1), 57)
+	v.by_player = true
+	v.position = Vector3(3.0, 1.0, -2.0)
+	_root.add_child(v)
+	v.burnable.ignite(100.0)
+	var ends := v.burnable.ends_gmin
+	v.burnable.burnt.emit(1)
+	check(v.get_parent() == null and v.is_queued_for_deletion(), "the item is gone")
+	check_eq(_root.get_child_count(), 1, "one thing left")
+	var coal := _root.get_child(0) as WorldItem
+	check(coal != null and coal.stack.def.id == coal_id and coal.stack.n == 1, "one charcoal")
+	if coal == null:
+		return
+	check(coal.position.is_equal_approx(Vector3(3.0, 1.0, -2.0)), "in its place")
+	check(coal.by_player, "the item's by_player")
+	check_near(coal.dropped_gmin, ends, 1e-6, "dropped when the burn ended")
