@@ -5,8 +5,9 @@ extends RigidBody3D
 ## stack's weight. It shows the item's world scene when the item has one and
 ## a plain stand-in box otherwise; a stack of more than one shows a pile of
 ## 2–5 copies. An item of a flammable material carries a Burnable over its
-## collision box (09 §6). Saved as in the region format (04 §3.3 `items`), positions in
-## map coordinates (D-20).
+## collision box (09 §6); burned away, it leaves the world and any charcoal
+## lies in its place. Saved as in the region format (04 §3.3 `items`),
+## positions in map coordinates (D-20).
 
 ## First hit after a throw: energy (J), damage (HP), sound class
 ## (HandlingRules.Sound) and what was hit.
@@ -124,9 +125,31 @@ func _attach_burnable() -> void:
 		return
 	b.name = "Burnable"
 	b.uid = uid
+	b.burnt.connect(_on_burnt)
 	burnable = b
 	add_child(b)
 	_fit_burnable()
+
+
+## Burned away: leaves the world at once (so it is not saved again) with
+## `charcoal` pieces of the fire tuning's charcoal item in its place.
+func _on_burnt(charcoal: int) -> void:
+	var parent := get_parent()
+	if charcoal > 0 and parent != null:
+		var id := StringName(str(ContentDB.tuning("fire").get("charcoal_item", "")))
+		var coal_def := ContentDB.item(id)
+		if coal_def == null:
+			Log.warn("items", "no charcoal item '%s'" % id)
+		else:
+			var coal := WorldItem.new()
+			coal.setup(ItemStack.of(coal_def, charcoal, burnable.ends_gmin))
+			coal.by_player = by_player
+			coal.dropped_gmin = burnable.ends_gmin
+			coal.transform = transform
+			parent.add_child(coal)
+	if parent != null:
+		parent.remove_child(self)
+	queue_free()
 
 
 func _fit_burnable() -> void:
