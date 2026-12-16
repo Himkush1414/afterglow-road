@@ -7,8 +7,8 @@ extends RefCounted
 ## laid fire starts the lighting hold: the igniter's hold time in the fire's
 ## wind, less the hold already made; letting go cancels; at its end one
 ## attempt (FireActions.light, attempt()) pays the igniter and its
-## stamina. A hold with the unlit carry item at a burning fire takes a
-## flame after carry_hold_s (_take_flame). A hold without either asks for
+## stamina. A hold with the unlit carry item or an unlit torch at a
+## burning fire takes a flame after carry_hold_s (_take_flame). A hold without either asks for
 ## the panel (Player.fire_panel_requested), whose Light makes the same
 ## attempt.
 
@@ -54,7 +54,7 @@ func hold() -> bool:
 	var place := focused()
 	if place == null:
 		return false
-	if _p.ignition.can_take_flame(_p.held_stack, place.fire, _p.clock_now.call()):
+	if _can_take_flame(_p.held_stack, place.fire, _p.clock_now.call()):
 		_start_hold(place, _p.ignition.carry_hold_s(), true)
 		return true
 	var igniter := _p.ignition.igniter_of(_p.held_stack, _p.clock_now.call())
@@ -100,17 +100,35 @@ func _finish() -> void:
 		attempt(place)
 
 
-## Lights one unit of the held carry item at `place` if it still burns
-## (09 §5): a single unit in place; from a stack one unit is split off into
-## the hands and the rest stays in its bag slot (or, held from the world,
-## goes to the bag).
+## Whether held stack `s` can take a flame from `fire` at `now`: the unlit
+## carry item or an unlit torch at a burning fire (09 §3.3).
+func _can_take_flame(s: ItemStack, fire: FireSource, now: float) -> bool:
+	if _p.ignition.can_take_flame(s, fire, now):
+		return true
+	return (
+		s != null
+		and _p.torch_rules.is_torch(s.def)
+		and not TorchRules.is_lit(s, now)
+		and fire.state == FireSource.State.BURNING
+	)
+
+
+## Lights one unit of the held carry item or torch at `place` if it still
+## burns (09 §5): a single unit in place; from a stack one unit is split
+## off into the hands and the rest stays in its bag slot (or, held from the
+## world, goes to the bag).
 func _take_flame(place: FirePlace) -> void:
 	var held := _p.held_stack
 	var now: float = _p.clock_now.call()
-	if not _p.ignition.can_take_flame(held, place.fire, now):
+	if not _can_take_flame(held, place.fire, now):
 		return
 	var from_world := _p.held_slot < 0
-	var lit := _p.ignition.take_flame(held, now)
+	var lit: ItemStack
+	if _p.torch_rules.is_torch(held.def):
+		lit = held if held.n == 1 else held.split(1)
+		_p.torch_rules.light(lit, now)
+	else:
+		lit = _p.ignition.take_flame(held, now)
 	if lit == held:
 		return
 	_p.hold_stack(lit, -1)
