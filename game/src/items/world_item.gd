@@ -4,7 +4,8 @@ extends RigidBody3D
 ## (item name, take, hold in hands; item focus priority) with mass from the
 ## stack's weight. It shows the item's world scene when the item has one and
 ## a plain stand-in box otherwise; a stack of more than one shows a pile of
-## 2–5 copies. Saved as in the region format (04 §3.3 `items`), positions in
+## 2–5 copies. An item of a flammable material carries a Burnable over its
+## collision box (09 §6). Saved as in the region format (04 §3.3 `items`), positions in
 ## map coordinates (D-20).
 
 ## First hit after a throw: energy (J), damage (HP), sound class
@@ -21,6 +22,8 @@ var uid := 0
 var dropped_gmin := 0.0
 var by_player := false
 var interactable := Interactable.new()
+## Present when the item's material can burn; it covers the collision box.
+var burnable: Burnable
 
 var _shape := CollisionShape3D.new()
 var _thrown := false
@@ -39,6 +42,7 @@ func setup(item_stack: ItemStack, item_uid := 0) -> void:
 	interactable.priority = Interactable.PRIORITY_ITEM
 	add_child(interactable)
 	_build_visual()
+	_attach_burnable()
 
 
 ## Sends the item flying at `velocity`; its first contact is an impact
@@ -74,12 +78,15 @@ func _on_body_entered(target: Node) -> void:
 ## Rebuilds the copies, collision and mass after the stack changed.
 func refresh() -> void:
 	for c in get_children():
-		if c != interactable:
+		if c != interactable and c != burnable:
 			remove_child(c)
 			c.queue_free()
 	_shape = CollisionShape3D.new()
 	mass = maxf(0.01, stack.weight_kg())
 	_build_visual()
+	if burnable != null:
+		burnable.mass_kg = stack.weight_kg()
+		_fit_burnable()
 
 
 ## Copies shown for the stack: 1, or 2–5 for a pile.
@@ -103,6 +110,28 @@ func _build_visual() -> void:
 	_shape.shape = shape
 	_shape.position = box.get_center()
 	add_child(_shape)
+
+
+## A Burnable for a flammable material, with the stack's weight and uid.
+func _attach_burnable() -> void:
+	var mat := ContentDB.material(stack.def.material)
+	if mat == null or not mat.flammable:
+		return
+	var b := Burnable.new()
+	if not b.setup(mat, stack.weight_kg(), ContentDB.tuning("fire")):
+		Log.warn("items", "; ".join(b.errors))
+		b.free()
+		return
+	b.name = "Burnable"
+	b.uid = uid
+	burnable = b
+	add_child(b)
+	_fit_burnable()
+
+
+func _fit_burnable() -> void:
+	burnable.size = (_shape.shape as BoxShape3D).size
+	burnable.position = _shape.position
 
 
 ## The look of one unit of `item`: its world scene, or a stand-in box.
