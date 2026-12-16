@@ -8,7 +8,14 @@ var _player: Player
 var _messages: Array[String] = []
 var _torch: ItemDef
 var _now := 0.0
-var _cfg := {"item": "brand", "burn_gmin": 50.0, "out_gmin": 3.0, "rain_above": 0.4, "level": 2}
+var _cfg := {
+	"item": "brand",
+	"burn_gmin": 50.0,
+	"out_gmin": 3.0,
+	"rain_above": 0.4,
+	"level": 2,
+	"ground_reach_m": 0.5
+}
 
 
 func before_each() -> void:

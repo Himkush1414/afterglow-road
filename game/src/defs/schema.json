@@ -3512,6 +3512,10 @@
 				"level": {
 					"type": "int",
 					"min": 0
+				},
+				"ground_reach_m": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},

@@ -7,7 +7,9 @@ extends RefCounted
 ## is a stack of one; lit, it gives light at its heat level (`level`).
 ## Numbers: the "torch" entry of the "fire" tuning.
 
-const KEYS: Array[String] = ["item", "burn_gmin", "out_gmin", "rain_above", "level"]
+const KEYS: Array[String] = [
+	"item", "burn_gmin", "out_gmin", "rain_above", "level", "ground_reach_m"
+]
 
 ## Game minutes the held torch has been wet in a row.
 var wet_gmin := 0.0

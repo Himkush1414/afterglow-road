@@ -6,7 +6,9 @@ extends RigidBody3D
 ## a plain stand-in box otherwise; a stack of more than one shows a pile of
 ## 2–5 copies. An item of a flammable material carries a Burnable over its
 ## collision box (09 §6); burned away, it leaves the world and any charcoal
-## lies in its place. Saved as in the region format (04 §3.3 `items`),
+## lies in its place. A lit torch keeps burning on the ground (09 §3.1): a
+## GroundFlame of the torch's ground reach until its lit_until, with the
+## torch light; at its end the torch is used up. Saved as in the region format (04 §3.3 `items`),
 ## positions in map coordinates (D-20).
 
 ## First hit after a throw: energy (J), damage (HP), sound class
@@ -25,6 +27,8 @@ var by_player := false
 var interactable := Interactable.new()
 ## Present when the item's material can burn; it covers the collision box.
 var burnable: Burnable
+## Present while the item is a lit torch on the ground.
+var flame: GroundFlame
 
 var _shape := CollisionShape3D.new()
 var _thrown := false
@@ -44,6 +48,7 @@ func setup(item_stack: ItemStack, item_uid := 0) -> void:
 	add_child(interactable)
 	_build_visual()
 	_attach_burnable()
+	_attach_flame()
 
 
 ## Sends the item flying at `velocity`; its first contact is an impact
@@ -79,7 +84,7 @@ func _on_body_entered(target: Node) -> void:
 ## Rebuilds the copies, collision and mass after the stack changed.
 func refresh() -> void:
 	for c in get_children():
-		if c != interactable and c != burnable:
+		if c != interactable and c != burnable and c != flame:
 			remove_child(c)
 			c.queue_free()
 	_shape = CollisionShape3D.new()
@@ -131,6 +136,35 @@ func _attach_burnable() -> void:
 	_fit_burnable()
 
 
+## A lit torch (the fire tuning's torch item with a lit_until) burns on
+## the ground until its lit_until: a GroundFlame with the torch's ground
+## reach and a FireLight at the torch level; then it is used up.
+func _attach_flame() -> void:
+	var cfg: Dictionary = ContentDB.tuning("fire").get("torch", {})
+	if stack.lit_until < 0.0 or cfg.is_empty() or str(stack.def.id) != str(cfg.get("item")):
+		return
+	var g := GroundFlame.new()
+	g.name = "GroundFlame"
+	g.reach_m = float(cfg.get("ground_reach_m", 0.0))
+	g.ends_gmin = stack.lit_until
+	g.out.connect(_leave_world)
+	flame = g
+	add_child(g)
+	var light := FireLight.new()
+	if light.setup(ContentDB.tuning("fire_fx")):
+		g.add_child(light)
+		light.show_level(int(cfg.get("level", 0)))
+	else:
+		light.free()
+
+
+## Leaves the world at once (out of its groups and saves now) and is freed.
+func _leave_world() -> void:
+	if get_parent() != null:
+		get_parent().remove_child(self)
+	queue_free()
+
+
 ## Burned away: leaves the world at once (so it is not saved again) with
 ## `charcoal` pieces of the fire tuning's charcoal item in its place.
 func _on_burnt(charcoal: int) -> void:
@@ -147,9 +181,7 @@ func _on_burnt(charcoal: int) -> void:
 			coal.dropped_gmin = burnable.ends_gmin
 			coal.transform = transform
 			parent.add_child(coal)
-	if parent != null:
-		parent.remove_child(self)
-	queue_free()
+	_leave_world()
 
 
 func _fit_burnable() -> void:
