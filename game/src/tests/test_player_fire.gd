@@ -222,6 +222,26 @@ func test_a_flame_hold_from_the_world_keeps_the_rest_and_needs_the_fire() -> voi
 	check(more.lit_until <= 5.0, "no flame from a fire that went down")
 
 
+func test_a_hold_with_an_unlit_torch_lights_one_torch() -> void:
+	if not _ready_scene():
+		return
+	_burning_fire()
+	var cfg: Dictionary = ContentDB.tuning("fire").get("torch", {})
+	check(_player.torch_rules.setup(cfg), "the content's torch")
+	var torch := _item(str(cfg.get("item", "")))
+	_player.inventory.slots[0] = ItemStack.of(torch, 2)
+	_player.select_belt(0)
+	check(_player.fire_use.hold() and _player.fire_use.lighting(), "a flame hold")
+	for i in 20:
+		await tree.physics_frame
+	var lit := _player.held_stack
+	check(lit != null and lit.n == 1 and TorchRules.is_lit(lit, 5.0), "one lit torch in hand")
+	check_near(lit.lit_until, 5.0 + float(cfg.get("burn_gmin", 0.0)), 1e-6, "its full burn")
+	check(not TorchRules.is_lit(_player.inventory.slots[0], 5.0), "the other stays unlit")
+	_player.fire_use.hold()
+	check(not _player.fire_use.lighting(), "a lit torch takes no flame")
+
+
 func test_an_attempt_from_the_panel_lights_at_once() -> void:
 	if not _ready_scene():
 		return
