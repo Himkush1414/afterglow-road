@@ -11,12 +11,18 @@ extends Node
 ## lit once one there has burnt out. A burning object reaches its
 ## neighbours by its own heat level (no ring), from the nearest point of
 ## its box; it is moved on to burnt when its time is up and stops
-## spreading. Sparks: every spark_every_gmin game minutes each open fire
-## (a type without "enclosed") at spark_level or above in an effective
+## spreading, and `scorched` reports the mark it leaves. Sparks: every
+## spark_every_gmin game minutes each open fire (a type without
+## "enclosed") at spark_level or above in an effective
 ## wind above spark_wind_ms rolls spark_chance(); on success one idle
 ## burnable within spark_range_m inside the spark_cone_deg cone downwind
 ## of it is lit, if its region is under the cap (else the spark is lost).
 ## Numbers: the "fire" tuning group.
+
+## A burning object burned away: a scorch mark at global point `at` (the
+## bottom centre of its box) with radius `r` metres (half its larger
+## horizontal side).
+signal scorched(at: Vector3, r: float)
 
 const KEYS: Array[String] = [
 	"types",
@@ -79,6 +85,11 @@ func spark_chance(w_eff: float) -> float:
 	return clampf(float(_cfg.spark_chance) * over, 0.0, 1.0)
 
 
+## [bottom centre of `b`'s box (global), half its larger horizontal side].
+func _scorch_of(b: Burnable) -> Array:
+	return [b.global_transform * Vector3(0.0, -b.size.y * 0.5, 0.0), maxf(b.size.x, b.size.z) * 0.5]
+
+
 ## One step of `dt` real seconds: `fires` (FireSource) reach `burnables`
 ## (Burnable), all in the tree.
 func step(dt: float, fires: Array, burnables: Array) -> void:
@@ -96,8 +107,11 @@ func step(dt: float, fires: Array, burnables: Array) -> void:
 	for b: Burnable in burnables:
 		if b.state != Burnable.State.BURNING:
 			continue
+		var mark := _scorch_of(b) if now >= b.ends_gmin else []  # before `burnt` runs
 		b.advance_to(now)
 		if b.state != Burnable.State.BURNING:
+			if not mark.is_empty():
+				scorched.emit(mark[0], mark[1])
 			continue
 		var at: Vector2i = region_of.call(b.global_position)
 		burning[at] = int(burning.get(at, 0)) + 1
