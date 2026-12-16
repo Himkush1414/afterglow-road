@@ -3491,6 +3491,26 @@
 				}
 			}
 		},
+		"fire_torch": {
+			"type": "object",
+			"fields": {
+				"item": {
+					"type": "string"
+				},
+				"burn_gmin": {
+					"type": "number",
+					"min": 0.001
+				},
+				"out_gmin": {
+					"type": "number",
+					"min": 0
+				},
+				"rain_above": {
+					"type": "number",
+					"min": 0
+				}
+			}
+		},
 		"fire_type": {
 			"type": "object",
 			"fields": {
@@ -3795,6 +3815,9 @@
 				"spark_cone_deg": {
 					"type": "number",
 					"min": 0
+				},
+				"torch": {
+					"type": "fire_torch"
 				}
 			}
 		},

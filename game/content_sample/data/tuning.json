@@ -921,7 +921,8 @@
 		"spark_every_gmin": 30,
 		"spark_chance": 0.1,
 		"spark_range_m": 6,
-		"spark_cone_deg": 30
+		"spark_cone_deg": 30,
+		"torch": {"item": "sample_torch", "burn_gmin": 90, "out_gmin": 3, "rain_above": 0.6}
 	},
 	"unstuck": {
 		"sample_s": 1,
