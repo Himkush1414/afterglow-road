@@ -188,3 +188,49 @@ func test_a_burnt_item_leaves_the_world() -> void:
 	check(coal.position.is_equal_approx(Vector3(3.0, 1.0, -2.0)), "in its place")
 	check(coal.by_player, "the item's by_player")
 	check_near(coal.dropped_gmin, ends, 1e-6, "dropped when the burn ended")
+
+
+## The content's torch item (a stand-in when the content has no such item).
+func _torch_def(cfg: Dictionary) -> ItemDef:
+	var d := STONE.duplicate()
+	d.id = str(cfg.get("item", "torch"))
+	d.material = "stone"
+	return ItemDef.from_dict(d)
+
+
+func test_a_lit_torch_burns_on_the_ground_until_its_end() -> void:
+	var cfg: Dictionary = ContentDB.tuning("fire").get("torch", {})
+	if not check(not cfg.is_empty(), "the content has a torch entry"):
+		return
+	var torch := _torch_def(cfg)
+	var cold := WorldItem.new()
+	cold.setup(ItemStack.of(torch, 1))
+	_root.add_child(cold)
+	check(cold.flame == null, "an unlit torch: no flame")
+	var s := ItemStack.of(torch, 1)
+	s.lit_until = 80.0
+	var w := WorldItem.new()
+	w.setup(s, 61)
+	_root.add_child(w)
+	check(w.flame != null and w.flame.is_in_group(GroundFlame.GROUP), "a ground flame")
+	if w.flame == null:
+		return
+	check_near(w.flame.reach_m, float(cfg.ground_reach_m), 1e-6, "the torch's ground reach")
+	check_near(w.flame.ends_gmin, 80.0, 1e-6, "until it is burnt")
+	var lights := w.flame.find_children("*", "FireLight", true, false)
+	check(lights.size() == 1 and (lights[0] as FireLight).level == int(cfg.level), "its light")
+	var g := w.flame
+	w.refresh()
+	check(w.flame == g and g.get_parent() == w, "a refresh keeps it")
+	g.advance_to(80.0)
+	check(w.get_parent() == null and w.is_queued_for_deletion(), "used up at its end")
+	var inv := Inventory.new()
+	inv.setup({"base_slots": 4, "belt_slots": 2, "base_kg": 12})
+	inv.take(ItemStack.of(torch, 1), true)
+	var lit := ItemStack.of(torch, 1)
+	lit.lit_until = 50.0
+	inv.take(lit, true)
+	var kept := inv.slots.filter(
+		func(x: Variant) -> bool: return x != null and (x as ItemStack).lit_until == 50.0
+	)
+	check_eq(kept.size(), 1, "taken up, it keeps burning, apart from the unlit one")
