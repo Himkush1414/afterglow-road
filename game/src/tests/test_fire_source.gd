@@ -203,6 +203,23 @@ func test_embers_relight_with_kindling() -> void:
 	check_eq(f.state, FireSource.State.LAID, "adding to the ash lays a new fire")
 
 
+## T-09-9: saved burning with 100 fuel minutes, loaded 40 game minutes
+## later: 60 ± 1 left, whatever the weather on the first frame back.
+func test_t_09_9_restore_catches_up_at_the_plain_rate() -> void:
+	var f := _laid(5)
+	f.ignite(0.0)
+	f.advance_to(12.0)  # tinder 2 + kindling 10
+	check_near(f.fuel_gmin(), 100.0, 1e-6, "100 fuel minutes at the save")
+	var saved := f.to_save()
+	var g := _fire()
+	var item_of := func(id: StringName) -> ItemDef: return _items.get(String(id))
+	check(g.restore(saved, item_of, 52.0), "restored")
+	g.advance_to(52.0, 20.0, 0.0)  # the first frame back, in a gale
+	check_near(g.fuel_gmin(), 60.0, 1.0, "60 ± 1 left")
+	check_eq(g.state, FireSource.State.BURNING, "still burning")
+	check(not _fire().restore({"state": "boiling"}, item_of, 52.0), "a bad save is refused")
+
+
 func test_save_and_load() -> void:
 	var f := _laid(2)
 	f.ignite(0.0)
