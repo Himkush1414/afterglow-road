@@ -11,7 +11,8 @@ extends Node
 ## lit once one there has burnt out. A burning object reaches its
 ## neighbours by its own heat level (no ring), from the nearest point of
 ## its box; it is moved on to burnt when its time is up and stops
-## spreading, and `scorched` reports the mark it leaves. Sparks: every
+## spreading, and `scorched` reports the mark it leaves. A ground flame
+## (GroundFlame) reaches its own reach_m until its end. Sparks: every
 ## spark_every_gmin game minutes each open fire (a type without
 ## "enclosed") at spark_level or above in an effective
 ## wind above spark_wind_ms rolls spark_chance(); on success one idle
@@ -90,9 +91,10 @@ func _scorch_of(b: Burnable) -> Array:
 	return [b.global_transform * Vector3(0.0, -b.size.y * 0.5, 0.0), maxf(b.size.x, b.size.z) * 0.5]
 
 
-## One step of `dt` real seconds: `fires` (FireSource) reach `burnables`
+## One step of `dt` real seconds: `fires` (FireSource) and the ground
+## `flames` (GroundFlame, moved on to now first) reach `burnables`
 ## (Burnable), all in the tree.
-func step(dt: float, fires: Array, burnables: Array) -> void:
+func step(dt: float, fires: Array, burnables: Array, flames: Array = []) -> void:
 	if _cfg.is_empty():
 		return
 	var now := float(clock_now.call())
@@ -102,6 +104,10 @@ func step(dt: float, fires: Array, burnables: Array) -> void:
 		var r := radius_m(f.kind, f.heat_level(), float(w[1]))
 		if r > 0.0:
 			reach.append([f, r])
+	for g: GroundFlame in flames:
+		g.advance_to(now)
+		if g.burning and g.is_inside_tree() and g.reach_m > 0.0:
+			reach.append([g, g.reach_m])
 	var cap := int(_cfg.spread_region_cap)
 	var burning := {}  # region -> objects burning there
 	for b: Burnable in burnables:
@@ -190,4 +196,9 @@ static func _gap(source: Node3D, b: Burnable) -> float:
 
 func _process(delta: float) -> void:
 	var t := get_tree()
-	step(delta, t.get_nodes_in_group(FireSource.GROUP), t.get_nodes_in_group(Burnable.GROUP))
+	step(
+		delta,
+		t.get_nodes_in_group(FireSource.GROUP),
+		t.get_nodes_in_group(Burnable.GROUP),
+		t.get_nodes_in_group(GroundFlame.GROUP)
+	)

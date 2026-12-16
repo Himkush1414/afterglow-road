@@ -331,3 +331,41 @@ func test_the_first_step_only_starts_the_spark_count() -> void:
 	_now = 60.0
 	_spread.step(0.5, [fire], [down])
 	check_eq(down.state, Burnable.State.BURNING, "lit at the next check")
+
+
+func test_a_ground_flame_reaches_its_own_radius_until_its_end() -> void:
+	var g := GroundFlame.new()
+	g.reach_m = 0.5
+	g.ends_gmin = 30.0
+	_root.add_child(g)
+	var outs := []
+	g.out.connect(func() -> void: outs.append(true))
+	var near := _plank(0.4)
+	var far := _plank(0.6, true)
+	far.position = Vector3(-(0.6 + 1.0), 0.0, 0.0)
+	_weather = [Vector3.RIGHT, 20.0, 0.0]  # a gale: no ring, still its own reach
+	for i in 16:
+		_spread.step(0.5, [], [near, far], [g])
+	check_eq(near.state, Burnable.State.BURNING, "0.4 m: lit at 8 s")
+	check_eq(far.state, Burnable.State.IDLE, "0.6 m: out of its reach")
+	check(outs.is_empty() and g.burning, "burning before its end")
+	_now = 30.0
+	var late := _plank(0.4)
+	late.position = Vector3(0.0, 0.0, 0.4 + 0.15)
+	_spread.step(0.5, [], [late], [g])
+	check(outs.size() == 1 and not g.burning, "out at its end, once")
+	for i in 20:
+		_spread.step(0.5, [], [late], [g])
+	check_eq(outs.size(), 1, "reported once")
+	check_eq(late.state, Burnable.State.IDLE, "a flame that is out reaches nothing")
+
+
+func test_each_frame_steps_the_ground_flames_in_the_tree() -> void:
+	var g := GroundFlame.new()
+	g.reach_m = 0.5
+	g.ends_gmin = 30.0
+	_root.add_child(g)
+	var near := _plank(0.4)
+	for i in 16:
+		_spread._process(0.5)
+	check_eq(near.state, Burnable.State.BURNING, "found by its group")
