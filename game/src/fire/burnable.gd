@@ -95,6 +95,16 @@ func ignite(now: float) -> bool:
 	return true
 
 
+## Sets it burning until game minute `ends` again (a loaded save); false
+## when it cannot.
+func resume(ends: float) -> bool:
+	if state != State.IDLE or not can_burn():
+		return false
+	state = State.BURNING
+	ends_gmin = ends
+	return true
+
+
 ## Heat level while burning (0 otherwise).
 func heat_level() -> int:
 	if state != State.BURNING:
