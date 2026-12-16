@@ -63,6 +63,20 @@ func toggle(right: ItemStack, right_slot: int, now: float) -> String:
 	return ""
 
 
+## Takes the torch in belt slot `i` into the off hand again (a loaded
+## save), beside the right hand holding `right` from `right_slot`; false
+## when that slot holds no torch or the right hand does not allow it.
+func hold_slot(i: int, right: ItemStack, right_slot: int) -> bool:
+	if inventory == null or i < 0 or i >= inventory.belt_slots or i == right_slot:
+		return false
+	var s: ItemStack = inventory.slots[i]
+	if s == null or not rules.is_torch(s.def) or not right_hand_allows(right):
+		return false
+	slot = i
+	_stack = s
+	return true
+
+
 ## Follows a change of the right hand to `right` from `right_slot`: the
 ## off hand empties when the right hand no longer allows it or took the
 ## torch itself.
