@@ -33,6 +33,11 @@ func before_each() -> void:
 	_swing.hit.connect(func() -> void: _hits += 1)
 
 
+## The swing's signals hold lambdas that hold this test: let go of it.
+func after_each() -> void:
+	_swing = null
+
+
 func test_setup_reports_missing_keys() -> void:
 	var s := ToolSwing.new()
 	check(not s.setup({}), "nothing configured")
