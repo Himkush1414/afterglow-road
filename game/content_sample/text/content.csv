@@ -5,6 +5,7 @@ item.fiber,Fiber,sample
 item.string,String,sample
 item.hatchet,Hatchet,sample
 item.berry,Berry,sample
+item.sample_torch,Torch,sample
 piece.fire_pit,Fire pit,sample
 piece.wall,Wall,sample
 node.rock_pile,Rock pile,sample
@@ -17,5 +18,6 @@ item.fiber.desc,Plant fibre for string.,sample
 item.string.desc,Twisted fibre.,sample
 item.hatchet.desc,A small chopping tool.,sample
 item.berry.desc,A small edible berry.,sample
+item.sample_torch.desc,A stick that burns for light.,sample
 piece.fire_pit.desc,A ring of stones for a fire.,sample
 piece.wall.desc,A simple wall.,sample

@@ -94,6 +94,29 @@
 			"held_pose": "tool_1h"
 		},
 		{
+			"id": "sample_torch",
+			"name_key": "item.sample_torch",
+			"category": "tool",
+			"stack": 5,
+			"weight_kg": 0.5,
+			"material": "wood",
+			"hold": "1h",
+			"tool": {
+				"class": "light",
+				"tier": 1,
+				"power": 0,
+				"durability": 0,
+				"swing_s": 0,
+				"stamina": 0
+			},
+			"fuel": null,
+			"effect": null,
+			"place": null,
+			"world_scene": "",
+			"icon": "",
+			"held_pose": "torch"
+		},
+		{
 			"id": "berry",
 			"name_key": "item.berry",
 			"category": "food",
