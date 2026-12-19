@@ -699,6 +699,13 @@ func _attach_hands() -> bool:
 	return true
 
 
+## The placement node becomes a child in setup(); a player freed before
+## that frees it here.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and placement.get_parent() == null:
+		placement.free()
+
+
 func _physics_process(delta: float) -> void:
 	if _charge_s >= 0.0:
 		_charge_s += delta  # throw hold time (the hold intent came at HOLD_SECONDS)
