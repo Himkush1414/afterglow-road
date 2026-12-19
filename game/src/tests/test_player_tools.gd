@@ -39,7 +39,6 @@ func _cfg() -> Dictionary:
 func before_each() -> void:
 	_p = Player.new()
 	_p.reads_input = false
-	_p.add_child(_p.placement)  # setup does this; freed with the player
 	check(_p.inventory.setup({"base_slots": 8, "belt_slots": 6, "base_kg": 12}), "inventory")
 	check(_p.tools.setup(_cfg()), ", ".join(_p.tools.errors))
 	_messages.clear()
@@ -121,7 +120,6 @@ func test_a_held_swing_hits_the_target_in_front() -> void:
 		return
 	var root := Node3D.new()
 	tree.root.add_child(root)
-	_p.remove_child(_p.placement)  # setup adds it
 	root.add_child(_p)
 	check(_p.setup(Appearance.default_of(cust), cust), ", ".join(_p.errors))
 	check(_p.tools.setup(_cfg()), "test numbers")

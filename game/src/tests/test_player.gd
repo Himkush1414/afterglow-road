@@ -107,3 +107,16 @@ func test_sprint_hold_and_toggle() -> void:
 	Input.action_press(&"move_forward")
 	_player.apply_intents()
 	check(not _player.motor.sprint, "stays off until pressed again")
+
+
+## A player freed before setup frees its placement node too; a set-up one
+## has it as its only placement child.
+func test_placement_is_freed_with_or_without_setup() -> void:
+	var bare := Player.new()
+	var placement := bare.placement
+	bare.free()
+	check(not is_instance_valid(placement), "freed without setup")
+	if not _setup():
+		return
+	var n := _player.get_children().filter(func(c: Node) -> bool: return c is Placement).size()
+	check_eq(n, 1, "one placement child after setup")
