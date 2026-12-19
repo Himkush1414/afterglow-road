@@ -3,7 +3,8 @@ extends Node
 ## Turns chop strikes on trunks into felling (06 §A5.2–3): looks up the
 ## struck tree, turns the hitter's direction toward the wind at the tree
 ## for its fall, and applies the chop (TreeFelling). A strike that brings a
-## standing tree to 0 is announced with `tree_felled`.
+## standing tree to 0 removes it from the tree field and is announced with
+## `tree_felled`.
 
 ## Tree `tree_id` starts falling toward `yaw` (angle of the map (x, z)
 ## direction).
@@ -66,6 +67,9 @@ func chop(tree_id: int, power: float, from: Vector3) -> void:
 		Vector2(hitter.x, hitter.z), map, Vector2(wind.x, wind.z), Vector2(wind.x, wind.z).length()
 	)
 	if felling.chop(tree_id, def, power, yaw, float(_now.call())):
+		var gone := _field.removed
+		gone[tree_id] = true
+		_field.removed = gone  # no longer drawn
 		tree_felled.emit(tree_id, yaw)
 
 

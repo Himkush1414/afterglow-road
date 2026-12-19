@@ -80,6 +80,26 @@ var near_assign_usec := 0
 var near_map := Vector3(INF, INF, INF)
 ## Trunk colliders around the players (06 §A5.1).
 var trunks: TrunkColliders
+## Ids of trees no longer drawn (felled): their records read with model 255,
+## so every reader skips them. Assign a whole new {id: true}; the builds
+## holding a changed tree are made again (06 §A5.3).
+var removed: Dictionary:
+	get:
+		return _removed.duplicate()
+	set(value):
+		_mutex.lock()
+		var before := _removed
+		_removed = value.duplicate()
+		_mutex.unlock()
+		for id: int in before.merged(_removed):
+			if before.has(id) != _removed.has(id):
+				var ci := id >> RECORD_BITS
+				var c := Vector2i(
+					ci % WorldData.TREE_CHUNKS_PER_SIDE, ci / WorldData.TREE_CHUNKS_PER_SIDE
+				)
+				_dirty_chunks[c] = true
+				_dirty_tiles[c / int(TILE_M / WorldData.TREE_CHUNK_M)] = true
+				_near_line = Vector2i(1 << 30, 1 << 30)
 
 var _world: WorldData
 var _defs: Array = []
@@ -95,6 +115,9 @@ var _tiles := {}
 var _pending := {}
 var _done := {}
 var _mutex := Mutex.new()
+var _removed := {}
+var _dirty_tiles := {}
+var _dirty_chunks := {}
 var _last_eye := Vector3(INF, INF, INF)
 var _wanted: Array[Vector2i] = []
 var _chunks := {}
@@ -218,7 +241,16 @@ func chunk_records(chunk: Vector2i) -> PackedByteArray:
 	if entry.is_empty():
 		return PackedByteArray()
 	var size := int(entry.count) * RECORD_BYTES
-	return _world.read_indexed_bytes(FOLDER, name).decompress(size, FileAccess.COMPRESSION_ZSTD)
+	var raw := _world.read_indexed_bytes(FOLDER, name).decompress(size, FileAccess.COMPRESSION_ZSTD)
+	_mutex.lock()
+	var gone := _removed  # replaced, never changed in place
+	_mutex.unlock()
+	var ci := WorldData.tree_chunk_index(chunk)
+	for id: int in gone:
+		var o := (id & ((1 << RECORD_BITS) - 1)) * RECORD_BYTES
+		if id >> RECORD_BITS == ci and o < raw.size():
+			raw[o] = 255
+	return raw
 
 
 ## The MultiMesh buffer of a tile: [buffer, instance count].
@@ -843,10 +875,10 @@ func update_for(eye: Vector3) -> void:
 			break
 		if _pending.has(t):
 			continue
-		var stale := false
+		var stale := _dirty_tiles.erase(t)  # a removed tree changed
 		if _tiles.has(t):
 			var at: Vector3 = (_tiles[t] as Array)[1]
-			stale = Vector2(eye_map.x - at.x, eye_map.z - at.z).length() > TILE_RESORT_M
+			stale = stale or Vector2(eye_map.x - at.x, eye_map.z - at.z).length() > TILE_RESORT_M
 		if not _tiles.has(t) or stale:
 			_pending[t] = WorkerThreadPool.add_task(_build.bind(t, eye_map), false, "tree tile")
 	if _models.is_empty():
@@ -867,10 +899,10 @@ func update_for(eye: Vector3) -> void:
 			break
 		if _pending_chunks.has(c):
 			continue
-		var stale := false
+		var stale := _dirty_chunks.erase(c)
 		if _chunks.has(c):
 			var from: Vector3 = (_chunks[c] as Array)[2]
-			stale = Vector2(map.x - from.x, map.z - from.z).length() > CHUNK_RESORT_M
+			stale = stale or Vector2(map.x - from.x, map.z - from.z).length() > CHUNK_RESORT_M
 		if not _chunks.has(c) or stale:
 			_pending_chunks[c] = WorkerThreadPool.add_task(
 				_build_chunk.bind(c, map), false, "tree chunk"
