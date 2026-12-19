@@ -59,11 +59,12 @@ func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	_space = null
 
 
-## Resolves a hit on `target` (null: nothing) with the held stack and
-## reacts to the outcome; returns it (ToolUse.MISS ... BROKE).
-func strike(target: ToolTarget) -> StringName:
+## Resolves a hit on `target` (null: nothing) from the eye at `from` with
+## the held stack and reacts to the outcome; returns it (ToolUse.MISS ...
+## BROKE).
+func strike(target: ToolTarget, from := Vector3.ZERO) -> StringName:
 	var s := _p.held_stack
-	var out := use.resolve(s, target)
+	var out := use.resolve(s, target, from)
 	if out == ToolUse.WRONG:
 		wrong_tool.emit()
 		_p.message.emit("msg.wrong_tool", {"tool": _p.tr("tool." + String(target.tool_class))})
@@ -91,5 +92,6 @@ func _on_began(stamina: float) -> void:
 func _on_hit() -> void:
 	if _space == null or _p.cam == null:
 		return
-	var r := hit.cast(_space, _p.cam.global_position, -_p.cam.global_basis.z)
-	strike(ToolTarget.of(r.get("collider")))
+	var eye := _p.cam.global_position
+	var r := hit.cast(_space, eye, -_p.cam.global_basis.z)
+	strike(ToolTarget.of(r.get("collider")), eye)

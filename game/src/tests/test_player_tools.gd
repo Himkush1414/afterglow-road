@@ -64,7 +64,7 @@ func _target(cls: StringName, tier: int) -> ToolTarget:
 func test_t_14_2_wrong_tool_clacks_and_hints_once() -> void:
 	var boulder := _target(&"mine", 0)
 	var hits: Array[float] = []
-	boulder.struck.connect(func(p: float) -> void: hits.append(p))
+	boulder.struck.connect(func(p: float, _from: Vector3) -> void: hits.append(p))
 	_p.held_stack = ItemStack.of(_axe, 1)
 	check_eq(_p.tools.strike(boulder), ToolUse.WRONG)
 	check_eq(_p.tools.strike(boulder), ToolUse.WRONG)
@@ -136,7 +136,7 @@ func test_a_held_swing_hits_the_target_in_front() -> void:
 	var eye := _p.cam.global_position
 	rock.global_position = eye - _p.cam.global_basis.z * 1.5
 	var hits: Array[float] = []
-	t.struck.connect(func(p: float) -> void: hits.append(p))
+	t.struck.connect(func(p: float, _from: Vector3) -> void: hits.append(p))
 	_p.held_stack = ItemStack.of(_pick, 1)
 	var before := _p.stamina.value
 	_p.reads_input = true  # intents reach the player

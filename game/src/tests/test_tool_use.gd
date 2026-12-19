@@ -121,7 +121,7 @@ func test_a_target_is_found_from_its_collider() -> void:
 func test_t_14_2_axe_on_a_boulder() -> void:
 	var boulder := _target(&"mine", 0)
 	var got: Array[float] = []
-	boulder.struck.connect(func(p: float) -> void: got.append(p))
+	boulder.struck.connect(func(p: float, _from: Vector3) -> void: got.append(p))
 	var axe := ItemStack.of(_axe, 1)
 	check_eq(_use.resolve(axe, boulder), ToolUse.WRONG, "wrong tool")
 	check(got.is_empty(), "no damage")
@@ -132,7 +132,7 @@ func test_t_14_2_axe_on_a_boulder() -> void:
 func test_resolve_hit_miss_and_break() -> void:
 	var rock := _target(&"mine", 1)
 	var got: Array[float] = []
-	rock.struck.connect(func(p: float) -> void: got.append(p))
+	rock.struck.connect(func(p: float, _from: Vector3) -> void: got.append(p))
 	var pick := ItemStack.of(_pick, 1)
 	check_eq(_use.resolve(pick, null), ToolUse.MISS, "nothing hit")
 	check_eq(pick.dur, 100, "a miss costs no durability")
@@ -147,10 +147,19 @@ func test_resolve_hit_miss_and_break() -> void:
 func test_hands_and_hand_targets_wear_nothing() -> void:
 	var pile := _target(&"hand", 0)
 	var got: Array[float] = []
-	pile.struck.connect(func(p: float) -> void: got.append(p))
+	pile.struck.connect(func(p: float, _from: Vector3) -> void: got.append(p))
 	check_eq(_use.resolve(null, pile), ToolUse.HIT, "bare hands")
 	var pick := ItemStack.of(_pick, 1)
 	check_eq(_use.resolve(pick, pile), ToolUse.HIT, "a pick held on a hand target")
 	check_eq(got, [6.0, 6.0] as Array[float], "hands power both times")
 	check_eq(pick.dur, 100, "the pick was not used")
 	pile.free()
+
+
+func test_a_strike_carries_the_hitter_position() -> void:
+	var rock := _target(&"mine", 1)
+	var at: Array[Vector3] = []
+	rock.struck.connect(func(_p: float, from: Vector3) -> void: at.append(from))
+	_use.resolve(ItemStack.of(_pick, 1), rock, Vector3(4, 5, 6))
+	check_eq(at, [Vector3(4, 5, 6)] as Array[Vector3])
+	rock.free()

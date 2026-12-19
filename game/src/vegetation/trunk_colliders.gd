@@ -8,7 +8,11 @@ extends Node3D
 ## gets a horizontal capsule along its model's main axis, resting on the
 ## ground; without a model it gets none. Tree chunks within RADIUS_M + PREFETCH_M are read on worker
 ## threads ahead of the body, so a selection reads no file unless the body
-## jumped (spawn, teleport).
+## jumped (spawn, teleport). Each body is a chop ToolTarget (14 §2): a
+## strike on a body that holds a tree is announced with `chopped`.
+
+## Tree `tree_id` was struck with `power` by a hitter whose eye is at `from`.
+signal chopped(tree_id: int, power: float, from: Vector3)
 
 const POOL := 48
 const RADIUS_M := 14.0
@@ -337,5 +341,15 @@ func _new_body() -> StaticBody3D:
 	col.disabled = true
 	b.add_child(col)
 	b.set_meta(&"tree_id", -1)
+	var target := ToolTarget.new()
+	target.tool_class = &"chop"
+	b.add_child(target)
+	target.struck.connect(_on_struck.bind(b))
 	add_child(b)
 	return b
+
+
+func _on_struck(power: float, from: Vector3, b: StaticBody3D) -> void:
+	var id: int = b.get_meta(&"tree_id", -1)
+	if id >= 0:
+		chopped.emit(id, power, from)
