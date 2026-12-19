@@ -77,3 +77,15 @@ func test_empties_when_its_slot_changes() -> void:
 	_off.toggle(null, -1, 0.0)
 	_inv.slots[2] = ItemStack.of(_brand, 1)  # another stack in the same slot
 	check(_off.held() == null, "a different stack: not held")
+
+
+func test_a_saved_slot_is_taken_again() -> void:
+	_inv.slots[3] = ItemStack.of(_brand, 1)
+	_inv.slots[4] = ItemStack.of(_knife, 1)
+	_inv.slots[7] = ItemStack.of(_brand, 1)
+	check(not _off.hold_slot(4, null, -1), "no torch there")
+	check(not _off.hold_slot(7, null, -1), "not a belt slot")
+	check(not _off.hold_slot(3, null, 3), "the right hand holds it")
+	check(not _off.hold_slot(3, ItemStack.of(_axe, 1), 1), "beside a 2h item")
+	check(_off.hold_slot(3, ItemStack.of(_knife, 1), 4), "taken again")
+	check(_off.slot == 3 and _off.held() == _inv.slots[3], "held")

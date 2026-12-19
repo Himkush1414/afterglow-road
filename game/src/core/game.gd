@@ -262,6 +262,7 @@ func _save_players() -> Variant:
 		entry["held_slot"] = player.held_slot
 		var from_world := player.held_stack != null and player.held_slot < 0
 		entry["held_stack"] = player.held_stack.to_save() if from_world else null
+		entry["offhand_slot"] = player.offhand.slot if player.offhand.held() != null else -1
 		var vitals := player.vitals.to_save()
 		vitals["stamina"] = player.stamina.value
 		entry["vitals"] = vitals
@@ -372,6 +373,9 @@ func spawn_player() -> void:
 		var s := ItemStack.from_save(held_stack, ContentDB.item)
 		if s != null:
 			player.hold_stack(s, -1)
+	var off := int(_saved_player.get("offhand_slot", -1))
+	if off >= 0:
+		player.offhand.hold_slot(off, player.held_stack, player.held_slot)
 	player.motor.water = water
 	player.place_item = streamer.place_item
 	player.clock_now = func() -> float: return clock.now_gmin

@@ -173,7 +173,30 @@ func test_continue_restores_the_saved_state() -> void:
 			var h := game.player.held_stack
 			check(h != null and game.player.held_slot == -1, "held stack restored to the hands")
 			check(h != null and h.to_save() == first.to_save(), "same stack")
+		_check_offhand_saved(game)
 	check_eq(SaveGame.active_slot, "slot_2")
+
+
+## The off-hand torch comes back into the left hand (04 §3.2 offhand_slot).
+func _check_offhand_saved(game: Game) -> void:
+	var p := game.player
+	var torch_id := StringName(
+		str((ContentDB.tuning("fire").get("torch", {}) as Dictionary).get("item", ""))
+	)
+	var torch := ContentDB.item(torch_id)
+	if torch == null:
+		check(true, "skipped: no torch item in the content")
+		return
+	p.release_held()
+	p.inventory.slots[p.inventory.belt_slots - 1] = ItemStack.of(torch)
+	p.offhand.toggle(null, -1, game.clock.now_gmin)
+	var want := p.offhand.slot
+	check(want >= 0, "a torch in the off hand")
+	var saved: Array = game._save_players()
+	check_eq(int((saved[0] as Dictionary).get("offhand_slot", -2)), want, "saved")
+	game._saved_player = saved[0]
+	game.spawn_player()
+	check_eq(game.player.offhand.slot, want, "back in the off hand")
 
 
 func test_a_missing_save_returns_to_the_title() -> void:
