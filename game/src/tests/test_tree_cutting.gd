@@ -96,3 +96,27 @@ func test_the_fall_turns_toward_the_wind_at_the_tree() -> void:
 	check_eq(_felled.size(), 1, "felled")
 	if _felled.size() == 1:
 		check_near(rad_to_deg(float(_felled[0][1])), 10.0, 1e-2, "10 degrees toward +z")
+
+
+## [model byte of the first record, billboards in the first tile].
+func _counts() -> Array:
+	var raw := _field.chunk_records(Vector2i(0, 0))
+	return [raw[0], _field.tile_buffer(Vector2i(0, 0))[1]]
+
+
+## T-06-3: a felled tree is absent from the far billboards (T3, from
+## 1,000 m), and its record reads with model 255, which the mid-distance
+## chunks (T2, from 300 m; the sample has no T2 models) and every other
+## reader skip; the builds holding it are made again.
+func test_t_06_3_a_felled_tree_leaves_the_far_tiers() -> void:
+	if not _setup():
+		return
+	var before := _counts()
+	check(int(before[0]) < 255 and int(before[1]) > 0, "the sample tile has trees: %s" % [before])
+	_cut.chop(_first_id(), 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
+	check_eq(_counts(), [255, int(before[1]) - 1], "no model, one billboard fewer")
+	check(_cut.record_of(_first_id()).is_empty(), "its record reads as no tree")
+	check(_field._dirty_chunks.has(Vector2i(0, 0)), "its chunk is built again")
+	check(_field._dirty_tiles.has(Vector2i(0, 0)), "its tile is built again")
+	_field.removed = {}
+	check_eq(_counts(), before, "back when no longer removed")
