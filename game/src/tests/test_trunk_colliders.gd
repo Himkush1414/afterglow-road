@@ -177,3 +177,33 @@ func test_a_lying_trunk_without_a_model_gets_no_capsule() -> void:
 	var body := _marker(TREE + Vector2(2.0, 0.0))
 	_field.trunks.track(body)
 	check_eq(_field.trunks.colliders_of(body).size(), 0, "sample has no models")
+
+
+## Every trunk body is a chop target; a strike on one that holds a tree
+## reports the tree, the power and where the hit came from; a free body
+## reports nothing (14 §2, 06 §A5.2).
+func test_a_struck_trunk_reports_its_tree() -> void:
+	if not _setup():
+		return
+	var body := _marker(TREE + Vector2(2.0, 0.0))
+	_field.trunks.track(body)
+	var got: Array = []
+	_field.trunks.chopped.connect(
+		func(id: int, p: float, from: Vector3) -> void: got.append([id, p, from])
+	)
+	var id := WorldData.tree_chunk_index(Vector2i(0, 0)) << TreeField.RECORD_BITS
+	var held: StaticBody3D = null
+	var free: StaticBody3D = null
+	for b: Node in _field.trunks.get_children():
+		if b is StaticBody3D and b.get_meta(&"tree_id") == id:
+			held = b
+		elif b is StaticBody3D and b.get_meta(&"tree_id") == -1:
+			free = b
+	if not check(held != null and free != null, "a body with the tree and a free one"):
+		return
+	var t := ToolTarget.of(held)
+	check(t != null and t.tool_class == &"chop", "a chop target")
+	t.struck.emit(10.0, Vector3(1, 2, 3))
+	check_eq(got, [[id, 10.0, Vector3(1, 2, 3)]], "tree, power and hitter")
+	ToolTarget.of(free).struck.emit(10.0, Vector3.ZERO)
+	check_eq(got.size(), 1, "a free body reports nothing")

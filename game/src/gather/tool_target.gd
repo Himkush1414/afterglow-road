@@ -6,8 +6,8 @@ extends Node
 ## and announce each damaging hit with `struck`; resource nodes and trees
 ## turn that into damage.
 
-## A damaging hit of `power`.
-signal struck(power: float)
+## A damaging hit of `power` from a hitter at `from` (its eye).
+signal struck(power: float, from: Vector3)
 
 const META := &"tool_target"
 

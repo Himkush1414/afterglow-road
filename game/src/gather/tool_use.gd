@@ -73,15 +73,15 @@ func wear_hit(s: ItemStack) -> bool:
 
 ## Resolves a swing's hit on `target` (null: nothing struck) with the held
 ## stack `s` (null: bare hands): MISS, WRONG (0 damage: nothing struck, no
-## wear), HIT (struck with the power; a tool used for its class is worn)
-## or BROKE (that wear took it to 0).
-func resolve(s: ItemStack, target: ToolTarget) -> StringName:
+## wear), HIT (struck with the power from `from`, the hitter's eye; a
+## tool used for its class is worn) or BROKE (that wear took it to 0).
+func resolve(s: ItemStack, target: ToolTarget, from := Vector3.ZERO) -> StringName:
 	if target == null:
 		return MISS
 	var def: ItemDef = s.def if s != null else null
 	var p := power(def, target.tool_class, target.min_tier)
 	if p <= 0.0:
 		return WRONG
-	target.struck.emit(p)
+	target.struck.emit(p, from)
 	var used := def != null and def.tool != null and def.tool.tool_class == target.tool_class
 	return BROKE if used and wear_hit(s) else HIT
