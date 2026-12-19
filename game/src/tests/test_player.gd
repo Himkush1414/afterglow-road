@@ -30,7 +30,8 @@ func after_each() -> void:
 func _setup() -> bool:
 	var cust: Variant = ContentDB.file_data("customization.json")
 	if not cust is Dictionary or (cust as Dictionary).get("body_scenes", {}).is_empty():
-		return check(true, "skipped: content has no body scenes")
+		check(true, "skipped: content has no body scenes")
+		return false
 	var ok := _player.setup(Appearance.default_of(cust), cust)
 	check(ok, ", ".join(_player.errors))
 	return ok
