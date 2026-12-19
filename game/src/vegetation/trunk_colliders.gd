@@ -83,6 +83,21 @@ func untrack(body: Node3D) -> void:
 	_pools.erase(body)
 
 
+## Tree `tree_id` changed (felled): its chunk is read again, after any read
+## already running, and every pool selects again at its next update.
+func forget(tree_id: int) -> void:
+	var ci := tree_id >> TreeField.RECORD_BITS
+	var n := WorldData.TREE_CHUNKS_PER_SIDE
+	var c := Vector2i(ci % n, ci / n)
+	if _tasks.has(c):
+		WorkerThreadPool.wait_for_task_completion(_tasks[c])
+		_tasks.erase(c)
+	_collect_reads()
+	_cache.erase(c)
+	for body: Node3D in _pools:
+		_pools[body].at = Vector2(NAN, NAN)
+
+
 ## Enabled colliders of `body` (for tests and the perf overlay).
 func colliders_of(body: Node3D) -> Array[StaticBody3D]:
 	var out: Array[StaticBody3D] = []
