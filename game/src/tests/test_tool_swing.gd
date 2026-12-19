@@ -1,0 +1,95 @@
+extends TestCase
+## Tool swing cycle (14 §2, Q-253): times from the tool or bare hands, one
+## hit per swing at the class's hit time, stamina per swing, repeats while
+## held, tired swings slower.
+
+var _swing: ToolSwing
+var _pick := ItemDef.new()
+var _rod := ItemDef.new()
+var _berry := ItemDef.new()
+var _paid: Array[float] = []
+var _hits := 0
+
+
+func before_each() -> void:
+	_swing = ToolSwing.new()
+	var cfg := {
+		"hit_s": {"mine": 0.5},
+		"hands": {"swing_s": 1.0, "hit_s": 0.4, "stamina": 2, "power": 6},
+		"reach_m": 2.5,
+		"hit_radius_m": 0.15,
+		"tired_cycle_mult": 2.0
+	}
+	check(_swing.setup(cfg), ", ".join(_swing.errors))
+	_pick.tool = ItemDef.Tool.new()
+	_pick.tool.tool_class = &"mine"
+	_pick.tool.swing_s = 1.2
+	_pick.tool.stamina = 5.0
+	_rod.tool = ItemDef.Tool.new()
+	_rod.tool.tool_class = &"fish"
+	_paid.clear()
+	_hits = 0
+	_swing.began.connect(func(s: float) -> void: _paid.append(s))
+	_swing.hit.connect(func() -> void: _hits += 1)
+
+
+func test_setup_reports_missing_keys() -> void:
+	var s := ToolSwing.new()
+	check(not s.setup({}), "nothing configured")
+	check(not s.errors.is_empty(), "errors listed")
+	check(not s.can_swing(null), "no swing without setup")
+
+
+func test_what_swings() -> void:
+	check(_swing.can_swing(null), "bare hands")
+	check(_swing.can_swing(_pick), "a pick")
+	check(not _swing.can_swing(_rod), "a rod has no hit time")
+	check(not _swing.can_swing(_berry), "not a tool")
+	check(not _swing.start(_berry, false), "not started")
+	check(not _swing.busy())
+
+
+func test_one_hit_at_the_class_time_then_the_end() -> void:
+	check(_swing.start(_pick, false), "started")
+	check_eq(_paid, [5.0] as Array[float], "the pick's stamina")
+	_swing.holding = false
+	_swing.tick(0.49, false)
+	check_eq(_hits, 0, "before the hit time")
+	_swing.tick(0.02, false)
+	check_eq(_hits, 1, "at the hit time")
+	_swing.tick(0.6, false)
+	check_eq(_hits, 1, "one hit per swing")
+	check(_swing.busy(), "1.11 s of 1.2")
+	_swing.tick(0.1, false)
+	check(not _swing.busy(), "released: ends with the cycle")
+	check_eq(_paid.size(), 1, "no second swing")
+
+
+func test_repeats_while_held_and_a_miss_still_costs() -> void:
+	_swing.start(null, false)
+	for i in 12:  # 3.0 s exactly
+		_swing.tick(0.25, false)
+	check_eq(_paid, [2.0, 2.0, 2.0, 2.0] as Array[float], "a swing each second, hands stamina")
+	check_eq(_hits, 3, "the fourth swing has not reached its hit")
+	check(not _swing.start(null, false), "busy: no second start")
+
+
+func test_tired_swings_take_longer() -> void:
+	_swing.start(_pick, true)
+	_swing.holding = false
+	_swing.tick(0.9, true)
+	check_eq(_hits, 0, "tired hit at 1.0 s")
+	_swing.tick(0.2, true)
+	check_eq(_hits, 1, "hit")
+	_swing.tick(1.2, true)
+	check(_swing.busy(), "tired cycle 2.4 s")
+	_swing.tick(0.2, true)
+	check(not _swing.busy(), "ended")
+
+
+func test_cancel_stops_at_once() -> void:
+	_swing.start(_pick, false)
+	_swing.cancel()
+	_swing.tick(2.0, false)
+	check(not _swing.busy(), "stopped")
+	check_eq(_hits, 0, "no hit after cancel")
