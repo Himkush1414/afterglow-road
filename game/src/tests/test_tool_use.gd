@@ -61,17 +61,6 @@ func test_bare_hands() -> void:
 	check_eq(_use.power(null, &"mine", 0), 0.0, "no mining by hand")
 
 
-## T-14-2 (rule part): a stone axe on a boulder does 0 damage, so no
-## durability is charged. The sound is the swing's (next step).
-func test_wrong_tool_deals_nothing_and_keeps_durability() -> void:
-	var s := ItemStack.of(_axe, 1)
-	var dmg := _use.power(_axe, &"mine", 0)
-	check_eq(dmg, 0.0, "axe on a mining node")
-	if dmg > 0.0:
-		_use.wear_hit(s)
-	check_eq(s.dur, 120, "durability unchanged")
-
-
 func test_each_damaging_hit_costs_the_wear_rule() -> void:
 	var s := ItemStack.of(_pick, 1)
 	check(not _use.wear_hit(s), "not broken")
@@ -102,3 +91,66 @@ func test_breaks_at_zero() -> void:
 	check_eq(s.dur, 0)
 	check(not _use.wear_hit(ItemStack.of(_rock, 1)), "no durability: never breaks")
 	check(not _use.wear_hit(null), "bare hands")
+
+
+func _target(cls: StringName, tier: int) -> ToolTarget:
+	var t := ToolTarget.new()
+	t.tool_class = cls
+	t.min_tier = tier
+	return t
+
+
+func test_a_target_is_found_from_its_collider() -> void:
+	var body := StaticBody3D.new()
+	var t := _target(&"mine", 1)
+	body.add_child(t)
+	tree.root.add_child(body)
+	check_eq(ToolTarget.of(body), t, "found")
+	var other := StaticBody3D.new()
+	check(ToolTarget.of(other) == null, "a body without one")
+	other.free()
+	check(ToolTarget.of(null) == null, "nothing")
+	body.remove_child(t)
+	check(ToolTarget.of(body) == null, "gone with the component")
+	t.free()
+	body.free()
+
+
+## T-14-2: a stone axe on a boulder (mine, tier 0) does 0 damage (the
+## wrong-tool outcome) and its durability is unchanged.
+func test_t_14_2_axe_on_a_boulder() -> void:
+	var boulder := _target(&"mine", 0)
+	var got: Array[float] = []
+	boulder.struck.connect(func(p: float) -> void: got.append(p))
+	var axe := ItemStack.of(_axe, 1)
+	check_eq(_use.resolve(axe, boulder), ToolUse.WRONG, "wrong tool")
+	check(got.is_empty(), "no damage")
+	check_eq(axe.dur, 120, "durability unchanged")
+	boulder.free()
+
+
+func test_resolve_hit_miss_and_break() -> void:
+	var rock := _target(&"mine", 1)
+	var got: Array[float] = []
+	rock.struck.connect(func(p: float) -> void: got.append(p))
+	var pick := ItemStack.of(_pick, 1)
+	check_eq(_use.resolve(pick, null), ToolUse.MISS, "nothing hit")
+	check_eq(pick.dur, 100, "a miss costs no durability")
+	check_eq(_use.resolve(pick, rock), ToolUse.HIT, "hit")
+	check_eq(got, [12.0] as Array[float], "struck with the pick's power")
+	check_eq(pick.dur, 99, "worn")
+	pick.dur = 1
+	check_eq(_use.resolve(pick, rock), ToolUse.BROKE, "broke")
+	rock.free()
+
+
+func test_hands_and_hand_targets_wear_nothing() -> void:
+	var pile := _target(&"hand", 0)
+	var got: Array[float] = []
+	pile.struck.connect(func(p: float) -> void: got.append(p))
+	check_eq(_use.resolve(null, pile), ToolUse.HIT, "bare hands")
+	var pick := ItemStack.of(_pick, 1)
+	check_eq(_use.resolve(pick, pile), ToolUse.HIT, "a pick held on a hand target")
+	check_eq(got, [6.0, 6.0] as Array[float], "hands power both times")
+	check_eq(pick.dur, 100, "the pick was not used")
+	pile.free()

@@ -11,6 +11,11 @@ const HANDS_KEYS: Array[String] = ["swing_s", "hit_s", "stamina", "power"]
 const HAND := &"hand"
 ## The node class bare hands also work on, slowly.
 const DIG := &"dig"
+## Outcomes of resolve (Q-254).
+const MISS := &"miss"
+const WRONG := &"wrong"
+const HIT := &"hit"
+const BROKE := &"broke"
 
 ## The Tool wear world rule: durability per damaging hit.
 var wear := 1.0
@@ -64,3 +69,19 @@ func wear_hit(s: ItemStack) -> bool:
 	_wear_debt -= cost
 	s.dur = maxi(s.dur - cost, 0)
 	return s.dur == 0
+
+
+## Resolves a swing's hit on `target` (null: nothing struck) with the held
+## stack `s` (null: bare hands): MISS, WRONG (0 damage: nothing struck, no
+## wear), HIT (struck with the power; a tool used for its class is worn)
+## or BROKE (that wear took it to 0).
+func resolve(s: ItemStack, target: ToolTarget) -> StringName:
+	if target == null:
+		return MISS
+	var def: ItemDef = s.def if s != null else null
+	var p := power(def, target.tool_class, target.min_tier)
+	if p <= 0.0:
+		return WRONG
+	target.struck.emit(p)
+	var used := def != null and def.tool != null and def.tool.tool_class == target.tool_class
+	return BROKE if used and wear_hit(s) else HIT
