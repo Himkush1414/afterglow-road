@@ -49,6 +49,7 @@ var consumer := Consumer.new()
 var ignition := Ignition.new()
 ## Interact on a focused fire: quick actions, the lighting hold, the panel.
 var fire_use := PlayerFireUse.new(self)
+var tools := PlayerTools.new(self)
 var thermal := Thermal.new()
 var interactor: Interactor
 var placement := Placement.new()
@@ -209,6 +210,9 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	equipment.changed.connect(_apply_bag)
 	equipment.changed.connect(_show_worn)
 	interactor.exclude = [motor.get_rid()]
+	tools.hit.exclude = [motor.get_rid()]
+	if not tools.setup(ContentDB.tuning("gathering")):
+		Log.warn("player", "gathering tuning: %s: no tool swings" % ", ".join(tools.errors))
 	placement.exclude = [motor.get_rid()]
 	if not safe.setup(ContentDB.tuning("unstuck")):
 		Log.warn("player", "unstuck tuning missing: no safe position")
@@ -327,10 +331,11 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	elif placing() and intent == &"primary" and kind == &"press":
 		confirm_placement()
 	elif intent == &"primary" and kind == &"press":
-		if not _start_use():
-			_drink_held()
+		if not _start_use() and not _drink_held():
+			tools.press()
 	elif intent == &"primary" and kind == &"release":
 		_use_left_s = -1.0  # let go before the use time: nothing consumed
+		tools.release()
 	elif placing() and kind == &"press" and intent in [&"rotate_cw", &"rotate_ccw"]:
 		placement.rotate_steps(1 if intent == &"rotate_cw" else -1)
 	elif kind == &"press" and String(intent).begins_with("belt_"):
@@ -406,6 +411,7 @@ func release_held() -> void:
 	held_stack = null
 	held_slot = -1
 	_use_left_s = -1.0  # a use stops with the item
+	tools.cancel()
 	if motor != null:
 		motor.carry_mode = PlayerMotor.Carry.NONE
 	if placing():
@@ -711,6 +717,7 @@ func _physics_process(delta: float) -> void:
 		_feel_fires(delta)
 		_tick_vitals()
 		_tick_torches()
+		tools.tick(delta, get_world_3d().direct_space_state)
 		_show_offhand()
 		_light_torches()
 		if safe.due(delta):

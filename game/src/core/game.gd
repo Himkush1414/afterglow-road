@@ -790,6 +790,7 @@ func apply_rules() -> void:
 	player.vitals.drain_mult = rules.mult("drain")
 	player.vitals.cold_mult = rules.mult("cold")
 	player.vitals.damage_mult = rules.mult("damage")
+	player.tools.use.wear = rules.mult("wear")
 	player.vitals.gmin_real_s = clock.gmin_real_s()
 
 
