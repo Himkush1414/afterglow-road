@@ -63,6 +63,7 @@ var packs: Array[DroppedPack] = []
 var sleep := SleepSession.new()
 var terrain_collision: TerrainCollision
 var trunk_colliders: TrunkColliders
+var tree_cutting: TreeCutting
 ## The saved player state read by the players section, used at spawn.
 var _saved_player := {}
 var _sleep_place := {}
@@ -188,6 +189,15 @@ func _ready() -> void:
 		trunk_colliders.name = "TrunkColliders"
 		add_child(trunk_colliders)
 		trunk_colliders.setup(tree_field, world, trees)
+		tree_cutting = TreeCutting.new()
+		tree_cutting.name = "TreeCutting"
+		add_child(tree_cutting)
+		var now := func() -> float: return clock.now_gmin
+		var felling := ContentDB.tuning("felling")
+		if tree_cutting.setup(tree_field, world, trees, wind.vector_at, now, felling):
+			tree_cutting.listen(trunk_colliders)
+		else:
+			Log.warn("trees", "; ".join(tree_cutting.errors))
 		weather.terrain = terrain
 		wind.world = world
 		rain.world = world

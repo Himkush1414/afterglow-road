@@ -1,0 +1,92 @@
+class_name TreeCutting
+extends Node
+## Turns chop strikes on trunks into felling (06 §A5.2–3): looks up the
+## struck tree, turns the hitter's direction toward the wind at the tree
+## for its fall, and applies the chop (TreeFelling). A strike that brings a
+## standing tree to 0 is announced with `tree_felled`.
+
+## Tree `tree_id` starts falling toward `yaw` (angle of the map (x, z)
+## direction).
+signal tree_felled(tree_id: int, yaw: float)
+
+var felling := TreeFelling.new()
+var errors: PackedStringArray = []
+
+var _field: TreeField
+var _world: WorldData
+## engine position -> wind velocity (Vector3, m/s)
+var _wind_at: Callable
+## -> the game minute now
+var _now: Callable
+## The tree entries in record model order.
+var _entries: Array = []
+## model index -> TreeDef
+var _defs := {}
+
+
+## Uses the tree records of `field` in `world` with the tree entries
+## `entries` (the order the field was set up with), the wind velocity from
+## `wind_at` and the game clock `now`; `cfg` is the "felling" tuning.
+func setup(
+	field: TreeField,
+	world: WorldData,
+	entries: Array,
+	wind_at: Callable,
+	now: Callable,
+	cfg: Dictionary
+) -> bool:
+	_field = field
+	_entries = entries
+	_defs.clear()
+	_world = world
+	_wind_at = wind_at
+	_now = now
+	var ok := felling.setup(cfg)
+	errors = felling.errors
+	return ok
+
+
+## Listens to the trunk strikes of `trunks`.
+func listen(trunks: TrunkColliders) -> void:
+	if not trunks.chopped.is_connected(chop):
+		trunks.chopped.connect(chop)
+
+
+## One chop of `power` on tree `tree_id` by a hitter whose eye is at engine
+## position `from`.
+func chop(tree_id: int, power: float, from: Vector3) -> void:
+	var rec := record_of(tree_id)
+	if rec.is_empty():
+		return
+	var def: TreeDef = rec.def
+	var map: Vector2 = rec.map
+	var wind: Vector3 = _wind_at.call(_world.map_to_world(Vector3(map.x, 0.0, map.y)))
+	var hitter := _world.world_to_map(from)
+	var yaw := felling.fall_direction(
+		Vector2(hitter.x, hitter.z), map, Vector2(wind.x, wind.z), Vector2(wind.x, wind.z).length()
+	)
+	if felling.chop(tree_id, def, power, yaw, float(_now.call())):
+		tree_felled.emit(tree_id, yaw)
+
+
+## The record of tree `id` (chunk index << RECORD_BITS | record): the
+## field's decoded fields plus "def" (its TreeDef); {} when there is no
+## such tree.
+func record_of(id: int) -> Dictionary:
+	var ci := id >> TreeField.RECORD_BITS
+	var n := WorldData.TREE_CHUNKS_PER_SIDE
+	if id < 0 or ci >= n * n:
+		return {}
+	var chunk := Vector2i(ci % n, ci / n)
+	var i := id & ((1 << TreeField.RECORD_BITS) - 1)
+	var raw := _field.chunk_records(chunk)
+	if (i + 1) * TreeField.RECORD_BYTES > raw.size():
+		return {}
+	var r := TreeField.decode(raw, chunk, i)
+	var model: int = r.model
+	if model >= _entries.size():
+		return {}
+	if not _defs.has(model):
+		_defs[model] = TreeDef.from_dict(_entries[model])
+	r["def"] = _defs[model]
+	return r
