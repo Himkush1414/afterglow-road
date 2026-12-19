@@ -542,6 +542,7 @@ func start_new(new_slot: String, look: Dictionary = {}, world: Dictionary = {}) 
 	clock.new_game()
 	weather.new_game(clock.now_gmin)
 	_saved_player = {}
+	apply_rules()  # also without a player (no body scenes)
 	spawn_player()
 	return SaveGame.save_slot(slot)
 
@@ -556,6 +557,7 @@ func start_continue(new_slot: String) -> Error:
 		rules.load_meta(meta)
 	var err := SaveGame.load_slot(slot)
 	if err == OK:
+		apply_rules()  # also without a player (no body scenes)
 		spawn_player()
 	return err
 
