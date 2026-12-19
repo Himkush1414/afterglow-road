@@ -944,6 +944,11 @@
 		"down_m": 0.1,
 		"drift_ms": 0.4
 	},
+	"felling": {
+		"limb_hits_per_log": 2,
+		"fall_wind_deg": 15,
+		"fall_wind_ref_ms": 20
+	},
 	"gathering": {
 		"snare_chance": 0.1,
 		"hit_s": {

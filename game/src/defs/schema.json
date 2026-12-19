@@ -1759,6 +1759,23 @@
 				}
 			}
 		},
+		"tuning_felling": {
+			"type": "object",
+			"fields": {
+				"limb_hits_per_log": {
+					"type": "int",
+					"min": 1
+				},
+				"fall_wind_deg": {
+					"type": "number",
+					"min": 0
+				},
+				"fall_wind_ref_ms": {
+					"type": "number",
+					"min": 0.01
+				}
+			}
+		},
 		"tuning_movement": {
 			"type": "object",
 			"fields": {
@@ -4527,6 +4544,10 @@
 					},
 					"gathering": {
 						"type": "tuning_gathering",
+						"optional": true
+					},
+					"felling": {
+						"type": "tuning_felling",
 						"optional": true
 					},
 					"movement": {
