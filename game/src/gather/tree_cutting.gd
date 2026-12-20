@@ -9,7 +9,10 @@ extends Node
 ## landing gives. At most `max_awake` fallen trees move at once: the oldest
 ## is frozen where it is when another falls (06 §A11). A tree without logs
 ## turns into its poles and sticks young_drop_s after landing: loose items
-## along the trunk, placed by `place_item`; its body goes (06 §A5.4).
+## along the trunk, placed by `place_item`; its body goes (06 §A5.4). A
+## landed trunk is a chop target: every limb_hits_per_log hits give a log
+## (from the base up) with its share of the sticks, the extras with the
+## first; after the last log the trunk goes after crown_fade_s (06 §A5.5).
 
 ## Tree `tree_id` starts falling toward `yaw` (angle of the map (x, z)
 ## direction).
@@ -19,9 +22,13 @@ signal tree_felled(tree_id: int, yaw: float)
 signal tree_landed(tree_id: int, drops: Dictionary)
 
 ## The "felling" tuning keys for the drops of trees without logs.
-const DROP_KEYS: Array[String] = ["young_drop_s", "pole_item", "stick_item"]
+const DROP_KEYS: Array[String] = [
+	"young_drop_s", "pole_item", "stick_item", "log_item", "crown_fade_s"
+]
 ## Height above the trunk line a dropped piece starts at (m).
 const DROP_LIFT_M := 0.3
+## Side gap between the pieces one limbing hit releases (m).
+const PIECE_GAP_M := 0.35
 
 ## Fallen trees still moving, at most this many (06 §A11).
 @export var max_awake := 6
@@ -150,6 +157,71 @@ func _on_landed(tree_id: int, _xform: Transform3D, def: TreeDef, body: FallingTr
 	if not drops.is_empty():
 		var wait := get_tree().create_timer(float(_cfg.young_drop_s), false, true)
 		wait.timeout.connect(_break_up.bind(body, drops))
+	elif felling.state(tree_id) == TreeFelling.FELLED:
+		var target := ToolTarget.new()
+		target.tool_class = &"chop"
+		body.add_child(target)
+		target.struck.connect(_limb.bind(body, def))
+
+
+## One limbing hit on the felled trunk `body` of `def`: the log it releases
+## (if any) with its sticks and extras lie at that log's place on the trunk.
+func _limb(_power: float, _from: Vector3, body: FallingTree, def: TreeDef) -> void:
+	var got := felling.limb(body.tree_id, def)
+	if got.is_empty():
+		return
+	var i := def.logs - felling.logs_left(body.tree_id) - 1
+	var ids: Array[StringName] = []
+	for _k in int(got.logs):
+		ids.append(StringName(str(_cfg.log_item)))
+	for _k in int(got.sticks):
+		ids.append(StringName(str(_cfg.stick_item)))
+	ids.append_array(extras_of(body.tree_id, got.extras))
+	var along := body.length_m * (i + 0.5) / maxi(def.logs, 1)
+	var at := body.global_transform * (Vector3.UP * along) + Vector3.UP * DROP_LIFT_M
+	var side := body.global_transform.basis.x.normalized()
+	for k in ids.size():
+		_spawn(ids[k], at + side * PIECE_GAP_M * (k - (ids.size() - 1) / 2.0))
+	if felling.state(body.tree_id) == TreeFelling.STUMP:
+		var fade := get_tree().create_timer(float(_cfg.crown_fade_s), false, true)
+		fade.timeout.connect(_gone.bind(body))
+
+
+## The item ids the extra drops `extras` ({"item", "qty", "chance",
+## "condition"}) of tree `id` give, each rolled against its chance with the
+## save's stream for the tree; drops with a condition are not given (none
+## are defined).
+func extras_of(id: int, extras: Array) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var rng := Rng.for_save_key(id)
+	for e: Dictionary in extras:
+		if str(e.get("condition", "")) != "":
+			continue
+		if rng.randf() < float(e.get("chance", 1.0)):
+			for _k in int(e.get("qty", 1)):
+				out.append(StringName(str(e.item)))
+	return out
+
+
+func _gone(body: FallingTree) -> void:
+	if is_instance_valid(body):
+		body.queue_free()
+
+
+## A loose item `id` placed at `at` (engine); a missing item is reported
+## once and skipped.
+func _spawn(id: StringName, at: Vector3) -> void:
+	var def: ItemDef = item_of.call(id)
+	if def == null:
+		if not _missing.has(id):
+			_missing[id] = true
+			Log.warn("trees", "no item '%s' for a fallen tree" % id)
+		return
+	var now := float(_now.call())
+	var w := WorldItem.new()
+	w.setup(ItemStack.of(def, 1, now))
+	w.dropped_gmin = now
+	place_item.call(w, Transform3D(Basis(), at))
 
 
 ## Turns the fallen `body` into the loose items of `drops` ({"poles",
@@ -162,21 +234,10 @@ func _break_up(body: FallingTree, drops: Dictionary) -> void:
 		ids.append(StringName(str(_cfg.pole_item)))
 	for _i in int(drops.get("sticks", 0)):
 		ids.append(StringName(str(_cfg.stick_item)))
-	var now := float(_now.call())
 	var base := body.global_transform
 	for k in ids.size():
-		var def: ItemDef = item_of.call(ids[k])
-		if def == null:
-			if not _missing.has(ids[k]):
-				_missing[ids[k]] = true
-				Log.warn("trees", "no item '%s' for a fallen tree" % ids[k])
-			continue
 		var along := body.length_m * (k + 0.5) / ids.size()
-		var at := base * (Vector3.UP * along) + Vector3.UP * DROP_LIFT_M
-		var w := WorldItem.new()
-		w.setup(ItemStack.of(def, 1, now))
-		w.dropped_gmin = now
-		place_item.call(w, Transform3D(Basis(), at))
+		_spawn(ids[k], base * (Vector3.UP * along) + Vector3.UP * DROP_LIFT_M)
 	body.queue_free()
 
 

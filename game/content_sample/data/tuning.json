@@ -958,7 +958,9 @@
 		"mass_old_kg": 1500,
 		"young_drop_s": 1.5,
 		"pole_item": "twig",
-		"stick_item": "twig"
+		"stick_item": "twig",
+		"log_item": "twig",
+		"crown_fade_s": 0.6
 	},
 	"gathering": {
 		"snare_chance": 0.1,
