@@ -225,6 +225,7 @@ func _ready() -> void:
 		)
 		console.register("weather", _weather_command, "weather <state>")
 		console.register("vitals", _vitals_command, "vitals <name> <v>")
+		GiveCommand.register(console, self)
 
 
 ## Focus loss and OS pause stop a single-player game behind the pause menu;
