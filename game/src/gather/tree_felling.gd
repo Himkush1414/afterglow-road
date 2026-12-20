@@ -124,13 +124,19 @@ func limb(id: int, def: TreeDef) -> Dictionary:
 ## `now_gmin`: {"item", "qty"} of its harvest_no_fell, or {} (no harvest,
 ## wrong tool, felled, or cooling down).
 func tap(id: int, def: TreeDef, tool_class: StringName, now_gmin: float) -> Dictionary:
+	if not can_tap(id, def, tool_class, now_gmin):
+		return {}
 	var h := def.harvest
-	if h.is_empty() or state(id) != STANDING or StringName(str(h.tool)) != tool_class:
-		return {}
-	if now_gmin < float(_harvest.get(id, -INF)):
-		return {}
 	_harvest[id] = now_gmin + float(h.cooldown_gday) * GameClock.GMIN_PER_DAY
 	return {"item": str(h.item), "qty": int(h.qty)}
+
+
+## True when tap() would give something now (the prompt is enabled).
+func can_tap(id: int, def: TreeDef, tool_class: StringName, now_gmin: float) -> bool:
+	var h := def.harvest
+	if h.is_empty() or state(id) != STANDING or StringName(str(h.tool)) != tool_class:
+		return false
+	return now_gmin >= float(_harvest.get(id, -INF))
 
 
 ## The game minute tree `id` can be tapped again (-INF: now).

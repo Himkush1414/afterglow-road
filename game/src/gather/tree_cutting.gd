@@ -20,6 +20,8 @@ signal tree_felled(tree_id: int, yaw: float)
 ## Tree `tree_id` came to rest; `drops` is what TreeFelling.landed gave
 ## ({} for a trunk to limb, else {"poles", "sticks"}).
 signal tree_landed(tree_id: int, drops: Dictionary)
+## Standing tree `tree_id` was tapped and gave `qty` of item `item` (06 §A5.6).
+signal tree_tapped(tree_id: int, item: StringName, qty: int)
 
 ## The "felling" tuning keys for the drops of trees without logs.
 const DROP_KEYS: Array[String] = [
@@ -256,6 +258,24 @@ func _break_up(body: FallingTree, drops: Dictionary) -> void:
 		var along := body.length_m * (k + 0.5) / ids.size()
 		_spawn(ids[k], base * (Vector3.UP * along) + Vector3.UP * DROP_LIFT_M)
 	body.queue_free()
+
+
+## Taps standing tree `id` with a tool of `tool_class` now: {"item", "qty"}
+## of its harvest, announced with tree_tapped, or {} (nothing to give).
+func tap(id: int, tool_class: StringName) -> Dictionary:
+	var rec := record_of(id)
+	if rec.is_empty():
+		return {}
+	var got := felling.tap(id, rec.def, tool_class, float(_now.call()))
+	if not got.is_empty():
+		tree_tapped.emit(id, StringName(got.item), int(got.qty))
+	return got
+
+
+## True when tapping tree `id` with `tool_class` would give something now.
+func can_tap(id: int, tool_class: StringName) -> bool:
+	var rec := record_of(id)
+	return not rec.is_empty() and felling.can_tap(id, rec.def, tool_class, float(_now.call()))
 
 
 ## The record of tree `id` (chunk index << RECORD_BITS | record): the
