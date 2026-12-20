@@ -5,7 +5,19 @@ extends TestCase
 const TIERS := [40.0, 120.0, 450.0, 2400.0]
 ## Map position of the first sample tree.
 const TREE := Vector2(20.0, 30.0)
-const CFG := {"limb_hits_per_log": 2, "fall_wind_deg": 20, "fall_wind_ref_ms": 20}
+const CFG := {
+	"limb_hits_per_log": 2,
+	"fall_wind_deg": 20,
+	"fall_wind_ref_ms": 20,
+	"fall_delay_s": 0.4,
+	"fall_min_s": 2.5,
+	"fall_max_s": 4.0,
+	"rest_max_s": 6.0,
+	"stump_h_m": 0.3,
+	"mass_young_kg": 60,
+	"mass_mature_kg": 600,
+	"mass_old_kg": 1500,
+}
 
 var _world: WorldData
 var _field: TreeField
@@ -145,3 +157,70 @@ func test_a_felled_tree_loses_its_trunk_capsule() -> void:
 	var after := _capsule_ids(body)
 	check(not after.has(_first_id()), "gone after the fall")
 	check_eq(after.size(), before.size() - 1, "the others stay")
+
+
+## A flat ground under the first sample tree.
+func _ground() -> StaticBody3D:
+	var g := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	g.add_child(shape)
+	var at := _world.map_to_world(Vector3(TREE.x, 0.0, TREE.y))
+	g.position = Vector3(at.x, _world.height_at(at.x, at.z), at.z)
+	tree.root.add_child(g)
+	return g
+
+
+func test_setup_needs_the_fall_keys() -> void:
+	if not _setup():
+		return
+	var less := CFG.duplicate()
+	less.erase("rest_max_s")
+	var wind := func(_at: Vector3) -> Vector3: return Vector3.ZERO
+	var now := func() -> float: return 0.0
+	check(not _cut.setup(_field, _world, [], wind, now, less), "fails")
+	check(", ".join(_cut.errors).contains("rest_max_s"), "names the key")
+
+
+## The felled tree falls in its place, comes to rest and is then FELLED.
+func test_a_felled_tree_falls_and_lands() -> void:
+	if not _setup():
+		return
+	var g := _ground()
+	var landed: Array = []
+	_cut.tree_landed.connect(func(id: int, drops: Dictionary) -> void: landed.append([id, drops]))
+	var id := _first_id()
+	_cut.chop(id, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
+	_cut.chop(id, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
+	check_eq(_cut.awake().size(), 1, "one falling tree")
+	var body: FallingTree = _cut.awake()[0] if _cut.awake().size() == 1 else null
+	if body != null:
+		check_eq(body.tree_id, id)
+		var at := _world.world_to_map(body.global_position)
+		check(Vector2(at.x, at.z).distance_to(TREE) < 0.01, "in the tree's place")
+	for _i in 60 * 8:
+		await tree.physics_frame
+		if not landed.is_empty():
+			break
+	check_eq(landed, [[id, {}]], "landed once as a trunk")
+	check_eq(_cut.felling.state(id), TreeFelling.FELLED)
+	check(_cut.awake().is_empty(), "no longer awake")
+	g.free()
+
+
+func test_too_many_awake_freezes_the_oldest() -> void:
+	if not _setup():
+		return
+	_cut.max_awake = 1
+	var landed: Array = []
+	_cut.tree_landed.connect(func(id: int, _d: Dictionary) -> void: landed.append(id))
+	var first := _first_id()
+	var second := first + 1
+	if not check(not _cut.record_of(second).is_empty(), "a second sample tree"):
+		return
+	_cut.chop(first, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
+	var body: FallingTree = _cut.awake()[0]
+	_cut.chop(second, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
+	check_eq(landed, [first], "the first is frozen and landed")
+	check(body.is_landed and body.freeze, "frozen")
+	check_eq(_cut.awake().size(), 1, "the second still falls")

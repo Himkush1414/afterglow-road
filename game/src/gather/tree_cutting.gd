@@ -4,11 +4,20 @@ extends Node
 ## struck tree, turns the hitter's direction toward the wind at the tree
 ## for its fall, and applies the chop (TreeFelling). A strike that brings a
 ## standing tree to 0 removes it from the tree field and is announced with
-## `tree_felled`.
+## `tree_felled`. In its place a FallingTree falls (06 §A5.3); when it comes
+## to rest the felling rules learn it and `tree_landed` tells what the
+## landing gives. At most `max_awake` fallen trees move at once: the oldest
+## is frozen where it is when another falls (06 §A11).
 
 ## Tree `tree_id` starts falling toward `yaw` (angle of the map (x, z)
 ## direction).
 signal tree_felled(tree_id: int, yaw: float)
+## Tree `tree_id` came to rest; `drops` is what TreeFelling.landed gave
+## ({} for a trunk to limb, else {"poles", "sticks"}).
+signal tree_landed(tree_id: int, drops: Dictionary)
+
+## Fallen trees still moving, at most this many (06 §A11).
+@export var max_awake := 6
 
 var felling := TreeFelling.new()
 var errors: PackedStringArray = []
@@ -24,6 +33,9 @@ var _now: Callable
 var _entries: Array = []
 ## model index -> TreeDef
 var _defs := {}
+var _cfg := {}
+## Falling trees still moving, oldest first.
+var _awake: Array[FallingTree] = []
 
 
 ## Uses the tree records of `field` in `world` with the tree entries
@@ -43,9 +55,11 @@ func setup(
 	_world = world
 	_wind_at = wind_at
 	_now = now
+	_cfg = cfg
 	var ok := felling.setup(cfg)
 	errors = felling.errors
-	return ok
+	errors.append_array(FallingTree.missing(cfg))
+	return errors.is_empty()
 
 
 ## Listens to the trunk strikes of `trunks`.
@@ -75,6 +89,44 @@ func chop(tree_id: int, power: float, from: Vector3) -> void:
 		if _trunks != null:
 			_trunks.forget(tree_id)  # nor in the way
 		tree_felled.emit(tree_id, yaw)
+		_drop(tree_id, rec, yaw)
+
+
+## Fallen trees still moving (oldest first).
+func awake() -> Array[FallingTree]:
+	return _awake
+
+
+## Puts a FallingTree for tree `id` (record `rec`) in its place, falling
+## toward `yaw`.
+func _drop(id: int, rec: Dictionary, yaw: float) -> void:
+	var map: Vector2 = rec.map
+	var base := _world.map_to_world(Vector3(map.x, 0.0, map.y))
+	base.y = _world.height_at(base.x, base.z)
+	var body := FallingTree.new()
+	body.setup(id, rec.def, base, rec.yaw, rec.scale, yaw, _mesh_of(id, rec.model), _cfg)
+	body.landed.connect(_on_landed.bind(rec.def), CONNECT_ONE_SHOT)
+	_awake.append(body)
+	add_child(body)
+	while _awake.size() > maxi(max_awake, 0):
+		_awake[0].settle()  # landed takes it off the list
+
+
+## The near-tier mesh tree `id` of type `model` is drawn with (null: none).
+func _mesh_of(id: int, model: int) -> Mesh:
+	var meshes := _field.variant_meshes(model)
+	if meshes.is_empty():
+		return null
+	var ci := id >> TreeField.RECORD_BITS
+	var i := id & ((1 << TreeField.RECORD_BITS) - 1)
+	return meshes[TreeField.record_hash(ci, i) % meshes.size()]
+
+
+func _on_landed(tree_id: int, _xform: Transform3D, def: TreeDef) -> void:
+	for k in range(_awake.size() - 1, -1, -1):
+		if _awake[k].tree_id == tree_id:
+			_awake.remove_at(k)
+	tree_landed.emit(tree_id, felling.landed(tree_id, def))
 
 
 ## The record of tree `id` (chunk index << RECORD_BITS | record): the
