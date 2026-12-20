@@ -209,6 +209,13 @@ func _physics_process(delta: float) -> void:
 		_rest()
 
 
+## Freezes the tree where it is now and announces it landed (no-op once
+## landed); used when too many fallen trees are awake.
+func settle() -> void:
+	if not is_landed:
+		_rest()
+
+
 func _rest() -> void:
 	_release()
 	is_landed = true
