@@ -13,6 +13,8 @@ const MIRROR_H := 1.9
 const STAND_M := 1.3
 ## How fast the eye moves when leaning, m/s.
 const LEAN_MS := 1.0
+## Leaning needs the view to face the mirror at least this much (cosine).
+const MIN_FACING := 0.5
 
 var motor: PlayerMotor
 var cam: PlayerCamera
@@ -71,6 +73,7 @@ func build() -> bool:
 		return false
 	motor.global_position = Vector3(0, 0, STAND_M)
 	cam.yaw = 0.0  # faces -Z: the mirror
+	cam.reads_input = false  # the mouse works the panel; it does not turn the view
 	cam.current = true
 	var look := Appearance.default_of(_cust)
 	var scene := load(String(_cust.body_scenes[look.body])) as PackedScene
@@ -112,10 +115,24 @@ func apply_look(look: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if screen == null or screen.state != MirrorScreen.State.OPEN:
 		return
+	InputRouter.consume_look_delta()  # dropped, so the game does not start turned
 	body.turn_offset = screen.turn_angle()
-	var glass := mirror.distance_to_eye(cam.global_position) + cam.lean_m
-	var target := maxf(0.0, glass - _lean_eye_m) if screen.leaning else 0.0
-	cam.lean_m = move_toward(cam.lean_m, target, LEAN_MS * delta)
+	cam.lean_m = move_toward(cam.lean_m, lean_target_m(), LEAN_MS * delta)
+
+
+## How far the eye leans now: along the view, until it is lean_eye_m in
+## front of the glass; nothing while not leaning or while the view does not
+## face the mirror (cosine below MIN_FACING), so the eye never leaves the
+## room through a wall.
+func lean_target_m() -> float:
+	if not screen.leaning:
+		return 0.0
+	var forward := Basis(Vector3.UP, cam.yaw) * Vector3.FORWARD
+	var facing := -forward.dot(mirror.axes()[0])
+	if facing < MIN_FACING:
+		return 0.0
+	var unleaned := mirror.distance_to_eye(cam.global_position) + cam.lean_m * facing
+	return maxf(0.0, (unleaned - _lean_eye_m) / facing)
 
 
 func _on_confirmed(look: Dictionary) -> void:
