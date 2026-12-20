@@ -1773,6 +1773,38 @@
 				"fall_wind_ref_ms": {
 					"type": "number",
 					"min": 0.01
+				},
+				"fall_delay_s": {
+					"type": "number",
+					"min": 0
+				},
+				"fall_min_s": {
+					"type": "number",
+					"min": 0.1
+				},
+				"fall_max_s": {
+					"type": "number",
+					"min": 0.1
+				},
+				"rest_max_s": {
+					"type": "number",
+					"min": 0.1
+				},
+				"stump_h_m": {
+					"type": "number",
+					"min": 0
+				},
+				"mass_young_kg": {
+					"type": "number",
+					"min": 0.1
+				},
+				"mass_mature_kg": {
+					"type": "number",
+					"min": 0.1
+				},
+				"mass_old_kg": {
+					"type": "number",
+					"min": 0.1
 				}
 			}
 		},
