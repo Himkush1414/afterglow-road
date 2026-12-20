@@ -1815,6 +1815,13 @@
 				},
 				"stick_item": {
 					"type": "string"
+				},
+				"log_item": {
+					"type": "string"
+				},
+				"crown_fade_s": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
