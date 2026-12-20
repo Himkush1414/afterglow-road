@@ -111,7 +111,8 @@ func colliders_of(body: Node3D) -> Array[StaticBody3D]:
 func _physics_process(_delta: float) -> void:
 	if _world == null:
 		return
-	for body: Node3D in _pools.keys():
+	# Untyped: a freed body cannot be assigned to a typed variable.
+	for body: Variant in _pools.keys():
 		if not is_instance_valid(body):
 			for b: StaticBody3D in _pools[body].bodies:
 				b.queue_free()

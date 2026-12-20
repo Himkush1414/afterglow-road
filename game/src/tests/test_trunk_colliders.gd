@@ -207,3 +207,15 @@ func test_a_struck_trunk_reports_its_tree() -> void:
 	check_eq(got, [[id, 10.0, Vector3(1, 2, 3)]], "tree, power and hitter")
 	ToolTarget.of(free).struck.emit(10.0, Vector3.ZERO)
 	check_eq(got.size(), 1, "a free body reports nothing")
+
+
+## A freed tracked body loses its capsules without script errors.
+func test_a_freed_body_loses_its_capsules() -> void:
+	if not _setup():
+		return
+	var body := _marker(TREE + Vector2(2.0, 0.0))
+	_field.trunks.track(body)
+	body.free()
+	for _i in 3:
+		await tree.physics_frame
+	check_eq(_field.trunks._pools.size(), 0, "its pool is gone")

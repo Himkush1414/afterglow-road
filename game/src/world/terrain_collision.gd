@@ -68,16 +68,18 @@ func chunks_of(body: Node3D) -> Array:
 func _physics_process(_delta: float) -> void:
 	if _world == null:
 		return
-	for body: Node3D in _pools.keys():
+	# Untyped: a freed body cannot be assigned to a typed variable.
+	for body: Variant in _pools.keys():
 		if not is_instance_valid(body):
 			_pools.erase(body)
 			continue
 		_update(body)
-	for body: Node3D in _guarded.duplicate():
-		if not is_instance_valid(body):
-			_guarded.erase(body)
+	# By index: a typed array refuses to erase a freed object.
+	for k in range(_guarded.size() - 1, -1, -1):
+		if not is_instance_valid(_guarded[k]):
+			_guarded.remove_at(k)
 			continue
-		lift_if_below(body)
+		lift_if_below(_guarded[k])
 
 
 ## The fall-through guard for one body. Returns true when it lifted it.

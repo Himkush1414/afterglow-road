@@ -208,3 +208,18 @@ func test_the_guard_lifts_bodies_below_the_terrain() -> void:
 	check_near(deep.global_position.y, p.y, 0.05, "lifted onto the surface")
 	check(deep.linear_velocity.y >= 0.0, "falling speed removed")
 	check_near(shallow.global_position.y, p.y - 0.5, 1e-4, "0.5 m below is left alone")
+
+
+## Freed tracked and guarded bodies are dropped without script errors.
+func test_freed_bodies_are_dropped() -> void:
+	if not _load(ContentDB.SAMPLE_ROOT + "/world"):
+		return
+	var n := Node3D.new()
+	tree.root.add_child(n)
+	_col.track(n)
+	_col.guard(n)
+	n.free()
+	for _i in 3:
+		await tree.physics_frame
+	check_eq(_col._pools.size(), 0, "pool dropped")
+	check_eq(_col._guarded.size(), 0, "guard dropped")
