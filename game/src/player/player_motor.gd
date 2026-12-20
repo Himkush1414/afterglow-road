@@ -32,6 +32,12 @@ enum State { GROUNDED, AIRBORNE, MANTLING, SWIMMING }
 enum Carry { NONE, SHOULDER, FRONT }
 
 ## Shortest horizontal probe of the step-up test, metres (10 §4.2).
+## Physics layers (05 §6): the player body is on layer 6 and is stopped by
+## terrain (1), static world such as cliffs and buildings (2), player
+## structures (3), tree trunks and stumps (5) and animals (7). Props and
+## items (4) do not block it.
+const LAYER := 6
+const MASK := (1 << 0) | (1 << 1) | (1 << 2) | (1 << 4) | (1 << 6)
 const STEP_PROBE_MIN_M := 0.05
 ## A step must rise at least this much above the feet, metres.
 const STEP_RISE_MIN_M := 0.02
@@ -145,6 +151,8 @@ var _mantle: Array = []
 
 
 func _init() -> void:
+	collision_layer = 1 << (LAYER - 1)
+	collision_mask = MASK
 	_collider.shape = _shape
 	add_child(_collider)
 
