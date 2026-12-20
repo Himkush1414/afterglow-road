@@ -5,7 +5,9 @@ extends Node3D
 ## radius and stand on y = 0; each instance is scaled in x and z by the
 ## tree's trunk radius and turned by its record yaw. Wall: the species'
 ## bark texture; top: cut wood. Without stump models (sample content) a
-## plain cylinder stands in. Stumps are permanent.
+## plain cylinder stands in. Stumps are permanent. Each tracked body gets
+## cylinder colliders for the POOL nearest stumps within COLLIDER_M (06
+## §A5.5 "collider when near"), reselected when it moved RESELECT_M.
 
 const MODEL_DIR := "assets/models/stumps"
 const MODEL := "stump_stump_%d.glb"
@@ -14,6 +16,11 @@ const MAX_VARIANTS := 8
 const STAND_IN_HEIGHT_M := 0.3
 const BARK_COLOR := Color(0.33, 0.27, 0.21)
 const CUT_COLOR := Color(0.72, 0.58, 0.4)
+const POOL := 16
+const COLLIDER_M := 14.0
+const RESELECT_M := 1.0
+## Physics layer 5: trees (trunks and stumps).
+const LAYER := 5
 
 var _world: WorldData
 var _root := ""
@@ -25,6 +32,14 @@ var _cut: StandardMaterial3D
 var _ids := {}
 ## group key -> {"node": MultiMeshInstance3D, "xforms": Array[Transform3D]}
 var _groups := {}
+## tree id -> [engine position of the stump base, trunk radius]
+var _spots := {}
+## tree chunk index -> tree ids with a stump there
+var _by_chunk := {}
+## Stump height (m), from the first stump mesh.
+var _height_m := STAND_IN_HEIGHT_M
+## tracked body -> {"at": Vector3 (NAN: select again), "bodies": Array}
+var _pools := {}
 
 
 ## Uses the ground of `world` and the stump models and bark textures under
@@ -57,6 +72,7 @@ func setup(world: WorldData, root: String) -> void:
 		_meshes.append(flat)
 	_cut = StandardMaterial3D.new()
 	_cut.albedo_color = CUT_COLOR
+	_height_m = maxf(_meshes[0].get_aabb().end.y, 0.05)
 
 
 ## Draws the stump of tree `id` at map position `map` with record `yaw`,
@@ -76,6 +92,10 @@ func add(id: int, map: Vector2, yaw: float, radius_m: float, species: StringName
 	var g: Dictionary = _groups[key]
 	(g.xforms as Array).append(xform)
 	_ids[id] = key
+	_spots[id] = [at, radius_m]
+	(_by_chunk.get_or_add(ci, []) as Array).append(id)
+	for body: Node3D in _pools:
+		_pools[body].at = Vector3(NAN, NAN, NAN)
 	var mm := (g.node as MultiMeshInstance3D).multimesh
 	mm.instance_count = (g.xforms as Array).size()
 	for k in mm.instance_count:
@@ -99,6 +119,109 @@ func groups() -> Dictionary:
 	for key: String in _groups:
 		out[key] = (_groups[key].xforms as Array).size()
 	return out
+
+
+## Gives `body` colliders for the stumps near it from the next update.
+func track(body: Node3D) -> void:
+	if _pools.has(body):
+		return
+	var bodies: Array[StaticBody3D] = []
+	for _i in POOL:
+		bodies.append(_new_collider())
+	_pools[body] = {"at": Vector3(NAN, NAN, NAN), "bodies": bodies}
+
+
+## Removes the colliders of `body`.
+func untrack(body: Node3D) -> void:
+	if not _pools.has(body):
+		return
+	for b: StaticBody3D in _pools[body].bodies:
+		b.queue_free()
+	_pools.erase(body)
+
+
+## Selects the stumps near `body` again when it moved RESELECT_M.
+func update(body: Node3D) -> void:
+	var pool: Dictionary = _pools[body]
+	var at := body.global_position
+	var last: Vector3 = pool.at
+	if not is_nan(last.x) and Vector2(at.x - last.x, at.z - last.z).length() < RESELECT_M:
+		return
+	pool.at = at
+	var near: Array = []
+	var m := _world.world_to_map(at)
+	var n := WorldData.TREE_CHUNKS_PER_SIDE
+	var c := Vector2i(floori(m.x / WorldData.TREE_CHUNK_M), floori(m.z / WorldData.TREE_CHUNK_M))
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var cc := c + Vector2i(dx, dz)
+			if cc.x < 0 or cc.y < 0 or cc.x >= n or cc.y >= n:
+				continue
+			for id: int in _by_chunk.get(WorldData.tree_chunk_index(cc), []):
+				var spot: Vector3 = _spots[id][0]
+				var d := Vector2(spot.x - at.x, spot.z - at.z).length()
+				if d <= COLLIDER_M:
+					near.append([d, id])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var bodies: Array = pool.bodies
+	for k in bodies.size():
+		var b: StaticBody3D = bodies[k]
+		var shape := b.get_child(0) as CollisionShape3D
+		if k < near.size():
+			var id: int = near[k][1]
+			var cyl := shape.shape as CylinderShape3D
+			cyl.radius = float(_spots[id][1])
+			cyl.height = _height_m
+			b.global_position = (_spots[id][0] as Vector3) + Vector3.UP * _height_m / 2.0
+			b.set_meta(&"tree_id", id)
+			shape.disabled = false
+		else:
+			b.set_meta(&"tree_id", -1)
+			shape.disabled = true
+
+
+## Tree ids whose stump has an enabled collider for `body` (for tests and
+## the perf overlay).
+func colliders_of(body: Node3D) -> Array:
+	var out: Array = []
+	for b: StaticBody3D in _pools[body].bodies if _pools.has(body) else []:
+		if not (b.get_child(0) as CollisionShape3D).disabled:
+			out.append(b.get_meta(&"tree_id"))
+	return out
+
+
+## The collider of stump `id` for `body` (null: none).
+func collider_of(body: Node3D, id: int) -> StaticBody3D:
+	for b: StaticBody3D in _pools[body].bodies if _pools.has(body) else []:
+		if b.get_meta(&"tree_id", -1) == id and not (b.get_child(0) as CollisionShape3D).disabled:
+			return b
+	return null
+
+
+func _physics_process(_delta: float) -> void:
+	if _world == null:
+		return
+	# Untyped: a freed body cannot be assigned to a typed variable.
+	for body: Variant in _pools.keys():
+		if not is_instance_valid(body):
+			for b: StaticBody3D in _pools[body].bodies:
+				b.queue_free()
+			_pools.erase(body)
+			continue
+		update(body)
+
+
+func _new_collider() -> StaticBody3D:
+	var b := StaticBody3D.new()
+	b.collision_layer = 1 << (LAYER - 1)
+	b.collision_mask = 0
+	b.set_meta(&"tree_id", -1)
+	var col := CollisionShape3D.new()
+	col.shape = CylinderShape3D.new()
+	col.disabled = true
+	b.add_child(col)
+	add_child(b)
+	return b
 
 
 ## The instance transforms of group `key` (engine space).
