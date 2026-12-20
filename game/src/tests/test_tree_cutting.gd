@@ -120,3 +120,28 @@ func test_t_06_3_a_felled_tree_leaves_the_far_tiers() -> void:
 	check(_field._dirty_tiles.has(Vector2i(0, 0)), "its tile is built again")
 	_field.removed = {}
 	check_eq(_counts(), before, "back when no longer removed")
+
+
+func _capsule_ids(body: Node3D) -> Array:
+	return _field.trunks.colliders_of(body).map(
+		func(b: StaticBody3D) -> int: return b.get_meta(&"tree_id")
+	)
+
+
+## A felled tree's trunk capsule goes at the pool's next selection; the
+## other trees keep theirs.
+func test_a_felled_tree_loses_its_trunk_capsule() -> void:
+	if not _setup():
+		return
+	var body := Node3D.new()
+	_field.add_child(body)
+	body.global_position = _eye(TREE + Vector2(2.0, 0.0))
+	_cut.listen(_field.trunks)
+	_field.trunks.track(body)
+	var before := _capsule_ids(body)
+	check(before.has(_first_id()), "the tree has a capsule")
+	_cut.chop(_first_id(), 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
+	_field.trunks.update(body)
+	var after := _capsule_ids(body)
+	check(not after.has(_first_id()), "gone after the fall")
+	check_eq(after.size(), before.size() - 1, "the others stay")

@@ -14,6 +14,7 @@ var felling := TreeFelling.new()
 var errors: PackedStringArray = []
 
 var _field: TreeField
+var _trunks: TrunkColliders = null
 var _world: WorldData
 ## engine position -> wind velocity (Vector3, m/s)
 var _wind_at: Callable
@@ -49,6 +50,7 @@ func setup(
 
 ## Listens to the trunk strikes of `trunks`.
 func listen(trunks: TrunkColliders) -> void:
+	_trunks = trunks
 	if not trunks.chopped.is_connected(chop):
 		trunks.chopped.connect(chop)
 
@@ -70,6 +72,8 @@ func chop(tree_id: int, power: float, from: Vector3) -> void:
 		var gone := _field.removed
 		gone[tree_id] = true
 		_field.removed = gone  # no longer drawn
+		if _trunks != null:
+			_trunks.forget(tree_id)  # nor in the way
 		tree_felled.emit(tree_id, yaw)
 
 
