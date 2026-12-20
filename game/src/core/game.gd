@@ -196,6 +196,7 @@ func _ready() -> void:
 		var felling := ContentDB.tuning("felling")
 		if tree_cutting.setup(tree_field, world, trees, wind.vector_at, now, felling):
 			tree_cutting.listen(trunk_colliders)
+			tree_cutting.place_item = streamer.place_item
 		else:
 			Log.warn("trees", "; ".join(tree_cutting.errors))
 		weather.terrain = terrain

@@ -35,6 +35,8 @@ const REST_SPEED := 0.15
 const REST_S := 0.5
 
 var tree_id := -1
+## Trunk length from the cut to the top (m).
+var length_m := 0.0
 ## The fall time this tree was set up with (s).
 var fall_s := 0.0
 ## Seconds since tipping began (-1 while waiting).
@@ -109,6 +111,7 @@ func setup(
 	_cfg = cfg
 	var stump := float(cfg.stump_h_m)
 	var length := maxf(def.height_m * scale - stump, 1.0)
+	length_m = length
 	var radius := maxf(def.trunk_r_m * scale, 0.05)
 	name = "FallingTree%d" % id
 	position = base + Vector3.UP * stump

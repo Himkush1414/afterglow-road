@@ -17,6 +17,9 @@ const CFG := {
 	"mass_young_kg": 60,
 	"mass_mature_kg": 600,
 	"mass_old_kg": 1500,
+	"young_drop_s": 1.5,
+	"pole_item": "p",
+	"stick_item": "s",
 }
 
 var _world: WorldData
@@ -224,3 +227,79 @@ func test_too_many_awake_freezes_the_oldest() -> void:
 	check_eq(landed, [first], "the first is frozen and landed")
 	check(body.is_landed and body.freeze, "frozen")
 	check_eq(_cut.awake().size(), 1, "the second still falls")
+
+
+## The first sample tree made young (no logs; 1 pole, 3 sticks), on flat
+## ground; items its break-up places are collected in `placed`.
+func _young(placed: Array, known: Array) -> bool:
+	if not _setup():
+		return false
+	var young := TreeDef.from_dict(_entries()[0])
+	young.logs = 0
+	young.poles = 1
+	young.sticks = 3
+	_cut._defs[0] = young
+	var any: ItemDef = ContentDB.item(StringName(ContentDB.ids("items")[0]))
+	_cut.item_of = func(id: StringName) -> ItemDef: return any if known.has(id) else null
+	_cut.place_item = func(w: WorldItem, at: Transform3D) -> void:
+		placed.append([w.stack.def, at])
+		w.free()
+	return true
+
+
+func _entries() -> Array:
+	return (
+		JSON
+		. parse_string(FileAccess.get_file_as_string(ContentDB.SAMPLE_ROOT + "/data/trees.json"))
+		. trees
+	)
+
+
+func _fell_and_wait(id: int, seconds: float) -> void:
+	_cut.chop(id, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
+	for _i in int(60 * seconds):
+		await tree.physics_frame
+
+
+func test_a_young_tree_turns_into_poles_and_sticks() -> void:
+	var placed: Array = []
+	if not _young(placed, [&"p", &"s"]):
+		return
+	var g := _ground()
+	var id := _first_id()
+	_cut.chop(id, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
+	var body: FallingTree = _cut.awake()[0]
+	var length := body.length_m
+	await _fell_and_wait(id, 9.0)
+	check_eq(_cut.felling.state(id), TreeFelling.REMOVED)
+	check_eq(placed.size(), 4, "1 pole and 3 sticks")
+	check(not is_instance_valid(body), "the body is gone")
+	var base := _world.map_to_world(Vector3(TREE.x, 0.0, TREE.y))
+	for p: Array in placed:
+		var d := Vector2(
+			(p[1] as Transform3D).origin.x - base.x, (p[1] as Transform3D).origin.z - base.z
+		)
+		check(d.length() < length + 1.0, "along the trunk (%.1f m)" % d.length())
+	g.free()
+
+
+func test_a_missing_item_is_skipped() -> void:
+	var placed: Array = []
+	if not _young(placed, [&"p"]):
+		return
+	var g := _ground()
+	await _fell_and_wait(_first_id(), 9.0)
+	check_eq(placed.size(), 1, "only the pole")
+	g.free()
+
+
+func test_a_trunk_keeps_its_body() -> void:
+	if not _setup():
+		return
+	var g := _ground()
+	var id := _first_id()
+	_cut.chop(id, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
+	var body: FallingTree = _cut.awake()[0]
+	await _fell_and_wait(id, 9.0)
+	check(is_instance_valid(body) and body.is_landed, "still there, landed")
+	g.free()
