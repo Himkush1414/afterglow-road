@@ -4,7 +4,8 @@ extends Node
 ## - hand-over: the same mesh drawn as tier k and tier k + 1 at the boundary
 ##   between them covers what one tier alone covers (complementary dither),
 ##   for the boundaries T0/T1, T1/T2 and T2/T3;
-## - ranges: a tier draws nothing well outside its range;
+## - ranges: a tier draws nothing well outside its range, unless its tier
+##   fade is off (a falling tree);
 ## - billboard: the quad faces the camera from four sides (same coverage);
 ## and saves a frame of the tiers side by side when an output path is given.
 ## Needs a display and local tree models and textures:
@@ -100,6 +101,15 @@ func _run() -> void:
 	var ranges_ok := t0_far == 0 and t2_near == 0
 	bad += int(not ranges_ok)
 	print("ranges: T0 at 80 m %d px, T2 at 60 m %d px%s" % [t0_far, t2_near, _flag(ranges_ok)])
+	# Tier fade off (a falling tree): the same T2 at 60 m is drawn.
+	var lone := _tree(meshes[2], 2, height, flex, 60.0)
+	(
+		((lone as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial)
+		. set_shader_parameter("tier_fade", false)
+	)
+	var t2_lone := await _coverage([lone], 60.0, height)
+	bad += int(t2_lone == 0)
+	print("tier fade off: T2 at 60 m %d px%s" % [t2_lone, _flag(t2_lone > 0)])
 	# Billboard facing: the same coverage seen from four sides.
 	var seen: Array = []
 	for side in 4:

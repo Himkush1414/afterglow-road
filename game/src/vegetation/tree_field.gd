@@ -224,13 +224,13 @@ static func decode(raw: PackedByteArray, chunk: Vector2i, i: int) -> Dictionary:
 	}
 
 
-## The T1 mesh of each variant of a tree type (null where no model loaded),
-## in the order a record's hash picks them.
-func variant_meshes(type: int) -> Array[Mesh]:
+## The `tier` mesh (T1 by default) of each variant of a tree type (null
+## where no model loaded), in the order a record's hash picks them.
+func variant_meshes(type: int, tier := T1) -> Array[Mesh]:
 	var out: Array[Mesh] = []
 	for v: Array in _variants[type] if type < _variants.size() else []:
 		var model: int = v[3]
-		out.append((_models[model].meshes as Array)[T1] if model >= 0 else null)
+		out.append((_models[model].meshes as Array)[tier] if model >= 0 else null)
 	return out
 
 

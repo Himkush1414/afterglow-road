@@ -144,9 +144,10 @@ func _drop(id: int, rec: Dictionary, yaw: float) -> void:
 		_awake[0].settle()  # landed takes it off the list
 
 
-## The near-tier mesh tree `id` of type `model` is drawn with (null: none).
+## The near-tier (T0) mesh tree `id` of type `model` falls with (null:
+## none): the player watches the fall from close by.
 func _mesh_of(id: int, model: int) -> Mesh:
-	var meshes := _field.variant_meshes(model)
+	var meshes := _field.variant_meshes(model, TreeField.T0)
 	if meshes.is_empty():
 		return null
 	var ci := id >> TreeField.RECORD_BITS
