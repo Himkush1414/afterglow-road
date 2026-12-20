@@ -197,6 +197,11 @@ func _ready() -> void:
 		if tree_cutting.setup(tree_field, world, trees, wind.vector_at, now, felling):
 			tree_cutting.listen(trunk_colliders)
 			tree_cutting.place_item = streamer.place_item
+			var stumps := Stumps.new()
+			stumps.name = "Stumps"
+			add_child(stumps)
+			stumps.setup(world, ContentDB.root)
+			tree_cutting.stumps = stumps
 		else:
 			Log.warn("trees", "; ".join(tree_cutting.errors))
 		weather.terrain = terrain

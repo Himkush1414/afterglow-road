@@ -40,6 +40,8 @@ var errors: PackedStringArray = []
 var place_item: Callable = func(w: WorldItem, at: Transform3D) -> void:
 	add_child(w)
 	w.global_transform = at
+## Draws the stump of a tree limbed to its last log (null: none).
+var stumps: Stumps = null
 ## item id -> ItemDef (null when unknown)
 var item_of: Callable = func(id: StringName) -> ItemDef: return ContentDB.item(id)
 
@@ -59,6 +61,9 @@ var _cfg := {}
 var _awake: Array[FallingTree] = []
 ## Item ids already reported missing.
 var _missing := {}
+## tree id -> its record, kept from the fall to the stump (the field marks
+## a felled record removed, so record_of no longer finds it).
+var _fallen := {}
 
 
 ## Uses the tree records of `field` in `world` with the tree entries
@@ -129,6 +134,7 @@ func _drop(id: int, rec: Dictionary, yaw: float) -> void:
 	var map: Vector2 = rec.map
 	var base := _world.map_to_world(Vector3(map.x, 0.0, map.y))
 	base.y = _world.height_at(base.x, base.z)
+	_fallen[id] = rec
 	var body := FallingTree.new()
 	body.setup(id, rec.def, base, rec.yaw, rec.scale, yaw, _mesh_of(id, rec.model), _cfg)
 	body.landed.connect(_on_landed.bind(rec.def, body), CONNECT_ONE_SHOT)
@@ -183,6 +189,7 @@ func _limb(_power: float, _from: Vector3, body: FallingTree, def: TreeDef) -> vo
 	for k in ids.size():
 		_spawn(ids[k], at + side * PIECE_GAP_M * (k - (ids.size() - 1) / 2.0))
 	if felling.state(body.tree_id) == TreeFelling.STUMP:
+		_add_stump(body.tree_id, def)
 		var fade := get_tree().create_timer(float(_cfg.crown_fade_s), false, true)
 		fade.timeout.connect(_gone.bind(body))
 
@@ -201,6 +208,14 @@ func extras_of(id: int, extras: Array) -> Array[StringName]:
 			for _k in int(e.get("qty", 1)):
 				out.append(StringName(str(e.item)))
 	return out
+
+
+## Draws the stump of tree `id` of `def` (when there is a stump renderer).
+func _add_stump(id: int, def: TreeDef) -> void:
+	var rec: Dictionary = _fallen.get(id, {})
+	_fallen.erase(id)
+	if stumps != null and not rec.is_empty():
+		stumps.add(id, rec.map, rec.yaw, def.trunk_r_m * float(rec.scale), def.species)
 
 
 func _gone(body: FallingTree) -> void:
@@ -234,6 +249,7 @@ func _break_up(body: FallingTree, drops: Dictionary) -> void:
 		ids.append(StringName(str(_cfg.pole_item)))
 	for _i in int(drops.get("sticks", 0)):
 		ids.append(StringName(str(_cfg.stick_item)))
+	_fallen.erase(body.tree_id)
 	var base := body.global_transform
 	for k in ids.size():
 		var along := body.length_m * (k + 0.5) / ids.size()
