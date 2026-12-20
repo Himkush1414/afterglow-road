@@ -64,6 +64,7 @@ var sleep := SleepSession.new()
 var terrain_collision: TerrainCollision
 var trunk_colliders: TrunkColliders
 var tree_cutting: TreeCutting
+var stumps: Stumps
 ## The saved player state read by the players section, used at spawn.
 var _saved_player := {}
 var _sleep_place := {}
@@ -197,7 +198,7 @@ func _ready() -> void:
 		if tree_cutting.setup(tree_field, world, trees, wind.vector_at, now, felling):
 			tree_cutting.listen(trunk_colliders)
 			tree_cutting.place_item = streamer.place_item
-			var stumps := Stumps.new()
+			stumps = Stumps.new()
 			stumps.name = "Stumps"
 			add_child(stumps)
 			stumps.setup(world, ContentDB.root)
@@ -516,6 +517,8 @@ func spawn_player() -> void:
 	streamer.track(player.motor)
 	terrain_collision.track(player.motor)
 	trunk_colliders.track(player.motor)
+	if stumps != null:
+		stumps.track(player.motor)
 
 
 ## Engine position of the start place: the place the loop's journey starts
