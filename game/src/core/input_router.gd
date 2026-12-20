@@ -150,7 +150,8 @@ func handle_event(event: InputEvent) -> void:
 	_consumed = false
 	_detect_device(event)
 	if event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
-		_look_delta += (event as InputEventMouseMotion).relative * _look_scale()
+		if looking():
+			_look_delta += (event as InputEventMouseMotion).relative * _look_scale()
 	var id := id_from_event(event)
 	if placing and WHEEL_ROTATE.has(id) and event.is_pressed():
 		intent.emit(WHEEL_ROTATE[id], &"press")
@@ -203,6 +204,13 @@ func advance(delta: float) -> void:
 
 func move_vector() -> Vector2:
 	return Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+
+
+## True while mouse motion is look: during play, not while the game is
+## paused or a panel is open (motion there works the menu and must not turn
+## the view when it closes).
+func looking() -> bool:
+	return UiState.playing() and not (is_inside_tree() and get_tree().paused)
 
 
 ## Mouse look since the last call: pixels times the sensitivity settings,
