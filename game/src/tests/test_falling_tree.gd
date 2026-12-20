@@ -91,3 +91,26 @@ func test_a_tree_falls_toward_its_direction_and_lands_once() -> void:
 		await tree.physics_frame
 		check(t.get_parent().get_node_or_null("Hinge") == null, "hinge let go")
 		t.free()
+
+
+## The falling tree's own material copy has the tier fade off; the shared
+## tree material keeps it (instanced trees fade as before).
+func test_the_falling_tree_is_not_tier_faded() -> void:
+	var shared := ShaderMaterial.new()
+	shared.shader = load("res://shaders/foliage.gdshader")
+	shared.set_shader_parameter("tier", 1)
+	var mesh := BoxMesh.new()
+	mesh.surface_set_material(0, shared)
+	var t := FallingTree.new()
+	t.setup(3, _def(), Vector3.ZERO, 0.0, 1.0, 0.0, mesh, CFG)
+	var look := t.get_node("Look") as MeshInstance3D
+	var own := look.material_override as ShaderMaterial
+	check(own != null and own != shared, "an own copy")
+	if own != null:
+		check_eq(own.get_shader_parameter("tier_fade"), false, "fade off")
+		check_eq(own.get_shader_parameter("tier"), 1, "the rest kept")
+	check(shared.get_shader_parameter("tier_fade") in [null, true], "shared material unchanged")
+	check(FallingTree.unfaded(null) == null, "null stays null")
+	var plain := StandardMaterial3D.new()
+	check(FallingTree.unfaded(plain) == plain, "other materials as they are")
+	t.free()

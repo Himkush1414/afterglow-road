@@ -93,6 +93,17 @@ static func _rod_fall_s(w0: float, length_m: float) -> float:
 	return t
 
 
+## A copy of the tree material `m` with the tier fade off (a single falling
+## tree is shown at any distance); null stays null, other materials are
+## returned as they are.
+static func unfaded(m: Material) -> Material:
+	if m is ShaderMaterial:
+		var own := (m as ShaderMaterial).duplicate() as ShaderMaterial
+		own.set_shader_parameter("tier_fade", false)
+		return own
+	return m
+
+
 ## Sets up tree `id` of `def` standing on the ground point `base` (engine)
 ## with its record `yaw` and `scale`, drawn with `mesh` (null: a plain
 ## trunk), to fall toward `fall_yaw` (angle of the map (x, z) direction);
@@ -137,6 +148,7 @@ func setup(
 	look.name = "Look"
 	if mesh != null:
 		look.mesh = mesh
+		look.material_override = unfaded(mesh.surface_get_material(0))
 		look.transform = Transform3D(
 			Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale), Vector3.DOWN * stump
 		)

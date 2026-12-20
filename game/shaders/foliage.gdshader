@@ -17,6 +17,8 @@ uniform sampler2D leaf_nra : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float height_m = 10.0;
 uniform float flex = 0.0;
 uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
+// Off for a single tree drawn outside the tiers (a falling tree): always shown.
+uniform bool tier_fade = true;
 
 varying flat vec2 vis;
 varying flat float tint;
@@ -26,7 +28,7 @@ void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	vec3 offset = tree_wind_offset(VERTEX, NORMAL, COLOR, INSTANCE_CUSTOM.r, origin, height_m, flex, wind_time);
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * offset;
-	vis = tree_tier_visibility(tier, origin);
+	vis = tier_fade ? tree_tier_visibility(tier, origin) : vec2(1.0);
 	tint = INSTANCE_CUSTOM.g;
 	leaf = COLOR.g > 0.25 ? 1.0 : 0.0;
 }
