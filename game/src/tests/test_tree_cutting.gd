@@ -318,6 +318,9 @@ func _landed_trunk(placed: Array) -> FallingTree:
 	if not _setup():
 		return null
 	_g = _ground()
+	_cut.stumps = Stumps.new()
+	_cut.add_child(_cut.stumps)
+	_cut.stumps.setup(_world, ContentDB.SAMPLE_ROOT)
 	var any: ItemDef = ContentDB.item(StringName(ContentDB.ids("items")[0]))
 	_cut.item_of = func(_id: StringName) -> ItemDef: return any
 	_cut.place_item = func(w: WorldItem, _at: Transform3D) -> void:
@@ -361,6 +364,7 @@ func test_limbing_gives_the_logs_sticks_and_extras() -> void:
 	check_eq(ids.count(&"s"), 3, "3 sticks")
 	check_eq(ids.count(&"fiber"), extras.size(), "the rolled extras")
 	check_eq(_cut.felling.state(id), TreeFelling.STUMP)
+	check(_cut.stumps.has(id), "its stump is drawn")
 	target.struck.emit(10.0, _eye(TREE))
 	check_eq(ids.size(), 5 + extras.size(), "nothing after the last log")
 	for _i in 60:
