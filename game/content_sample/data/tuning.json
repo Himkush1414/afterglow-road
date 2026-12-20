@@ -947,7 +947,15 @@
 	"felling": {
 		"limb_hits_per_log": 2,
 		"fall_wind_deg": 15,
-		"fall_wind_ref_ms": 20
+		"fall_wind_ref_ms": 20,
+		"fall_delay_s": 0.4,
+		"fall_min_s": 2.5,
+		"fall_max_s": 4.0,
+		"rest_max_s": 6.0,
+		"stump_h_m": 0.3,
+		"mass_young_kg": 60,
+		"mass_mature_kg": 600,
+		"mass_old_kg": 1500
 	},
 	"gathering": {
 		"snare_chance": 0.1,
