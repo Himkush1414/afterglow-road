@@ -29,6 +29,8 @@ var _field: TreeField
 var _cut: TreeCutting
 var _wind := Vector3.ZERO
 var _felled: Array = []
+## The game minute the clock reads.
+var _now := 100.0
 ## Ground made by _landed_trunk (freed after each test).
 var _g: StaticBody3D = null
 
@@ -40,6 +42,7 @@ func before_each() -> void:
 	_cut = TreeCutting.new()
 	tree.root.add_child(_cut)
 	_wind = Vector3.ZERO
+	_now = 100.0
 	_felled.clear()
 
 
@@ -63,7 +66,7 @@ func _setup() -> bool:
 	if not check(_field.setup(_world, defs, {}, TIERS, ContentDB.SAMPLE_ROOT), "field"):
 		return false
 	var wind := func(_at: Vector3) -> Vector3: return _wind
-	var now := func() -> float: return 100.0
+	var now := func() -> float: return _now
 	if not check(_cut.setup(_field, _world, defs, wind, now, CFG), ", ".join(_cut.errors)):
 		return false
 	_cut.tree_felled.connect(func(id: int, yaw: float) -> void: _felled.append([id, yaw]))
@@ -396,3 +399,29 @@ func test_extra_rolls_follow_the_save_seed() -> void:
 		"conditions are not met"
 	)
 	Rng.save_seed = seed_was
+
+
+## The sample tree's harvest (2 berries by hand, 2-day cooldown) by id.
+func test_tapping_by_id_then_the_cooldown() -> void:
+	if not _setup():
+		return
+	var tapped: Array = []
+	_cut.tree_tapped.connect(
+		func(id: int, item: StringName, n: int) -> void: tapped.append([id, item, n])
+	)
+	var id := _first_id()
+	check(_cut.can_tap(id, &"hand"), "can tap by hand")
+	check(not _cut.can_tap(id, &"cut"), "not with the wrong tool")
+	check(_cut.tap(id, &"cut").is_empty(), "wrong tool gives nothing")
+	check_eq(_cut.tap(id, &"hand"), {"item": "berry", "qty": 2})
+	check_eq(tapped, [[id, &"berry", 2]], "announced once")
+	check(not _cut.can_tap(id, &"hand"), "cooling down")
+	check(_cut.tap(id, &"hand").is_empty(), "nothing while cooling down")
+	_now += 2.0 * GameClock.GMIN_PER_DAY - 1.0
+	check(not _cut.can_tap(id, &"hand"), "a minute before the end")
+	_now += 1.0
+	check(_cut.can_tap(id, &"hand"), "again after 2 days")
+	check(not _cut.can_tap(_first_id() + 4000, &"hand"), "unknown tree")
+	check(_cut.tap(_first_id() + 4000, &"hand").is_empty(), "unknown tree gives nothing")
+	_cut.chop(id, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
+	check(not _cut.can_tap(id, &"hand"), "felled")
