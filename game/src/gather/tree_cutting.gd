@@ -7,7 +7,9 @@ extends Node
 ## `tree_felled`. In its place a FallingTree falls (06 §A5.3); when it comes
 ## to rest the felling rules learn it and `tree_landed` tells what the
 ## landing gives. At most `max_awake` fallen trees move at once: the oldest
-## is frozen where it is when another falls (06 §A11).
+## is frozen where it is when another falls (06 §A11). A tree without logs
+## turns into its poles and sticks young_drop_s after landing: loose items
+## along the trunk, placed by `place_item`; its body goes (06 §A5.4).
 
 ## Tree `tree_id` starts falling toward `yaw` (angle of the map (x, z)
 ## direction).
@@ -16,11 +18,23 @@ signal tree_felled(tree_id: int, yaw: float)
 ## ({} for a trunk to limb, else {"poles", "sticks"}).
 signal tree_landed(tree_id: int, drops: Dictionary)
 
+## The "felling" tuning keys for the drops of trees without logs.
+const DROP_KEYS: Array[String] = ["young_drop_s", "pole_item", "stick_item"]
+## Height above the trunk line a dropped piece starts at (m).
+const DROP_LIFT_M := 0.3
+
 ## Fallen trees still moving, at most this many (06 §A11).
 @export var max_awake := 6
 
 var felling := TreeFelling.new()
 var errors: PackedStringArray = []
+## Places a new loose item (WorldItem, transform) in the world; the Game
+## routes it into its region, by default it joins this node.
+var place_item: Callable = func(w: WorldItem, at: Transform3D) -> void:
+	add_child(w)
+	w.global_transform = at
+## item id -> ItemDef (null when unknown)
+var item_of: Callable = func(id: StringName) -> ItemDef: return ContentDB.item(id)
 
 var _field: TreeField
 var _trunks: TrunkColliders = null
@@ -36,6 +50,8 @@ var _defs := {}
 var _cfg := {}
 ## Falling trees still moving, oldest first.
 var _awake: Array[FallingTree] = []
+## Item ids already reported missing.
+var _missing := {}
 
 
 ## Uses the tree records of `field` in `world` with the tree entries
@@ -59,6 +75,9 @@ func setup(
 	var ok := felling.setup(cfg)
 	errors = felling.errors
 	errors.append_array(FallingTree.missing(cfg))
+	for key in DROP_KEYS:
+		if not cfg.has(key):
+			errors.append("felling: missing %s" % key)
 	return errors.is_empty()
 
 
@@ -105,7 +124,7 @@ func _drop(id: int, rec: Dictionary, yaw: float) -> void:
 	base.y = _world.height_at(base.x, base.z)
 	var body := FallingTree.new()
 	body.setup(id, rec.def, base, rec.yaw, rec.scale, yaw, _mesh_of(id, rec.model), _cfg)
-	body.landed.connect(_on_landed.bind(rec.def), CONNECT_ONE_SHOT)
+	body.landed.connect(_on_landed.bind(rec.def, body), CONNECT_ONE_SHOT)
 	_awake.append(body)
 	add_child(body)
 	while _awake.size() > maxi(max_awake, 0):
@@ -122,11 +141,43 @@ func _mesh_of(id: int, model: int) -> Mesh:
 	return meshes[TreeField.record_hash(ci, i) % meshes.size()]
 
 
-func _on_landed(tree_id: int, _xform: Transform3D, def: TreeDef) -> void:
+func _on_landed(tree_id: int, _xform: Transform3D, def: TreeDef, body: FallingTree) -> void:
 	for k in range(_awake.size() - 1, -1, -1):
 		if _awake[k].tree_id == tree_id:
 			_awake.remove_at(k)
-	tree_landed.emit(tree_id, felling.landed(tree_id, def))
+	var drops := felling.landed(tree_id, def)
+	tree_landed.emit(tree_id, drops)
+	if not drops.is_empty():
+		var wait := get_tree().create_timer(float(_cfg.young_drop_s), false, true)
+		wait.timeout.connect(_break_up.bind(body, drops))
+
+
+## Turns the fallen `body` into the loose items of `drops` ({"poles",
+## "sticks"}), spread from its base to its top.
+func _break_up(body: FallingTree, drops: Dictionary) -> void:
+	if not is_instance_valid(body):
+		return
+	var ids: Array[StringName] = []
+	for _i in int(drops.get("poles", 0)):
+		ids.append(StringName(str(_cfg.pole_item)))
+	for _i in int(drops.get("sticks", 0)):
+		ids.append(StringName(str(_cfg.stick_item)))
+	var now := float(_now.call())
+	var base := body.global_transform
+	for k in ids.size():
+		var def: ItemDef = item_of.call(ids[k])
+		if def == null:
+			if not _missing.has(ids[k]):
+				_missing[ids[k]] = true
+				Log.warn("trees", "no item '%s' for a fallen tree" % ids[k])
+			continue
+		var along := body.length_m * (k + 0.5) / ids.size()
+		var at := base * (Vector3.UP * along) + Vector3.UP * DROP_LIFT_M
+		var w := WorldItem.new()
+		w.setup(ItemStack.of(def, 1, now))
+		w.dropped_gmin = now
+		place_item.call(w, Transform3D(Basis(), at))
+	body.queue_free()
 
 
 ## The record of tree `id` (chunk index << RECORD_BITS | record): the

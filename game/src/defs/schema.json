@@ -1805,6 +1805,16 @@
 				"mass_old_kg": {
 					"type": "number",
 					"min": 0.1
+				},
+				"young_drop_s": {
+					"type": "number",
+					"min": 0
+				},
+				"pole_item": {
+					"type": "string"
+				},
+				"stick_item": {
+					"type": "string"
 				}
 			}
 		},

@@ -955,7 +955,10 @@
 		"stump_h_m": 0.3,
 		"mass_young_kg": 60,
 		"mass_mature_kg": 600,
-		"mass_old_kg": 1500
+		"mass_old_kg": 1500,
+		"young_drop_s": 1.5,
+		"pole_item": "twig",
+		"stick_item": "twig"
 	},
 	"gathering": {
 		"snare_chance": 0.1,
