@@ -137,3 +137,27 @@ func test_give_command_fills_the_inventory_then_the_ground() -> void:
 	]:
 		check_eq(_c.run(bad), "usage: give <item> [n]", bad)
 	check_eq(p.inventory.count_of(StringName(tool_id)), snapshot, "bad input changes nothing")
+
+
+func _console_key(pressed: bool) -> void:
+	var k := InputEventKey.new()
+	k.physical_keycode = KEY_QUOTELEFT
+	k.keycode = KEY_QUOTELEFT
+	k.unicode = 96  # the backtick character
+	k.pressed = pressed
+	Input.parse_input_event(k)
+	Input.flush_buffered_events()
+	await tree.process_frame
+
+
+## Real key events: the console key opens the console without typing
+## itself into the line, and closes it the same way.
+func test_the_console_key_does_not_type_itself() -> void:
+	await _console_key(true)
+	await _console_key(false)
+	check(_c.visible, "open")
+	check_eq(_c.line.text, "", "the line stays empty")
+	await _console_key(true)
+	await _console_key(false)
+	check(not _c.visible, "closed")
+	check_eq(_c.line.text, "", "nothing typed on closing")

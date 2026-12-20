@@ -49,6 +49,9 @@ func _on_intent(name: StringName, kind: StringName) -> void:
 	visible = not visible
 	if visible:
 		line.grab_focus()
+	# The key press that toggled the console must not reach the line as text.
+	if is_inside_tree():
+		get_viewport().set_input_as_handled()
 
 
 func _submit(text: String) -> void:
