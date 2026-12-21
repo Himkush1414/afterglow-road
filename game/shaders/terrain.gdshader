@@ -45,6 +45,8 @@ uniform float slope_blend_deg = 0.0;
 uniform int dirt_layer = -1;
 uniform int mud_layer = -1;
 uniform int triplanar_layer = -1;
+// Colour of each layer times this; 1 = as painted.
+uniform vec3 layer_tint[8];
 uniform float tile_m = 1.0;
 uniform float height_blend = 0.0;
 uniform float macro_near_m = 0.0;
@@ -123,6 +125,7 @@ void fragment() {
 	vec2 nn = texture(normal_tex, map / size_m).rg * 2.0 - 1.0;
 	vec3 n = normalize(vec3(nn.x, sqrt(max(1.0 - dot(nn, nn), 0.0)), nn.y));
 	vec3 albedo = vec3(0.45);
+	vec3 tint = vec3(1.0);
 	float rough = 0.95;
 	float ao = 1.0;
 	vec3 nw = n;
@@ -165,17 +168,20 @@ void fragment() {
 		}
 		float total = 0.0;
 		vec3 a = vec3(0.0);
+		vec3 t_sum = vec3(0.0);
 		vec4 nra = vec4(0.0);
 		for (int i = 0; i < MAX_LAYERS; i++) {
 			if (i < layer_count && w[i] > 0.001) {
 				float bw = max(ah[i].a + w[i] - top + height_blend, 0.0) + 1e-4 * w[i];
-				a += ah[i].rgb * bw;
+				a += ah[i].rgb * layer_tint[i] * bw;
+				t_sum += layer_tint[i] * bw;
 				nra += sample_layer(layer_nra, i, v_pos, n, i == triplanar_layer) * bw;
 				total += bw;
 			}
 		}
 		if (total > 0.0) {
 			albedo = a / total;
+			tint = t_sum / total;
 			nra /= total;
 			rough = nra.b;
 			ao = nra.a;
@@ -192,7 +198,7 @@ void fragment() {
 		1.0
 	);
 	if (use_macro) {
-		albedo = mix(albedo, texture(macro_tex, map / size_m).rgb, far);
+		albedo = mix(albedo, texture(macro_tex, map / size_m).rgb * tint, far);
 	}
 	nw = normalize(mix(nw, n, far));
 	ALBEDO = albedo * mix(1.0, wet_albedo, wetness);
