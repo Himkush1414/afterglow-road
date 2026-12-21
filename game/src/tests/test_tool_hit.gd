@@ -1,7 +1,7 @@
 extends TestCase
-## Tool hit test (10 §2 rule 7): a sphere cast from the eye (the origin,
-## looking -Z) for the reach; the first body, the radius, reach, excluded
-## bodies and areas.
+## Tool hit test (10 §2 rule 7): the view line from the eye (the origin,
+## looking -Z) for the reach, then a sphere along it; the first body, the
+## radius, reach, excluded bodies and areas, and no aimed swing lost.
 
 var _root: Node3D
 var _hit: ToolHit
@@ -41,7 +41,8 @@ func test_the_first_body_on_the_view() -> void:
 	_box(Vector3(0, 0, -2.0), Vector3(0.4, 0.4, 0.2))
 	var r := await _cast()
 	check_eq(r.get("collider"), near, "the nearer body")
-	check_near(float(r.get("distance", -1.0)), 0.75, 0.02, "sphere front meets the face at 0.9")
+	check_near(float(r.get("distance", -1.0)), 0.9, 0.02, "to the near face")
+	check_near((r.get("normal", Vector3.ZERO) as Vector3).z, 1.0, 0.02, "facing the eye")
 	check_near((r.get("point", Vector3.ZERO) as Vector3).z, -0.9, 0.02, "contact on the near face")
 
 
@@ -66,3 +67,34 @@ func test_excluded_bodies_and_areas_are_not_hit() -> void:
 	_hit.exclude = [own.get_rid()]
 	var r := await _cast()
 	check_eq(r.get("collider"), far, "past the excluded body and the area")
+
+
+func test_no_swing_aimed_at_a_trunk_is_lost() -> void:
+	var trunk := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.14
+	capsule.height = 16.0
+	shape.shape = capsule
+	trunk.add_child(shape)
+	_root.add_child(trunk)
+	trunk.global_position = Vector3(-2600.0, 68.0, 2760.0)
+	await tree.physics_frame
+	await tree.physics_frame
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var space := _root.get_world_3d().direct_space_state
+	var lost := 0
+	var off := 0
+	for i in 1000:
+		var side := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
+		var at := trunk.global_position + Vector3.UP * rng.randf_range(-5.0, 5.0)
+		var eye := at + side * rng.randf_range(0.6, 2.0) + Vector3.UP * rng.randf_range(-0.5, 0.5)
+		var r := _hit.cast(space, eye, (at - eye).normalized())
+		if r.is_empty():
+			lost += 1
+			continue
+		var p: Vector3 = r.point - trunk.global_position
+		off += int(absf(Vector2(p.x, p.z).length() - 0.14) > 0.01)
+	check_eq(lost, 0, "aimed swings that touched nothing")
+	check_eq(off, 0, "contacts off the outer surface")
