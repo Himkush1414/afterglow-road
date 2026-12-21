@@ -5,13 +5,15 @@ world meshes", T-22-4):
 
 Preset: {"category": str, "colours": {name: "#rrggbb"}, "items": [item]}.
 Item: {"id": str, "parts": [part], "grip_r": marker, "grip_l": marker
-(optional)}. Part: {"shape": "box" | "cyl" | "ball", "surface": material
+(optional)}. Part: {"shape": "box" | "cyl" | "ball" | "blade", "surface": material
 name, "colour": palette name or "#rrggbb", "pos": [x, y, z] m (default 0),
 "rot": [x, y, z] degrees, XYZ order (default 0)} and per shape:
   box   "size": [x, y, z] m, "bevel_m" (optional, one segment);
   cyl   "r" (bottom radius), "r2" (top radius, default r; 0 = a cone),
         "len" (along +Y, centred), "sides";
-  ball  "size": [x, y, z] diameters, "segs", "rings".
+  ball  "size": [x, y, z] diameters, "segs", "rings";
+  blade "sections", "rows": a tool head that ends in a sharp, curved edge
+        (blade.py).
 Marker: {"pos": [x, y, z], "rot": [x, y, z]}: the grasp point, local +Y along
 the handle toward the working end, +Z out of the palm.
 
@@ -33,6 +35,7 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from tools.assetgen.blade import blade  # noqa: E402
 from tools.assetgen.glb import sort_triangles  # noqa: E402  (Blender runs this file as a script)
 
 SHARP_DEG = 40.0
@@ -107,6 +110,11 @@ def add_part(bm, part):
         cylinder(bm, part["r"], part.get("r2", part["r"]), part["len"], part["sides"])
     elif shape == "ball":
         ellipsoid(bm, Vector(part["size"]) * 0.5, part["segs"], part["rings"])
+    elif shape == "blade":
+        points, polygons = blade(part["sections"], part["rows"])
+        verts = [bm.verts.new(p) for p in points]
+        for polygon in polygons:
+            bm.faces.new([verts[i] for i in polygon])
     else:
         raise ValueError(f"unknown part shape '{shape}'")
     faces = [f for f in bm.faces if f.is_valid and f not in before]
