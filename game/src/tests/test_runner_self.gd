@@ -23,6 +23,8 @@ func test_check_near_uses_tolerance() -> void:
 
 
 func test_awaiting_a_frame_works() -> void:
+	# The first signal can still belong to the frame the test started in.
+	await tree.process_frame
 	var frame := Engine.get_process_frames()
 	await tree.process_frame
 	check(Engine.get_process_frames() > frame, "a frame passed")
