@@ -4,6 +4,7 @@
 #   tools/check.sh           # full: lint, import, unit tests, content, tool tests, size, privacy
 #   tools/check.sh --quick   # lint of changed scripts, secret scan, privacy scan, tool tests
 #
+# Suites run at the same time, except the import, which goes first.
 # A suite that cannot run here is reported as SKIPPED with the reason; it
 # never passes silently.
 set -uo pipefail
@@ -15,15 +16,40 @@ quick=0
 
 log_dir="$(mktemp -d)"
 trap 'rm -rf "${log_dir}"' EXIT
-failed=0
-declare -a summary=()
+max_jobs="$(nproc)"
+declare -a names=()   # suites in the order they are reported
+declare -A skipped=()
 
+# Starts a suite in the background (at most max_jobs at a time); report()
+# collects the results.
 run() { # name command...
 	local name="$1"; shift
-	local log="${log_dir}/${name// /_}.log"
-	if "$@" >"${log}" 2>&1; then
-		summary+=("PASS     ${name}")
-	else
+	local log="${log_dir}/${name// /_}"
+	names+=("${name}")
+	while (($(jobs -rp | wc -l) >= max_jobs)); do wait -n || true; done
+	(
+		rc=0
+		"$@" >"${log}.log" 2>&1 || rc=$?
+		echo "${rc}" >"${log}.rc"
+	) &
+}
+# Waits for all suites, prints the failures and the summary; 1 on failure.
+report() {
+	wait
+	local failed=0 name log rc
+	local -a summary=()
+	for name in "${names[@]}"; do
+		if [[ -n "${skipped[${name}]:-}" ]]; then
+			summary+=("SKIPPED  ${name} (${skipped[${name}]})")
+			continue
+		fi
+		log="${log_dir}/${name// /_}.log"
+		rc=missing
+		[[ -f "${log%.log}.rc" ]] && read -r rc <"${log%.log}.rc"
+		if [[ "${rc}" == 0 ]]; then
+			summary+=("PASS     ${name}$(sed -n 's/^tests: \([0-9]* passed\).*/ (\1)/p' "${log}")")
+			continue
+		fi
 		summary+=("FAIL     ${name}")
 		failed=1
 		# Failures can scroll out of the tail: list them (with their reason
@@ -34,9 +60,12 @@ run() { # name command...
 		fi
 		printf '\n--- %s (last 30 lines) ---\n' "${name}"
 		tail -n 30 "${log}"
-	fi
+	done
+	printf '\n'
+	printf '%s\n' "${summary[@]}"
+	return "${failed}"
 }
-skip() { summary+=("SKIPPED  $1 ($2)"); }
+skip() { names+=("$1"); skipped["$1"]="$2"; }
 
 venv="${root}/_local/tools/venv"
 gdlint=""
@@ -65,9 +94,17 @@ run "private terms scan" tools/private_terms_scan.sh
 if ((!quick)); then
 	if [[ -n "${GODOT_BIN:-}" || -x "${root}/_local/tools/godot/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64" ]]; then
 		run "godot import" tools/godot.sh --headless --import
+		wait  # everything below reads the imported files
 		run "boot to title" bash -c 'out="$(tools/godot.sh --headless --quit-after 60 2>&1)"; echo "${out}"; grep -q "app: scene title" <<<"${out}" && ! grep -q -E "SCRIPT ERROR|^ERROR" <<<"${out}"'
 		if [[ -f game/src/tests/run_tests.gd ]]; then
-			run "unit tests" tools/godot.sh --headless -s res://src/tests/run_tests.gd
+			# Shards share nothing: each has its own user:// folder.
+			shards=$((max_jobs / 4))
+			((shards < 1)) && shards=1
+			((shards > 6)) && shards=6
+			for ((i = 0; i < shards; i++)); do
+				run "unit tests $((i + 1)) of ${shards}" env XDG_DATA_HOME="${log_dir}/user_${i}" \
+					tools/godot.sh --headless -s res://src/tests/run_tests.gd -- --shard "${i}/${shards}"
+			done
 		else
 			skip "unit tests" "test runner not added yet"
 		fi
@@ -97,7 +134,5 @@ for t in tests/tools/test_*.sh; do
 	run "$(basename "${t}" .sh)" bash "${t}"
 done
 
-printf '\n'
-printf '%s\n' "${summary[@]}"
-if ((failed)); then printf 'CHECK: FAIL\n'; exit 1; fi
+if ! report; then printf 'CHECK: FAIL\n'; exit 1; fi
 printf 'CHECK: PASS\n'
