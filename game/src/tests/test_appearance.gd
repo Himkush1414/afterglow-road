@@ -84,16 +84,7 @@ func test_every_option_applies_on_every_body() -> void:
 	motor.setup(mv)
 	cam.setup(motor, ContentDB.tuning("camera"))
 	var first := load(String(scenes.values()[0])) as PackedScene
-	var ok := body.setup(
-		motor,
-		cam,
-		first,
-		_library(),
-		mv,
-		ContentDB.tuning("body"),
-		_cust.get("head_segments", []),
-		_cust.get("head_meshes", [])
-	)
+	var ok := body.setup(motor, cam, first, _library(), mv, ContentDB.tuning("body"))
 	if not check(ok, ", ".join(body.errors)):
 		return
 	var options := Appearance.options(_cust)
@@ -115,15 +106,11 @@ func test_every_option_applies_on_every_body() -> void:
 						body.rig.find_child("hair_" + String(value), true, false) as MeshInstance3D
 					)
 					check(hair.visible, "%s shown" % hair.name)
-					check_eq(
-						hair.layers,
-						PlayerBody.head_layer_mask(),
-						"%s on the head layer" % hair.name
-					)
+					check(not body.in_first_person(hair.name), "%s not in first person" % hair.name)
 	print("      %d looks applied" % applied)
 	var eyes := body.rig.find_child("eyes", true, false) as MeshInstance3D
 	if eyes != null:
-		check_eq(eyes.layers, PlayerBody.head_layer_mask(), "eyes on the head layer")
+		check(not body.in_first_person(eyes.name), "eyes not in first person")
 	for g: Dictionary in _cust.outfit:
 		for m in body.rig.find_children(String(g.garment) + "_*", "MeshInstance3D", true, false):
 			var under := (

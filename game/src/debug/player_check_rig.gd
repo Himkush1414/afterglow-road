@@ -3,7 +3,7 @@ extends Node3D
 ## The player's motor, camera and body on a lit ground plane, for render
 ## checks of the body (needs a display). Built from the body scene and clip
 ## library named on the command line (--body, --clips) and the content's
-## tuning and customization data.
+## tuning data.
 
 var motor: PlayerMotor
 var cam: PlayerCamera
@@ -12,13 +12,13 @@ var sun: DirectionalLight3D
 var errors: PackedStringArray = []
 
 
-## Builds everything under this node; false with `errors`.
-func build(args: Dictionary) -> bool:
+## Builds everything under this node; `segments`: the body parts the view
+## draws instead of the tuning's (empty: the tuning's). False with `errors`.
+func build(args: Dictionary, segments: Array = []) -> bool:
 	var body_scene := load(String(args.get("body", ""))) as PackedScene
 	var clips := load(String(args.get("clips", ""))) as AnimationLibrary
-	var cust: Variant = ContentDB.file_data("customization.json")
-	if body_scene == null or clips == null or not cust is Dictionary:
-		errors.append("needs --body <scene> --clips <library> and customization.json")
+	if body_scene == null or clips == null:
+		errors.append("needs --body <scene> --clips <library>")
 		return false
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
@@ -45,20 +45,11 @@ func build(args: Dictionary) -> bool:
 	body = PlayerBody.new()
 	add_child(body)
 	var movement := ContentDB.tuning("movement")
+	var cfg := ContentDB.tuning("body").duplicate()
+	if not segments.is_empty():
+		cfg.first_person_segments = segments
 	var ok := motor.setup(movement) and cam.setup(motor, ContentDB.tuning("camera"))
-	ok = (
-		ok
-		and body.setup(
-			motor,
-			cam,
-			body_scene,
-			clips,
-			movement,
-			ContentDB.tuning("body"),
-			(cust as Dictionary).get("head_segments", []),
-			(cust as Dictionary).get("head_meshes", [])
-		)
-	)
+	ok = (ok and body.setup(motor, cam, body_scene, clips, movement, cfg))
 	if not ok:
 		errors.append_array(motor.errors + cam.errors + body.errors)
 		return false

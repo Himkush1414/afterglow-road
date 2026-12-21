@@ -78,16 +78,7 @@ func build() -> bool:
 	var look := Appearance.default_of(_cust)
 	var scene := load(String(_cust.body_scenes[look.body])) as PackedScene
 	var clips := load(String(_cust.clip_library)) as AnimationLibrary
-	var ok := body.setup(
-		motor,
-		cam,
-		scene,
-		clips,
-		mv,
-		ContentDB.tuning("body"),
-		_cust.get("head_segments", []),
-		_cust.get("head_meshes", [])
-	)
+	var ok := body.setup(motor, cam, scene, clips, mv, ContentDB.tuning("body"))
 	if not ok:
 		errors.append_array(body.errors)
 		return false

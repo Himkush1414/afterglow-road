@@ -5,24 +5,29 @@ extends Node3D
 ## every rendered frame (after PlayerCamera) at the motor's interpolated
 ## position with the view's render-rate yaw, animated by PlayerAnimator,
 ## its chest pitched by a share of the view pitch (SpinePitch, after the
-## animation). Meshes of the head segments are only on the head render
-## layer, which the first-person camera does not draw; mirrors and lights
-## still do. Every surface gets the body shader (10 §2 rule 5): camera-space
-## drawing for the main camera through a per-mesh view_local matrix built
-## from local transforms only; garments draw both faces (open ends, Q-124).
+## animation). The first-person camera draws only the segments listed in
+## `first_person_segments` (the hands); the shader leaves the others out for
+## that camera only, so mirrors and shadows keep the whole body. Every
+## surface gets the body shader (10 §2 rule 5): camera-space drawing for the
+## main camera through a per-mesh view_local matrix built from local
+## transforms only; garments draw both faces (open ends, Q-124).
 ## A sphere swept forward from the chest each physics tick gives
 ## `arm_retract` (10 §2 rule 6), which blends the arms toward the held-close
 ## pose so hands and tools stay out of walls.
-## Numbers: the "body" tuning group; head segments: customization.json.
+## Numbers and the list of segments: the "body" tuning group.
 
 ## The body model was replaced (swap_rig): users of the skeleton re-attach.
 signal rig_changed
 
 ## After PlayerCamera (-30), before the mirror camera (10 §2 rule 11).
 const PROCESS_PRIORITY := -20
-## Render layer (1-based) of the head meshes (10 §2 rule 4).
-const HEAD_LAYER := 2
-const KEYS: Array[String] = ["chest_pitch_share", "wall_cast_m", "wall_cast_radius_m"]
+## Render layer (1-based) that only the player's own camera lacks: the body
+## shader knows that camera by it (10 §2 rule 4). No mesh is on it, because
+## the engine drops the shadow of a mesh the camera's mask leaves out.
+const VIEW_MARK_LAYER := 2
+const KEYS: Array[String] = [
+	"chest_pitch_share", "wall_cast_m", "wall_cast_radius_m", "first_person_segments"
+]
 const SKIN_PREFIX := "skin_"
 const EYES_MESH := "eyes"
 ## The skin that reddens in the cold (10 §2 rule 9).
@@ -63,8 +68,6 @@ var _materials: Array[Array] = []
 var _library: AnimationLibrary
 var _movement := {}
 var _cfg := {}
-var _head_segments: Array = []
-var _head_meshes: Array = []
 var _rig_path := ""
 ## Base-outfit garment ids (customization outfit), from the last appearance.
 var _outfit_ids: Array = []
@@ -78,18 +81,14 @@ var _wet := -1.0  # last wet sheen set on the body; -1: not yet on these materia
 
 ## Builds the rig from `rig_scene` (a body scene holding %GeneralSkeleton)
 ## following `body` and `camera`; `movement`, `cfg`: the "movement" and
-## "body" tuning groups; `head_segments`: segment names whose meshes are
-## head meshes; `head_meshes`: mesh names or name prefixes (ending in "_")
-## that are head meshes too (eyes, hair). False with `errors`.
+## "body" tuning groups. False with `errors`.
 func setup(
 	body: PlayerMotor,
 	camera: PlayerCamera,
 	rig_scene: PackedScene,
 	library: AnimationLibrary,
 	movement: Dictionary,
-	cfg: Dictionary,
-	head_segments: Array,
-	head_meshes: Array = []
+	cfg: Dictionary
 ) -> bool:
 	errors.clear()
 	for key in KEYS:
@@ -104,8 +103,6 @@ func setup(
 	_library = library
 	_movement = movement
 	_cfg = cfg
-	_head_segments = head_segments
-	_head_meshes = head_meshes
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	process_priority = PROCESS_PRIORITY
@@ -115,7 +112,7 @@ func setup(
 	_cast_query = PhysicsShapeQueryParameters3D.new()
 	_cast_query.shape = sphere
 	_cast_query.exclude = [motor.get_rid()]
-	view.cull_mask &= ~head_layer_mask()
+	view.cull_mask &= ~view_mark_mask()
 	view.head_offset = head_offset
 	if not _build_rig(rig_scene):
 		return false
@@ -158,7 +155,7 @@ func _build_rig(rig_scene: PackedScene) -> bool:
 	_materials.clear()
 	_flush = -1.0
 	_wet = -1.0
-	_set_layers()
+	_collect_meshes()
 	spine = SpinePitch.new()
 	skeleton.add_child(spine)
 	if not spine.setup(float(_cfg.chest_pitch_share)):
@@ -381,9 +378,17 @@ func hand_materials() -> Array[ShaderMaterial]:
 	return out
 
 
-## Bit mask of the head render layer.
-static func head_layer_mask() -> int:
-	return 1 << (HEAD_LAYER - 1)
+## Bit mask of the layer only the player's own camera lacks.
+static func view_mark_mask() -> int:
+	return 1 << (VIEW_MARK_LAYER - 1)
+
+
+## Whether the player's own camera draws the mesh called `mesh_name`.
+func in_first_person(mesh_name: String) -> bool:
+	for seg: String in _cfg.first_person_segments:
+		if mesh_name.ends_with("_" + seg):
+			return true
+	return false
 
 
 func _process(_delta: float) -> void:
@@ -457,19 +462,9 @@ func _turn() -> Basis:
 	return Basis(Vector3.UP, view.yaw + PI + turn_offset)
 
 
-func _set_layers() -> void:
+func _collect_meshes() -> void:
 	for node in rig.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
-		var n := String(mesh.name)
-		var head := false
-		for seg: String in _head_segments:
-			head = head or n.ends_with("_" + seg)
-		for name_or_prefix: String in _head_meshes:
-			if name_or_prefix.ends_with("_"):
-				head = head or n.begins_with(name_or_prefix)
-			else:
-				head = head or n == name_or_prefix
-		mesh.layers = head_layer_mask() if head else 1
 		if mesh.mesh != null:
 			_meshes.append(mesh)
 			_materials.append(_body_materials(mesh))
@@ -486,6 +481,7 @@ func _body_materials(mesh: MeshInstance3D) -> Array[ShaderMaterial]:
 		var both := garment or (src != null and src.cull_mode == BaseMaterial3D.CULL_DISABLED)
 		var mat := ShaderMaterial.new()
 		mat.shader = BODY_DOUBLE_SHADER if both else BODY_SHADER
+		mat.set_shader_parameter("hidden_first_person", not in_first_person(mesh.name))
 		if src != null:
 			mat.set_shader_parameter("albedo", src.albedo_color)
 			mat.set_shader_parameter("roughness", src.roughness)

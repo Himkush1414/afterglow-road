@@ -110,13 +110,5 @@
 		],
 		"voice": "a",
 		"voice_pitch": 0
-	},
-	"head_segments": [
-		"head"
-	],
-	"head_meshes": [
-		"eyes",
-		"hair_",
-		"facial_hair_"
-	]
+	}
 }
