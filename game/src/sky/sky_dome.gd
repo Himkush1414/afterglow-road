@@ -17,6 +17,8 @@ const STARS_FULL_DEG := -12.0
 ## clock; between hitches the offset holds to a few milliseconds).
 const MEASURE_EVERY_GMIN := 60
 const HITCH_S := 0.2
+## The dawn mist thins out over this height above mist_top_y (metres).
+const MIST_EDGE_M := 60.0
 ## Values blended by the shader, without their prev_/next_ prefix.
 const KEYS: Array[String] = [
 	"zenith",
@@ -55,6 +57,8 @@ var wind := Vector2.ZERO
 ## dawn mist may form (clear weather).
 var visibility_m := 0.0
 var mist_allowed := true
+## Height of the viewer (the current camera), for the mist.
+var viewer_y := 0.0
 ## Volumetric fog on (desktop presets that ask for it, Forward+ only).
 var volumetric := false
 ## The glow band (08 §2.6): the point it leads to (engine coordinates),
@@ -141,10 +145,12 @@ func _process(delta: float) -> void:
 		return
 	if delta > HITCH_S:
 		_measure_time.call_deferred()
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam != null:
+		viewer_y = cam.global_position.y
 	var g := int(_clock.now_gmin)
 	if g != _shown_gmin:
 		show_minute(g)
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam != null:
 		follow_glow(cam.global_position)
 
@@ -289,8 +295,10 @@ static func mist_factor(hours: float, from_h: float, to_h: float, fade_h: float)
 
 
 ## Depth fog from the visibility in the horizon colour, the sky covered by
-## it as far as sky_affect says, the dawn mist as height fog below
-## mist_top_y, and volumetric fog of the same density when on.
+## it as far as sky_affect says, and volumetric fog of the same density when
+## on. The dawn mist makes the fog mist_mult times as dense while the viewer
+## is below mist_top_y (thinning out over MIST_EDGE_M above it). Not as height
+## fog: that greys what is near as much as what is far.
 func _apply_fog(now: Dictionary, hours: float) -> void:
 	if _env.is_empty():
 		return
@@ -302,7 +310,9 @@ func _apply_fog(now: Dictionary, hours: float) -> void:
 		)
 	environment.fog_enabled = density > 0.0
 	environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	environment.fog_density = density
+	var top := float(_env.mist_top_y)
+	mist *= 1.0 - smoothstep(top, top + MIST_EDGE_M, viewer_y)
+	environment.fog_density = density * lerpf(1.0, float(_env.mist_mult), mist)
 	environment.fog_light_color = now.horizon
 	environment.fog_light_energy = 1.0
 	environment.fog_sun_scatter = 0.0
@@ -310,8 +320,6 @@ func _apply_fog(now: Dictionary, hours: float) -> void:
 	environment.fog_sky_affect = sky_affect(
 		visibility_m, float(_env.sky_fog_clear_m), float(_env.sky_fog_full_m)
 	)
-	environment.fog_height = float(_env.mist_top_y)
-	environment.fog_height_density = density * float(_env.mist_mult) * mist
 	environment.volumetric_fog_enabled = volumetric and density > 0.0
 	environment.volumetric_fog_density = density
 	environment.volumetric_fog_albedo = now.horizon

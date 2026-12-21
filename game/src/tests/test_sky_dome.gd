@@ -315,16 +315,19 @@ func test_fog_reaches_the_environment() -> void:
 	check(env.fog_enabled and env.fog_mode == Environment.FOG_MODE_EXPONENTIAL, "exponential fog")
 	check_near(env.fog_density, 0.002, 1e-9, "density")
 	check_eq(env.fog_light_color, dome.values_at(721.0).horizon, "fog takes the horizon colour")
-	check_eq(env.fog_height_density, 0.0, "no mist at noon")
 	dome.show_minute(6 * 60)
-	check_near(env.fog_height_density, 0.012, 1e-9, "dawn mist: six times the density")
-	check_near(env.fog_height, 130.0, 1e-9, "below its top")
-	dome.mist_allowed = false
+	check_near(env.fog_density, 0.012, 1e-9, "dawn mist: six times the density")
+	check_eq(env.fog_height_density, 0.0, "it grows with distance: near things stay clear")
+	dome.viewer_y = 500.0
 	dome.show_minute(6 * 60 + 1)
-	check_eq(env.fog_height_density, 0.0, "no mist outside clear weather")
+	check_near(env.fog_density, 0.002, 1e-9, "no mist high above its top")
+	dome.viewer_y = 100.0
+	dome.mist_allowed = false
+	dome.show_minute(6 * 60 + 2)
+	check_near(env.fog_density, 0.002, 1e-9, "no mist outside clear weather")
 	check(not env.volumetric_fog_enabled, "volumetric off by default")
 	dome.volumetric = true
-	dome.show_minute(6 * 60 + 2)
+	dome.show_minute(6 * 60 + 3)
 	check(env.volumetric_fog_enabled and is_equal_approx(env.volumetric_fog_density, 0.002), "on")
 	dome.free()
 
