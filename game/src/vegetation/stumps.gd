@@ -42,6 +42,12 @@ var _height_m := STAND_IN_HEIGHT_M
 var _pools := {}
 
 
+func _init() -> void:
+	# Its MultiMeshes get new sets of instances in any frame: blended with the
+	# set before, they would flash in wrong places until the next physics tick.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
 ## Uses the ground of `world` and the stump models and bark textures under
 ## the content root `root`.
 func setup(world: WorldData, root: String) -> void:
