@@ -2883,6 +2883,13 @@
 				},
 				"dummy_colour": {
 					"type": "string"
+				},
+				"hold_view_m": {
+					"type": "list",
+					"of": {
+						"type": "number"
+					},
+					"min_len": 3
 				}
 			}
 		},

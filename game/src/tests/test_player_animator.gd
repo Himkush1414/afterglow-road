@@ -185,6 +185,28 @@ func test_retract_blends_the_upper_body_to_held_close() -> void:
 		check_near(_hips_deg(), _angles.idle, 0.1, "retract %.1f: hips stay idle" % share)
 
 
+func test_the_hold_pose_blends_in_and_out() -> void:
+	if not _ready_rig():
+		return
+	var blend_s := float(ContentDB.tuning("movement").anim_blend_s)
+	_anim.hold_pose = "tool_1h"
+	_anim.update_state(blend_s * 0.5)
+	check_near(_anim.hold_amount, 0.5, 1e-4, "half-way after half the blend time")
+	_anim.update_state(blend_s)
+	check_eq(_anim.hold_amount, 1.0, "in the pose")
+	var clip := (_anim.tree_root as AnimationNodeBlendTree).get_node(PlayerAnimator.HOLD_CLIP)
+	check_eq((clip as AnimationNodeAnimation).animation, &"hold_tool_1h", "the item's clip")
+	check_eq(_anim.get("parameters/hold/blend_amount"), 1.0, "the tree shows it")
+	_motor.carry_mode = PlayerMotor.Carry.SHOULDER
+	_anim.update_state(blend_s)
+	check_eq(_anim.hold_amount, 0.0, "a carried load has its own clips")
+	_motor.carry_mode = PlayerMotor.Carry.NONE
+	_anim.update_state(blend_s)
+	_anim.hold_pose = ""
+	_anim.update_state(blend_s)
+	check_eq(_anim.hold_amount, 0.0, "empty hands")
+
+
 func test_carry_states_follow_the_motor() -> void:
 	if not _ready_rig():
 		return

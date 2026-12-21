@@ -88,3 +88,29 @@ func test_letting_go_and_hands_full() -> void:
 	_player.select_belt(0)
 	check_eq(_messages, ["msg.hands_full"] as Array[String], "hands full")
 	check_eq(_player.held_slot, -1, "still holding the world item")
+
+
+## The hand with the item stays inside the view, wherever the player looks.
+func test_a_held_item_is_in_the_view() -> void:
+	if not _ready_player():
+		return
+	_player.motor.process_mode = Node.PROCESS_MODE_DISABLED  # no falling
+	var skel := _player.body.skeleton
+	var bone := skel.find_bone("RightHand")
+	var seen: Array[Vector3] = [Vector3.ZERO]
+	_player.body.hold_arm.modification_processed.connect(
+		func() -> void:
+			var at := skel.global_transform * skel.get_bone_global_pose(bone).origin
+			seen[0] = _player.cam.global_transform.affine_inverse() * at
+	)
+	_player.select_belt(0)
+	var wait_s := float(ContentDB.tuning("movement").anim_blend_s) + 0.3
+	for pitch: float in [0.0, -75.0, 80.0]:
+		_player.cam.pitch = deg_to_rad(pitch)
+		await tree.create_timer(wait_s).timeout
+		var at := seen[0]
+		var below := rad_to_deg(atan2(-at.y, -at.z))
+		check(at.z < 0.0 and absf(below) < _player.cam.fov * 0.5, "pitch %.0f: %s" % [pitch, at])
+	_player.select_belt(0)
+	await tree.create_timer(wait_s).timeout
+	check_eq(_player.body.hold_arm.amount, 0.0, "empty hands: the arm hangs again")

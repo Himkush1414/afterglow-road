@@ -718,6 +718,8 @@ func _physics_process(delta: float) -> void:
 		tools.tick(delta, get_world_3d().direct_space_state)
 		_show_offhand()
 		_light_torches()
+		if hands != null and body.animator != null:
+			body.animator.hold_pose = hands.held_pose
 		if safe.due(delta):
 			_sample_safe()
 	if reads_input and motor != null:

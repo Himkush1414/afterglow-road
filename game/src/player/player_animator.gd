@@ -11,8 +11,9 @@ extends AnimationTree
 ## reads the motor's velocity in the view's frame, its stance and its state;
 ## the motor's jumped, landed and mantle_started signals start the one-shots.
 ## Over it, the upper-body layer (10 §5, layer 2: UPPER_ROOT and every bone
-## below it) blends toward the held-close hold pose by `arm_retract` (10 §2
-## rule 6, set by PlayerBody from its wall cast).
+## below it) shows the hold pose of the held item (`hold_pose`), except while
+## swimming, mantling or carrying, and blends toward the held-close pose by
+## `arm_retract` (10 §2 rule 6, set by PlayerBody from its wall cast).
 ## Clip names: the player clip library's (idle, walk_f, walk_b, walk_l, ...).
 
 const STAND := &"stand"
@@ -26,6 +27,10 @@ const CARRY_SHOULDER := &"carry_shoulder"
 const CARRY_FRONT := &"carry_front"
 const LOCOMOTION := &"locomotion"
 const RETRACT := &"retract"
+const HOLD := &"hold"
+const HOLD_CLIP := &"hold_clip"
+## Held poses with a clip (hold_<pose>); carried loads have their own states.
+const HOLD_POSES: Array[String] = ["small_1h", "tool_1h", "tool_2h", "torch", "container"]
 const HELD_CLOSE := "hold_held_close"
 ## First bone of the upper-body layer: the second spine bone (`spine_02`).
 const UPPER_ROOT := "Chest"
@@ -45,7 +50,12 @@ var errors: PackedStringArray = []
 var motor: PlayerMotor
 ## 0 .. 1: how far the upper body blends toward the held-close pose.
 var arm_retract := 0.0
+## The held item's held_pose, or "" with empty hands.
+var hold_pose := ""
+## 0 .. 1: how far the hold pose is blended in.
+var hold_amount := 0.0
 
+var _blend_s := 0.0
 var _playback: AnimationNodeStateMachinePlayback
 var _jumping := false
 var _landing := false
@@ -69,6 +79,7 @@ func setup(body: PlayerMotor, library: AnimationLibrary, rig_root: Node, cfg: Di
 		motor.landed.disconnect(_on_landed)
 		motor.mantle_started.disconnect(_on_mantle_started)
 	motor = body
+	_blend_s = float(cfg.anim_blend_s)
 	if has_animation_library(""):
 		remove_animation_library("")
 	add_animation_library("", library)
@@ -102,13 +113,15 @@ func _on_mantle_started(_rise_m: float) -> void:
 	_mantling = true
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if motor != null and callback_mode_process != ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
-		update_state()
+		update_state(delta)
 
 
-## Sets the blend positions and travels the state machine from the motor.
-func update_state() -> void:
+## Sets the blend positions and travels the state machine from the motor;
+## `delta`: seconds since the last call, for the hold pose's blend.
+func update_state(delta := 0.0) -> void:
+	_update_hold(delta)
 	var v := motor.velocity.rotated(Vector3.UP, -motor.yaw)
 	var blend := Vector2(v.x, -v.z)  # x: right of the view, y: forward
 	set("parameters/%s/%s/blend_position" % [LOCOMOTION, STAND], blend)
@@ -150,6 +163,16 @@ func update_state() -> void:
 		_playback.travel(ground)
 
 
+func _update_hold(delta: float) -> void:
+	var busy := motor.state in [PlayerMotor.State.SWIMMING, PlayerMotor.State.MANTLING]
+	var on := hold_pose in HOLD_POSES and not busy and motor.carry_mode == PlayerMotor.Carry.NONE
+	if on:
+		var clip := (tree_root as AnimationNodeBlendTree).get_node(HOLD_CLIP)
+		(clip as AnimationNodeAnimation).animation = "hold_" + hold_pose
+	hold_amount = move_toward(hold_amount, 1.0 if on else 0.0, delta / _blend_s)
+	set("parameters/%s/blend_amount" % HOLD, hold_amount)
+
+
 ## The state now played (for checks and the debug overlay).
 func current_state() -> StringName:
 	return _playback.get_current_node() if _playback else &""
@@ -175,21 +198,27 @@ static func clip_names() -> Array[String]:
 	]
 	for d: String in ["f", "b", "l", "r"]:
 		out.append_array(["walk_" + d, "jog_" + d, "crouch_walk_" + d])
+	for pose in HOLD_POSES:
+		out.append("hold_" + pose)
 	return out
 
 
-## Locomotion, then the upper-body retract blend toward the held-close pose,
-## filtered to UPPER_ROOT and the bones below it in `skel`.
+## Locomotion, then the upper-body blends to the hold pose and toward the
+## held-close pose, filtered to UPPER_ROOT and the bones below it in `skel`.
 func _build_tree(cfg: Dictionary, skel: Skeleton3D) -> AnimationNodeBlendTree:
 	var tree := AnimationNodeBlendTree.new()
 	tree.add_node(LOCOMOTION, _build(cfg))
 	tree.add_node(&"held_close", _clip(HELD_CLOSE))
-	var retract := AnimationNodeBlend2.new()
-	retract.filter_enabled = true
-	for bone in upper_bones(skel):
-		retract.set_filter_path(NodePath("%GeneralSkeleton:" + bone), true)
-	tree.add_node(RETRACT, retract)
-	tree.connect_node(RETRACT, 0, LOCOMOTION)
+	tree.add_node(HOLD_CLIP, _clip("hold_" + HOLD_POSES[0]))
+	for blend: StringName in [HOLD, RETRACT]:
+		var node := AnimationNodeBlend2.new()
+		node.filter_enabled = true
+		for bone in upper_bones(skel):
+			node.set_filter_path(NodePath("%GeneralSkeleton:" + bone), true)
+		tree.add_node(blend, node)
+	tree.connect_node(HOLD, 0, LOCOMOTION)
+	tree.connect_node(HOLD, 1, HOLD_CLIP)
+	tree.connect_node(RETRACT, 0, HOLD)
 	tree.connect_node(RETRACT, 1, &"held_close")
 	tree.connect_node(&"output", 0, RETRACT)
 	return tree

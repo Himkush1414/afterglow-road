@@ -480,7 +480,12 @@
 		"first_person_segments": [
 			"hands"
 		],
-		"dummy_colour": "#9a958c"
+		"dummy_colour": "#9a958c",
+		"hold_view_m": [
+			0.2,
+			-0.22,
+			-0.33
+		]
 	},
 	"hands": {
 		"reach_s": 0.25,

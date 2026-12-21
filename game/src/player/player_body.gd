@@ -32,7 +32,8 @@ const KEYS: Array[String] = [
 	"wall_cast_m",
 	"wall_cast_radius_m",
 	"first_person_segments",
-	"dummy_colour"
+	"dummy_colour",
+	"hold_view_m"
 ]
 const SKIN_PREFIX := "skin_"
 const EYES_MESH := "eyes"
@@ -59,6 +60,7 @@ var rig: Node3D
 var skeleton: Skeleton3D
 var animator: PlayerAnimator
 var spine: SpinePitch
+var hold_arm: HoldArm
 var shiver: Shiver
 ## 0 (nothing within the wall cast) .. 1 (touching): how far the arms pull in.
 var arm_retract := 0.0
@@ -70,6 +72,7 @@ var _head_bone := -1
 var _chest_bone := -1
 var _cast_query: PhysicsShapeQueryParameters3D
 var _cast_m := 0.0
+var _hold_point := Vector3.ZERO  # the holding hand in the view
 ## Body meshes and their body-shader materials (one per surface).
 var _meshes: Array[MeshInstance3D] = []
 var _materials: Array[Array] = []
@@ -115,6 +118,9 @@ func setup(
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	process_priority = PROCESS_PRIORITY
 	_cast_m = float(cfg.wall_cast_m)
+	_hold_point = Vector3(
+		float(cfg.hold_view_m[0]), float(cfg.hold_view_m[1]), float(cfg.hold_view_m[2])
+	)
 	var sphere := SphereShape3D.new()
 	sphere.radius = float(cfg.wall_cast_radius_m)
 	_cast_query = PhysicsShapeQueryParameters3D.new()
@@ -171,6 +177,9 @@ func _build_rig(rig_scene: PackedScene) -> bool:
 	if not spine.setup(float(_cfg.chest_pitch_share)):
 		errors.append("body: rig has no Chest bone")
 		return false
+	hold_arm = HoldArm.new()
+	skeleton.add_child(hold_arm)
+	hold_arm.setup()  # a rig without arms has nothing to hold with
 	shiver = Shiver.new()
 	skeleton.add_child(shiver)
 	shiver.setup()
@@ -441,12 +450,22 @@ func update_body() -> void:
 	global_transform = Transform3D(_turn(), motor.get_global_transform_interpolated().origin)
 	spine.pitch = view.pitch
 	spine.head_turn = -turn_offset
+	hold_arm.amount = animator.hold_amount * (1.0 - arm_retract)
+	hold_arm.pitch = view.pitch * (1.0 - spine.share)
+	hold_arm.target = _view_to_skeleton(_hold_point)
 	var cam_inv := Transform3D(view.global_basis, view.eye_offset).affine_inverse()
 	var body := Transform3D(_turn(), Vector3.ZERO)
 	for i in _meshes.size():
 		var vl := Projection(cam_inv * body * local_transform(_meshes[i]))
 		for mat: ShaderMaterial in _materials[i]:
 			mat.set_shader_parameter("view_local", vl)
+
+
+## `point` (metres in the view: right, up, back) in skeleton space, from
+## local transforms only.
+func _view_to_skeleton(point: Vector3) -> Vector3:
+	var rig_at := Transform3D(_turn(), Vector3.ZERO) * local_transform(skeleton)
+	return rig_at.affine_inverse() * (view.global_basis * point + view.eye_offset)
 
 
 ## The head bone's origin as an offset from the motor's interpolated
