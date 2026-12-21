@@ -1808,6 +1808,43 @@
 				"tired_cycle_mult": {
 					"type": "number",
 					"min": 1
+				},
+				"chips": {
+					"type": "tuning_hit_chips",
+					"optional": true
+				}
+			}
+		},
+		"tuning_hit_chips": {
+			"type": "object",
+			"fields": {
+				"amount": {
+					"type": "int",
+					"min": 1
+				},
+				"life_s": {
+					"type": "number",
+					"min": 0.001
+				},
+				"size_m": {
+					"type": "number",
+					"min": 0.001
+				},
+				"speed_ms": {
+					"type": "number",
+					"min": 0.001
+				},
+				"colours": {
+					"type": "map",
+					"values": {
+						"type": "list",
+						"min_len": 3,
+						"of": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						}
+					}
 				}
 			}
 		},

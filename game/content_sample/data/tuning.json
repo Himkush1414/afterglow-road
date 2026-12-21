@@ -1059,6 +1059,19 @@
 			"power": 5
 		},
 		"reach_m": 2.0,
+		"chips": {
+			"amount": 12,
+			"life_s": 0.8,
+			"size_m": 0.04,
+			"speed_ms": 3.0,
+			"colours": {
+				"chop": [
+					0.8,
+					0.6,
+					0.4
+				]
+			}
+		},
 		"hit_radius_m": 0.2,
 		"tired_cycle_mult": 2
 	},
