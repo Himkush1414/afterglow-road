@@ -32,6 +32,11 @@ func test_chosen_look_is_saved_with_the_new_game() -> void:
 	check_eq(Game.current.player_look, look, "saved and restored (T-11-2)")
 
 
+func test_a_new_game_opens_the_room_only_when_the_look_shows() -> void:
+	check(not DressingRoom.is_used({"dummy_colour": "#ffffff"}), "dummy on: no room")
+	check_eq(DressingRoom.is_used({"dummy_colour": ""}), DressingRoom.can_open(), "dummy off")
+
+
 func test_only_eye_and_mirror_cameras_in_the_dressing_room() -> void:
 	if not DressingRoom.can_open():
 		print("      (no body scenes in this content tree: room not built)")

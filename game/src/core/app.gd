@@ -81,10 +81,10 @@ func rules_chosen(world: Dictionary) -> Error:
 	return await _open_character()
 
 
-## The dressing room (11 §5.1) when the content has the player body scenes,
-## else straight into the game with the default appearance.
+## The dressing room (11 §5.1) when the chosen look can be seen, else
+## straight into the game with the default appearance.
 func _open_character() -> Error:
-	if not DressingRoom.can_open():
+	if not DressingRoom.is_used():
 		return await start_game(pending_slot, true)
 	return await show_scene(DRESSING_ROOM_SCENE)
 
