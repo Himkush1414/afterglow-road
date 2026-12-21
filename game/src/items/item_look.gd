@@ -18,6 +18,10 @@ const SURFACES := {
 	"plastic": [0.4, 0.0],
 }
 const DEFAULT := [0.8, 0.0]
+## Held items and hands are drawn this much nearer in depth (their size and
+## place on the screen stay), so solid things close by do not cut them.
+const VIEW_DEPTH := 0.3
+const VIEW_META := &"in_view"
 
 
 ## Gives every mesh at or below `root` its look and returns `root`. Imported
@@ -35,6 +39,34 @@ static func apply(root: Node3D) -> Node3D:
 			mat.roughness = look[0]
 			mat.metallic = look[1]
 	return root
+
+
+## Draws `item` in front of solid things near it, for as long as it exists:
+## its surfaces get other materials, so items on the ground are left alone.
+static func in_view(item: Node3D) -> void:
+	for n: Node in [item] + item.find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		if m == null or m.mesh == null:
+			continue
+		for i in m.mesh.get_surface_count():
+			var src := m.get_active_material(i) as BaseMaterial3D
+			if src == null:
+				continue
+			m.set_surface_override_material(i, _view_material(src))
+
+
+## The in-view copy of `src`, one for all items that use it. It lives as long
+## as `src`: the renderer still asks for it just after an item is freed.
+static func _view_material(src: BaseMaterial3D) -> BaseMaterial3D:
+	if src.use_z_clip_scale:
+		return src
+	if src.has_meta(VIEW_META):
+		return src.get_meta(VIEW_META)
+	var own := src.duplicate() as BaseMaterial3D
+	own.use_z_clip_scale = true
+	own.z_clip_scale = VIEW_DEPTH
+	src.set_meta(VIEW_META, own)
+	return own
 
 
 ## The ArrayMeshes shown at or below `root`.

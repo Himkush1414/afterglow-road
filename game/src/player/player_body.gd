@@ -553,6 +553,7 @@ func _body_materials(mesh: MeshInstance3D) -> Array[ShaderMaterial]:
 		var mat := ShaderMaterial.new()
 		mat.shader = BODY_DOUBLE_SHADER if both else BODY_SHADER
 		mat.set_shader_parameter("hidden_first_person", not in_first_person(mesh.name))
+		mat.set_shader_parameter("view_depth", ItemLook.VIEW_DEPTH)
 		mat.set_shader_parameter(
 			"mirror_colour", Color.from_string(String(_cfg.dummy_colour), Color.TRANSPARENT)
 		)
