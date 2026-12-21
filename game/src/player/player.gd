@@ -321,7 +321,11 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	elif intent == &"offhand" and kind == &"press":
 		_toggle_offhand()
 	elif placing() and intent == &"primary" and kind == &"press":
-		confirm_placement()
+		if not placement.valid and tools.can_swing():
+			cancel_placement()  # aimed at something to strike, not to place on
+			tools.press()
+		else:
+			confirm_placement()
 	elif intent == &"primary" and kind == &"press":
 		if not _start_use() and not _drink_held():
 			tools.press()
