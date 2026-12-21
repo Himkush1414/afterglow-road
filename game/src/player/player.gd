@@ -215,6 +215,7 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 		return false
 	body.rig_changed.connect(_attach_hands)
 	body.swing_motion = tools.motion
+	body.hand_view = tools.hand_in_view
 	_show_worn()
 	return true
 

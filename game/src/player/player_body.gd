@@ -65,6 +65,9 @@ var spine: SpinePitch
 var hold_arm: HoldArm
 ## Returns the swing under way as ToolSwing.motion does; unset: no swings.
 var swing_motion := Callable()
+## Returns the right hand's place in the view while it holds a swing tool, or
+## null (PlayerTools.hand_in_view); unset: the plain hold.
+var hand_view := Callable()
 var shiver: Shiver
 ## 0 (nothing within the wall cast) .. 1 (touching): how far the arms pull in.
 var arm_retract := 0.0
@@ -464,6 +467,15 @@ func update_body() -> void:
 	var move := _swing_draw * swing.x + _swing_strike * swing.y
 	hold_arm.pitch = view.pitch * (1.0 - spine.share) + move.w
 	hold_arm.target = _view_to_skeleton(_hold_point + Vector3(move.x, move.y, move.z))
+	var placed: Variant = hand_view.call() if hand_view.is_valid() else null
+	hold_arm.turn_set = placed is Transform3D
+	if placed is Transform3D:
+		# a swing tool stays in the view near a wall: it is drawn in front of it
+		hold_arm.amount = animator.hold_amount
+		hold_arm.target = _view_to_skeleton((placed as Transform3D).origin)
+		var rig_turn := (_turn() * local_transform(skeleton).basis).orthonormalized()
+		var hand_turn := view.global_basis * (placed as Transform3D).basis
+		hold_arm.turn = (rig_turn.inverse() * hand_turn).get_rotation_quaternion()
 	var cam_inv := Transform3D(view.global_basis, view.eye_offset).affine_inverse()
 	var body := Transform3D(_turn(), Vector3.ZERO)
 	for i in _meshes.size():

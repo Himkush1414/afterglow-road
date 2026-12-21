@@ -18,9 +18,15 @@ var errors: PackedStringArray = []
 ## Whether a swing now would strike a target the held tool works on (for the
 ## reticle; refreshed each physics tick).
 var in_reach := false
+## Where a held swing tool is in the view.
+var view := ToolView.new()
 
 var _p: Player
 var _hinted := false
+var _shown := false  # `view` has its numbers
+## The point the swing under way strikes, in the view; INF: none.
+var _contact := Vector3.INF
+var _struck := false  # the hit came: the tool stays at that point
 var _space: PhysicsDirectSpaceState3D = null
 
 
@@ -35,6 +41,7 @@ func setup(cfg: Dictionary) -> bool:
 	var ok := use.setup(cfg) and swing.setup(cfg)
 	errors = use.errors
 	hit.setup(cfg)
+	_shown = view.setup(ContentDB.tuning("hands").get("tool_view", {}))
 	return ok
 
 
@@ -68,7 +75,14 @@ func cancel() -> void:
 func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	_space = space
 	swing.tick(delta, _tired())
-	in_reach = _p.held_stack != null and can_swing() and _strikes(_aimed())
+	var touched := _aimed() if _p.held_stack != null and can_swing() else {}
+	in_reach = _strikes(touched)
+	if not swing.busy():
+		_struck = false
+	if not _struck:
+		_contact = Vector3.INF
+		if touched.has("point"):
+			_contact = _p.cam.global_transform.affine_inverse() * (touched.point as Vector3)
 	_space = null
 
 
@@ -99,6 +113,15 @@ func motion() -> Vector2:
 	return swing.motion(Engine.get_physics_interpolation_fraction() * tick_s)
 
 
+## Where the right hand is in the view while it holds a swing tool, so that
+## the tool's edge meets what the swing strikes; null: held like other items.
+func hand_in_view() -> Variant:
+	if not _shown or _p.held_stack == null or _p.hands.held == null or not can_swing():
+		return null
+	view.edge = _p.hands.held_edge
+	return view.grip(motion(), _contact) * _p.hands.offset(_p.hands.held_pose).affine_inverse()
+
+
 func _held() -> ItemDef:
 	return _p.held_stack.def if _p.held_stack != null else null
 
@@ -108,6 +131,7 @@ func _tired() -> bool:
 
 
 func _on_began(stamina: float) -> void:
+	_struck = false
 	if _p.stamina != null:
 		_p.stamina.spend(stamina)
 
@@ -115,6 +139,7 @@ func _on_began(stamina: float) -> void:
 func _on_hit() -> void:
 	if _space == null or _p.cam == null:
 		return
+	_struck = true
 	strike(ToolTarget.of(_aimed().get("collider")), _p.cam.global_position)
 
 

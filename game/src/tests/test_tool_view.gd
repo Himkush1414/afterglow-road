@@ -1,0 +1,60 @@
+extends TestCase
+## ToolView: a swing's key poses, and the working edge on the struck point.
+
+const CFG := {
+	"contact_max_m": 1.2,
+	"rest": {"at": [0.25, -0.25, -0.4], "handle": [0, 1, -0.4], "edge": [-0.4, 0, -1]},
+	"draw": {"at": [0.3, -0.15, -0.5], "handle": [0.3, 1, 0], "edge": [-0.5, 0.3, -1]},
+	"strike": {"at": [0.2, -0.2, -0.6], "handle": [-0.6, 0.4, -0.6], "edge": [-0.5, -0.3, -0.8]},
+}
+const EDGE := Vector3(0.14, 0.36, 0.0)
+
+var _view: ToolView
+
+
+func before_each() -> void:
+	_view = ToolView.new()
+	check(_view.setup(CFG), ", ".join(_view.errors))
+	_view.edge = EDGE
+
+
+func test_missing_numbers_are_refused() -> void:
+	var v := ToolView.new()
+	check(not v.setup({"contact_max_m": 1.0, "rest": {}}), "poses missing")
+	check(not v.errors.is_empty(), "says what")
+
+
+func test_the_edge_meets_the_struck_point_at_the_hit() -> void:
+	for d: float in [0.7, 0.9, 1.2]:
+		var at := Vector3(0.02, -0.03, -d)
+		at = at.limit_length(1.2)
+		var edge := _view.grip(Vector2(0.0, 1.0), at) * EDGE
+		check(edge.distance_to(at) < 1e-4, "%.1f m: %s" % [d, edge])
+
+
+func test_a_far_point_is_met_on_its_line_of_sight() -> void:
+	var at := Vector3(0.1, -0.2, -2.0)
+	var edge := _view.grip(Vector2(0.0, 1.0), at) * EDGE
+	check(edge.normalized().distance_to(at.normalized()) < 1e-4, "covers the point")
+	check_near(edge.length(), 1.2, 1e-4, "no farther than contact_max_m")
+
+
+func test_rest_and_a_miss_ignore_the_point() -> void:
+	var rest := _view.grip(Vector2.ZERO)
+	check(rest.origin.distance_to(Vector3(0.25, -0.25, -0.4)) < 1e-5, "rest pose")
+	check(_view.grip(Vector2.ZERO, Vector3(0, 0, -0.5)).is_equal_approx(rest), "same near a wall")
+	var miss := _view.grip(Vector2(0.0, 1.0))
+	check(miss.origin.distance_to(Vector3(0.2, -0.2, -0.6)) < 1e-5, "full strike with no contact")
+
+
+func test_the_working_edge_is_the_far_side_of_the_head() -> void:
+	var item := Node3D.new()
+	var head := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.2, 0.1, 0.04)
+	head.mesh = box
+	head.position = Vector3(0.05, 0.5, 0.0)
+	item.add_child(head)
+	var grip := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 0.0))
+	check(ToolView.edge_of(item, grip).distance_to(Vector3(0.15, 0.4, 0.0)) < 1e-5, "from the grip")
+	item.free()
