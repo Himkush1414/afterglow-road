@@ -37,6 +37,12 @@ static func can_open() -> bool:
 	return not (c.get("body_scenes", {}) as Dictionary).is_empty() and c.has("clip_library")
 
 
+## Whether a new game opens the room: not while the body shows as a dummy,
+## because the chosen look would never be seen. `body_cfg`: the "body" tuning.
+static func is_used(body_cfg: Dictionary = ContentDB.tuning("body")) -> bool:
+	return can_open() and String(body_cfg.get("dummy_colour", "")) == ""
+
+
 func _ready() -> void:
 	if not build():
 		Log.error("dressing room", "; ".join(errors))

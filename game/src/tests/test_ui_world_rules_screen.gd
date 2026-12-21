@@ -39,7 +39,7 @@ func test_begin_starts_the_game_with_the_choice() -> void:
 	screen.begin_button.pressed.emit()
 	await App.scene_shown
 	await tree.process_frame
-	if DressingRoom.can_open():
+	if DressingRoom.is_used():
 		(tree.current_scene as DressingRoom).screen.confirm()
 		await App.scene_shown
 		await tree.process_frame
@@ -70,7 +70,7 @@ func test_custom_values_start_the_game() -> void:
 	screen.begin()
 	await App.scene_shown
 	await tree.process_frame
-	if DressingRoom.can_open():
+	if DressingRoom.is_used():
 		(tree.current_scene as DressingRoom).screen.confirm()
 		await App.scene_shown
 		await tree.process_frame
