@@ -1,8 +1,10 @@
 extends SceneTree
 ## Headless test runner (decision D-14).
-##   godot --headless -s res://src/tests/run_tests.gd [-- --filter <text>]
+##   godot --headless -s res://src/tests/run_tests.gd [-- --filter <text>] [--shard <i>/<n>]
 ## Runs every test_*.gd under res://src/tests/ and, when present,
 ## res://content/tests/. Prints one line per test and exits 1 on failure.
+## --shard runs every n-th test file from the i-th (0-based), so n runs with
+## i = 0 .. n-1 cover each file once.
 
 const ROOTS: PackedStringArray = ["res://src/tests", "res://content/tests"]
 
@@ -55,6 +57,9 @@ func _run() -> void:
 		if DirAccess.dir_exists_absolute(root):
 			_collect(root, files)
 	files.sort()
+	var shard := _arg_value("--shard").split("/")
+	if shard.size() == 2:
+		files = _shard(files, int(shard[0]), int(shard[1]))
 	var passed := 0
 	var failed := 0
 	var started := Time.get_ticks_msec()
@@ -108,6 +113,13 @@ func _collect(dir: String, out: PackedStringArray) -> void:
 	for file in DirAccess.get_files_at(dir):
 		if file.begins_with("test_") and file.ends_with(".gd") and file != "test_case.gd":
 			out.append(dir.path_join(file))
+
+
+static func _shard(files: PackedStringArray, index: int, count: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	for i in range(index, files.size(), maxi(1, count)):
+		out.append(files[i])
+	return out
 
 
 func _arg_value(key: String) -> String:
