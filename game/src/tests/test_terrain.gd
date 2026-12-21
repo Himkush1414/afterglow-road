@@ -134,3 +134,12 @@ func test_surface_rules_follow_the_tuning() -> void:
 		check_eq(mat.get_shader_parameter("use_mask"), _world.has_layer("mask.bin"))
 		_terrain.set_wetness(2.0)
 		check_eq(mat.get_shader_parameter("wetness"), 1.0, "wetness clamped")
+
+
+func test_layer_tints_follow_the_layer_order() -> void:
+	var tints := Terrain.layer_tints(
+		["moss", "clay"], {"clay": [0.5, 1.0, 1.5], "other": [0, 0, 0]}
+	)
+	check_eq(tints.size(), Terrain.MAX_LAYERS, "one for each slot of the shader")
+	check_eq(tints[0], Vector3.ONE, "not listed: as painted")
+	check_eq(tints[1], Vector3(0.5, 1.0, 1.5), "listed")

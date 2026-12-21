@@ -17,6 +17,8 @@ const TEXTURE_PREFIX := "terrain_"
 ## Size of the shader's biome-to-layer table and its slope-layer slots.
 const BIOME_IDS := 32
 const SLOPE_SLOTS := 2
+## Layer slots of the shader.
+const MAX_LAYERS := 8
 ## Texel size of the normal and mask layers (04 §2).
 const LAYER_TEXEL_M := 4.0
 
@@ -176,6 +178,9 @@ func _setup_surface(world: WorldData) -> bool:
 	)
 	layer_means.clear()
 	var arrays := _layer_arrays(layers, layer_means)
+	var tints := layer_tints(layers, cfg.get("layer_tint", {}))
+	for i in layer_means.size():
+		layer_means[i] *= Color(tints[i].x, tints[i].y, tints[i].z)
 	if arrays.is_empty():
 		layer_means.clear()
 	var p := {
@@ -185,6 +190,7 @@ func _setup_surface(world: WorldData) -> bool:
 		"slope_blend_deg": float(cfg.get("slope_blend_deg", 0.0)),
 		"dirt_layer": index.get(cfg.get("dirt_layer", ""), -1),
 		"mud_layer": index.get(cfg.get("mud_layer", ""), -1),
+		"layer_tint": tints,
 		"tile_m": float(cfg.get("tile_m", 1.0)),
 		"height_blend": float(cfg.get("height_blend", 0.0)),
 		"macro_near_m": float(cfg.get("macro_near_m", 0.0)),
@@ -200,6 +206,19 @@ func _setup_surface(world: WorldData) -> bool:
 		_material.set_shader_parameter("layer_ah", arrays[0])
 		_material.set_shader_parameter("layer_nra", arrays[1])
 	return true
+
+
+## The shader's tint of each of `layers` from {layer: [r, g, b]}; white for
+## layers that are not listed.
+static func layer_tints(layers: Array, tints: Dictionary) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	out.resize(MAX_LAYERS)
+	out.fill(Vector3.ONE)
+	for i in mini(layers.size(), MAX_LAYERS):
+		if tints.has(layers[i]):
+			var t: Array = tints[layers[i]]
+			out[i] = Vector3(float(t[0]), float(t[1]), float(t[2]))
+	return out
 
 
 ## [albedo+height array, normal+roughness+AO array], or [] when a texture is
