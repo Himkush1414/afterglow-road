@@ -10,6 +10,9 @@ extends RefCounted
 
 ## A swing hit a target with the wrong tool (the clack).
 signal wrong_tool
+## A swing came to its hit: what it touched (ToolHit.cast, {} for nothing),
+## the target on it or null, and the outcome (ToolUse).
+signal landed(touched: Dictionary, target: ToolTarget, outcome: StringName)
 
 var use := ToolUse.new()
 var swing := ToolSwing.new()
@@ -140,7 +143,10 @@ func _on_hit() -> void:
 	if _space == null or _p.cam == null:
 		return
 	_struck = true
-	strike(ToolTarget.of(_aimed().get("collider")), _p.cam.global_position)
+	var touched := _aimed()
+	var target := ToolTarget.of(touched.get("collider"))
+	var out := strike(target, _p.cam.global_position)
+	landed.emit(touched, target if is_instance_valid(target) else null, out)
 
 
 ## What a swing now would touch (ToolHit.cast).
