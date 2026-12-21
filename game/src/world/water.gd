@@ -18,6 +18,10 @@ const SEA_GRID_QUADS := 64
 const SEA_FAR_M := 60000.0
 ## River ribbons are cut into one mesh per region of REGION_M.
 const REGION_M := 512.0
+## Optional numbers of the "water" tuning that go to the shader as they are.
+const LOOK_KEYS: Array[String] = [
+	"bank_m", "shore_fade_m", "river_deep_m", "ripple_strength", "foam_amount", "shallow_opacity"
+]
 ## Points either side used to smooth a river's grade for its flow speed.
 const GRADE_SMOOTH := 2
 
@@ -110,7 +114,7 @@ func build(ground: Texture2D) -> void:
 		float(cfg.get("flow_min_mps", 0.0)), float(cfg.get("flow_max_mps", 0.0))
 	)
 	for i in _rivers.size():
-		for piece in _river_pieces(i, speeds[i]):
+		for piece in _river_pieces(i, speeds[i], float(cfg.get("bank_m", 0.0))):
 			var node := _mesh_node(piece, flowing)
 			add_child(node)
 			river_meshes.append(node)
@@ -242,6 +246,9 @@ func _material(ground: Texture2D, cfg: Dictionary, flowing: bool) -> ShaderMater
 	for key: String in ["deep_m", "foam_m", "normal_tile_m"]:
 		m.set_shader_parameter(key, float(cfg.get(key, 1.0)))
 	m.set_shader_parameter("roughness_value", float(cfg.get("roughness", 0.1)))
+	for key: String in LOOK_KEYS:
+		if cfg.has(key):
+			m.set_shader_parameter(key, float(cfg[key]))
 	m.set_shader_parameter("flowing", flowing)
 	m.set_shader_parameter("wave_amplitude_m", float(cfg.get("wave_amplitude_m", 0.0)))
 	m.set_shader_parameter("wave_range_m", float(cfg.get("wave_range_m", 0.0)))
@@ -336,7 +343,7 @@ func _flow_speeds(lo: float, hi: float) -> Array[PackedFloat32Array]:
 ## Ribbon meshes of river `index`, one per run of points in the same region
 ## (each run repeats the next region's first point so the pieces meet).
 ## UV = (metres across, metres along), UV2.x = flow speed.
-func _river_pieces(index: int, speed: PackedFloat32Array) -> Array[ArrayMesh]:
+func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Array[ArrayMesh]:
 	var r: Dictionary = _rivers[index]
 	var c: PackedVector2Array = r.centre
 	var level: PackedFloat32Array = r.level
@@ -355,20 +362,23 @@ func _river_pieces(index: int, speed: PackedFloat32Array) -> Array[ArrayMesh]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var verts: Array[Vector3] = []
 		var uvs: Array[Vector2] = []
+		var halves: Array[float] = []
 		for i in range(start, end + 1):
 			var t := (c[mini(i + 1, c.size() - 1)] - c[maxi(i - 1, 0)]).normalized()
-			var n := Vector2(-t.y, t.x) * width[i] * 0.5
+			var half := width[i] * 0.5 + bank_m
+			var n := Vector2(-t.y, t.x) * half
+			halves.append(half)
 			for side: float in [-1.0, 1.0]:
 				var m := c[i] + n * side
 				var p := _world.map_to_world(Vector3(m.x, 0.0, m.y))
 				verts.append(Vector3(p.x, level[i], p.z))
-				uvs.append(Vector2(side * width[i] * 0.5, along[i]))
+				uvs.append(Vector2(side * half, along[i]))
 		for q in end - start:
 			for k: int in [0, 2, 1, 1, 2, 3]:
 				var v := q * 2 + k
 				st.set_normal(Vector3.UP)
 				st.set_uv(uvs[v])
-				st.set_uv2(Vector2(speed[start + q + (k >> 1)], 0.0))
+				st.set_uv2(Vector2(speed[start + q + (k >> 1)], halves[q + (k >> 1)]))
 				st.add_vertex(verts[v])
 		out.append(st.commit())
 		start = end

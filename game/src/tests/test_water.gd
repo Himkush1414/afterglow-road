@@ -158,6 +158,7 @@ func test_build_makes_sea_lake_and_river_surfaces() -> void:
 		check_eq(_water.lake_meshes.size(), _water.lakes().size(), "one mesh per lake")
 		check(_water.river_meshes.size() >= _water.rivers().size(), "river pieces")
 		var cfg := ContentDB.tuning("water")
+		var bank := float(cfg.get("bank_m", 0.0))
 		var off_level := 0
 		var off_ribbon := 0
 		var bad_speed := 0
@@ -168,8 +169,12 @@ func test_build_makes_sea_lake_and_river_surfaces() -> void:
 			var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
 			for k in verts.size():
 				points += 1
-				var v := verts[k]
-				# a vertex on the ribbon edge: just inside it the water is at that level
+				# a vertex on the edge of the drawn bank, moved to the ribbon's edge: just
+				# inside it the water is at that level
+				var share := (uv2[k].y - bank) / uv2[k].y
+				var v := _ribbon_centre(verts[k]).lerp(verts[k], share)
+				v.y = verts[k].y
+				check(uv2[k].y > bank, "half the drawn width")
 				var inward := _water.surface_y(v.lerp(_ribbon_centre(v), 0.05))
 				if inward != -INF and absf(inward - v.y) > 0.05:
 					off_level += 1

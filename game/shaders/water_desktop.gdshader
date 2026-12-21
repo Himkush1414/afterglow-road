@@ -15,6 +15,7 @@ uniform float shallow_opacity = 0.35;
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_speed = UV2.x;
+	v_half = UV2.y;
 	if (!flowing) {
 		vec3 cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 		float fade = 1.0 - clamp(distance(v_world.xz, cam.xz) / max(wave_range_m, 0.001), 0.0, 1.0);
@@ -29,9 +30,9 @@ void fragment() {
 	vec3 albedo;
 	vec3 nm;
 	float rough;
-	water_fragment(UV, TIME, albedo, nm, rough);
 	float depth = max(v_world.y - ground_y(v_world.xz), 0.0);
-	float a = mix(shallow_opacity, 1.0, clamp(depth / deep_m, 0.0, 1.0));
+	water_fragment(UV, TIME, depth, albedo, nm, rough);
+	float a = mix(shallow_opacity, 1.0, water_deepness(depth));
 	vec2 offset = (nm.xy * 2.0 - 1.0) * refraction_strength * clamp(depth, 0.0, 1.0);
 	vec3 behind = textureLod(screen_tex, SCREEN_UV + offset, 0.0).rgb;
 	ALBEDO = albedo * a;
@@ -39,4 +40,5 @@ void fragment() {
 	NORMAL_MAP = nm;
 	ROUGHNESS = rough;
 	SPECULAR = 0.5;
+	ALPHA = water_presence(UV, depth);
 }
