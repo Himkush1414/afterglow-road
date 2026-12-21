@@ -4,7 +4,8 @@
 #   tools/check.sh           # full: lint, import, unit tests, content, tool tests, size, privacy
 #   tools/check.sh --quick   # lint of changed scripts, secret scan, privacy scan, tool tests
 #
-# Suites run at the same time, except the import, which goes first.
+# Suites run at the same time, except the import, which goes first, and the
+# timing tests, which run alone at the end.
 # A suite that cannot run here is reported as SKIPPED with the reason; it
 # never passes silently.
 set -uo pipefail
@@ -17,6 +18,7 @@ quick=0
 log_dir="$(mktemp -d)"
 trap 'rm -rf "${log_dir}"' EXIT
 max_jobs="$(nproc)"
+timing=0
 declare -a names=()   # suites in the order they are reported
 declare -A skipped=()
 
@@ -28,15 +30,15 @@ run() { # name command...
 	names+=("${name}")
 	while (($(jobs -rp | wc -l) >= max_jobs)); do wait -n || true; done
 	(
-		rc=0
+		rc=0 start="${SECONDS}"
 		"$@" >"${log}.log" 2>&1 || rc=$?
-		echo "${rc}" >"${log}.rc"
+		echo "${rc} $((SECONDS - start))" >"${log}.rc"
 	) &
 }
 # Waits for all suites, prints the failures and the summary; 1 on failure.
 report() {
 	wait
-	local failed=0 name log rc
+	local failed=0 name log rc secs
 	local -a summary=()
 	for name in "${names[@]}"; do
 		if [[ -n "${skipped[${name}]:-}" ]]; then
@@ -44,13 +46,13 @@ report() {
 			continue
 		fi
 		log="${log_dir}/${name// /_}.log"
-		rc=missing
-		[[ -f "${log%.log}.rc" ]] && read -r rc <"${log%.log}.rc"
+		rc=missing secs=0
+		[[ -f "${log%.log}.rc" ]] && read -r rc secs <"${log%.log}.rc"
 		if [[ "${rc}" == 0 ]]; then
-			summary+=("PASS     ${name}$(sed -n 's/^tests: \([0-9]* passed\).*/ (\1)/p' "${log}")")
+			summary+=("PASS     ${name}$(sed -n 's/^tests: \([0-9]* passed\).*/ (\1)/p' "${log}") ${secs} s")
 			continue
 		fi
-		summary+=("FAIL     ${name}")
+		summary+=("FAIL     ${name} ${secs} s")
 		failed=1
 		# Failures can scroll out of the tail: list them (with their reason
 		# lines) first.
@@ -97,13 +99,15 @@ if ((!quick)); then
 		wait  # everything below reads the imported files
 		run "boot to title" bash -c 'out="$(tools/godot.sh --headless --quit-after 60 2>&1)"; echo "${out}"; grep -q "app: scene title" <<<"${out}" && ! grep -q -E "SCRIPT ERROR|^ERROR" <<<"${out}"'
 		if [[ -f game/src/tests/run_tests.gd ]]; then
-			# Shards share nothing: each has its own user:// folder.
-			shards=$((max_jobs / 4))
+			# Shards share nothing: each has its own user:// folder. The budget
+			# tests measure CPU time, so they run alone at the end.
+			shards=$((max_jobs / 2))
 			((shards < 1)) && shards=1
-			((shards > 6)) && shards=6
+			((shards > 12)) && shards=12
+			timing=1
 			for ((i = 0; i < shards; i++)); do
 				run "unit tests $((i + 1)) of ${shards}" env XDG_DATA_HOME="${log_dir}/user_${i}" \
-					tools/godot.sh --headless -s res://src/tests/run_tests.gd -- --shard "${i}/${shards}"
+					tools/godot.sh --headless -s res://src/tests/run_tests.gd -- --shard "${i}/${shards}" --skip _budget.gd
 			done
 		else
 			skip "unit tests" "test runner not added yet"
@@ -133,6 +137,11 @@ fi
 for t in tests/tools/test_*.sh; do
 	run "$(basename "${t}" .sh)" bash "${t}"
 done
+
+if ((timing)); then
+	wait
+	run "timing tests" tools/godot.sh --headless -s res://src/tests/run_tests.gd -- --only _budget.gd
+fi
 
 if ! report; then printf 'CHECK: FAIL\n'; exit 1; fi
 printf 'CHECK: PASS\n'
