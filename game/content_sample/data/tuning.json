@@ -981,7 +981,13 @@
 		"pole_item": "twig",
 		"stick_item": "twig",
 		"log_item": "twig",
-		"crown_fade_s": 0.6
+		"crown_fade_s": 0.6,
+		"shake": {
+			"move_m": 0.03,
+			"ref_radius_m": 0.2,
+			"hz": 5,
+			"damping": 6
+		}
 	},
 	"gathering": {
 		"snare_chance": 0.1,

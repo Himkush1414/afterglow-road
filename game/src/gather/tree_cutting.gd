@@ -2,7 +2,8 @@ class_name TreeCutting
 extends Node
 ## Turns chop strikes on trunks into felling (06 §A5.2–3): looks up the
 ## struck tree, turns the hitter's direction toward the wind at the tree
-## for its fall, and applies the chop (TreeFelling). A strike that brings a
+## for its fall, shakes the tree (TreeShake) and applies the chop
+## (TreeFelling). A strike that brings a
 ## standing tree to 0 removes it from the tree field and is announced with
 ## `tree_felled`. In its place a FallingTree falls (06 §A5.3); when it comes
 ## to rest the felling rules learn it and `tree_landed` tells what the
@@ -44,6 +45,8 @@ var place_item: Callable = func(w: WorldItem, at: Transform3D) -> void:
 	w.global_transform = at
 ## Draws the stump of a tree limbed to its last log (null: none).
 var stumps: Stumps = null
+## Shakes the struck tree (06 §A5.2).
+var shake := TreeShake.new()
 ## item id -> ItemDef (null when unknown)
 var item_of: Callable = func(id: StringName) -> ItemDef: return ContentDB.item(id)
 
@@ -68,6 +71,11 @@ var _missing := {}
 var _fallen := {}
 
 
+func _init() -> void:
+	shake.name = "TreeShake"
+	add_child(shake)
+
+
 ## Uses the tree records of `field` in `world` with the tree entries
 ## `entries` (the order the field was set up with), the wind velocity from
 ## `wind_at` and the game clock `now`; `cfg` is the "felling" tuning.
@@ -86,6 +94,7 @@ func setup(
 	_wind_at = wind_at
 	_now = now
 	_cfg = cfg
+	shake.setup(cfg.get("shake", {}))
 	var ok := felling.setup(cfg)
 	errors = felling.errors
 	errors.append_array(FallingTree.missing(cfg))
@@ -115,6 +124,10 @@ func chop(tree_id: int, power: float, from: Vector3) -> void:
 	var yaw := felling.fall_direction(
 		Vector2(hitter.x, hitter.z), map, Vector2(wind.x, wind.z), Vector2(wind.x, wind.z).length()
 	)
+	if felling.state(tree_id) == TreeFelling.STANDING and power > 0.0:
+		var foot := _world.map_to_world(Vector3(map.x, 0.0, map.y))
+		var away := Vector2(foot.x - from.x, foot.z - from.z)
+		shake.strike(foot, away, def.trunk_r_m * float(rec.scale))
 	if felling.chop(tree_id, def, power, yaw, float(_now.call())):
 		var gone := _field.removed
 		gone[tree_id] = true

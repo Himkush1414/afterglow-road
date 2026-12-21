@@ -30,3 +30,23 @@ vec3 tree_wind_offset(vec3 v, vec3 n, vec4 col, float phase, vec3 origin, float 
 	float leaf = col.g * tree_leaf_amp_m * flutter * sin(t * tree_leaf_rate + v.x * tree_leaf_wave.x + v.z * tree_leaf_wave.y);
 	return vec3(wind_dir.x, 0.0, wind_dir.y) * (bend + branch) + n * leaf;
 }
+
+// The tree that was struck last (its foot, engine x z) and how far its trunk
+// stands off at chest height now; set by TreeShake.
+global uniform vec2 tree_shake_at;
+global uniform vec2 tree_shake_move;
+const float SHAKE_CHEST_M = 1.3;
+const float SHAKE_CROWN = 3.0;
+const float SHAKE_NEAR_M = 0.05;
+
+// World-space offset of a vertex y metres above the foot of the tree standing
+// at origin: none for any tree but the struck one, full from chest height up
+// and SHAKE_CROWN more at the top.
+vec3 tree_shake_offset(float y, vec3 origin, float height_m) {
+	if (distance(origin.xz, tree_shake_at) > SHAKE_NEAR_M) {
+		return vec3(0.0);
+	}
+	float h01 = clamp(y / max(height_m, 0.01), 0.0, 1.0);
+	vec2 off = tree_shake_move * (smoothstep(0.0, SHAKE_CHEST_M, y) + SHAKE_CROWN * h01 * h01);
+	return vec3(off.x, 0.0, off.y);
+}

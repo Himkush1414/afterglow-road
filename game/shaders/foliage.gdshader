@@ -27,6 +27,7 @@ varying float leaf;
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	vec3 offset = tree_wind_offset(VERTEX, NORMAL, COLOR, INSTANCE_CUSTOM.r, origin, height_m, flex, wind_time);
+	offset += tree_shake_offset(VERTEX.y, origin, height_m);
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * offset;
 	vis = tier_fade ? tree_tier_visibility(tier, origin) : vec2(1.0);
 	tint = INSTANCE_CUSTOM.g;

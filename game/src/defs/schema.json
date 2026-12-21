@@ -1822,6 +1822,31 @@
 				"crown_fade_s": {
 					"type": "number",
 					"min": 0
+				},
+				"shake": {
+					"type": "tuning_tree_shake",
+					"optional": true
+				}
+			}
+		},
+		"tuning_tree_shake": {
+			"type": "object",
+			"fields": {
+				"move_m": {
+					"type": "number",
+					"min": 0
+				},
+				"ref_radius_m": {
+					"type": "number",
+					"min": 0.01
+				},
+				"hz": {
+					"type": "number",
+					"min": 0.1
+				},
+				"damping": {
+					"type": "number",
+					"min": 0.1
 				}
 			}
 		},
