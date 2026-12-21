@@ -187,6 +187,10 @@ tree_tiers_m={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+plant_look={
+"type": "vec4",
+"value": Vector4(1, 1, 0.3, 0.5)
+}
 tree_shake_at={
 "type": "vec2",
 "value": Vector2(0, 0)

@@ -8,6 +8,7 @@ render_mode cull_disabled;
 
 #include "res://shaders/common/tree_wind.gdshaderinc"
 #include "res://shaders/common/tree_fade.gdshaderinc"
+#include "res://shaders/common/plant_look.gdshaderinc"
 
 uniform int tier : hint_range(0, 2) = 0;
 uniform sampler2D bark_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -46,7 +47,10 @@ void fragment() {
 	vec4 bn = texture(bark_nra, UV);
 	vec4 a = mix(ba, la, leaf);
 	vec4 n = mix(bn, ln, leaf);
-	ALBEDO = tree_tinted(a.rgb, tint);
+	vec3 c = tree_tinted(a.rgb, tint);
+	ALBEDO = is_leaf ? plant_colour(c) : c;
+	BACKLIGHT = is_leaf ? ALBEDO * plant_look.z : vec3(0.0);
+	SPECULAR = is_leaf ? plant_look.w : 0.3;
 	ALPHA = is_leaf ? a.a : 1.0;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	vec2 d = n.rg * 2.0 - 1.0;

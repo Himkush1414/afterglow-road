@@ -12,9 +12,12 @@ render_mode cull_disabled;
 // fade_band of radius_m.
 
 #include "res://shaders/common/wind.gdshaderinc"
+#include "res://shaders/common/plant_look.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool use_texture = false;
+// Colour of this plant type times this; 1 = as painted.
+uniform vec3 tint = vec3(1.0);
 uniform vec3 colour : source_color = vec3(0.32, 0.42, 0.16);
 uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
 // Mesh height at scale 1, in metres.
@@ -64,9 +67,11 @@ void vertex() {
 
 void fragment() {
 	vec4 a = use_texture ? texture(albedo_tex, UV) : vec4(colour, 1.0);
-	ALBEDO = a.rgb * (0.6 + 0.4 * COLOR.r);
+	vec3 c = plant_colour(a.rgb * tint);
+	ALBEDO = c * (0.6 + 0.4 * COLOR.r);
 	ALPHA = a.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ROUGHNESS = 0.9;
-	BACKLIGHT = a.rgb * 0.3;
+	BACKLIGHT = c * plant_look.z;
+	SPECULAR = plant_look.w;
 }
