@@ -6,7 +6,9 @@ extends Node3D
 ## alternately standing and crouched) must show no magenta pixel; a control
 ## pose with the head layer added to the camera's mask must show some (so
 ## the check can fail); and the ground shadow must change when the head
-## meshes are hidden (so the shadow map holds the head).
+## meshes are hidden (so the shadow map holds the head). With the animation
+## frozen, the body's shadow must equal the one its meshes throw with a plain
+## material (the shader must not use its camera matrix in shadow passes).
 ## Needs a display:
 ##   tools/godot.sh res://scenes/debug/head_layer_check.tscn -- \
 ##       --body <res:// body scene> --clips <res:// clip library> [--frames <dir>]
@@ -80,6 +82,13 @@ func _run() -> void:
 		"ground pixels changed by hiding the head: %d (need >= %d)" % [changed, MIN_SHADOW_PIXELS]
 	)
 	failed = failed or changed < MIN_SHADOW_PIXELS
+	rig.body.animator.active = false
+	var ours := await rig.shot("shadow_shader", _frames_dir)
+	for m: MeshInstance3D in rig.body.rig.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = StandardMaterial3D.new()
+	var wrong := _changed(ours, await rig.shot("shadow_plain", _frames_dir))
+	print("shadow pixels unlike a plain material's: %d (need 0)" % wrong)
+	failed = failed or wrong > 0
 	print("RESULT %s" % ("FAIL" if failed else "PASS"))
 	get_tree().quit(1 if failed else 0)
 

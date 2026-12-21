@@ -22,8 +22,14 @@ uniform bool debug_faces = false;
 // head's neck opening (T-10-8). Render checks switch this on as a control.
 uniform bool back_faces_first_person = false;
 
+// A shadow pass reports the main camera's layers but has the light's view.
+bool is_main_camera(bool shadow_pass, uint visible_layers) {
+	return !shadow_pass && (visible_layers & 2u) == 0u;
+}
+
 void vertex() {
-	mat4 m = ((CAMERA_VISIBLE_LAYERS & 2u) == 0u) ? view_local : MODELVIEW_MATRIX;
+	bool main_camera = is_main_camera(IN_SHADOW_PASS, CAMERA_VISIBLE_LAYERS);
+	mat4 m = main_camera ? view_local : MODELVIEW_MATRIX;
 	VERTEX = (m * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize((m * vec4(NORMAL, 0.0)).xyz);
 	TANGENT = normalize((m * vec4(TANGENT, 0.0)).xyz);
@@ -31,7 +37,8 @@ void vertex() {
 }
 
 void fragment() {
-	if (!FRONT_FACING && !back_faces_first_person && (CAMERA_VISIBLE_LAYERS & 2u) == 0u) {
+	if (!FRONT_FACING && !back_faces_first_person
+			&& is_main_camera(IN_SHADOW_PASS, CAMERA_VISIBLE_LAYERS)) {
 		discard;
 	}
 	vec4 c = albedo * texture(albedo_texture, UV);
