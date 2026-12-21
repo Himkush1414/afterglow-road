@@ -99,7 +99,7 @@ func test_viewport_size_and_masks() -> void:
 	var surface_bit := 1 << (Mirror.SURFACE_LAYER - 1)
 	check_eq(_mirror.surface.layers, surface_bit, "surface on the mirror layer")
 	check_eq(_mirror.camera.cull_mask & surface_bit, 0, "camera skips mirror surfaces")
-	check(_mirror.camera.cull_mask & PlayerBody.head_layer_mask() != 0, "camera sees the head")
+	check(_mirror.camera.cull_mask & PlayerBody.view_mark_mask() != 0, "camera sees the whole body")
 	check(_mirror.camera.cull_mask & 1 != 0, "camera sees the world")
 	check_near(_mirror.camera.far, float(ContentDB.tuning("mirror").far_desktop_m), 1e-6, "far")
 

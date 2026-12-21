@@ -1,14 +1,13 @@
 extends TestCase
 ## PlayerBody on a synthetic rig (Hips, Chest, Head bones; a skin head, a
-## skin chest and a garment chest mesh): head meshes only on the head layer
-## and hidden from the camera, body shader materials (double-sided
+## skin chest, skin hands, a garment chest and a glove mesh): the camera draws
+## the hands only and every part keeps its shadow, body shader materials (double-sided
 ## garments), camera-relative matrices free of world positions, placement at
 ## the motor with the view's yaw, chest pitch after the animation, head eye
 ## input, arm retract from the forward wall cast, hands reddening in the
 ## cold with an arm shiver, wet sheen.
 
 const DT := 1.0 / 60.0
-const HEAD_SEGMENTS: Array = ["head"]
 
 var _root: Node3D
 var _motor: PlayerMotor
@@ -49,7 +48,9 @@ func _rig_scene(with_head := true) -> PackedScene:
 		skel.set_bone_parent(i, b[1])
 		skel.set_bone_rest(i, Transform3D(Basis.IDENTITY, b[2]))
 	skel.reset_bone_poses()
-	for mesh_name: String in ["skin_head", "skin_chest", "skin_hands", "shirt_chest"]:
+	for mesh_name: String in [
+		"skin_head", "skin_chest", "skin_hands", "shirt_chest", "gloves_hands"
+	]:
 		var m := MeshInstance3D.new()
 		m.name = mesh_name
 		m.mesh = BoxMesh.new()
@@ -81,13 +82,7 @@ func _setup(with_head := true) -> bool:
 	if not check(_cam.setup(_motor, ContentDB.tuning("camera")), ", ".join(_cam.errors)):
 		return false
 	return _body.setup(
-		_motor,
-		_cam,
-		_rig_scene(with_head),
-		_library(),
-		movement,
-		ContentDB.tuning("body"),
-		HEAD_SEGMENTS
+		_motor, _cam, _rig_scene(with_head), _library(), movement, ContentDB.tuning("body")
 	)
 
 
@@ -100,15 +95,16 @@ func test_refuses_a_rig_without_head() -> void:
 	check(not _body.errors.is_empty(), "names the problem")
 
 
-func test_head_layer_hidden_from_the_camera() -> void:
+func test_the_camera_draws_the_hands_only() -> void:
 	if not check(_setup(), ", ".join(_body.errors)):
 		return
-	var head := PlayerBody.head_layer_mask()
-	check_eq(_mesh("skin_head").layers, head, "head mesh only on the head layer")
-	check_eq(_mesh("skin_chest").layers, 1, "body mesh on the default layer")
-	check_eq(_mesh("shirt_chest").layers, 1, "garment on the default layer")
-	check_eq(_cam.cull_mask & head, 0, "camera does not draw the head layer")
-	check(_cam.cull_mask & 1 != 0, "camera still draws the default layer")
+	check_eq(_cam.cull_mask & PlayerBody.view_mark_mask(), 0, "the shader knows this camera")
+	for part: String in ["skin_head", "skin_chest", "shirt_chest", "skin_hands", "gloves_hands"]:
+		var mat := _mesh(part).get_active_material(0) as ShaderMaterial
+		var hidden: bool = mat.get_shader_parameter("hidden_first_person")
+		check_eq(hidden, not part.ends_with("_hands"), "%s hidden" % part)
+		# A mesh outside the camera's mask would lose its shadow.
+		check(_cam.cull_mask & _mesh(part).layers != 0, "%s throws a shadow" % part)
 
 
 func test_body_shader_materials() -> void:

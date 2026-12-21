@@ -157,16 +157,7 @@ func setup(look: Dictionary, cust: Dictionary) -> bool:
 		Log.warn("player", "ignition tuning missing: nothing lights")
 	if not torch_rules.setup(ContentDB.tuning("fire").get("torch", {})):
 		Log.warn("player", "torch tuning missing: no torches")
-	var ok := body.setup(
-		motor,
-		cam,
-		scene,
-		clips,
-		movement,
-		ContentDB.tuning("body"),
-		cust.get("head_segments", []),
-		cust.get("head_meshes", [])
-	)
+	var ok := body.setup(motor, cam, scene, clips, movement, ContentDB.tuning("body"))
 	if not ok:
 		errors.append_array(body.errors)
 		return false

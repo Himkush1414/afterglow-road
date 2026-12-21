@@ -1,11 +1,13 @@
-// First-person body surface (10 §2 rule 5). The main camera does not draw
-// the head layer (layer 2); for it the vertex goes straight to view space
+// First-person body surface (10 §2 rule 5). Only the main camera lacks render
+// layer 2; for it the vertex goes straight to view space
 // through view_local, the mesh's transform relative to the camera built
 // from local transforms under the player, so no world-sized number enters
-// the maths. Mirrors (which draw layer 2) and shadow passes use the normal
+// the maths. Mirrors (which have layer 2) and shadow passes use the normal
 // model-view transform.
 
 uniform mat4 view_local;
+// The main camera leaves this surface out; mirrors and shadows keep it.
+uniform bool hidden_first_person = false;
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_texture : source_color, hint_default_white, filter_linear_mipmap;
 uniform float roughness : hint_range(0.0, 1.0) = 1.0;
@@ -34,6 +36,9 @@ void vertex() {
 	NORMAL = normalize((m * vec4(NORMAL, 0.0)).xyz);
 	TANGENT = normalize((m * vec4(TANGENT, 0.0)).xyz);
 	BINORMAL = normalize((m * vec4(BINORMAL, 0.0)).xyz);
+	if (hidden_first_person && main_camera) {
+		VERTEX = vec3(0.0, 0.0, 1.0);  // one point behind the camera: nothing drawn
+	}
 }
 
 void fragment() {

@@ -476,7 +476,10 @@
 	"body": {
 		"chest_pitch_share": 0.35,
 		"wall_cast_m": 0.6,
-		"wall_cast_radius_m": 0.1
+		"wall_cast_radius_m": 0.1,
+		"first_person_segments": [
+			"hands"
+		]
 	},
 	"hands": {
 		"reach_s": 0.25,

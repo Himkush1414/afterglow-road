@@ -1,6 +1,7 @@
 extends Node3D
-## T-10-8 (10 §2 rule 3): looking down at -80 degrees shows the body and no
-## back face or interior polygon. Every body surface draws its debug face
+## T-10-8 (10 §2 rule 3): with every body part but the head drawn in first
+## person, looking down at -80 degrees shows the body and no back face or
+## interior polygon. Every body surface draws its debug face
 ## colour (front green, back red, unlit); 8 yaws, standing and crouched,
 ## must show green pixels and no red pixel. A control that lets double-sided
 ## surfaces show their back faces to the first-person camera must show red,
@@ -12,6 +13,9 @@ extends Node3D
 
 const PITCH_DEG := -80.0
 const YAW_STEPS := 8
+const SEGMENTS: Array[String] = [
+	"chest", "belly", "hips", "upper_arms", "forearms", "hands", "thighs", "shins", "feet"
+]
 ## Fewest body (green) pixels a pose must show.
 const MIN_BODY_PIXELS := 500
 
@@ -31,7 +35,7 @@ func _run() -> void:
 	_frames_dir = String(args.get("frames", ""))
 	var rig := PlayerCheckRig.new()
 	add_child(rig)
-	if not rig.build(args):
+	if not rig.build(args, SEGMENTS):
 		print("setup failed: %s" % ", ".join(rig.errors))
 		get_tree().quit(2)
 		return
