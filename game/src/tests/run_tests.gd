@@ -1,8 +1,11 @@
 extends SceneTree
 ## Headless test runner (decision D-14).
-##   godot --headless -s res://src/tests/run_tests.gd [-- --filter <text>] [--shard <i>/<n>]
+##   godot --headless -s res://src/tests/run_tests.gd [-- --filter <text>]
+##       [--only <text>] [--skip <text>] [--shard <i>/<n>]
 ## Runs every test_*.gd under res://src/tests/ and, when present,
 ## res://content/tests/. Prints one line per test and exits 1 on failure.
+## --only and --skip keep or leave out the test files whose path contains the
+## text, without loading the others (--filter also matches test names).
 ## --shard runs every n-th test file from the i-th (0-based), so n runs with
 ## i = 0 .. n-1 cover each file once.
 
@@ -57,9 +60,7 @@ func _run() -> void:
 		if DirAccess.dir_exists_absolute(root):
 			_collect(root, files)
 	files.sort()
-	var shard := _arg_value("--shard").split("/")
-	if shard.size() == 2:
-		files = _shard(files, int(shard[0]), int(shard[1]))
+	files = _selected(files)
 	var passed := 0
 	var failed := 0
 	var started := Time.get_ticks_msec()
@@ -115,10 +116,20 @@ func _collect(dir: String, out: PackedStringArray) -> void:
 			out.append(dir.path_join(file))
 
 
-static func _shard(files: PackedStringArray, index: int, count: int) -> PackedStringArray:
+## The files left by --only, --skip and --shard.
+func _selected(files: PackedStringArray) -> PackedStringArray:
+	var only := _arg_value("--only")
+	var skip := _arg_value("--skip")
+	var kept := PackedStringArray()
+	for f in files:
+		if (only == "" or f.contains(only)) and (skip == "" or not f.contains(skip)):
+			kept.append(f)
+	var shard := _arg_value("--shard").split("/")
+	if shard.size() != 2:
+		return kept
 	var out := PackedStringArray()
-	for i in range(index, files.size(), maxi(1, count)):
-		out.append(files[i])
+	for i in range(int(shard[0]), kept.size(), maxi(1, int(shard[1]))):
+		out.append(kept[i])
 	return out
 
 
