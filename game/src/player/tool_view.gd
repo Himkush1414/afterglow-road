@@ -20,6 +20,7 @@ var edge := Vector3.ZERO
 
 var _poses: Array[Transform3D] = []
 var _contact_max_m := 0.0
+var _support_m := 0.0
 
 
 ## Uses the "tool_view" tuning `cfg`; false with `errors`.
@@ -36,6 +37,7 @@ func setup(cfg: Dictionary) -> bool:
 	if not errors.is_empty():
 		return false
 	_contact_max_m = float(cfg.contact_max_m)
+	_support_m = float(cfg.get("support_m", 0.0))
 	for name in POSES:
 		var d: Dictionary = cfg[name]
 		_poses.append(grip_frame(_vec(d.at), _vec(d.handle), _vec(d.edge)))
@@ -86,6 +88,16 @@ func grip(motion: Vector2, contact := Vector3.INF) -> Transform3D:
 		strike.origin = contact.limit_length(_contact_max_m) - strike.basis * edge
 		strike.origin.z = minf(strike.origin.z, -NEAREST_M)
 	return _poses[0].interpolate_with(_poses[1], motion.x).interpolate_with(strike, motion.y)
+
+
+## Whether the other hand holds the handle too.
+func has_support() -> bool:
+	return _support_m > 0.0
+
+
+## The other hand's grip for the grip `at`: support_m further down the handle.
+func support(at: Transform3D) -> Transform3D:
+	return at.translated_local(Vector3(0.0, -_support_m, 0.0))
 
 
 static func _relative(node: Node3D, root: Node3D) -> Transform3D:

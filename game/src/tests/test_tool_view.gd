@@ -58,3 +58,15 @@ func test_the_working_edge_is_the_far_side_of_the_head() -> void:
 	var grip := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 0.0))
 	check(ToolView.edge_of(item, grip).distance_to(Vector3(0.15, 0.4, 0.0)) < 1e-5, "from the grip")
 	item.free()
+
+
+func test_the_other_hand_is_down_the_handle() -> void:
+	check(not _view.has_support(), "without the number one hand holds the tool")
+	var two := ToolView.new()
+	var cfg := CFG.duplicate()
+	cfg.support_m = 0.13
+	check(two.setup(cfg) and two.has_support(), "with it both do")
+	var grip := two.grip(Vector2(1.0, 0.0))
+	var other := two.support(grip)
+	check((grip.affine_inverse() * other.origin).distance_to(Vector3(0, -0.13, 0)) < 1e-5, "below")
+	check(other.basis.is_equal_approx(grip.basis), "turned the same")

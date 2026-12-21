@@ -45,6 +45,7 @@ var _attach_left: BoneAttachment3D
 ## Reach: 0 idle, 1 going out, 2 coming back; _t in 0..1 within the phase.
 var _phase := 0
 var _t := 0.0
+var _left_placed := false
 
 
 ## Works on `skel` (a humanoid profile skeleton) with the "hands" tuning
@@ -116,6 +117,7 @@ func hold(item: Node3D, pose: String) -> bool:
 	if grip_l and pose in (_cfg.two_handed_poses as Array):
 		_left_ik.set_target_node(0, _left_ik.get_path_to(grip_l))
 		_left_ik.influence = 1.0
+	_update_left_ik()
 	return true
 
 
@@ -173,7 +175,22 @@ func release() -> Node3D:
 	held_pose = ""
 	_left_ik.influence = 0.0
 	_left_ik.set_target_node(0, NodePath())
+	_update_left_ik()
 	return item
+
+
+## Leaves the left arm to its holder (`placed`: a swing tool's view places
+## it) or to the IK of a two-handed pose.
+func place_left(placed: bool) -> void:
+	if placed != _left_placed:
+		_left_placed = placed
+		_update_left_ik()
+
+
+## An IK without influence is switched off: it would still put last frame's
+## arm in place of what the modifiers before it did.
+func _update_left_ik() -> void:
+	_left_ik.active = _left_ik.influence > 0.0 and not _left_placed
 
 
 func _process(delta: float) -> void:
@@ -185,6 +202,7 @@ func _process(delta: float) -> void:
 func advance(delta: float) -> void:
 	_t = minf(1.0, _t + delta / float(_cfg.reach_s))
 	var s := smoothstep(0.0, 1.0, _t)
+	_right_ik.active = true
 	_right_ik.influence = s if _phase == 1 else 1.0 - s
 	if _t < 1.0:
 		return
@@ -195,6 +213,7 @@ func advance(delta: float) -> void:
 	else:
 		_phase = 0
 		_right_ik.influence = 0.0
+		_right_ik.active = false
 
 
 func _arm_ik(ik_name: String, bones: Array[String], target: Node3D) -> TwoBoneIK3D:
@@ -214,6 +233,7 @@ func _arm_ik(ik_name: String, bones: Array[String], target: Node3D) -> TwoBoneIK
 	if target != null:
 		ik.set_target_node(0, ik.get_path_to(target))
 	ik.influence = 0.0
+	ik.active = false
 	return ik
 
 

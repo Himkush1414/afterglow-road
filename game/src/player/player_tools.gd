@@ -78,6 +78,7 @@ func cancel() -> void:
 func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	_space = space
 	swing.tick(delta, _tired())
+	_p.hands.place_left(support_in_view() != null)
 	var touched := _aimed() if _p.held_stack != null and can_swing() else {}
 	in_reach = _strikes(touched)
 	if not swing.busy():
@@ -121,8 +122,21 @@ func motion() -> Vector2:
 func hand_in_view() -> Variant:
 	if not _shown or _p.held_stack == null or _p.hands.held == null or not can_swing():
 		return null
+	return _grip() * _p.hands.offset(_p.hands.held_pose).affine_inverse()
+
+
+## The same for the left hand, on the handle below the right one; null: it
+## has something of its own or stays as it is.
+func support_in_view() -> Variant:
+	if not view.has_support() or _p.hands.held_left != null or hand_in_view() == null:
+		return null
+	var offset := PlayerHands.mirror_x(_p.hands.offset(_p.hands.held_pose))
+	return view.support(_grip()) * offset.affine_inverse()
+
+
+func _grip() -> Transform3D:
 	view.edge = _p.hands.held_edge
-	return view.grip(motion(), _contact) * _p.hands.offset(_p.hands.held_pose).affine_inverse()
+	return view.grip(motion(), _contact)
 
 
 func _held() -> ItemDef:

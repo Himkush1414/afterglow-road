@@ -502,6 +502,7 @@
 	"hands": {
 		"reach_s": 0.25,
 		"tool_view": {
+			"support_m": 0.13,
 			"contact_max_m": 1.2,
 			"rest": {
 				"at": [

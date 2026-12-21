@@ -3099,6 +3099,11 @@
 				},
 				"strike": {
 					"type": "tuning_tool_pose"
+				},
+				"support_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
 				}
 			}
 		},

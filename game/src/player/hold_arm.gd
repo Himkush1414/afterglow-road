@@ -1,6 +1,6 @@
 class_name HoldArm
 extends SkeletonModifier3D
-## Keeps the right hand in the view while it holds something (Q-281): after
+## Keeps a hand in the view while it holds something (Q-281): after
 ## the animation and the chest's share of the pitch, the arm is solved (two
 ## bones, elbow down, out and back) so that the hand reaches `target`, and
 ## the hand turns with the rest of the view pitch. A target out of reach
@@ -8,8 +8,9 @@ extends SkeletonModifier3D
 ## blends from the animated pose. Everything is in skeleton space, so no world position
 ## enters the maths.
 
-const BONES: Array[String] = ["RightUpperArm", "RightLowerArm", "RightHand"]
-## Elbow direction from the shoulder: bodies face +Z, the right arm is at -X.
+const BONES: Array[String] = ["UpperArm", "LowerArm", "Hand"]
+## Elbow direction of the right arm from the shoulder: bodies face +Z, the
+## right arm is at -X. The left arm's is mirrored.
 const ELBOW := Vector3(-0.4, -1.0, -0.5)
 const MIN_BEND_M := 0.001
 
@@ -24,13 +25,15 @@ var turn := Quaternion.IDENTITY
 var turn_set := false
 
 var _bones: Array[int] = []
+var _elbow := ELBOW
 
 
-## False when the skeleton lacks a bone of the right arm.
-func setup() -> bool:
+## Works on the "Right" or "Left" arm; false when the skeleton lacks a bone.
+func setup(side := "Right") -> bool:
 	_bones.clear()
+	_elbow = ELBOW if side == "Right" else ELBOW * Vector3(-1.0, 1.0, 1.0)
 	for bone in BONES:
-		_bones.append(get_skeleton().find_bone(bone))
+		_bones.append(get_skeleton().find_bone(side + bone))
 	return not -1 in _bones
 
 
@@ -56,7 +59,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	skel.set_bone_pose_position(
 		_bones[0], skel.get_bone_pose_position(_bones[0]) + frame.inverse() * shift
 	)
-	_aim(skel, 0, 1, shift + elbow_of(shoulder, goal - shift, upper, lower))
+	_aim(skel, 0, 1, shift + elbow_of(shoulder, goal - shift, upper, lower, _elbow))
 	_aim(skel, 1, 2, goal)
 	_set_rotation(skel, 2, turned)
 
@@ -70,11 +73,13 @@ static func reachable(shoulder: Vector3, to: Vector3, upper: float, lower: float
 
 
 ## Where the elbow goes when the hand is at the reachable point `to`.
-static func elbow_of(shoulder: Vector3, to: Vector3, upper: float, lower: float) -> Vector3:
+static func elbow_of(
+	shoulder: Vector3, to: Vector3, upper: float, lower: float, elbow := ELBOW
+) -> Vector3:
 	var d := shoulder.distance_to(to)
 	var dir := (to - shoulder) / d
 	var along := (upper * upper + d * d - lower * lower) / (2.0 * d)
-	var side := (ELBOW - dir * ELBOW.dot(dir)).normalized()
+	var side := (elbow - dir * elbow.dot(dir)).normalized()
 	return shoulder + dir * along + side * sqrt(maxf(0.0, upper * upper - along * along))
 
 
