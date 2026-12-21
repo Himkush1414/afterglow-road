@@ -59,3 +59,14 @@ func test_starting_a_game_goes_through_the_loading_screen() -> void:
 	SaveGame.saves_dir = SaveGame.SAVES_DIR
 	for f in DirAccess.get_files_at("user://tests/loading_saves/slot_1"):
 		DirAccess.remove_absolute("user://tests/loading_saves/slot_1/" + f)
+
+
+func test_the_title_takes_a_running_loading_screen_away() -> void:
+	_ls.begin(PackedStringArray())
+	_ls.hold_back("pipelines", true)
+	check(_ls.visible, "up")
+	await App.show_title()
+	check(not _ls.visible, "gone with the title")
+	_ls.hold_back("pipelines", false)
+	_ls.begin(PackedStringArray())
+	check(_ls.visible and _ls.root.modulate.a == 1.0, "a later load shows it again")

@@ -56,6 +56,7 @@ func show_scene(path: String) -> Error:
 
 func show_title() -> void:
 	await show_scene(TITLE_SCENE)
+	loading.close()  # it would cover the title and take its clicks
 
 
 ## Quits cleanly: the active slot is saved and running writes finish first.
