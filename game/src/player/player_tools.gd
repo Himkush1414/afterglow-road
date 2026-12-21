@@ -80,6 +80,12 @@ func strike(target: ToolTarget, from := Vector3.ZERO) -> StringName:
 	return out
 
 
+## The swing's motion for this rendered frame (between physics ticks).
+func motion() -> Vector2:
+	var tick_s := 1.0 / Engine.physics_ticks_per_second
+	return swing.motion(Engine.get_physics_interpolation_fraction() * tick_s)
+
+
 func _tired() -> bool:
 	return _p.stamina != null and _p.stamina.value <= 0.0
 

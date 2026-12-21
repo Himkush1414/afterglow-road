@@ -12,6 +12,9 @@ signal began(stamina: float)
 ## The swing reached its hit moment (once per swing).
 signal hit
 
+## Share of the time to the hit spent drawing back.
+const DRAW_SHARE := 0.6
+
 ## Whether the swing action is held (the next swing follows).
 var holding := false
 var errors: PackedStringArray = []
@@ -46,6 +49,21 @@ func can_swing(tool: ItemDef) -> bool:
 ## Whether a swing is under way.
 func busy() -> bool:
 	return _t >= 0.0
+
+
+## How the hand moves, `ahead_s` after the last tick: x how far it is drawn
+## back, y how far it is in the strike (each 0..1; y is 1 at the hit).
+func motion(ahead_s := 0.0) -> Vector2:
+	if not busy():
+		return Vector2.ZERO
+	var t := minf(_t + ahead_s, _cycle_s)
+	var draw := _hit_s * DRAW_SHARE
+	if t < draw:
+		return Vector2(smoothstep(0.0, draw, t), 0.0)
+	if t < _hit_s:
+		var u := inverse_lerp(draw, _hit_s, t)
+		return Vector2(1.0 - u * u, u * u)  # speeds up into the hit
+	return Vector2(0.0, 1.0 - smoothstep(_hit_s, _cycle_s, t) if _cycle_s > _hit_s else 0.0)
 
 
 ## Starts swinging `tool` (null: bare hands) and holds; false while a
