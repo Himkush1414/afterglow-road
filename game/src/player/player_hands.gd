@@ -154,6 +154,7 @@ func _place(item: Node3D, offset: Transform3D, attach: BoneAttachment3D) -> void
 	var grip_r := item.find_child(GRIP_R, true, false) as Node3D
 	var grip := _local_to(item, grip_r) if grip_r else Transform3D.IDENTITY
 	item.transform = offset * grip.affine_inverse()
+	ItemLook.in_view(item)
 	attach.add_child(item)
 
 

@@ -13,6 +13,9 @@ uniform vec4 mirror_colour : source_color = vec4(0.0);
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_texture : source_color, hint_default_white, filter_linear_mipmap;
 uniform float roughness : hint_range(0.0, 1.0) = 1.0;
+// The main camera draws the body this much nearer in depth, so that a wall or
+// a trunk close by does not cut the hands (ItemLook.VIEW_DEPTH).
+uniform float view_depth : hint_range(0.01, 1.0) = 1.0;
 // Body feedback (10 §2 rule 9): skin tinted towards flush_colour by flush.
 uniform float flush : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 flush_colour : source_color = vec3(1.0);
@@ -38,6 +41,7 @@ void vertex() {
 	NORMAL = normalize((m * vec4(NORMAL, 0.0)).xyz);
 	TANGENT = normalize((m * vec4(TANGENT, 0.0)).xyz);
 	BINORMAL = normalize((m * vec4(BINORMAL, 0.0)).xyz);
+	Z_CLIP_SCALE = main_camera ? view_depth : 1.0;
 	if (hidden_first_person && main_camera) {
 		VERTEX = vec3(0.0, 0.0, 1.0);  // one point behind the camera: nothing drawn
 	}

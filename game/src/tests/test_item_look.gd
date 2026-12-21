@@ -62,3 +62,18 @@ func test_every_item_scene_shows_its_colours() -> void:
 					check(mat.vertex_color_use_as_albedo, "%s surface %d" % [id, i])
 		look.free()
 	check(true, "%d surfaces" % seen)
+
+
+func test_a_held_item_is_drawn_in_front_and_others_are_not() -> void:
+	var held := _model("wood", true)
+	ItemLook.apply(held)
+	ItemLook.in_view(held)
+	var shown := held.get_child(0) as MeshInstance3D
+	var mat := shown.get_active_material(0) as BaseMaterial3D
+	check(mat.use_z_clip_scale, "drawn nearer")
+	check_near(mat.z_clip_scale, ItemLook.VIEW_DEPTH, 1e-6, "by the shared amount")
+	check(mat.vertex_color_use_as_albedo, "same look")
+	check(not _material(held).use_z_clip_scale, "the shared material is left alone")
+	ItemLook.in_view(held)
+	check(shown.get_active_material(0) == mat, "holding it again makes no new material")
+	held.free()
