@@ -78,7 +78,7 @@ func _run() -> void:
 	var whole := await rig.shot("shadow_whole", _frames_dir)
 	var noise := _changed(whole, await rig.shot("shadow_again", _frames_dir))
 	for m in hidden:
-		if m.name == "skin_head" or m.name == "eyes" or "hair_" in m.name:
+		if m.name == PlayerBody.DUMMY_HEAD:
 			m.visible = false
 	var head := _changed(whole, await rig.shot("shadow_no_head", _frames_dir))
 	for m in hidden:

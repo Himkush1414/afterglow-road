@@ -99,12 +99,36 @@ func test_the_camera_draws_the_hands_only() -> void:
 	if not check(_setup(), ", ".join(_body.errors)):
 		return
 	check_eq(_cam.cull_mask & PlayerBody.view_mark_mask(), 0, "the shader knows this camera")
-	for part: String in ["skin_head", "skin_chest", "shirt_chest", "skin_hands", "gloves_hands"]:
+	var parts: Array[String] = [
+		PlayerBody.DUMMY_HEAD, "skin_chest", "shirt_chest", "skin_hands", "gloves_hands"
+	]
+	for part in parts:
 		var mat := _mesh(part).get_active_material(0) as ShaderMaterial
 		var hidden: bool = mat.get_shader_parameter("hidden_first_person")
 		check_eq(hidden, not part.ends_with("_hands"), "%s hidden" % part)
 		# A mesh outside the camera's mask would lose its shadow.
 		check(_cam.cull_mask & _mesh(part).layers != 0, "%s throws a shadow" % part)
+
+
+func test_mirrors_show_a_faceless_dummy() -> void:
+	if not check(_setup(), ", ".join(_body.errors)):
+		return
+	var colour := Color.from_string(
+		String(ContentDB.tuning("body").dummy_colour), Color.TRANSPARENT
+	)
+	check_eq(_mesh("skin_head").layers, 0, "no camera draws the face")
+	var head := _mesh(PlayerBody.DUMMY_HEAD)
+	if not check(head != null, "smooth head"):
+		return
+	check(head.layers & _cam.cull_mask != 0, "the smooth head throws a shadow")
+	for part: String in ["skin_chest", "shirt_chest", "skin_hands", PlayerBody.DUMMY_HEAD]:
+		var mat := _mesh(part).get_active_material(0) as ShaderMaterial
+		check_eq(mat.get_shader_parameter("mirror_colour"), colour, "%s in the dummy colour" % part)
+	var hands := _mesh("skin_hands").get_active_material(0) as ShaderMaterial
+	check_eq(hands.get_shader_parameter("albedo"), Color.WHITE, "own look in first person")
+	# The box mesh of the rig is 1 m wide around the skeleton's origin.
+	var at := _body.local_transform(head) * Vector3.ZERO
+	check_near(at.distance_to(Vector3.ZERO), 0.0, 1e-4, "where the head mesh is: %s" % at)
 
 
 func test_body_shader_materials() -> void:

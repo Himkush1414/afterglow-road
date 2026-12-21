@@ -8,6 +8,8 @@
 uniform mat4 view_local;
 // The main camera leaves this surface out; mirrors and shadows keep it.
 uniform bool hidden_first_person = false;
+// Mirrors show this flat colour instead of the surface; alpha 0: the surface.
+uniform vec4 mirror_colour : source_color = vec4(0.0);
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_texture : source_color, hint_default_white, filter_linear_mipmap;
 uniform float roughness : hint_range(0.0, 1.0) = 1.0;
@@ -48,6 +50,9 @@ void fragment() {
 	}
 	vec4 c = albedo * texture(albedo_texture, UV);
 	ALBEDO = c.rgb * mix(vec3(1.0), flush_colour, flush);
+	if ((CAMERA_VISIBLE_LAYERS & 2u) != 0u) {
+		ALBEDO = mix(ALBEDO, mirror_colour.rgb, mirror_colour.a);
+	}
 	ROUGHNESS = mix(roughness, wet_roughness, wet);
 	if (debug_faces) {
 		ALBEDO = vec3(0.0);
