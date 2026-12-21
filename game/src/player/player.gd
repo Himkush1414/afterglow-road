@@ -204,6 +204,10 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	tools.hit.exclude = [motor.get_rid()]
 	if not tools.setup(ContentDB.tuning("gathering")):
 		Log.warn("player", "gathering tuning: %s: no tool swings" % ", ".join(tools.errors))
+	var chips := HitChips.new()
+	add_child(chips)
+	if chips.setup(ContentDB.tuning("gathering").get("chips", {})):
+		tools.landed.connect(chips.burst)
 	placement.exclude = [motor.get_rid()]
 	if not safe.setup(ContentDB.tuning("unstuck")):
 		Log.warn("player", "unstuck tuning missing: no safe position")
