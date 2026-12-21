@@ -102,6 +102,15 @@ func _fade_out() -> void:
 	_tween.finished.connect(_on_faded)
 
 
+## Takes the screen away at once (the load it covered was left).
+func close() -> void:
+	if not visible:
+		return
+	if _tween:
+		_tween.kill()
+	_on_faded()
+
+
 func _on_faded() -> void:
 	_tween = null
 	_conditions.clear()  # conditions belong to one load
