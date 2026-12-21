@@ -11,6 +11,8 @@ extends Node3D
 ## surface gets the body shader (10 §2 rule 5): camera-space drawing for the
 ## main camera through a per-mesh view_local matrix built from local
 ## transforms only; garments draw both faces (open ends, Q-124).
+## Mirrors show a faceless dummy (Q-275): every surface in `dummy_colour`, a
+## smooth head instead of face, eyes and hair; an empty colour shows the look.
 ## A sphere swept forward from the chest each physics tick gives
 ## `arm_retract` (10 §2 rule 6), which blends the arms toward the held-close
 ## pose so hands and tools stay out of walls.
@@ -26,10 +28,16 @@ const PROCESS_PRIORITY := -20
 ## the engine drops the shadow of a mesh the camera's mask leaves out.
 const VIEW_MARK_LAYER := 2
 const KEYS: Array[String] = [
-	"chest_pitch_share", "wall_cast_m", "wall_cast_radius_m", "first_person_segments"
+	"chest_pitch_share",
+	"wall_cast_m",
+	"wall_cast_radius_m",
+	"first_person_segments",
+	"dummy_colour"
 ]
 const SKIN_PREFIX := "skin_"
 const EYES_MESH := "eyes"
+const HEAD_MESH := "skin_head"
+const DUMMY_HEAD := "dummy_head"
 ## The skin that reddens in the cold (10 §2 rule 9).
 const HANDS_MESH := "skin_hands"
 const FEEDBACK_KEYS: Array[String] = [
@@ -156,6 +164,8 @@ func _build_rig(rig_scene: PackedScene) -> bool:
 	_flush = -1.0
 	_wet = -1.0
 	_collect_meshes()
+	if String(_cfg.dummy_colour) != "":
+		_add_dummy_head()
 	spine = SpinePitch.new()
 	skeleton.add_child(spine)
 	if not spine.setup(float(_cfg.chest_pitch_share)):
@@ -212,8 +222,9 @@ func apply_appearance(look: Dictionary, cust: Dictionary) -> PackedStringArray:
 		var m := _meshes[i]
 		var n := String(m.name)
 		names[n] = true
-		for k: int in m.mesh.get_blend_shape_count():
-			var key := String(m.mesh.get_blend_shape_name(k))
+		var shapes := m.mesh as ArrayMesh  # null for the dummy head
+		for k: int in shapes.get_blend_shape_count() if shapes else 0:
+			var key := String(shapes.get_blend_shape_name(k))
 			if key.begins_with("build_"):
 				m.set_blend_shape_value(k, 1.0 if key == build_key else 0.0)
 				found.build = found.build or key == build_key
@@ -470,6 +481,31 @@ func _collect_meshes() -> void:
 			_materials.append(_body_materials(mesh))
 
 
+## Puts a smooth head of the same size in place of the head meshes, which
+## get no render layer, so no camera or light draws them.
+func _add_dummy_head() -> void:
+	var box := AABB()
+	for m in _meshes:
+		var n := String(m.name)
+		if n == HEAD_MESH:
+			box = m.get_aabb()
+		if n == HEAD_MESH or n == EYES_MESH or "hair_" in n:
+			m.layers = 0
+	var holder := BoneAttachment3D.new()
+	skeleton.add_child(holder)
+	holder.bone_name = "Head"
+	var head := MeshInstance3D.new()
+	head.name = DUMMY_HEAD
+	head.mesh = SphereMesh.new()  # 1 m across, scaled to the head's box
+	head.transform = (
+		skeleton.get_bone_global_rest(_head_bone).affine_inverse()
+		* Transform3D(Basis.from_scale(box.size), box.get_center())
+	)
+	holder.add_child(head)
+	_meshes.append(head)
+	_materials.append(_body_materials(head))
+
+
 ## Swaps each surface's material for the body shader with the same colour,
 ## texture and roughness; garments and imported double-sided materials draw
 ## both faces.
@@ -482,6 +518,9 @@ func _body_materials(mesh: MeshInstance3D) -> Array[ShaderMaterial]:
 		var mat := ShaderMaterial.new()
 		mat.shader = BODY_DOUBLE_SHADER if both else BODY_SHADER
 		mat.set_shader_parameter("hidden_first_person", not in_first_person(mesh.name))
+		mat.set_shader_parameter(
+			"mirror_colour", Color.from_string(String(_cfg.dummy_colour), Color.TRANSPARENT)
+		)
 		if src != null:
 			mat.set_shader_parameter("albedo", src.albedo_color)
 			mat.set_shader_parameter("roughness", src.roughness)

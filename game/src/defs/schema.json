@@ -2880,6 +2880,9 @@
 						"type": "string"
 					},
 					"min_len": 0
+				},
+				"dummy_colour": {
+					"type": "string"
 				}
 			}
 		},

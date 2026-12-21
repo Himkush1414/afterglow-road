@@ -479,7 +479,8 @@
 		"wall_cast_radius_m": 0.1,
 		"first_person_segments": [
 			"hands"
-		]
+		],
+		"dummy_colour": "#9a958c"
 	},
 	"hands": {
 		"reach_s": 0.25,
