@@ -1,0 +1,64 @@
+extends TestCase
+## ItemLook: item surfaces show their vertex colours and surface feel.
+
+
+func _model(surface: String, coloured: bool) -> Node3D:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
+	if coloured:
+		a[Mesh.ARRAY_COLOR] = PackedColorArray([Color.RED, Color.RED, Color.RED])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = surface
+	mat.albedo_color = Color(0.9, 0.9, 0.9)
+	mesh.surface_set_material(0, mat)
+	var root := Node3D.new()
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	root.add_child(mi)
+	return root
+
+
+func _material(root: Node3D) -> StandardMaterial3D:
+	return ItemLook.meshes(root)[0].surface_get_material(0) as StandardMaterial3D
+
+
+func test_surfaces_show_their_vertex_colours() -> void:
+	var root := _model("metal", true)
+	check(ItemLook.apply(root) == root, "returns the model")
+	var mat := _material(root)
+	check(mat.vertex_color_use_as_albedo, "vertex colours on")
+	check_eq(mat.albedo_color, Color.WHITE, "not dimmed")
+	check_near(mat.metallic, 0.85, 1e-6, "metal")
+	root.free()
+
+
+func test_an_unknown_surface_and_a_plain_mesh() -> void:
+	var odd := _model("jelly", true)
+	ItemLook.apply(odd)
+	check(_material(odd).vertex_color_use_as_albedo, "colours without a known surface")
+	check_near(_material(odd).roughness, 0.8, 1e-6, "default feel")
+	odd.free()
+	var plain := _model("wood", false)
+	ItemLook.apply(plain)
+	check(not _material(plain).vertex_color_use_as_albedo, "a mesh without colours is left alone")
+	plain.free()
+
+
+func test_every_item_scene_shows_its_colours() -> void:
+	var seen := 0
+	for id: String in ContentDB.ids("items"):
+		var item := ContentDB.item(StringName(id))
+		if item == null or item.world_scene == "" or not ResourceLoader.exists(item.world_scene):
+			continue
+		var look := WorldItem.visual_of(item)
+		for mesh in ItemLook.meshes(look):
+			for i in mesh.get_surface_count():
+				var mat := mesh.surface_get_material(i) as StandardMaterial3D
+				if mat != null and mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR != 0:
+					seen += 1
+					check(mat.vertex_color_use_as_albedo, "%s surface %d" % [id, i])
+		look.free()
+	check(true, "%d surfaces" % seen)
