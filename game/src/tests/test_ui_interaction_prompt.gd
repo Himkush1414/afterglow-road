@@ -90,18 +90,33 @@ func test_minimal_fades_until_the_focus_changes() -> void:
 	_prompt.show_focus(it)
 	_prompt._process(0.0)
 	_prompt._process(7.0)
-	check_eq(_prompt.modulate.a, 0.0, "same focus: faded out")
+	check_eq(_prompt._box.modulate.a, 0.0, "same focus: faded out")
+	check_eq(_prompt.modulate.a, 1.0, "the reticle stays")
 	_prompt.show_focus(null)
 	_prompt._process(0.1)
-	check_eq(_prompt.modulate.a, 1.0, "focus changed: shown again")
+	check_eq(_prompt._box.modulate.a, 1.0, "focus changed: shown again")
 	_prompt._process(7.0)
 	InputRouter.device = InputRouter.Device.GAMEPAD
 	_prompt._process(0.1)
-	check_eq(_prompt.modulate.a, 1.0, "device changed: shown again")
+	check_eq(_prompt._box.modulate.a, 1.0, "device changed: shown again")
 	_prompt.minimal = false
 	_prompt._process(60.0)
-	check_eq(_prompt.modulate.a, 1.0, "setting off: stays")
+	check_eq(_prompt._box.modulate.a, 1.0, "setting off: stays")
 	it.free()
+
+
+func test_the_reticle_rings_when_a_swing_would_strike() -> void:
+	var reach := [false]
+	_prompt.can_strike = func() -> bool: return reach[0]
+	_prompt.show_focus(null)
+	_prompt._process(0.1)
+	check(not _prompt.ring(), "a dot")
+	reach[0] = true
+	_prompt._process(0.1)
+	check(_prompt.ring(), "a ring in reach")
+	reach[0] = false
+	_prompt._process(0.1)
+	check(not _prompt.ring(), "a dot again")
 
 
 func test_player_focuses_what_it_looks_at() -> void:
