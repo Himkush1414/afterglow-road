@@ -101,12 +101,9 @@ func copies() -> int:
 
 
 func _build_visual() -> void:
-	var scene: PackedScene = null
-	if stack.def.world_scene != "" and ResourceLoader.exists(stack.def.world_scene):
-		scene = load(stack.def.world_scene) as PackedScene
 	var box := AABB()
 	for i in copies():
-		var copy := scene.instantiate() as Node3D if scene != null else stand_in()
+		var copy := visual_of(stack.def)
 		# a pile: copies side by side, every other one on top
 		copy.position = Vector3((i % 2) * STAND_IN_M, (i / 2) * STAND_IN_M * 0.5, 0.0)
 		add_child(copy)
@@ -192,7 +189,7 @@ func _fit_burnable() -> void:
 ## The look of one unit of `item`: its world scene, or a stand-in box.
 static func visual_of(item: ItemDef) -> Node3D:
 	if item.world_scene != "" and ResourceLoader.exists(item.world_scene):
-		return (load(item.world_scene) as PackedScene).instantiate() as Node3D
+		return ItemLook.apply((load(item.world_scene) as PackedScene).instantiate() as Node3D)
 	return stand_in()
 
 
