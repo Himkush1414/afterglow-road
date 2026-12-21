@@ -2890,6 +2890,20 @@
 						"type": "number"
 					},
 					"min_len": 3
+				},
+				"swing_draw": {
+					"type": "list",
+					"of": {
+						"type": "number"
+					},
+					"min_len": 4
+				},
+				"swing_strike": {
+					"type": "list",
+					"of": {
+						"type": "number"
+					},
+					"min_len": 4
 				}
 			}
 		},

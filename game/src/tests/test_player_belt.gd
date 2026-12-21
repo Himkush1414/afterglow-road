@@ -114,3 +114,21 @@ func test_a_held_item_is_in_the_view() -> void:
 	_player.select_belt(0)
 	await tree.create_timer(wait_s).timeout
 	check_eq(_player.body.hold_arm.amount, 0.0, "empty hands: the arm hangs again")
+
+
+## A swing under way turns the holding hand down to the strike.
+func test_a_swing_moves_the_holding_hand() -> void:
+	if not _ready_player():
+		return
+	_player.body.update_body()
+	var rest := _player.body.hold_arm.target
+	var level := _player.body.hold_arm.pitch
+	check(_player.tools.press(), "bare hands swing too")
+	var hands: Dictionary = ContentDB.tuning("gathering").hands
+	_player.tools.swing.tick(float(hands.hit_s), false)
+	_player.body.update_body()
+	check(_player.body.hold_arm.pitch < level - 0.5, "turned down at the hit")
+	check(_player.body.hold_arm.target.distance_to(rest) > 0.05, "moved")
+	_player.tools.cancel()
+	_player.body.update_body()
+	check_near(_player.body.hold_arm.target.distance_to(rest), 0.0, 1e-3, "back when cancelled")

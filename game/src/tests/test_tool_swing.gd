@@ -98,3 +98,22 @@ func test_cancel_stops_at_once() -> void:
 	_swing.tick(2.0, false)
 	check(not _swing.busy(), "stopped")
 	check_eq(_hits, 0, "no hit after cancel")
+
+
+func test_the_motion_draws_back_and_strikes_at_the_hit() -> void:
+	check_eq(_swing.motion(), Vector2.ZERO, "still without a swing")
+	for tired: bool in [false, true]:
+		var mult := 2.0 if tired else 1.0
+		_swing.start(_pick, tired)
+		_swing.holding = false
+		check_eq(_swing.motion(), Vector2.ZERO, "starts from the hold")
+		var drawn := 0.5 * mult * ToolSwing.DRAW_SHARE
+		check_near(_swing.motion(drawn).x, 1.0, 1e-4, "drawn back")
+		check_near(_swing.motion(drawn).y, 0.0, 1e-4, "not yet striking")
+		check_near(_swing.motion(0.5 * mult).y, 1.0, 1e-4, "strikes at the hit time")
+		check_near(_swing.motion(0.5 * mult).x, 0.0, 1e-4, "no longer drawn back")
+		check_near(_swing.motion(1.2 * mult).length(), 0.0, 1e-4, "back in the hold at the end")
+		_swing.tick(0.5 * mult, tired)
+		check_near(_swing.motion().y, 1.0, 1e-4, "follows the ticks")
+		_swing.cancel()
+		check_eq(_swing.motion(), Vector2.ZERO, "no half swing after a cancel")

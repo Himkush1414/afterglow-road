@@ -33,7 +33,9 @@ const KEYS: Array[String] = [
 	"wall_cast_radius_m",
 	"first_person_segments",
 	"dummy_colour",
-	"hold_view_m"
+	"hold_view_m",
+	"swing_draw",
+	"swing_strike"
 ]
 const SKIN_PREFIX := "skin_"
 const EYES_MESH := "eyes"
@@ -61,6 +63,8 @@ var skeleton: Skeleton3D
 var animator: PlayerAnimator
 var spine: SpinePitch
 var hold_arm: HoldArm
+## Returns the swing under way as ToolSwing.motion does; unset: no swings.
+var swing_motion := Callable()
 var shiver: Shiver
 ## 0 (nothing within the wall cast) .. 1 (touching): how far the arms pull in.
 var arm_retract := 0.0
@@ -73,6 +77,9 @@ var _chest_bone := -1
 var _cast_query: PhysicsShapeQueryParameters3D
 var _cast_m := 0.0
 var _hold_point := Vector3.ZERO  # the holding hand in the view
+# How a swing moves it: x, y, z in the view (m), w the turn up (radians).
+var _swing_draw := Vector4.ZERO
+var _swing_strike := Vector4.ZERO
 ## Body meshes and their body-shader materials (one per surface).
 var _meshes: Array[MeshInstance3D] = []
 var _materials: Array[Array] = []
@@ -123,6 +130,8 @@ func setup(
 	)
 	var sphere := SphereShape3D.new()
 	sphere.radius = float(cfg.wall_cast_radius_m)
+	_swing_draw = _view_move(cfg.swing_draw)
+	_swing_strike = _view_move(cfg.swing_strike)
 	_cast_query = PhysicsShapeQueryParameters3D.new()
 	_cast_query.shape = sphere
 	_cast_query.exclude = [motor.get_rid()]
@@ -451,14 +460,21 @@ func update_body() -> void:
 	spine.pitch = view.pitch
 	spine.head_turn = -turn_offset
 	hold_arm.amount = animator.hold_amount * (1.0 - arm_retract)
-	hold_arm.pitch = view.pitch * (1.0 - spine.share)
-	hold_arm.target = _view_to_skeleton(_hold_point)
+	var swing: Vector2 = swing_motion.call() if swing_motion.is_valid() else Vector2.ZERO
+	var move := _swing_draw * swing.x + _swing_strike * swing.y
+	hold_arm.pitch = view.pitch * (1.0 - spine.share) + move.w
+	hold_arm.target = _view_to_skeleton(_hold_point + Vector3(move.x, move.y, move.z))
 	var cam_inv := Transform3D(view.global_basis, view.eye_offset).affine_inverse()
 	var body := Transform3D(_turn(), Vector3.ZERO)
 	for i in _meshes.size():
 		var vl := Projection(cam_inv * body * local_transform(_meshes[i]))
 		for mat: ShaderMaterial in _materials[i]:
 			mat.set_shader_parameter("view_local", vl)
+
+
+## [right, up, back in metres, turn up in degrees] as a Vector4 in radians.
+static func _view_move(v: Array) -> Vector4:
+	return Vector4(float(v[0]), float(v[1]), float(v[2]), deg_to_rad(float(v[3])))
 
 
 ## `point` (metres in the view: right, up, back) in skeleton space, from
