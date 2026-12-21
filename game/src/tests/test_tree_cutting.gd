@@ -22,6 +22,7 @@ const CFG := {
 	"stick_item": "s",
 	"log_item": "l",
 	"crown_fade_s": 0.6,
+	"shake": {"move_m": 0.03, "ref_radius_m": 0.2, "hz": 5.0, "damping": 6.0},
 }
 
 var _world: WorldData
@@ -111,6 +112,16 @@ func test_chops_add_up_to_one_fall() -> void:
 	check_eq(_felled.size(), 1, "no second fall")
 	_cut.chop(_first_id() + 4000, 10.0, from)
 	check_eq(_felled.size(), 1, "an unknown tree does nothing")
+
+
+func test_a_struck_tree_shakes() -> void:
+	if not _setup():
+		return
+	_cut.chop(_first_id(), 0.0, _eye(TREE + Vector2(2.0, 0.0)))
+	check(not _cut.shake.busy(), "a strike without power moves nothing")
+	_cut.chop(_first_id(), 5.0, _eye(TREE + Vector2(2.0, 0.0)))
+	check(_cut.shake.busy(), "the struck tree shakes")
+	check(_cut.shake._dir.x < 0.0, "away from the hitter")
 
 
 func test_the_fall_turns_toward_the_wind_at_the_tree() -> void:

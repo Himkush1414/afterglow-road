@@ -187,6 +187,14 @@ tree_tiers_m={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+tree_shake_at={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+tree_shake_move={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 tree_camera_pos={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
