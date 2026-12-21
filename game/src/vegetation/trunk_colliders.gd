@@ -3,7 +3,9 @@ extends Node3D
 ## Trunk collision near the players (06 §A5.1): for each tracked body the
 ## POOL nearest standing trees within RADIUS_M get a capsule on physics
 ## layer 5 (radius trunk_r_m x scale, height height_m x scale, standing on
-## the ground; metadata "tree_id"). The selection runs again once the body
+## the ground; metadata "tree_id"). With a model the capsule takes the lean
+## and radius of the drawn lower trunk, so a swing aimed at the visible trunk
+## hits it (trunk_line()). The selection runs again once the body
 ## has moved RESELECT_M. A lying trunk (no crown, lower than LYING_BELOW_M)
 ## gets a horizontal capsule along its model's main axis, resting on the
 ## ground; without a model it gets none. Tree chunks within RADIUS_M + PREFETCH_M are read on worker
@@ -22,15 +24,19 @@ const LYING_BELOW_M := 1.0
 const LAYER := 5
 ## Extra reach of the chunk read-ahead around each body.
 const PREFETCH_M := 32.0
-## Floats per tree in a decoded chunk: map x, map z (capsule centre), radius,
-## length, id, axis x, axis z (axis 0, 0: standing).
-const STRIDE := 7
+## Floats per tree in a decoded chunk: map x, map z (capsule centre; the foot
+## of a standing tree), radius, length, id, axis x, axis z (axis 0, 0:
+## standing), lean x, lean z (metres sideways per metre up, standing trees).
+const STRIDE := 9
+## Vertices this near the model's ground are the foot of the trunk (m).
+const FOOT_M := 0.1
 
 var _field: TreeField
 var _world: WorldData
-## Per tree type (record model index): [trunk radius m, height m, lying axes]
-## where lying axes is [] for a standing tree, else one lying_axis() result
-## per variant; [] when the type gets no collider.
+## Per tree type (record model index): [trunk radius m, height m, lying axes,
+## trunk lines] where lying axes is [] for a standing tree, else one
+## lying_axis() result per variant, and trunk lines has one trunk_line()
+## result per variant of a standing tree; [] when the type gets no collider.
 var _sizes: Array = []
 ## tracked body -> {"at": Vector2 map position of the last selection or NAN,
 ## "bodies": Array[StaticBody3D]}
@@ -53,12 +59,15 @@ func setup(field: TreeField, world: WorldData, defs: Array) -> void:
 	for type in defs.size():
 		var d: Dictionary = defs[type]
 		var height := float(d.height_m)
-		var size := [float(d.trunk_r_m), height, []]
+		var size := [float(d.trunk_r_m), height, [], []]
 		if float(d.get("canopy_r_m", 0.0)) <= 0.0 and height < LYING_BELOW_M:
 			for mesh in field.variant_meshes(type):
 				(size[2] as Array).append(lying_axis(_vertices(mesh)))
 			if (size[2] as Array).all(func(a: Array) -> bool: return a.is_empty()):
 				size = []
+		else:
+			for mesh in field.variant_meshes(type):
+				(size[3] as Array).append(trunk_line(mesh))
 		_sizes.append(size)
 	_wait_for_reads()
 	_cache.clear()
@@ -140,7 +149,7 @@ func update(body: Node3D) -> void:
 
 
 ## The trees within RADIUS_M of a map position, nearest first, at most POOL:
-## each [map x, map z, radius, length, id, axis x, axis z].
+## each the STRIDE values of a tree.
 func trees_near(at: Vector2) -> Array:
 	var found := []
 	var lo := WorldData.tree_chunk_of_map(Vector3(at.x - RADIUS_M, 0.0, at.y - RADIUS_M))
@@ -243,7 +252,14 @@ func _read(c: Vector2i) -> PackedFloat64Array:
 		var radius := float(size[0]) * scale
 		var axes: Array = size[2]
 		if axes.is_empty():
-			data.append_array([r.map.x, r.map.y, radius, float(size[1]) * scale, id, 0.0, 0.0])
+			var lines: Array = size[3]
+			var line: Array = lines[TreeField.record_hash(ci, i) % lines.size()] if lines else []
+			var lean := Vector3.ZERO
+			if not line.is_empty():
+				radius = float(line[1]) * scale
+				lean = Basis(Vector3.UP, float(r.yaw)) * Vector3(line[0].x, 0.0, line[0].y)
+			data.append_array([r.map.x, r.map.y, radius, float(size[1]) * scale, id])
+			data.append_array([0.0, 0.0, lean.x, lean.z])
 			continue
 		# The variant the renderer picks for this record (TreeField.chunk_buffers).
 		var lying: Array = axes[TreeField.record_hash(ci, i) % axes.size()]
@@ -265,6 +281,8 @@ func _read(c: Vector2i) -> PackedFloat64Array:
 					id,
 					axis.x,
 					axis.z,
+					0.0,
+					0.0,
 				]
 			)
 		)
@@ -301,6 +319,60 @@ static func lying_axis(vertices: PackedVector3Array) -> Array:
 	return [axis, hi - lo, centre]
 
 
+## The drawn lower trunk of a standing tree model: [lean (Vector2 x z, metres
+## sideways per metre up), radius m] of the ring the foot vertices are joined
+## to, or [] when there is no mesh or that ring is no single trunk (a bush).
+static func trunk_line(mesh: Mesh) -> Array:
+	if mesh == null or mesh.get_surface_count() == 0:
+		return []
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if arrays[Mesh.ARRAY_INDEX] == null:
+		return []
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var colours := PackedColorArray()
+	if arrays[Mesh.ARRAY_COLOR] != null:
+		colours = arrays[Mesh.ARRAY_COLOR]
+	var ring := {}
+	var foot_r := 0.0
+	for t in range(0, index.size(), 3):
+		var a := vertices[index[t]]
+		var b := vertices[index[t + 1]]
+		var c := vertices[index[t + 2]]
+		if minf(a.y, minf(b.y, c.y)) > FOOT_M:
+			continue
+		if not colours.is_empty() and _off_trunk(colours, index, t):
+			continue
+		for v: Vector3 in [a, b, c]:
+			if v.y > FOOT_M:
+				ring[v] = true
+			else:
+				foot_r = maxf(foot_r, Vector2(v.x, v.z).length())
+	if ring.size() < 3:
+		return []
+	var mean := Vector3.ZERO
+	for v: Vector3 in ring:
+		mean += v
+	mean /= ring.size()
+	var r := 0.0
+	for v: Vector3 in ring:
+		r += Vector2(v.x - mean.x, v.z - mean.z).length()
+	r /= ring.size()
+	if r > foot_r:
+		return []
+	return [Vector2(mean.x, mean.z) / mean.y, r]
+
+
+## Whether a corner of the triangle at `t` is off the trunk: a branch or a
+## leaf card (vertex colour B and G, tree_wind.gdshaderinc).
+static func _off_trunk(colours: PackedColorArray, index: PackedInt32Array, t: int) -> bool:
+	for k in 3:
+		var c := colours[index[t + k]]
+		if c.b > 0.01 or c.g > 0.01:
+			return true
+	return false
+
+
 static func _vertices(mesh: Mesh) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	if mesh == null:
@@ -334,8 +406,10 @@ func _assign(bodies: Array[StaticBody3D], trees: Array) -> void:
 		shape.height = height
 		var pos := _world.map_to_world(Vector3(t[0], 0.0, t[1]))
 		var ground := _world.height_at(pos.x, pos.z)
-		var basis := Basis.IDENTITY
-		pos.y = ground + height * 0.5
+		var up := Vector3(t[7], 1.0, t[8]).normalized()
+		var basis := Basis(Quaternion(Vector3.UP, up))
+		pos.y = ground
+		pos += up * height * 0.5
 		if t[5] != 0.0 or t[6] != 0.0:  # lying: the capsule's axis (local y) along the trunk
 			var along := Vector3(t[5], 0.0, t[6]).normalized()
 			basis = Basis(along.cross(Vector3.UP), along, Vector3.UP)

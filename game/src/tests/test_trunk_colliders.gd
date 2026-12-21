@@ -219,3 +219,57 @@ func test_a_freed_body_loses_its_capsules() -> void:
 	for _i in 3:
 		await tree.physics_frame
 	check_eq(_field.trunks._pools.size(), 0, "its pool is gone")
+
+
+## A four-sided trunk from a foot of radius 0.4 at the origin to a ring of
+## radius 0.2 around (0.5, 2, -0.3), with a twig above it.
+func _leaning_mesh() -> ArrayMesh:
+	var v := PackedVector3Array()
+	for ring: Array in [[Vector3.ZERO, 0.4], [Vector3(0.5, 2.0, -0.3), 0.2]]:
+		for k in 4:
+			v.append(ring[0] + Vector3(ring[1], 0.0, 0.0).rotated(Vector3.UP, k * PI / 2.0))
+	v.append_array([Vector3(0.5, 2.5, 0.0), Vector3(3.0, 2.6, 0.0), Vector3(3.0, 2.7, 0.0)])
+	var index := PackedInt32Array()
+	for k in 4:
+		var n := (k + 1) % 4
+		index.append_array([k, n, k + 4, n, n + 4, k + 4])
+	index.append_array([8, 9, 10])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return mesh
+
+
+func test_the_trunk_line_of_a_leaning_model() -> void:
+	var line := TrunkColliders.trunk_line(_leaning_mesh())
+	if not check_eq(line.size(), 2, "lean and radius"):
+		return
+	check((line[0] as Vector2).distance_to(Vector2(0.25, -0.15)) < 1e-4, "lean %s" % line[0])
+	check_near(line[1], 0.2, 1e-4, "radius of the ring above the foot")
+	check_eq(TrunkColliders.trunk_line(null), [], "no model")
+
+
+func test_a_leaning_trunk_is_hit_where_it_is_drawn() -> void:
+	if not _setup():
+		return
+	for size: Array in _field.trunks._sizes:
+		if not size.is_empty():
+			size[3] = [TrunkColliders.trunk_line(_leaning_mesh())]
+	var body := _marker(TREE + Vector2(2.0, 0.0))
+	_field.trunks.track(body)
+	var r := TreeField.decode(_field.chunk_records(Vector2i(0, 0)), Vector2i(0, 0), 0)
+	var foot := _world.map_to_world(Vector3(TREE.x, 0.0, TREE.y))
+	foot.y = _world.height_at(foot.x, foot.z)
+	var drawn := foot + Basis(Vector3.UP, r.yaw) * Vector3(0.5, 2.0, -0.3) * float(r.scale)
+	await tree.physics_frame
+	await tree.physics_frame
+	var side := Vector3(-0.3, 0.0, -0.5).normalized().rotated(Vector3.UP, r.yaw)
+	var hit := ToolHit.new().cast(body.get_world_3d().direct_space_state, drawn + side * 1.5, -side)
+	var id := WorldData.tree_chunk_index(Vector2i(0, 0)) << TreeField.RECORD_BITS
+	if check(not hit.is_empty(), "a swing at the drawn trunk hits"):
+		check_eq((hit.collider as Object).get_meta(&"tree_id"), id, "that tree")
+		var off := (hit.point as Vector3).distance_to(drawn)
+		check_near(off, 0.2 * r.scale, 0.03, "on its outer surface")
