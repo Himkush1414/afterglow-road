@@ -2719,6 +2719,31 @@
 				"leaf_particles": {
 					"type": "tree_leaf_particles",
 					"optional": true
+				},
+				"look": {
+					"type": "plant_look",
+					"optional": true
+				}
+			}
+		},
+		"plant_look": {
+			"type": "object",
+			"fields": {
+				"saturation": {
+					"type": "number",
+					"min": 0
+				},
+				"gain": {
+					"type": "number",
+					"min": 0
+				},
+				"through": {
+					"type": "number",
+					"min": 0
+				},
+				"mirror": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},
@@ -2789,6 +2814,15 @@
 					"of": {
 						"type": "number",
 						"min": 0.01
+					},
+					"optional": true
+				},
+				"tint": {
+					"type": "list",
+					"min_len": 3,
+					"of": {
+						"type": "number",
+						"min": 0
 					},
 					"optional": true
 				}

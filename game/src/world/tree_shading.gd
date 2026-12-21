@@ -2,7 +2,7 @@ class_name TreeShading
 extends RefCounted
 ## Shader globals shared by every tree material (06 §A3, §A4): the tree wind
 ## coefficients and fades from the `trees` tuning group, the tier ranges from
-## the quality preset, and the camera position the fades measure from.
+## the quality preset, how plants take the light, and the camera position the fades measure from.
 
 const WIND_KEYS := {
 	"wind_ref_ms": "tree_wind_ref_ms",
@@ -29,6 +29,11 @@ static func globals(cfg: Dictionary, tiers_m: Array) -> Dictionary:
 	out["tree_leaf_clamp"] = _vec2(cfg.leaf_clamp)
 	out["tree_leaf_wave"] = _vec2(cfg.leaf_wave)
 	out["tree_tint"] = Vector2(float(cfg.tint_value), float(cfg.tint_hue_rad))
+	if cfg.has("look"):
+		var look: Dictionary = cfg.look
+		out["plant_look"] = Vector4(
+			float(look.saturation), float(look.gain), float(look.through), float(look.mirror)
+		)
 	if tiers_m.size() == 4:
 		out["tree_tiers_m"] = Vector4(
 			float(tiers_m[0]), float(tiers_m[1]), float(tiers_m[2]), float(tiers_m[3])

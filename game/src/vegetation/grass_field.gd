@@ -588,6 +588,8 @@ func load_meshes(root: String, lod: String, texture_set: String) -> Array[Mesh]:
 		mat.set_shader_parameter("albedo_tex", atlas)
 		mat.set_shader_parameter("blade_height_m", maxf(mesh.get_aabb().end.y, 0.01))
 		mat.set_shader_parameter("radius_m", radius_m)
+		var tint: Array = types[d[0]].get("tint", [1, 1, 1])
+		mat.set_shader_parameter("tint", Vector3(float(tint[0]), float(tint[1]), float(tint[2])))
 		for key: String in SHADER_KEYS:
 			if params.has(key):
 				mat.set_shader_parameter(key, float(params[key]))

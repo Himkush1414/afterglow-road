@@ -7,6 +7,7 @@ render_mode cull_disabled;
 
 #include "res://shaders/common/tree_wind.gdshaderinc"
 #include "res://shaders/common/tree_fade.gdshaderinc"
+#include "res://shaders/common/plant_look.gdshaderinc"
 
 uniform sampler2D atlas_ca : source_color, filter_linear_mipmap;
 uniform sampler2D atlas_n : filter_linear_mipmap;
@@ -46,7 +47,9 @@ void fragment() {
 		discard;
 	}
 	vec4 c = texture(atlas_ca, cell_uv);
-	ALBEDO = tree_tinted(c.rgb, tint);
+	ALBEDO = plant_colour(tree_tinted(c.rgb, tint));
+	BACKLIGHT = ALBEDO * plant_look.z;
+	SPECULAR = plant_look.w;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	vec3 n = texture(atlas_n, cell_uv).rgb;
