@@ -332,6 +332,10 @@ func _setup_environment(cfg: Dictionary) -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	environment.tonemap_exposure = float(cfg.exposure)
 	environment.tonemap_white = float(cfg.tonemap_white)
+	# AgX greys strong colours; this gives them back
+	environment.adjustment_enabled = cfg.has("saturation")
+	environment.adjustment_saturation = float(cfg.get("saturation", 1.0))
+	environment.adjustment_contrast = float(cfg.get("contrast", 1.0))
 	environment.glow_enabled = true
 	environment.glow_intensity = float(cfg.glow_intensity)
 	environment.glow_hdr_threshold = float(cfg.glow_threshold)

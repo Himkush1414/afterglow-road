@@ -1422,6 +1422,16 @@
 				"mist_mult": {
 					"type": "number",
 					"min": 0
+				},
+				"saturation": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"contrast": {
+					"type": "number",
+					"min": 0,
+					"optional": true
 				}
 			}
 		},
