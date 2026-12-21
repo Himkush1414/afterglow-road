@@ -1,20 +1,24 @@
 class_name InteractionPrompt
 extends Control
-## The focus prompt and reticle (12 §2, 18 §4 HUD): a faint centre dot that
-## becomes a ring while something is in focus, and below it (+60 px) the
+## The focus prompt and reticle (12 §2, 18 §4 HUD): a centre dot that becomes
+## a ring while something is in focus or a swing of the held tool would strike
+## its kind of target (`can_strike`), and below it (+60 px) the
 ## focused object's name (14 px), the primary action with the interact
 ## glyph (16 px) and, when the object has one, the hold line. Follows an
 ## Interactor's focus and InputRouter's device switches. Hidden outside
-## play (UiState); it runs while paused to notice that. With `minimal` on it
-## fades out while the focus and the device stay the same (HudFade, Q-180).
+## play (UiState); it runs while paused to notice that. With `minimal` on the
+## text fades out while the focus and the device stay the same (HudFade,
+## Q-180); the reticle stays, the player aims with it (Q-283).
 
 const OFFSET_Y := 60.0
 const NAME_SIZE := 14
 const ACTION_SIZE := 16
-const DOT_PX := 2.0
-const DOT_ALPHA := 0.4
-const RING_RADIUS_PX := 6.0
-const RING_WIDTH_PX := 1.5
+const DOT_PX := 5.0
+const DOT_ALPHA := 0.85
+const OUTLINE_PX := 1.5
+const OUTLINE_ALPHA := 0.6
+const RING_RADIUS_PX := 8.0
+const RING_WIDTH_PX := 2.0
 
 var name_label := Label.new()
 var action_glyph := Label.new()
@@ -25,7 +29,10 @@ var focused: Interactable
 ## The "minimal HUD" setting.
 var minimal := false
 var fade := HudFade.new()
+## -> whether a swing now would strike a target of the held tool.
+var can_strike := Callable()
 
+var _strikes := false
 var _box := VBoxContainer.new()
 var _interactor: Interactor
 
@@ -51,7 +58,11 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	visible = UiState.playing()
-	modulate.a = fade.step([focused, InputRouter.device], delta, minimal)
+	_box.modulate.a = fade.step([focused, InputRouter.device], delta, minimal)
+	var strikes: bool = can_strike.is_valid() and can_strike.call()
+	if strikes != _strikes:
+		_strikes = strikes
+		queue_redraw()
 
 
 func _exit_tree() -> void:
@@ -59,8 +70,9 @@ func _exit_tree() -> void:
 		InputRouter.device_changed.disconnect(_on_device_changed)
 
 
-## Follows `interactor`'s focus from now on.
-func follow(interactor: Interactor) -> void:
+## Follows `interactor`'s focus from now on, and `strikes` for the reticle.
+func follow(interactor: Interactor, strikes := Callable()) -> void:
+	can_strike = strikes
 	if _interactor != null and _interactor.focus_changed.is_connected(_on_focus_changed):
 		_interactor.focus_changed.disconnect(_on_focus_changed)
 	_interactor = interactor
@@ -117,10 +129,18 @@ func _place() -> void:
 	_box.position = Vector2(0.0, size.y * 0.5 + OFFSET_Y)
 
 
+## Whether the reticle shows the ring.
+func ring() -> bool:
+	return focused != null or _strikes
+
+
 func _draw() -> void:
 	var c := size * 0.5
 	var col := Color(1, 1, 1, DOT_ALPHA)
-	if focused != null:
+	var edge := Color(0, 0, 0, OUTLINE_ALPHA)
+	if ring():
+		draw_arc(c, RING_RADIUS_PX, 0.0, TAU, 24, edge, RING_WIDTH_PX + 2.0 * OUTLINE_PX, true)
 		draw_arc(c, RING_RADIUS_PX, 0.0, TAU, 24, col, RING_WIDTH_PX, true)
 	else:
-		draw_circle(c, DOT_PX * 0.5, col)
+		draw_circle(c, DOT_PX * 0.5 + OUTLINE_PX, edge, true, -1.0, true)
+		draw_circle(c, DOT_PX * 0.5, col, true, -1.0, true)

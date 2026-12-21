@@ -15,6 +15,9 @@ var use := ToolUse.new()
 var swing := ToolSwing.new()
 var hit := ToolHit.new()
 var errors: PackedStringArray = []
+## Whether a swing now would strike a target the held tool works on (for the
+## reticle; refreshed each physics tick).
+var in_reach := false
 
 var _p: Player
 var _hinted := false
@@ -46,6 +49,11 @@ func can_swing() -> bool:
 	return swing.can_swing(_held())
 
 
+## Whether a primary press now would strike what the held tool works on.
+func can_strike() -> bool:
+	return in_reach and not _p.placing()
+
+
 ## Primary let go: the swing under way is the last.
 func release() -> void:
 	swing.holding = false
@@ -60,6 +68,7 @@ func cancel() -> void:
 func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	_space = space
 	swing.tick(delta, _tired())
+	in_reach = _p.held_stack != null and can_swing() and _strikes(_aimed())
 	_space = null
 
 
@@ -106,6 +115,16 @@ func _on_began(stamina: float) -> void:
 func _on_hit() -> void:
 	if _space == null or _p.cam == null:
 		return
-	var eye := _p.cam.global_position
-	var r := hit.cast(_space, eye, -_p.cam.global_basis.z)
-	strike(ToolTarget.of(r.get("collider")), eye)
+	strike(ToolTarget.of(_aimed().get("collider")), _p.cam.global_position)
+
+
+## What a swing now would touch (ToolHit.cast).
+func _aimed() -> Dictionary:
+	if _space == null or _p.cam == null:
+		return {}
+	return hit.cast(_space, _p.cam.global_position, -_p.cam.global_basis.z)
+
+
+func _strikes(touched: Dictionary) -> bool:
+	var t := ToolTarget.of(touched.get("collider"))
+	return t != null and use.power(_held(), t.tool_class, t.min_tier) > 0.0
