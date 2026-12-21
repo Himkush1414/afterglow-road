@@ -132,3 +132,28 @@ func test_a_swing_moves_the_holding_hand() -> void:
 	_player.tools.cancel()
 	_player.body.update_body()
 	check_near(_player.body.hold_arm.target.distance_to(rest), 0.0, 1e-3, "back when cancelled")
+
+
+## A held swing tool is placed by ToolView and stays in the view at a wall.
+func test_a_swing_tool_meets_what_it_strikes() -> void:
+	if not _ready_player():
+		return
+	var axe := _def("hewer", 1, "tool_1h")
+	axe.tool = ItemDef.Tool.new()
+	axe.tool.tool_class = &"chop"
+	axe.tool.swing_s = 1.0
+	_player.inventory.slots[2] = ItemStack.of(axe)
+	_player.body.update_body()
+	check(not _player.body.hold_arm.turn_set, "empty hands: the plain hold")
+	_player.select_belt(2)
+	var shown: Variant = _player.tools.hand_in_view()
+	if not check(shown is Transform3D, "the hand has a place"):
+		return
+	_player.body.animator.hold_amount = 1.0
+	_player.body.arm_retract = 1.0
+	_player.body.update_body()
+	check(_player.body.hold_arm.turn_set, "the arm follows it")
+	check_eq(_player.body.hold_arm.amount, 1.0, "not pulled out of the view")
+	_player.body.arm_retract = 0.0
+	_player.select_belt(1)
+	check(_player.tools.hand_in_view() == null, "other items: the plain hold")

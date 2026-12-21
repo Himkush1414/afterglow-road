@@ -2954,6 +2954,54 @@
 					"of": {
 						"type": "string"
 					}
+				},
+				"tool_view": {
+					"type": "tuning_tool_view",
+					"optional": true
+				}
+			}
+		},
+		"tuning_tool_view": {
+			"type": "object",
+			"fields": {
+				"contact_max_m": {
+					"type": "number",
+					"min": 0.2
+				},
+				"rest": {
+					"type": "tuning_tool_pose"
+				},
+				"draw": {
+					"type": "tuning_tool_pose"
+				},
+				"strike": {
+					"type": "tuning_tool_pose"
+				}
+			}
+		},
+		"tuning_tool_pose": {
+			"type": "object",
+			"fields": {
+				"at": {
+					"type": "list",
+					"of": {
+						"type": "number"
+					},
+					"min_len": 3
+				},
+				"handle": {
+					"type": "list",
+					"of": {
+						"type": "number"
+					},
+					"min_len": 3
+				},
+				"edge": {
+					"type": "list",
+					"of": {
+						"type": "number"
+					},
+					"min_len": 3
 				}
 			}
 		},

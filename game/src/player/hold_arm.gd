@@ -18,6 +18,10 @@ var amount := 0.0
 var target := Vector3.ZERO
 ## Radians the hand turns up with the view, beyond the chest's share.
 var pitch := 0.0
+## The hand's whole rotation in skeleton space instead of `pitch` (a swing
+## tool, ToolView); only while `turn_set`.
+var turn := Quaternion.IDENTITY
+var turn_set := false
 
 var _bones: Array[int] = []
 
@@ -40,6 +44,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 		Quaternion(Vector3.RIGHT, -pitch * amount)
 		* skel.get_bone_global_pose(_bones[2]).basis.get_rotation_quaternion()
 	)
+	if turn_set:
+		turned = skel.get_bone_global_pose(_bones[2]).basis.get_rotation_quaternion()
+		turned = turned.slerp(turn, amount)
 	var goal := hand.lerp(target, amount)
 	var upper := shoulder.distance_to(_at(skel, 1))
 	var lower := _at(skel, 1).distance_to(hand)

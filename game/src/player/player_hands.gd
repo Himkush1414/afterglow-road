@@ -31,6 +31,8 @@ var skeleton: Skeleton3D
 ## The item in the right hand, or null.
 var held: Node3D
 var held_pose := ""
+## The held item's working edge from its grip (ToolView.edge_of).
+var held_edge := Vector3.ZERO
 ## The item in the left hand, or null.
 var held_left: Node3D
 
@@ -103,9 +105,13 @@ func hold(item: Node3D, pose: String) -> bool:
 		errors.append("hands: no held offset for pose '%s'" % pose)
 		return false
 	release()
-	_place(item, _offset(pose), _attach)
+	_place(item, offset(pose), _attach)
 	held = item
 	held_pose = pose
+	var grip_r := item.find_child(GRIP_R, true, false) as Node3D
+	held_edge = ToolView.edge_of(
+		item, item.transform * _local_to(item, grip_r) if grip_r else item.transform
+	)
 	var grip_l := item.find_child(GRIP_L, true, false) as Node3D
 	if grip_l and pose in (_cfg.two_handed_poses as Array):
 		_left_ik.set_target_node(0, _left_ik.get_path_to(grip_l))
@@ -122,7 +128,7 @@ func hold_left(item: Node3D, pose: String) -> bool:
 		errors.append("hands: no held offset for pose '%s'" % pose)
 		return false
 	release_left()
-	_place(item, mirror_x(_offset(pose)), _attach_left)
+	_place(item, mirror_x(offset(pose)), _attach_left)
 	held_left = item
 	return true
 
@@ -143,7 +149,7 @@ static func mirror_x(t: Transform3D) -> Transform3D:
 
 
 ## The hand-bone offset of `pose` (held_offsets: x, y, z m, then degrees).
-func _offset(pose: String) -> Transform3D:
+func offset(pose: String) -> Transform3D:
 	var o: Array = _cfg.held_offsets[pose]
 	var rot := Vector3(float(o[3]), float(o[4]), float(o[5])) * (PI / 180.0)
 	return Transform3D(Basis.from_euler(rot), Vector3(float(o[0]), float(o[1]), float(o[2])))
