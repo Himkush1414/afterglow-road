@@ -134,6 +134,12 @@ var _dirt_layer := -1
 var _mud_layer := -1
 
 
+func _init() -> void:
+	# Its MultiMeshes get new sets of instances in any frame: blended with the
+	# set before, they would flash in wrong places until the next physics tick.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
 ## Reads the "grass" tuning `cfg` and the "terrain" tuning `terrain` (its
 ## layer list and rules). False and `errors` when a layer or type is unknown.
 func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_mult: float) -> bool:

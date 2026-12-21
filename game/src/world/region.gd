@@ -226,6 +226,7 @@ func _build_cliffs() -> void:
 			draw.name = "Cliff_%s_%d_%d" % [type_id, key.x, key.y]
 			draw.multimesh = mm
 			draw.material_override = _kit.material()
+			draw.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			add_child(draw)
 
 

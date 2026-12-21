@@ -149,6 +149,12 @@ var _near_dists: Array = []
 var _cut_eye := Vector3(INF, INF, INF)
 
 
+func _init() -> void:
+	# Its MultiMeshes get new sets of instances in any frame: blended with the
+	# set before, they would flash in wrong places until the next physics tick.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
 ## False with `errors` when the tree data cannot be read. `defs`: the tree
 ## types in file order (the record's model index); `cfg`: the `trees` tuning
 ## group; `tiers`: [T0 end, T1 end, T2 end, T3 end] in metres; `root`: the

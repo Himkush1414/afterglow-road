@@ -38,6 +38,12 @@ var _last_eye := Vector3(INF, INF, INF)
 var _last_forward := Vector3.ZERO
 
 
+func _init() -> void:
+	# Its MultiMeshes get new sets of instances in any frame: blended with the
+	# set before, they would flash in wrong places until the next physics tick.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
 ## Builds the textures and the draw node from a loaded world. Returns false
 ## and fills `errors` when a file is missing or does not fit.
 func setup(world: WorldData) -> bool:
