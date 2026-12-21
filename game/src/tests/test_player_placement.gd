@@ -3,6 +3,14 @@ extends TestCase
 ## while placing, rotate turns the ghost, primary places a valid pose (belt
 ## slot emptied) and reports an invalid one.
 
+const GATHERING := {
+	"hit_s": {"chop": 0.45},
+	"hands": {"swing_s": 1.0, "hit_s": 0.5, "stamina": 2, "power": 6},
+	"reach_m": 2.5,
+	"hit_radius_m": 0.15,
+	"tired_cycle_mult": 2.0
+}
+
 var _root: Node3D
 var _player: Player
 var _messages: Array[String] = []
@@ -110,3 +118,53 @@ func test_cancel_rotate_and_invalid() -> void:
 	_player.toggle_placement()
 	check(not _player.placing() and not _player.interactor.blocked, "secondary again cancels")
 	check(_player.held_stack != null, "the item stays in the hand")
+
+
+func test_a_primary_press_on_an_invalid_place_swings_a_tool() -> void:
+	if not await _ready_player():
+		return
+	_player.reads_input = true
+	if not check(_player.tools.setup(GATHERING), "tools ready"):
+		return
+	_box(Vector3(8, 0.1, 8), Vector3(0, 0.4, -1.5), 60.0)
+	_player.hold_stack(ItemStack.of(_axe(), 1), -1)
+	_player.toggle_placement()
+	await _ticks()
+	check(_player.placing() and not _player.placement.valid, "aimed at a steep side")
+	_player._on_intent(&"primary", &"press")
+	check(not _player.placing(), "placement left")
+	check(_player.tools.swing.busy(), "the tool swings")
+	check(_messages.is_empty(), "no complaint: %s" % [_messages])
+	check(_player.held_stack != null, "still held")
+
+
+func _axe() -> ItemDef:
+	return (
+		ItemDef
+		. from_dict(
+			{
+				"id": "axe",
+				"name_key": "item.axe",
+				"category": "tool",
+				"stack": 1,
+				"weight_kg": 1.0,
+				"material": "stone",
+				"hold": "1h",
+				"held_pose": "small_1h",
+				"world_scene": "",
+				"icon": "",
+				"tool":
+				{
+					"class": "chop",
+					"tier": 1,
+					"power": 8,
+					"swing_s": 1.0,
+					"stamina": 5,
+					"durability": 100,
+				},
+				"fuel": null,
+				"effect": null,
+				"place": null,
+			}
+		)
+	)

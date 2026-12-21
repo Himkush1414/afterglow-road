@@ -113,3 +113,19 @@ func test_reach_blocked_and_rotation() -> void:
 	await _aim(Vector3(-0.1, 0.0, -1.0))
 	var fwd := -_place.pose.basis.z
 	check_near(rad_to_deg(Vector3.FORWARD.angle_to(fwd)), step * 2.0, 0.1, "ghost turned")
+
+
+func test_the_ghost_look_is_on_every_mesh_of_any_scene() -> void:
+	var root := Node3D.new()
+	_root.add_child(root)
+	var meshes: Array[MeshInstance3D] = [MeshInstance3D.new(), MeshInstance3D.new()]
+	root.add_child(meshes[0])
+	meshes[0].add_child(meshes[1])
+	var look := ShaderMaterial.new()
+	Placement.cover(root, look)
+	for m in meshes:
+		check(m.material_override == look, "under a plain node")
+	var alone := MeshInstance3D.new()
+	_root.add_child(alone)
+	Placement.cover(alone, look)
+	check(alone.material_override == look, "the root itself")

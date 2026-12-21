@@ -46,11 +46,16 @@ func start(item: ItemDef, handling: Dictionary, reach_m: float) -> void:
 	ghost.top_level = true
 	_bounds = WorldItem.bounds_of(ghost)
 	_box.size = (_bounds.size * SHRINK).max(Vector3.ONE * 0.005)
-	for m: MeshInstance3D in [ghost] + ghost.find_children("*", "MeshInstance3D", true, false):
-		if m is MeshInstance3D:
-			m.material_override = _material
+	cover(ghost, _material)
 	yaw = 0.0
 	valid = false
+
+
+## Draws every mesh at or below `root` with `material`.
+static func cover(root: Node3D, material: Material) -> void:
+	for n: Node in [root] + root.find_children("*", "MeshInstance3D", true, false):
+		if n is MeshInstance3D:
+			(n as MeshInstance3D).material_override = material
 
 
 func stop() -> void:

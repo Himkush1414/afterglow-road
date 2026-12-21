@@ -38,8 +38,12 @@ func setup(cfg: Dictionary) -> bool:
 ## Primary pressed: starts swinging what the right hand holds; false when
 ## it does not swing or a swing is under way.
 func press() -> bool:
-	var s := _p.held_stack
-	return swing.start(s.def if s != null else null, _tired())
+	return swing.start(_held(), _tired())
+
+
+## Whether what the right hand holds swings.
+func can_swing() -> bool:
+	return swing.can_swing(_held())
 
 
 ## Primary let go: the swing under way is the last.
@@ -84,6 +88,10 @@ func strike(target: ToolTarget, from := Vector3.ZERO) -> StringName:
 func motion() -> Vector2:
 	var tick_s := 1.0 / Engine.physics_ticks_per_second
 	return swing.motion(Engine.get_physics_interpolation_fraction() * tick_s)
+
+
+func _held() -> ItemDef:
+	return _p.held_stack.def if _p.held_stack != null else null
 
 
 func _tired() -> bool:
