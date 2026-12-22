@@ -1,8 +1,8 @@
 class_name GiveCommand
 extends RefCounted
 ## Developer console command give <item> [n] (n 1..MAX, default 1): puts the
-## items into the player's inventory, what does not fit into empty hands,
-## and the rest on the ground at the player's feet.
+## items into the player's inventory and what does not fit on the ground at
+## the player's feet.
 
 const USAGE := "give <item> [n]"
 const MAX := 999
@@ -29,10 +29,7 @@ static func run(player: Player, args: PackedStringArray) -> String:
 	if def == null:
 		return "unknown item '%s'" % args[0]
 	var s := ItemStack.of(def, n, float(player.clock_now.call()))
-	var r := player.inventory.take(s, player.hands.held == null)
-	if r == Inventory.Take.IN_HANDS and player.hold_stack(s, -1):
-		s = null
-	if r == Inventory.Take.STORED or s == null:
+	if player.inventory.take(s, true) == Inventory.Take.STORED:
 		return "gave %d %s" % [n, args[0]]
 	var left := s.n
 	var w := WorldItem.new()

@@ -112,9 +112,9 @@ func test_give_command_fills_the_inventory_then_the_ground() -> void:
 	var heap_id := ""
 	for id: String in ContentDB.ids("items"):
 		var d := ContentDB.item(StringName(id))
-		if tool_id == "" and d.tool != null and not p.is_carry_item(d):
+		if tool_id == "" and d.tool != null:
 			tool_id = id
-		if heap_id == "" and d.stack > 1 and not p.is_carry_item(d):
+		if heap_id == "" and d.stack > 1:
 			heap_id = id
 	if not check(tool_id != "" and heap_id != "", "content has a tool and a stackable item"):
 		return
@@ -125,14 +125,11 @@ func test_give_command_fills_the_inventory_then_the_ground() -> void:
 	var out := _c.run("give %s 999" % heap_id)
 	check(out.begins_with("gave 999 " + heap_id), out)
 	var stored := p.inventory.count_of(StringName(heap_id)) - before
-	var held := (
-		p.held_stack.n if p.held_stack != null and p.held_stack.def.id == StringName(heap_id) else 0
-	)
 	if out.ends_with("on the ground)"):
 		var ground := int(out.get_slice("(", 1).get_slice(" ", 0))
-		check_eq(stored + held + ground, 999, "every unit is somewhere")
+		check_eq(stored + ground, 999, "every unit is somewhere")
 	else:
-		check_eq(stored + held, 999, "all stored or held")
+		check_eq(stored, 999, "all stored")
 	var snapshot := p.inventory.count_of(StringName(tool_id))
 	check_eq(_c.run("give nothing_like_this"), "unknown item 'nothing_like_this'")
 	for bad: String in [

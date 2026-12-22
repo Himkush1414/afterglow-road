@@ -784,8 +784,7 @@ func unstuck() -> String:
 		return "pause.unstuck.no"
 	if player.since_unstuck_s < player.safe.cooldown_s():
 		return "pause.unstuck.wait"
-	var held := player.held_stack
-	if held != null and (player.held_slot < 0 or Player.is_carry_item(held.def)):
+	if player.held_stack != null and player.held_slot < 0:
 		player.drop_held()
 	player.motor.velocity = Vector3.ZERO
 	player.motor.global_position = player.safe.pos

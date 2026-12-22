@@ -59,7 +59,7 @@ func test_interactable_mass_and_copies() -> void:
 	check(Interactable.of(w) == w.interactable, "focusable through the body")
 	check_eq(
 		[w.interactable.name_key, w.interactable.primary_key, w.interactable.hold_key],
-		["item.stone", "prompt.take", "prompt.hold_item"],
+		["item.stone", "prompt.take", ""],
 		"texts"
 	)
 	check_eq(w.interactable.priority, Interactable.PRIORITY_ITEM, "item priority")
