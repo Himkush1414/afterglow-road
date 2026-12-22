@@ -57,10 +57,18 @@ static func apply(preset: String, viewport: Viewport) -> bool:
 		DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED
 	)
 	RenderingServer.directional_shadow_atlas_set_size(int(v.shadow_map), true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(shadow_filter(v))
 	current = v
 	preset_id = preset
 	Log.info("quality", "preset %s" % preset)
 	return true
+
+
+## How soft the sun's shadow edges are filtered in preset `v` (0 hard to 5
+## softest); the engine's default without a "shadow_filter".
+static func shadow_filter(v: Dictionary) -> RenderingServer.ShadowQuality:
+	var q := int(v.get("shadow_filter", RenderingServer.SHADOW_QUALITY_SOFT_LOW))
+	return clampi(q, 0, RenderingServer.SHADOW_QUALITY_MAX - 1) as RenderingServer.ShadowQuality
 
 
 ## Value of `key` in the applied preset, or null before any apply.

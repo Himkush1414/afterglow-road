@@ -80,12 +80,25 @@ func apply(gmin: float) -> void:
 	moon.shadow_enabled = not sun_shadows
 
 
+## Takes the shadow settings of quality preset `v`; without them (no preset
+## applied) nothing changes.
+func use_preset(v: Dictionary) -> void:
+	if v.has("shadow_cascades") and v.has("shadow_distance_m"):
+		var blend: bool = v.get("shadow_blend", false)
+		set_shadows(int(v.shadow_cascades), float(v.shadow_distance_m), blend)
+	# As wide as the sun is in the sky: shadows are sharp where they start and
+	# get softer away from what casts them. 0: equally sharp everywhere.
+	sun.light_angular_distance = float(v.get("sun_width_deg", 0.0))
+
+
 ## Gives both lights the preset's sun shadow cascades (1, 2 or 4; 3 counts
-## as 2) and shadow distance in metres (23 §3).
-func set_shadows(cascades: int, distance_m: float) -> void:
+## as 2) and shadow distance in metres (23 §3). `blend` hides the lines where
+## one cascade hands over to the next, for some extra shading cost.
+func set_shadows(cascades: int, distance_m: float, blend := false) -> void:
 	for light: DirectionalLight3D in [sun, moon]:
 		light.directional_shadow_mode = shadow_mode(cascades)
 		light.directional_shadow_max_distance = distance_m
+		light.directional_shadow_blend_splits = blend
 
 
 ## The directional shadow mode for a cascade count (clamped to 1..4).
