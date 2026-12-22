@@ -2,11 +2,11 @@ class_name TreeFelling
 extends RefCounted
 ## The state of every tree touched by tools (06 §A5, §A7, §A12; Q-255).
 ## Chop damage adds up per tree id for the session; at 0 the tree falls,
-## toward the player-to-tree direction turned toward the wind. A tree with
-## logs lands as a felled trunk whose limbing gives one log (and a share of
-## the sticks; the extras with the first) every limb_hits_per_log hits,
-## then a stump. A tree without logs lands as its poles and sticks and is
-## removed. Tapping gives harvest_no_fell, then waits out its cooldown.
+## toward the player-to-tree direction turned toward the wind. Landing gives
+## its poles and sticks. A tree with logs then is a felled trunk whose
+## limbing gives one log (the extras with the first) every
+## limb_hits_per_log hits, then a stump; one without logs is removed.
+## Tapping gives harvest_no_fell, then waits out its cooldown.
 ## Numbers: the "felling" tuning and the tree defs.
 
 const KEYS: Array[String] = ["limb_hits_per_log", "fall_wind_deg", "fall_wind_ref_ms"]
@@ -84,22 +84,20 @@ func fall_direction(from: Vector2, tree: Vector2, wind_dir: Vector2, wind_ms: fl
 	return yaw + clampf(gap, -turn, turn)
 
 
-## The falling tree `id` came to rest: a trunk to limb, or (no logs) its
-## poles and sticks, returned as {"poles", "sticks"} (else {}).
+## The falling tree `id` came to rest: what its crown gives, {"poles",
+## "sticks"}; its trunk is left to limb when it has logs. {} when it was not
+## falling.
 func landed(id: int, def: TreeDef) -> Dictionary:
 	if state(id) != FALLING:
 		return {}
-	if def.logs > 0:
-		_trees[id][0] = FELLED
-		return {}
-	_trees[id][0] = REMOVED
+	_trees[id][0] = FELLED if def.logs > 0 else REMOVED
 	return {"poles": def.poles, "sticks": def.sticks}
 
 
 ## One limbing hit on the felled trunk `id`: every limb_hits_per_log hits
-## gives {"logs": 1, "sticks": share, "extras": def.extra_drops on the
-## first log, else []}; after the last log the trunk is a stump. {} for a
-## hit that gives nothing yet.
+## gives {"logs": 1, "extras": def.extra_drops on the first log, else []};
+## after the last log the trunk is a stump. {} for a hit that gives nothing
+## yet.
 func limb(id: int, def: TreeDef) -> Dictionary:
 	if state(id) != FELLED:
 		return {}
@@ -110,14 +108,11 @@ func limb(id: int, def: TreeDef) -> Dictionary:
 	_limb.erase(id)
 	var left := int(_trees[id][3])
 	var i := def.logs - left  # the log given now, from the base
-	var share := (
-		floori(def.sticks * (i + 1.0) / def.logs) - floori(def.sticks * float(i) / def.logs)
-	)
 	left -= 1
 	_trees[id][3] = left
 	if left <= 0:
 		_trees[id][0] = STUMP
-	return {"logs": 1, "sticks": share, "extras": def.extra_drops if i == 0 else []}
+	return {"logs": 1, "extras": def.extra_drops if i == 0 else []}
 
 
 ## Taps standing tree `id` of `def` with a tool of `tool_class` at

@@ -36,6 +36,8 @@ const BED := 0.2
 ## The top springs up this far once after the hit, over KNOCK_S.
 const KNOCK_M := 0.3
 const KNOCK_S := 0.5
+## ground_under() looks this far above and below, metres.
+const UNDER_M := 3.0
 
 var tree_id := -1
 ## Trunk length from the cut to the top (m).
@@ -47,6 +49,8 @@ var tipping_s := -1.0
 ## Seconds from tipping to the first contact away from the cut (-1: none).
 var hit_s := -1.0
 var is_landed := false
+## The crown came off (strip()).
+var bare := false
 
 var _axis := Vector3.ZERO
 var _dir := Vector3.ZERO
@@ -209,6 +213,20 @@ func settle() -> void:
 	if tipping_s < 0.0:
 		_find_rest()
 	_rest()
+
+
+## Takes the leaves and branches off the look; the trunk stays.
+func strip() -> void:
+	bare = true
+	if _look != null:
+		_look.set_shader_parameter("bare", true)
+
+
+## The point on what lies under `at` (near the trunk), or `at` itself.
+func ground_under(at: Vector3) -> Vector3:
+	var top := at + Vector3.UP * UNDER_M
+	var y := _ray_down(get_world_3d().direct_space_state, top, 2.0 * UNDER_M)
+	return Vector3(at.x, y, at.z) if y != -INF else at
 
 
 ## The spring after the hit: up and back once, then at rest.
