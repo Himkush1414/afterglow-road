@@ -234,3 +234,18 @@ func test_a_lit_torch_burns_on_the_ground_until_its_end() -> void:
 		func(x: Variant) -> bool: return x != null and (x as ItemStack).lit_until == 50.0
 	)
 	check_eq(kept.size(), 1, "taken up, it keeps burning, apart from the unlit one")
+
+
+## An item with several shape files shows the one its uid picks; one with a
+## single file always that.
+func test_a_loose_item_keeps_the_shape_its_uid_picks() -> void:
+	var first := "user://shape_1.glb"
+	WorldItem._shapes[first] = PackedStringArray([first, "user://shape_2.glb"])
+	check_eq(WorldItem.shapes_of(first).size(), 2, "both shapes")
+	check_eq(WorldItem.shape_for(first, 6), first)
+	check_eq(WorldItem.shape_for(first, 7), "user://shape_2.glb")
+	check_eq(WorldItem.shape_for(first, 7), WorldItem.shape_for(first, 7), "always the same")
+	WorldItem._shapes.erase(first)
+	check_eq(WorldItem.shape_for(first, 7), first, "no other file: the first")
+	WorldItem._shapes.erase(first)
+	check_eq(WorldItem.shape_for("res://a/thing.tscn", 7), "res://a/thing.tscn", "one shape")

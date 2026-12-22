@@ -75,7 +75,7 @@ func _rebuild(defs: Array) -> void:
 	_defs = defs
 	for def: ItemDef in defs:
 		var holder := Node3D.new()
-		var visual := WorldItem.visual_of(def)
+		var visual := WorldItem.visual_of(def, slots.size())
 		var size := _stand_up(visual)
 		lengths.append(size.y)
 		thicknesses.append(minf(size.x, size.z))
