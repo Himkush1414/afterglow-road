@@ -9,6 +9,8 @@
 // Lambert diffuse and GGX specular, with directional lights scaled by the
 // cloud shadow at `world`.
 
+#include "res://shaders/common/cloud_shape.gdshaderinc"
+
 global uniform sampler2D cloud_shadow_tex : filter_linear_mipmap, repeat_enable;
 global uniform vec2 cloud_shadow_drift;
 global uniform vec2 cloud_shadow_wind;
@@ -29,8 +31,7 @@ float cloud_shadow(vec3 world) {
 	}
 	vec2 drift = cloud_shadow_drift + cloud_shadow_wind * max(d, 0.0);
 	float n = texture(cloud_shadow_tex, (world.xz + drift) / max(cloud_shadow_tile_m, 1.0)).r;
-	float edge = 1.0 - cloud_shadow_cover;
-	return smoothstep(edge - 0.08, edge + 0.12, n);
+	return cloud_amount(n, cloud_shadow_cover);
 }
 
 void cloud_direct_light(vec3 world, vec3 normal, vec3 view, vec3 light, vec3 light_colour,
