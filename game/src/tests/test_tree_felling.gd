@@ -70,6 +70,20 @@ func test_damage_adds_up_and_odd_hits_wait() -> void:
 	check(not _f.limb(3, _pine).is_empty(), "second: a log")
 
 
+func test_the_life_left_falls_with_every_hit() -> void:
+	check_near(_f.life(3, _pine), 1.0, 1e-6, "untouched")
+	_f.chop(3, _pine, 30.0, 0.0, 0.0)
+	check_near(_f.life(3, _pine), 0.75, 1e-6, "30 of 120 gone")
+	_f.chop(3, _pine, 200.0, 0.0, 0.0)
+	_f.landed(3, _pine)
+	check_near(_f.life(3, _pine), 1.0, 1e-6, "a whole trunk to limb")
+	_f.limb(3, _pine)
+	check_near(_f.life(3, _pine), 7.0 / 8.0, 1e-6, "one of 8 hits")
+	for _i in 7:
+		_f.limb(3, _pine)
+	check_near(_f.life(3, _pine), 0.0, 1e-6, "none left")
+
+
 func test_young_trees_land_as_poles_and_sticks() -> void:
 	_f.chop(5, _young, 40.0, 0.0, 0.0)
 	check_eq(_f.landed(5, _young), {"poles": 2, "sticks": 4})

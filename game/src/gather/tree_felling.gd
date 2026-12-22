@@ -51,6 +51,15 @@ func logs_left(id: int) -> int:
 	return int(_trees[id][3]) if state(id) == FELLED else 0
 
 
+## The share of its life tree `id` of `def` has left: of its hit points while
+## it stands, of the hits its lying trunk takes once felled (0..1).
+func life(id: int, def: TreeDef) -> float:
+	if state(id) == STANDING:
+		return 1.0 - float(_damage.get(id, 0.0)) / maxf(def.hp, 1.0)
+	var all := maxi(def.logs, 1) * int(_cfg.limb_hits_per_log)
+	return (logs_left(id) * int(_cfg.limb_hits_per_log) - int(_limb.get(id, 0))) / float(all)
+
+
 ## The yaw the tree `id` falls toward (radians; 0 when it never fell).
 func fall_yaw(id: int) -> float:
 	return float(_trees[id][2]) if _trees.has(id) else 0.0
