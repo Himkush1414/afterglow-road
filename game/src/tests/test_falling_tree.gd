@@ -1,18 +1,15 @@
 extends TestCase
-## FallingTree (06 §A5.3, §A6): a felled tree tips toward its fall
-## direction in about its fall time, lets go of the cut when it touches the
-## ground and is frozen at rest, announced once.
+## FallingTree (06 §A5.3): a felled tree tips toward its fall direction in
+## about its fall time, without turning about its own axis, and lies still on
+## what is under it, announced once.
 
 const CFG := {
 	"fall_delay_s": 0.4,
 	"fall_min_s": 2.5,
 	"fall_max_s": 4.0,
-	"rest_max_s": 6.0,
 	"stump_h_m": 0.3,
-	"mass_young_kg": 60,
-	"mass_mature_kg": 600,
-	"mass_old_kg": 1500,
 }
+const FOLIAGE := "res://shaders/foliage.gdshader"
 
 var _ground: StaticBody3D
 var _landed: Array = []
@@ -78,26 +75,85 @@ func test_a_tree_falls_toward_its_direction_and_lands_once() -> void:
 		check(t.is_landed, "landed (yaw %s)" % yaw)
 		check_eq(_landed.size(), 1, "announced once")
 		check_eq(_hits.size(), 1, "hit the ground once")
-		check(t.freeze, "frozen at rest")
 		var along := t.global_transform.basis.y
 		var lying := Vector2(along.x, along.z)
-		check(absf(along.y) < 0.35, "lies down (up %.2f)" % along.y)
+		check_near(along.y, 0.0, 0.01, "lies flat")
+		var side := Vector3.UP.cross(Vector3(cos(yaw), 0.0, sin(yaw)))
+		check_near((t.basis * side).dot(side), 1.0, 1e-3, "not turned about its axis")
 		var off := absf(rad_to_deg(angle_difference(lying.angle(), yaw)))
-		check(off < 25.0, "within 25° of the fall direction (off %.1f°)" % off)
+		check(off < 0.1, "along the fall direction (off %.1f°)" % off)
 		check(
 			t.fall_s >= 2.5 and t.fall_s <= 4.0 and absf(t.hit_s - t.fall_s) < 0.6,
 			"fall time %.2f s for target %.2f s" % [t.hit_s, t.fall_s]
 		)
-		await tree.physics_frame
-		check(t.get_parent().get_node_or_null("Hinge") == null, "hinge let go")
 		t.free()
+
+
+## A box on the ground across the fall line, its near side `at` m from the cut.
+func _block(at: float, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 2
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	body.position = Vector3(3.0 + at + size.x / 2.0, size.y / 2.0, -2.0)
+	tree.root.add_child(body)
+	return body
+
+
+func test_it_lies_across_a_bump_and_leans_on_a_wall() -> void:
+	var length := _def().height_m - float(CFG.stump_h_m)
+	var bump := _block(length * 0.7, Vector3(1.0, 1.0, 4.0))
+	var t := await _fell(0.0)
+	var top := t.global_transform * (Vector3.UP * length)
+	check(top.y > 1.0 and top.y < 3.0, "the top is held up by the bump (%.2f m)" % top.y)
+	check(t.global_position.y < 0.3, "the cut end is on the ground")
+	t.free()
+	bump.free()
+	var wall := _block(2.0, Vector3(1.0, 3.0, 4.0))
+	t = await _fell(0.0)
+	check(t.global_position.y < 0.3, "against a wall the end stays down")
+	check(t.global_transform.basis.y.y > 0.6, "and the trunk leans on it")
+	t.free()
+	wall.free()
+
+
+func test_the_line_a_trunk_rests_on() -> void:
+	var slope := PackedVector2Array([Vector2(0, 5), Vector2(5, 4), Vector2(10, 3)])
+	var line := FallingTree.rest_line(slope, 4.5)
+	check_near(line.x, 5.0, 1e-4, "on a slope: the end on the ground")
+	check_near(line.y, -0.2, 1e-4, "along the slope")
+	var ridge := PackedVector2Array([Vector2(0, 0), Vector2(4, 0.5), Vector2(10, 0)])
+	line = FallingTree.rest_line(ridge, 4.5)
+	check(line.x > 0.5 and line.y < 0.0, "over a ridge short of its middle it tips on")
+	var wall := PackedVector2Array([Vector2(0, 0), Vector2(2, 3), Vector2(10, 0)])
+	check_eq(FallingTree.rest_line(wall, 4.5), Vector2(0, 1.5), "leans on a wall")
+
+
+func test_the_wind_no_longer_leans_a_lying_tree() -> void:
+	var shared := ShaderMaterial.new()
+	shared.shader = load(FOLIAGE)
+	shared.set_shader_parameter("flex", 0.4)
+	var mesh := BoxMesh.new()
+	mesh.surface_set_material(0, shared)
+	var t := FallingTree.new()
+	t.setup(3, _def(), Vector3.ZERO, 0.0, 1.0, 0.0, mesh, CFG)
+	tree.root.add_child(t)
+	var own := (t.get_node("Look") as MeshInstance3D).material_override as ShaderMaterial
+	check_near(float(own.get_shader_parameter("flex")), 0.4, 1e-5, "while it stands")
+	t.settle()
+	check_near(float(own.get_shader_parameter("flex")), 0.0, 1e-5, "not when it lies")
+	check_near(float(shared.get_shader_parameter("flex")), 0.4, 1e-5, "other trees as before")
+	t.free()
 
 
 ## The falling tree's own material copy has the tier fade off; the shared
 ## tree material keeps it (instanced trees fade as before).
 func test_the_falling_tree_is_not_tier_faded() -> void:
 	var shared := ShaderMaterial.new()
-	shared.shader = load("res://shaders/foliage.gdshader")
+	shared.shader = load(FOLIAGE)
 	shared.set_shader_parameter("tier", 1)
 	var mesh := BoxMesh.new()
 	mesh.surface_set_material(0, shared)
