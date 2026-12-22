@@ -205,6 +205,41 @@ func test_missing_models_are_reported_by_name() -> void:
 	check_eq(f.errors.size(), 7, text)
 
 
+func test_a_type_of_real_blades_needs_no_model() -> void:
+	var blades := {
+		"count": 9,
+		"height_m": [0.1, 0.3],
+		"width_m": 0.01,
+		"spread_m": 0.2,
+		"bend": 0.5,
+		"colour": "#4F6B2C",
+		"dry_colour": "#8A7B45"
+	}
+	var cfg := CFG.duplicate(true)
+	cfg.types = {"turf": {"variants": 2, "blades": blades}}
+	cfg.layers.ground.types = {"turf": 1.0}
+	var f := _field(1.0, cfg)
+	var meshes := f.load_meshes("res://no_such_content", "lo", "lo")
+	check_eq(f.errors, PackedStringArray(), "no file is missed")
+	check_eq(meshes.size(), 2, "two variants")
+	for mesh in meshes:
+		var a: Array = mesh.surface_get_arrays(0)
+		var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var tips: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		check_eq(index.size(), 9 * GrassBlades.BLADE_TRIANGLES * 3, "three triangles a blade")
+		var top := 0.0
+		for i in at.size():
+			top = maxf(top, at[i].y)
+			check(tips[i].r > 0.0 or is_zero_approx(at[i].y), "roots stand on the ground")
+		check(top > 0.1 and top <= 0.3 + 1e-4, "as high as asked: %.2f" % top)
+	var first: PackedVector3Array = meshes[0].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(
+		first != (meshes[1].surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array),
+		"the variants differ"
+	)
+
+
 func test_draws_ordered_by_fade_bucket() -> void:
 	var ends: Array = []
 	var arrays := _field().build_cell(CELL, ends)

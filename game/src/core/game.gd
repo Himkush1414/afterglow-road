@@ -89,25 +89,10 @@ var _sleep_morning := false
 ## Ground cover (06 §B): radius, density and level of detail from the
 ## quality preset, water depth from the water.
 func _setup_grass() -> void:
-	grass_field = GrassField.new()
-	grass_field.name = "GrassField"
+	grass_field = GrassField.create("grass", world, water.depth_at)
 	add_child(grass_field)
-	var cfg := ContentDB.tuning("grass")
-	if cfg.is_empty():
-		return
-	var radius: Variant = Quality.value("grass_radius_m")
-	var density: Variant = Quality.value("grass_density")
-	var texture_set: Variant = Quality.value("texture_set")
-	if radius != null:
-		grass_field.radius_m = float(radius)
-	var mult := float(density) if density != null else 1.0
-	if grass_field.configure(world, cfg, ContentDB.tuning("terrain"), mult):
-		grass_field.depth_of = water.depth_at
-		var lod := "lo" if Quality.preset_id.begins_with("phone") else "hi"
-		var set_name := String(texture_set) if texture_set != null else "hi"
-		grass_field.start(grass_field.load_meshes(ContentDB.root, lod, set_name))
-	if not grass_field.errors.is_empty():
-		Log.error("grass", "; ".join(grass_field.errors))
+	if not ContentDB.tuning("turf").is_empty():
+		add_child(GrassField.create("turf", world, water.depth_at))
 
 
 func _enter_tree() -> void:
