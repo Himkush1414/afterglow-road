@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 
-from . import lots, stages  # noqa: F401  (lots registers its stage before these)
+from . import relief, stages  # noqa: F401  (relief registers its stage before these)
 from .pipeline import bilinear, exact_patch, stage
 
 GRADIENT_STEP_M = 10.0  # inside the noise-free core around a place
@@ -42,7 +42,7 @@ def _stage_mine(ctx):
     ux, uz = -dz, dx  # along the contour
     corners = [(poi["x"] + su * ux * long_m / 2 + sd * dx * deep_m / 2, poi["z"] + su * uz * long_m / 2 + sd * dz * deep_m / 2) for su in (-1, 1) for sd in (-1, 1)]
     cx, cz = zip(*corners)
-    grid, h0 = exact_patch(ctx, min(cx), min(cz), max(cx), max(cz), "lots")
+    grid, h0 = exact_patch(ctx, min(cx), min(cz), max(cx), max(cz), "relief")
     floor = float(np.min(bilinear(grid, h0, np.array(cx), np.array(cz))))
     h = ctx.layers["height"]
     along, across = box_coords(ctx.x, ctx.z, poi["x"], poi["z"], ux, uz)
