@@ -34,6 +34,7 @@ static func globals(cfg: Dictionary, tiers_m: Array) -> Dictionary:
 		out["plant_look"] = Vector4(
 			float(look.saturation), float(look.gain), float(look.through), float(look.mirror)
 		)
+		out["plant_crown_depth"] = float(look.get("crown_depth", 0.0))
 	if tiers_m.size() == 4:
 		out["tree_tiers_m"] = Vector4(
 			float(tiers_m[0]), float(tiers_m[1]), float(tiers_m[2]), float(tiers_m[3])

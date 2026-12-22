@@ -24,6 +24,9 @@ func test_globals_from_the_tuning_group() -> void:
 	var with_look := CFG.duplicate()
 	with_look.look = {"saturation": 1.2, "gain": 1.1, "through": 0.5, "mirror": 0.1}
 	check_eq(TreeShading.globals(with_look, []).plant_look, Vector4(1.2, 1.1, 0.5, 0.1), "look")
+	check_eq(TreeShading.globals(with_look, []).plant_crown_depth, 0.0, "crowns evenly lit")
+	with_look.look.crown_depth = 0.4
+	check_eq(TreeShading.globals(with_look, []).plant_crown_depth, 0.4, "darker inside")
 	check(not TreeShading.globals(CFG, []).has("plant_look"), "no look: the project's default")
 	check(not TreeShading.push({}, []), "and pushes nothing")
 	var g := TreeShading.globals(CFG, [40, 120, 450, 2400])
