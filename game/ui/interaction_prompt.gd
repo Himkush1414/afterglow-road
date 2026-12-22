@@ -8,7 +8,8 @@ extends Control
 ## Interactor's focus and InputRouter's device switches. Hidden outside
 ## play (UiState); it runs while paused to notice that. With `minimal` on the
 ## text fades out while the focus and the device stay the same (HudFade,
-## Q-180); the reticle stays, the player aims with it (Q-283).
+## Q-180); the reticle stays, the player aims with it (Q-283). Below the
+## reticle TargetLife shows the life left of what the tool would strike.
 
 const OFFSET_Y := 60.0
 const NAME_SIZE := 14
@@ -31,6 +32,9 @@ var minimal := false
 var fade := HudFade.new()
 ## -> whether a swing now would strike a target of the held tool.
 var can_strike := Callable()
+## -> what that target is and its life left (TargetLife.show_target).
+var target_info := Callable()
+var life := TargetLife.new()
 
 var _strikes := false
 var _box := VBoxContainer.new()
@@ -50,6 +54,7 @@ func _init() -> void:
 	_box.add_child(_row(action_glyph, action_label))
 	_box.add_child(_row(hold_glyph, hold_label))
 	_box.visible = false
+	add_child(life)
 
 
 func _ready() -> void:
@@ -60,6 +65,7 @@ func _process(delta: float) -> void:
 	visible = UiState.playing()
 	_box.modulate.a = fade.step([focused, InputRouter.device], delta, minimal)
 	var strikes: bool = can_strike.is_valid() and can_strike.call()
+	life.show_target(target_info.call() if target_info.is_valid() else {}, delta)
 	if strikes != _strikes:
 		_strikes = strikes
 		queue_redraw()
@@ -70,9 +76,11 @@ func _exit_tree() -> void:
 		InputRouter.device_changed.disconnect(_on_device_changed)
 
 
-## Follows `interactor`'s focus from now on, and `strikes` for the reticle.
-func follow(interactor: Interactor, strikes := Callable()) -> void:
+## Follows `interactor`'s focus from now on, `strikes` for the reticle and
+## `info` for the life of the target.
+func follow(interactor: Interactor, strikes := Callable(), info := Callable()) -> void:
 	can_strike = strikes
+	target_info = info
 	if _interactor != null and _interactor.focus_changed.is_connected(_on_focus_changed):
 		_interactor.focus_changed.disconnect(_on_focus_changed)
 	_interactor = interactor

@@ -151,8 +151,14 @@ func test_a_held_swing_hits_the_target_in_front() -> void:
 	check_eq(hits, [12.0] as Array[float], "struck once with the pick's power")
 	check_eq(_p.held_stack.dur, 99, "worn")
 	check(_p.tools.in_reach, "the reticle can say a swing reaches")
+	check(_p.tools.target_info().is_empty(), "a target without life has none to show")
+	t.about = func() -> Dictionary: return {"name_key": "a", "left": 0.5}
+	await tree.physics_frame
+	await tree.physics_frame
+	check_eq(_p.tools.target_info(), {"name_key": "a", "left": 0.5}, "its name and life")
 	t.min_tier = 9
 	await tree.physics_frame
 	await tree.physics_frame
 	check(not _p.tools.in_reach, "not for a target the tool does not work on")
+	check(_p.tools.target_info().is_empty(), "nor its life")
 	root.free()

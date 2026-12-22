@@ -15,6 +15,9 @@ const META := &"tool_target"
 @export var tool_class: StringName = &"hand"
 ## The tool tier needed.
 @export var min_tier := 0
+## -> what it is and how much life it has left, {"name_key", "left" (0..1)},
+## or {} when it has none to show.
+var about := func() -> Dictionary: return {}
 
 
 func _enter_tree() -> void:

@@ -31,6 +31,9 @@ const STRIDE := 9
 ## Vertices this near the model's ground are the foot of the trunk (m).
 const FOOT_M := 0.1
 
+## tree id -> what ToolTarget.about tells of it.
+var about_tree: Callable = func(_id: int) -> Dictionary: return {}
+
 var _field: TreeField
 var _world: WorldData
 ## Per tree type (record model index): [trunk radius m, height m, lying axes,
@@ -434,6 +437,7 @@ func _new_body() -> StaticBody3D:
 	var target := ToolTarget.new()
 	target.tool_class = &"chop"
 	b.add_child(target)
+	target.about = func() -> Dictionary: return about_tree.call(b.get_meta(&"tree_id", -1))
 	target.struck.connect(_on_struck.bind(b))
 	add_child(b)
 	return b

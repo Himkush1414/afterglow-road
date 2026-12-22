@@ -21,6 +21,9 @@ var errors: PackedStringArray = []
 ## Whether a swing now would strike a target the held tool works on (for the
 ## reticle; refreshed each physics tick).
 var in_reach := false
+## What the target in reach is and its life left (ToolTarget.about), {} for
+## none; refreshed with in_reach.
+var aimed_at := {}
 ## Where a held swing tool is in the view.
 var view := ToolView.new()
 
@@ -64,6 +67,11 @@ func can_strike() -> bool:
 	return in_reach and not _p.placing()
 
 
+## What a swing now would strike (`aimed_at`) unless an item is being placed.
+func target_info() -> Dictionary:
+	return aimed_at if can_strike() else {}
+
+
 ## Primary let go: the swing under way is the last.
 func release() -> void:
 	swing.holding = false
@@ -80,6 +88,7 @@ func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	swing.tick(delta, _tired())
 	var touched := _aimed() if _p.held_stack != null and can_swing() else {}
 	in_reach = _strikes(touched)
+	aimed_at = ToolTarget.of(touched.collider).about.call() if in_reach else {}
 	if not swing.busy():
 		_struck = false
 	if not _struck:

@@ -110,6 +110,20 @@ func test_chops_add_up_to_one_fall() -> void:
 	check_eq(_felled.size(), 1, "an unknown tree does nothing")
 
 
+func test_the_trunks_tell_what_tree_they_are() -> void:
+	if not _setup():
+		return
+	var trunks := TrunkColliders.new()
+	_cut.add_child(trunks)
+	_cut.listen(trunks)
+	var id := _first_id()
+	_cut.chop(id, 15.0, _eye(TREE - Vector2(2.0, 0.0)))
+	var got: Dictionary = trunks.about_tree.call(id)
+	check_eq(got.get("name_key"), _entries()[0].name_key, "its name")
+	check_near(float(got.get("left", 0.0)), 0.75, 1e-6, "45 of 60 left")
+	check(trunks.about_tree.call(-1).is_empty(), "no tree")
+
+
 func test_a_struck_tree_shakes() -> void:
 	if not _setup():
 		return

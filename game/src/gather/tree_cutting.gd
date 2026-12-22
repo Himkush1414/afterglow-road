@@ -116,8 +116,19 @@ func setup(
 ## Listens to the trunk strikes of `trunks`.
 func listen(trunks: TrunkColliders) -> void:
 	_trunks = trunks
+	trunks.about_tree = about
 	if not trunks.chopped.is_connected(chop):
 		trunks.chopped.connect(chop)
+
+
+## What tree `tree_id` is and its life left (ToolTarget.about).
+func about(tree_id: int) -> Dictionary:
+	var rec := record_of(tree_id)
+	return {} if rec.is_empty() else _about(tree_id, rec.def)
+
+
+func _about(tree_id: int, def: TreeDef) -> Dictionary:
+	return {"name_key": def.name_key, "left": felling.life(tree_id, def)}
 
 
 ## One chop of `power` on tree `tree_id` by a hitter whose eye is at engine
@@ -192,6 +203,7 @@ func _on_landed(tree_id: int, _xform: Transform3D, def: TreeDef, body: FallingTr
 	if felling.state(tree_id) == TreeFelling.FELLED:
 		var target := ToolTarget.new()
 		target.tool_class = &"chop"
+		target.about = _about.bind(tree_id, def)
 		body.add_child(target)
 		target.struck.connect(_limb.bind(body, def, shed))
 
