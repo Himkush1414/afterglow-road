@@ -55,8 +55,6 @@ var tipping_s := -1.0
 ## Seconds from tipping to the first contact away from the cut (-1: none).
 var hit_s := -1.0
 var is_landed := false
-## The crown came off (strip()).
-var bare := false
 
 var _axis := Vector3.ZERO
 var _dir := Vector3.ZERO
@@ -273,13 +271,6 @@ func settle() -> void:
 	if tipping_s < 0.0:
 		_find_rest()
 	_rest()
-
-
-## Takes the leaves and branches off the look; the trunk stays.
-func strip() -> void:
-	bare = true
-	if _look != null:
-		_look.set_shader_parameter("bare", true)
 
 
 ## The point on what lies under `at` (near the trunk), or `at` itself.

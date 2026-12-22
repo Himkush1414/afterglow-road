@@ -1851,10 +1851,6 @@
 		"tuning_felling": {
 			"type": "object",
 			"fields": {
-				"limb_hits_per_log": {
-					"type": "int",
-					"min": 1
-				},
 				"fall_wind_deg": {
 					"type": "number",
 					"min": 0
@@ -1891,10 +1887,6 @@
 				},
 				"log_item": {
 					"type": "string"
-				},
-				"crown_fade_s": {
-					"type": "number",
-					"min": 0
 				},
 				"shake": {
 					"type": "tuning_tree_shake",
