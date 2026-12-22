@@ -332,6 +332,49 @@ func test_fog_reaches_the_environment() -> void:
 	dome.free()
 
 
+func test_sun_rays_show_with_a_low_sun_and_a_clear_sky() -> void:
+	var rays := {
+		"colour": "#FFD9A0",
+		"density": 0.01,
+		"sun_energy": 3.0,
+		"sky_energy": 0.5,
+		"anisotropy": 0.6,
+		"length_m": 90,
+		"full_below_deg": 15,
+		"none_above_deg": 40,
+		"cloud_dim": 1.0,
+		"scatter": 0.2
+	}
+	check_near(SkyDome.rays_strength(10.0, 0.0, rays), 1.0, 1e-9, "low sun")
+	check_near(SkyDome.rays_strength(50.0, 0.0, rays), 0.0, 1e-9, "high sun")
+	check_near(SkyDome.rays_strength(-5.0, 0.0, rays), 0.0, 1e-9, "sun down")
+	check_near(SkyDome.rays_strength(10.0, 0.75, rays), 0.25, 1e-9, "dimmed by clouds")
+	var env_cfg: Dictionary = ContentDB.tuning("environment").duplicate(true)
+	env_cfg.rays = rays
+	var dome := SkyDome.new()
+	check(dome.setup(_clock, _lights, 128, env_cfg), "setup: %s" % [dome.errors])
+	dome.visibility_m = 12000.0
+	dome.mist_allowed = false
+	dome.volumetric = true
+	var env := dome.environment
+	var low := 0
+	while SkyDome.rays_strength(_elevation(low), 0.0, rays) < 1.0 and low < 24 * 60:
+		low += 5
+	dome.show_minute(low)
+	check_near(env.volumetric_fog_density - env.fog_density, 0.01, 1e-6, "denser for the shafts")
+	check(env.volumetric_fog_albedo.is_equal_approx(Color.html("#FFD9A0")), "in the rays' colour")
+	check_near(env.fog_sun_scatter, 0.2, 1e-6, "the haze takes the sun's colour")
+	check_near(_lights.sun.light_volumetric_fog_energy, 3.0, 1e-6, "brighter shafts")
+	dome.show_minute(0)
+	check_near(env.volumetric_fog_density, env.fog_density, 1e-9, "none at night")
+	check_near(env.fog_sun_scatter, 0.0, 1e-9, "no warm haze at night")
+	dome.free()
+
+
+func _elevation(gmin: int) -> float:
+	return _clock.sun_elevation_deg(gmin / 60.0)
+
+
 func test_a_world_without_places_has_no_glow_target() -> void:
 	var dome := _glow_dome()
 	var world := WorldData.new()

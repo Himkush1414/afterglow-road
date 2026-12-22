@@ -76,6 +76,7 @@ var birds: Birds = null
 var updates := 0
 
 var _clock: GameClock
+var _lights: SkyLights
 var _ramp: SkyRamp
 var _next := {}
 var _shown_gmin := -1
@@ -100,6 +101,7 @@ func setup(
 ) -> bool:
 	errors.clear()
 	_clock = clock
+	_lights = lights
 	_ramp = lights.ramp
 	if _ramp.rows.is_empty():
 		errors.append("sky ramp is empty")
@@ -302,6 +304,15 @@ static func sky_affect(visibility: float, clear_m: float, full_m: float) -> floa
 	return clampf(k, 0.0, 1.0) ** 2
 
 
+## Strength of the sun rays, 0..1: full while the sun is up and below
+## full_below_deg, none above none_above_deg or under the horizon, dimmed by
+## the cloud cover.
+static func rays_strength(sun_deg: float, cover: float, cfg: Dictionary) -> float:
+	var high := smoothstep(float(cfg.full_below_deg), float(cfg.none_above_deg), sun_deg)
+	var up := smoothstep(-2.0, 2.0, sun_deg)
+	return up * (1.0 - high) * (1.0 - float(cfg.cloud_dim) * cover)
+
+
 ## Dawn mist strength at clock `hours`: 1 between from_h and to_h, fading
 ## in and out over fade_h at both ends.
 static func mist_factor(hours: float, from_h: float, to_h: float, fade_h: float) -> float:
@@ -335,7 +346,6 @@ func _apply_fog(now: Dictionary, hours: float) -> void:
 	environment.fog_density = density * lerpf(1.0, float(_env.mist_mult), mist)
 	environment.fog_light_color = now.horizon
 	environment.fog_light_energy = 1.0
-	environment.fog_sun_scatter = 0.0
 	environment.fog_aerial_perspective = 0.0
 	environment.fog_sky_affect = sky_affect(
 		visibility_m, float(_env.sky_fog_clear_m), float(_env.sky_fog_full_m)
@@ -343,6 +353,28 @@ func _apply_fog(now: Dictionary, hours: float) -> void:
 	environment.volumetric_fog_enabled = volumetric and density > 0.0
 	environment.volumetric_fog_density = density
 	environment.volumetric_fog_albedo = now.horizon
+	_apply_rays(now.sun_dir)
+
+
+## Sun rays: toward a low sun the depth fog takes the sun's colour, and the
+## volumetric fog, when on, gets dense enough that the light falling between
+## the trees shows as shafts.
+func _apply_rays(sun_dir: Vector3) -> void:
+	var cfg: Dictionary = _env.get("rays", {})
+	var k := 0.0
+	if not cfg.is_empty():
+		k = rays_strength(rad_to_deg(asin(clampf(sun_dir.y, -1.0, 1.0))), cloud_cover, cfg)
+	environment.fog_sun_scatter = k * float(cfg.get("scatter", 0.0))
+	if not environment.volumetric_fog_enabled or cfg.is_empty():
+		return
+	environment.volumetric_fog_density += k * float(cfg.density)
+	environment.volumetric_fog_albedo = environment.volumetric_fog_albedo.lerp(
+		Color.html(cfg.colour), k
+	)
+	environment.volumetric_fog_anisotropy = float(cfg.anisotropy)
+	environment.volumetric_fog_length = float(cfg.length_m)
+	environment.volumetric_fog_ambient_inject = k * float(cfg.sky_energy)
+	_lights.sun.light_volumetric_fog_energy = lerpf(1.0, float(cfg.sun_energy), k)
 
 
 ## Tone mapping AgX, exposure and white, glow, and the ambient floor

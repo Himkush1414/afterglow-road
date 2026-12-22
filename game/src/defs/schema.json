@@ -1432,6 +1432,51 @@
 					"type": "number",
 					"min": 0,
 					"optional": true
+				},
+				"rays": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"colour": {
+							"type": "string"
+						},
+						"density": {
+							"type": "number",
+							"min": 0
+						},
+						"sun_energy": {
+							"type": "number",
+							"min": 0
+						},
+						"sky_energy": {
+							"type": "number",
+							"min": 0
+						},
+						"anisotropy": {
+							"type": "number",
+							"min": -0.9,
+							"max": 0.9
+						},
+						"length_m": {
+							"type": "number",
+							"min": 1
+						},
+						"full_below_deg": {
+							"type": "number"
+						},
+						"none_above_deg": {
+							"type": "number"
+						},
+						"cloud_dim": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						},
+						"scatter": {
+							"type": "number",
+							"min": 0
+						}
+					}
 				}
 			}
 		},
