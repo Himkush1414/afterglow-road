@@ -367,6 +367,49 @@ func test_a_tree_with_logs_turns_into_lying_wood_and_a_stump() -> void:
 	Rng.save_seed = seed_was
 
 
+## A new world after loading: the stump is there, the tree is not; a tree
+## saved before it became wood falls again and gives all of it.
+func test_felled_trees_stay_down_after_loading() -> void:
+	if not _setup():
+		return
+	var g := _ground()
+	var id := _first_id()
+	await _fell_and_wait(id, 1.0)
+	var falling: Variant = JSON.parse_string(JSON.stringify(_cut.to_save()))
+	await _fell_and_wait(id, 8.0)
+	var done: Variant = JSON.parse_string(JSON.stringify(_cut.to_save()))
+	check_eq(_cut.felling.state(id), TreeFelling.STUMP, "felled and turned into wood")
+	for data: Variant in [done, falling]:
+		after_each()
+		before_each()
+		if not _setup():
+			break
+		var placed: Array = []
+		_cut.item_of = func(item: StringName) -> ItemDef:
+			var d := ItemDef.new()
+			d.id = item
+			return d
+		_cut.place_item = func(w: WorldItem, _at: Transform3D) -> void:
+			placed.append(w.stack.def.id)
+			w.free()
+		_cut.stumps = Stumps.new()
+		_cut.add_child(_cut.stumps)
+		_cut.stumps.setup(_world, ContentDB.SAMPLE_ROOT)
+		check(not _cut.record_of(id).is_empty(), "a new world has the tree")
+		check(_cut.load_save(data), "loads")
+		check(_cut.record_of(id).is_empty(), "it stands no more")
+		if data == done:
+			check(_cut.stumps.has(id) and _cut.awake().is_empty(), "only its stump")
+		for _i in 60 * (9 if data == falling else 2):
+			await tree.physics_frame
+			if not placed.is_empty():
+				break
+		check(_cut.stumps.has(id), "its stump")
+		check_eq(placed.has(&"l"), data == falling, "wood only when it was still to come")
+	check(not _cut.load_save(null), "refuses other data")
+	g.free()
+
+
 func test_extra_rolls_follow_the_save_seed() -> void:
 	var extras := [{"item": "fiber", "qty": 1, "chance": 0.5, "condition": ""}]
 	var seed_was := Rng.save_seed

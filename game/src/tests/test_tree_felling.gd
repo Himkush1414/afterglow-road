@@ -93,17 +93,17 @@ func test_tapping_once_then_the_cooldown() -> void:
 	check(_f.tap(9, _pine, &"cut", 1e9).is_empty(), "not once it fell")
 
 
-func test_save_keeps_states_and_cooldowns_and_a_fall_loads_as_a_stump() -> void:
+func test_save_keeps_states_and_cooldowns_and_a_fall_goes_on() -> void:
 	_f.chop(1, _pine, 200.0, 1.0, 50.0)  # falling
 	_f.chop(2, _young, 40.0, 0.0, 0.0)
 	_f.landed(2, _young)
 	_f.tap(3, _pine, &"cut", 10.0)
 	_f.chop(4, _pine, 60.0, 0.0, 0.0)  # damaged only: not saved
-	var d := _f.to_save()
+	var d := _f.to_save([1])
 	var back := TreeFelling.new()
 	back.setup({"fall_wind_deg": 20, "fall_wind_ref_ms": 20})
 	back.load_save(JSON.parse_string(JSON.stringify(d)))
-	check_eq(back.state(1), TreeFelling.STUMP, "a fall loads as a stump")
+	check_eq(back.state(1), TreeFelling.FALLING, "its wood is still to come")
 	check_eq(back.state(2), TreeFelling.REMOVED)
 	check_near(back.tap_ready_gmin(3), 10.0 + 6.0 * 1440.0, 1e-6, "cooldown kept")
 	check_eq(back.state(4), TreeFelling.STANDING, "partial damage is not saved")
