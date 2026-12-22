@@ -153,15 +153,21 @@ func chop(tree_id: int, power: float, from: Vector3) -> void:
 
 ## The state of every tree not standing (TreeFelling.to_save).
 func to_save() -> Dictionary:
-	return felling.to_save(_fallen.keys())
+	var out := felling.to_save(_fallen.keys())
+	out["of"] = WorldMatch.id(_world, WorldMatch.TREES)
+	return out
 
 
 ## Takes the trees out of the world that `data` (to_save) has as felled and
 ## draws their stumps. A tree saved before it turned into its wood falls
-## once more, so no wood is lost.
+## once more, so no wood is lost. Tree ids only mean something in the world
+## they were saved in: in another one all trees stand.
 func load_save(data: Variant) -> bool:
 	if not data is Dictionary:
 		return false
+	if str((data as Dictionary).get("of", "")) != WorldMatch.id(_world, WorldMatch.TREES):
+		Log.info("trees", "the save is from another world: its felled trees stand again")
+		return true
 	felling.load_save(data)
 	var gone := _field.removed
 	for id: int in felling.down():

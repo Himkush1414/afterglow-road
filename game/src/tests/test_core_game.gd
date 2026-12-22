@@ -158,7 +158,10 @@ func test_continue_restores_the_saved_state() -> void:
 		var at := game.world.world_to_map(moved)
 		game._saved_player = {"pos": [at.x, at.y, at.z]}
 		game.spawn_player()
-		check(game.player.motor.global_position.distance_to(moved) < 0.01, "no inventory: position")
+		var put := game.player.motor.global_position  # without a world id: on the ground
+		check(Vector2(put.x - moved.x, put.z - moved.z).length() < 0.01, "no inventory: position")
+		var ground := game.world.height_at(put.x, put.z)
+		check_near(put.y - ground, WorldMatch.LIFT_M, 0.01, "no world id: on the ground")
 		# a stack held from the world comes back into the hands
 		var first: ItemStack = null
 		for x: Variant in game.player.inventory.slots:

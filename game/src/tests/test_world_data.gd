@@ -55,6 +55,26 @@ func test_read_layer_decodes_the_lod_and_normal_files() -> void:
 		check(_world.errors.size() == 1 and "minmax.bin" in _world.errors[0], "error names it")
 
 
+func test_a_place_saved_in_another_world_is_put_on_the_ground() -> void:
+	var dir := ContentDB.SAMPLE_ROOT + "/world"
+	if not check(_world.load_dir(dir), "load: %s" % ", ".join(_world.errors)):
+		return
+	var id := WorldMatch.id(_world, WorldMatch.HEIGHTS)
+	check_eq(id.length(), 64, "the height file's hash")
+	check_eq(WorldMatch.id(_world, "missing.bin"), "", "unknown file")
+	var half := _world.size_m * 0.5
+	var p := [half, -500.0, half]
+	check_eq(
+		WorldMatch.place(_world, p, id),
+		_world.map_to_world(Vector3(half, -500.0, half)),
+		"the same world: as saved"
+	)
+	for ground: String in ["", "another"]:
+		var at := WorldMatch.place(_world, p, ground)
+		var lift := at.y - _world.height_at(at.x, at.z)
+		check_near(lift, WorldMatch.LIFT_M, 1e-3, "on today's ground")
+
+
 func test_a_changed_file_is_refused() -> void:
 	var dir := "user://world_test_copy"
 	DirAccess.make_dir_recursive_absolute(dir)
