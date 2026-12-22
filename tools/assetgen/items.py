@@ -5,7 +5,8 @@ world meshes", T-22-4):
 
 Preset: {"category": str, "colours": {name: "#rrggbb"}, "items": [item]}.
 Item: {"id": str, "parts": [part], "grip_r": marker, "grip_l": marker
-(optional)}. Part: {"shape": "box" | "cyl" | "ball" | "blade", "surface": material
+(optional), "variants": files to make (default 1; each gives its branches
+another seed)}. Part: {"shape": "box" | "cyl" | "ball" | "blade", "surface": material
 name, "colour": palette name or "#rrggbb", "pos": [x, y, z] m (default 0),
 "rot": [x, y, z] degrees, XYZ order (default 0)} and per shape:
   box   "size": [x, y, z] m, "bevel_m" (optional, one segment);
@@ -13,13 +14,15 @@ name, "colour": palette name or "#rrggbb", "pos": [x, y, z] m (default 0),
         "len" (along +Y, centred), "sides";
   ball  "size": [x, y, z] diameters, "segs", "rings";
   blade "sections", "rows": a tool head that ends in a sharp, curved edge
-        (blade.py).
+        (blade.py);
+  branch  a crooked, tapered piece of wood with bark ridges and side twigs
+        (branch.py); "cut" is the colour of its cut ends.
 Marker: {"pos": [x, y, z], "rot": [x, y, z]}: the grasp point, local +Y along
 the handle toward the working end, +Z out of the palm.
 
 Everything is authored in the game frame (Y-up, metres) and converted for
 Blender so the Y-up export gives it back unchanged. Writes
-<out>/<category>_<id>_1.glb: one mesh named after the item with one material
+<out>/<category>_<id>_<n>.glb: one mesh named after the item with one material
 per surface (in the order first used), sharp edges above 40 degrees, the
 part colours as vertex colour (COLOR_0, linear RGBA) and the markers as empty
 child nodes. Deterministic for a preset (triangles are sorted after the
@@ -36,6 +39,7 @@ from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from tools.assetgen.blade import blade  # noqa: E402
+from tools.assetgen.branch import branch  # noqa: E402
 from tools.assetgen.glb import sort_triangles  # noqa: E402  (Blender runs this file as a script)
 
 SHARP_DEG = 40.0
@@ -115,6 +119,12 @@ def add_part(bm, part):
         verts = [bm.verts.new(p) for p in points]
         for polygon in polygons:
             bm.faces.new([verts[i] for i in polygon])
+    elif shape == "branch":
+        points, polygons, tones = branch(part)
+        verts = [bm.verts.new(p) for p in points]
+        for polygon, tone in zip(polygons, tones):
+            # a cut end has its own corners: its colour stays off the bark
+            bm.faces.new([bm.verts.new(points[i]) if tone is None else verts[i] for i in polygon])
     else:
         raise ValueError(f"unknown part shape '{shape}'")
     faces = [f for f in bm.faces if f.is_valid and f not in before]
@@ -132,11 +142,16 @@ def build(item, palette):
         if part["surface"] not in surfaces:
             surfaces.append(part["surface"])
         rgba = linear(palette.get(part["colour"], part["colour"]))
-        for f in add_part(bm, part):
+        faces = add_part(bm, part)
+        colours = [rgba] * len(faces)
+        if part["shape"] == "branch":
+            cut = linear(palette.get(part["cut"], part["cut"]))
+            colours = [cut if t is None else tuple(min(1.0, c * t) for c in rgba[:3]) + (1.0,) for t in branch(part)[2]]
+        for f, tint in zip(faces, colours):
             f.material_index = surfaces.index(part["surface"])
             f.smooth = part["shape"] != "box"
             for v in f.verts:
-                v[colour] = rgba
+                v[colour] = tint
     bmesh.ops.transform(bm, matrix=TO_BLENDER, verts=bm.verts[:])
     # fixed methods: "beauty" breaks ties differently from run to run
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="FIXED", ngon_method="EAR_CLIP")
@@ -196,9 +211,11 @@ def main():
     for item in preset["items"]:
         if only and item["id"] not in only:
             continue
-        name = f"{preset['category']}_{item['id']}_1"
-        tris = export(item, preset["colours"], os.path.join(out, name + ".glb"))
-        print(f"items: wrote {name}.glb ({tris} triangles)")
+        for n in range(1, item.get("variants", 1) + 1):
+            name = f"{preset['category']}_{item['id']}_{n}"
+            parts = [{**p, "seed": p.get("seed", 0) + 100 * n} if p["shape"] == "branch" else p for p in item["parts"]]
+            tris = export({**item, "parts": parts}, preset["colours"], os.path.join(out, name + ".glb"))
+            print(f"items: wrote {name}.glb ({tris} triangles)")
 
 
 main()
