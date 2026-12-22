@@ -10,6 +10,8 @@ const MIN_TRUNK_R_M := 0.1
 const CONTACT_SLACK_M := 0.08
 ## Height above the ground at which body and trunk meet, metres.
 const BODY_MIDDLE_M := 0.9
+## A trunk whose axis points up at least this much is standing.
+const STANDING_UP_Y := 0.7
 
 
 func before_each() -> void:
@@ -48,6 +50,8 @@ func test_the_player_cannot_walk_through_a_tree_trunk() -> void:
 	for b: StaticBody3D in g.trunk_colliders.colliders_of(motor):
 		if float((b.get_child(0) as CollisionShape3D).shape.get("radius")) < MIN_TRUNK_R_M:
 			continue
+		if b.global_basis.y.y < STANDING_UP_Y:
+			continue  # a fallen log: the player may step over it
 		var d := b.global_position.distance_to(motor.global_position)
 		if trunk == null or d < trunk.global_position.distance_to(motor.global_position):
 			trunk = b
