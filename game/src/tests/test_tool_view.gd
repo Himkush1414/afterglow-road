@@ -58,3 +58,29 @@ func test_the_working_edge_is_the_far_side_of_the_head() -> void:
 	var grip := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, 0.0))
 	check(ToolView.edge_of(item, grip).distance_to(Vector3(0.15, 0.4, 0.0)) < 1e-5, "from the grip")
 	item.free()
+
+
+func test_the_other_hand_is_down_the_handle() -> void:
+	check(not _view.has_support(), "without the number one hand holds the tool")
+	var two := ToolView.new()
+	var cfg := CFG.duplicate()
+	cfg.support_m = 0.13
+	check(two.setup(cfg) and two.has_support(), "with it both do")
+	var grip := two.grip(Vector2(1.0, 0.0))
+	var other := two.support(grip)
+	check((grip.affine_inverse() * other.origin).distance_to(Vector3(0, -0.13, 0)) < 1e-5, "below")
+	check(other.basis.is_equal_approx(grip.basis), "turned the same")
+
+
+## The fingers of a hand point away from its elbow, as far as the handle lets
+## them, whatever the swing does.
+func test_a_hand_closes_from_the_side_of_its_forearm() -> void:
+	var hand := Transform3D(Basis.from_euler(Vector3(0.0, 2.0, PI / 2.0)), Vector3.ZERO)
+	for motion: Vector2 in [Vector2.ZERO, Vector2(1.0, 0.0), Vector2(0.0, 1.0)]:
+		for side: float in [1.0, -1.0]:
+			var elbow := ToolView.ELBOW * Vector3(side, 1.0, 1.0)
+			var grip := _view.grip(motion)
+			var turn := ToolView.hand_turn(grip, hand, elbow)
+			var fingers := (grip.basis * Basis(Vector3.UP, turn) * hand.basis).y
+			var way := (grip.origin - elbow).slide(grip.basis.y)
+			check(fingers.angle_to(way) < 1e-3, "at %s, elbow %s" % [motion, elbow])

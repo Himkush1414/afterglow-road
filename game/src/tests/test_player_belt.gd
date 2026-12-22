@@ -154,6 +154,10 @@ func test_a_swing_tool_meets_what_it_strikes() -> void:
 	_player.body.update_body()
 	check(_player.body.hold_arm.turn_set, "the arm follows it")
 	check_eq(_player.body.hold_arm.amount, 1.0, "not pulled out of the view")
+	check_eq(_player.body.support_arm.amount, 1.0, "the left hand holds the handle too")
+	check(not _player.hands.get("_left_ik").active, "no other modifier moves the left arm")
 	_player.body.arm_retract = 0.0
 	_player.select_belt(1)
+	_player.body.update_body()
+	check_eq(_player.body.support_arm.amount, 0.0, "and lets go with the tool")
 	check(_player.tools.hand_in_view() == null, "other items: the plain hold")

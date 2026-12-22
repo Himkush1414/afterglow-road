@@ -86,6 +86,7 @@ func cancel() -> void:
 func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	_space = space
 	swing.tick(delta, _tired())
+	_p.hands.place_left(_supports())
 	var touched := _aimed() if _p.held_stack != null and can_swing() else {}
 	in_reach = _strikes(touched)
 	aimed_at = ToolTarget.of(touched.collider).about.call() if in_reach else {}
@@ -128,10 +129,39 @@ func motion() -> Vector2:
 ## Where the right hand is in the view while it holds a swing tool, so that
 ## the tool's edge meets what the swing strikes; null: held like other items.
 func hand_in_view() -> Variant:
-	if not _shown or _p.held_stack == null or _p.hands.held == null or not can_swing():
+	if not _in_view():
 		return null
+	var at := _grip()
+	var hand := _p.hands.offset(_p.hands.held_pose).affine_inverse()
+	var turn := ToolView.hand_turn(at, hand, ToolView.ELBOW)
+	_p.hands.turn_held(turn)
+	return at * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO) * hand
+
+
+## The same for the left hand, on the handle below the right one; null: it
+## has something of its own or stays as it is.
+func support_in_view() -> Variant:
+	if not _supports():
+		return null
+	var at := view.support(_grip())
+	var hand := PlayerHands.mirror_x(_p.hands.offset(_p.hands.held_pose)).affine_inverse()
+	var turn := ToolView.hand_turn(at, hand, ToolView.ELBOW * Vector3(-1.0, 1.0, 1.0))
+	return at * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO) * hand
+
+
+## Whether a swing tool is held at its place in the view.
+func _in_view() -> bool:
+	return _shown and _p.held_stack != null and _p.hands.held != null and can_swing()
+
+
+## Whether the left hand holds the handle too.
+func _supports() -> bool:
+	return view.has_support() and _p.hands.held_left == null and _in_view()
+
+
+func _grip() -> Transform3D:
 	view.edge = _p.hands.held_edge
-	return view.grip(motion(), _contact) * _p.hands.offset(_p.hands.held_pose).affine_inverse()
+	return view.grip(motion(), _contact)
 
 
 func _held() -> ItemDef:

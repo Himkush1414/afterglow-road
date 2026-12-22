@@ -129,6 +129,35 @@ func test_hold_places_the_grip_at_the_pose_offset() -> void:
 
 
 ## A held item with its grip_r marker 0.1 m up.
+func test_a_cuff_closes_each_wrist() -> void:
+	_cfg.cuff = {"radius_m": 0.03, "length_m": 0.08, "colour": "#808080"}
+	check(_hands.setup(_skel, _cfg), "set up")
+	for side: String in ["Right", "Left"]:
+		var cuff := _skel.get_node_or_null(side + "HandAttachment/Cuff") as MeshInstance3D
+		if check(cuff != null, side + " cuff"):
+			check(cuff.position.y < 0.0, "behind the wrist, away from the fingers")
+	var bare := PlayerHands.new()
+	_root.add_child(bare)
+	_cfg.erase("cuff")
+	var before := _skel.find_children("Cuff", "", true, false).size()
+	check(bare.setup(_skel, _cfg), "the cuff is optional")
+	check_eq(_skel.find_children("Cuff", "", true, false).size(), before, "and then absent")
+
+
+## Turning the hand about the handle keeps the item's grip where it was put.
+func test_a_turned_hand_keeps_the_grip_in_place() -> void:
+	check(_hands.setup(_skel, _cfg), "set up")
+	var item := _gripped()
+	check(_hands.hold(item, "tool_1h"), "held")
+	var grip := (item.find_child("grip_r", true, false) as Node3D).transform
+	var before := item.transform * grip
+	_hands.turn_held(0.7)
+	var after := item.transform * grip
+	check(after.origin.distance_to(before.origin) < 1e-5, "same place")
+	check(after.basis.y.is_equal_approx(before.basis.y), "same handle line")
+	check_near(after.basis.x.angle_to(before.basis.x), 0.7, 1e-4, "turned about it")
+
+
 func _gripped() -> Node3D:
 	var item := Node3D.new()
 	var grip := Node3D.new()
