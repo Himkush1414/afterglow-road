@@ -81,7 +81,10 @@ func test_perf_command_toggles_the_overlay() -> void:
 	for key: String in ["fps", "frame", "draw calls", "primitives", "video", "static", "pipelines"]:
 		check(perf.text.contains(key), "shows %s" % key)
 	PerfOverlay.record("probe", 1.25)
-	await tree.create_timer(PerfOverlay.REFRESH_S + 0.1, true).timeout
+	# not a timer: one long frame can end a timer before the refresh
+	var until := Time.get_ticks_msec() + 10000
+	while not perf.text.contains("probe 1.25 ms") and Time.get_ticks_msec() < until:
+		await tree.process_frame
 	check(perf.text.contains("probe 1.25 ms"), "per-system time shown after a refresh")
 	PerfOverlay.system_ms.erase("probe")
 	check_eq(_c.run("perf"), "perf overlay off")
