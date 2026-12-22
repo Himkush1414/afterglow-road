@@ -58,10 +58,28 @@ def biome_bytes(ctx, cell_m=16.0):
     return ids.astype(np.uint8).tobytes()
 
 
+def pit_mud(ctx, g, x, z):
+    """0..1 per texel: mud in the pits at least `mud_depth_m` deep, full in
+    the middle and gone at the rim. None without that number."""
+    from . import relief
+
+    out = np.zeros(x.shape)
+    least = ctx.sketch.get("relief", {}).get("pits", {}).get("mud_depth_m")
+    if least is None:
+        return out
+    for px, pz, r, depth in ctx.pits:
+        win = relief.window(g, px, pz, r)
+        if depth >= least and win is not None:
+            d = np.hypot(x[win] - px, z[win] - pz) / r
+            out[win] = np.maximum(out[win], 1.0 - stages.smoothstep(0.35, 1.0, d))
+    return out
+
+
 def mask_rgba(ctx, cell_m=4.0):
     """RGBA8 per texel (rows, cols, 4): R way surface (255 inside a way's flat
     cross-section, never inside a lot core), G wetness (255 in the wet biome,
-    else falling to 0 over `wet_distance_m` from water), B rock (255 where
+    else falling to 0 over `wet_distance_m` from water; mud in deep pits),
+    B rock (255 where
     the slope exceeds `rock_slope_deg`), A tree cover (0 until placement)."""
     from . import lots, roads  # both import the stage modules
 
@@ -96,6 +114,7 @@ def mask_rgba(ctx, cell_m=4.0):
     k = int(round(bcell / cell_m))  # each biome texel covers k x k mask texels
     bio = np.repeat(np.repeat(biome_ids(ctx, bcell), k, axis=0), k, axis=1)
     gval = np.where(np.isin(bio, wet_ids), 255.0, gval)
+    gval = np.maximum(gval, 255.0 * pit_mud(ctx, g, x, z))
     out[..., 1] = np.floor(gval + 0.5).astype(np.uint8)
     nx, nz = normals(ctx, cell_m)
     ny = np.sqrt(np.maximum(1.0 - nx * nx - nz * nz, 0.0))

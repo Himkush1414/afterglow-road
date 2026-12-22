@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from tools.worldgen import geometry, lots, relief, stages
+from tools.worldgen import derive, geometry, lots, relief, stages
 from tools.worldgen.grid import Grid
 from tools.worldgen.pipeline import run
 from tools.worldgen.tests.sample import sketch
@@ -81,6 +81,22 @@ class ReliefTest(unittest.TestCase):
         near = np.hypot(self.ctx.x - x, self.ctx.z - z)
         self.assertGreater(h[near < 1.5].max(), 0.7 * depth)
         self.assertLessEqual(h[near < 1.5].max(), depth + 1e-9)
+
+    def test_deep_pits_are_muddy_in_the_middle(self):
+        x, z = self.grid.coords()
+        self.assertFalse(np.any(derive.pit_mud(self.ctx, self.grid, x, z)), "no mud unless asked for")
+        ctx = run(self.sk, Grid.crop(700, 1400, 200, 2), self.sk["world_seed"], until="relief")
+        self.assertGreater(len(ctx.pits), 1)
+        depths = sorted(p[3] for p in ctx.pits)
+        least = depths[len(depths) // 2]
+        ctx.sketch = dict(self.sk, relief=dict(RELIEF, pits=dict(RELIEF["pits"], mud_depth_m=least)))
+        mud = derive.pit_mud(ctx, ctx.grid, ctx.x, ctx.z)
+        for px, pz, r, depth in ctx.pits:
+            d = np.hypot(ctx.x - px, ctx.z - pz)
+            if not np.any(d < 0.3 * r):
+                continue  # its middle lies outside the crop or between samples
+            self.assertEqual(mud[d < 0.3 * r].min(), 1.0 if depth >= least else 0.0)
+        self.assertGreater(np.mean(mud == 0.0), 0.5, "dry ground between them")
 
     def test_a_crop_has_the_same_ground(self):
         small = Grid.crop(700, 1400, 300, 2)
