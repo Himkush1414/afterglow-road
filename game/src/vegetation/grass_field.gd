@@ -140,6 +140,31 @@ func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
+## The field of tuning group `key` ("grass": plants, "turf": the short grass
+## close by) with the quality preset's <key>_radius_m and <key>_density; one
+## without a group stays empty. Errors go to the log.
+static func create(key: String, world: WorldData, depth: Callable) -> GrassField:
+	var f := GrassField.new()
+	f.name = "%sField" % key.capitalize()
+	var cfg := ContentDB.tuning(key)
+	if cfg.is_empty():
+		return f
+	var radius: Variant = Quality.value(key + "_radius_m")
+	var density: Variant = Quality.value(key + "_density")
+	var texture_set: Variant = Quality.value("texture_set")
+	if radius != null:
+		f.radius_m = float(radius)
+	var mult := float(density) if density != null else 1.0
+	if f.configure(world, cfg, ContentDB.tuning("terrain"), mult):
+		f.depth_of = depth
+		var lod := "lo" if Quality.preset_id.begins_with("phone") else "hi"
+		var set_name := String(texture_set) if texture_set != null else "hi"
+		f.start(f.load_meshes(ContentDB.root, lod, set_name))
+	if not f.errors.is_empty():
+		Log.error(key, "; ".join(f.errors))
+	return f
+
+
 ## Reads the "grass" tuning `cfg` and the "terrain" tuning `terrain` (its
 ## layer list and rules). False and `errors` when a layer or type is unknown.
 func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_mult: float) -> bool:
@@ -560,12 +585,15 @@ func load_meshes(root: String, lod: String, texture_set: String) -> Array[Mesh]:
 		CATEGORY + "_ca.png"
 	)
 	var atlas: Texture2D = load(atlas_path) if ResourceLoader.exists(atlas_path) else null
-	if atlas == null:
-		errors.append("%s: missing" % atlas_path)
 	var shader: Shader = load(SHADER)
-	var params: Dictionary = _cfg.get("shader", {})
 	for d: Array in draws:
 		var types: Dictionary = _cfg.types
+		var blades: Dictionary = types[d[0]].get("blades", {})
+		if not blades.is_empty():
+			out.append(_blade_mesh(blades, int(d[1]), shader))
+			continue
+		if atlas == null and not errors.has("%s: missing" % atlas_path):
+			errors.append("%s: missing" % atlas_path)
 		var stem: String = (
 			d[0] if int(types[d[0]].variants) == 1 else "%s_%d" % [d[0], int(d[1]) + 1]
 		)
@@ -587,15 +615,34 @@ func load_meshes(root: String, lod: String, texture_set: String) -> Array[Mesh]:
 		mat.set_shader_parameter("use_texture", atlas != null)
 		mat.set_shader_parameter("albedo_tex", atlas)
 		mat.set_shader_parameter("blade_height_m", maxf(mesh.get_aabb().end.y, 0.01))
-		mat.set_shader_parameter("radius_m", radius_m)
 		var tint: Array = types[d[0]].get("tint", [1, 1, 1])
 		mat.set_shader_parameter("tint", Vector3(float(tint[0]), float(tint[1]), float(tint[2])))
-		for key: String in SHADER_KEYS:
-			if params.has(key):
-				mat.set_shader_parameter(key, float(params[key]))
+		_shader_numbers(mat)
 		mesh.surface_set_material(0, mat)
 		out.append(mesh)
 	return out
+
+
+func _shader_numbers(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("radius_m", radius_m)
+	var params: Dictionary = _cfg.get("shader", {})
+	for key: String in SHADER_KEYS:
+		if params.has(key):
+			mat.set_shader_parameter(key, float(params[key]))
+
+
+## Variant `variant` of a tuft of real blades, coloured without a texture.
+func _blade_mesh(blades: Dictionary, variant: int, shader: Shader) -> Mesh:
+	var mesh := GrassBlades.mesh(blades, _seed * 31 + variant)
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("blades", true)
+	mat.set_shader_parameter("colour", Color.html(blades.colour))
+	mat.set_shader_parameter("colour_dry", Color.html(blades.dry_colour))
+	mat.set_shader_parameter("blade_height_m", float(blades.height_m[1]))
+	_shader_numbers(mat)
+	mesh.surface_set_material(0, mat)
+	return mesh
 
 
 ## Bender spheres (engine x, y, z, radius), at most 4; the rest are unused.

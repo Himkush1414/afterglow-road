@@ -870,6 +870,16 @@
 					"type": "number",
 					"min": 0
 				},
+				"turf_radius_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"turf_density": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
 				"texture_set": {
 					"type": "string",
 					"enum": [
@@ -3004,6 +3014,42 @@
 						"min": 0
 					},
 					"optional": true
+				},
+				"blades": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"count": {
+							"type": "int",
+							"min": 1
+						},
+						"height_m": {
+							"type": "list",
+							"min_len": 2,
+							"of": {
+								"type": "number",
+								"min": 0.01
+							}
+						},
+						"width_m": {
+							"type": "number",
+							"min": 0.001
+						},
+						"spread_m": {
+							"type": "number",
+							"min": 0
+						},
+						"bend": {
+							"type": "number",
+							"min": 0
+						},
+						"colour": {
+							"type": "string"
+						},
+						"dry_colour": {
+							"type": "string"
+						}
+					}
 				}
 			}
 		},
@@ -4958,6 +5004,10 @@
 						"optional": true
 					},
 					"grass": {
+						"type": "tuning_grass",
+						"optional": true
+					},
+					"turf": {
 						"type": "tuning_grass",
 						"optional": true
 					},

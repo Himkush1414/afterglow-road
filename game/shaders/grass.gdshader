@@ -19,6 +19,9 @@ uniform bool use_texture = false;
 // Colour of this plant type times this; 1 = as painted.
 uniform vec3 tint = vec3(1.0);
 uniform vec3 colour : source_color = vec3(0.32, 0.42, 0.16);
+// Real blades: geometry in two colours, a mix per plant, lit like the ground.
+uniform bool blades = false;
+uniform vec3 colour_dry : source_color = vec3(0.5, 0.45, 0.25);
 uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
 // Mesh height at scale 1, in metres.
 uniform float blade_height_m = 0.5;
@@ -32,7 +35,11 @@ uniform float fade_band = 0.3;
 uniform vec4 benders[4];
 uniform float bend_push = 0.0;
 
+varying flat float dry;
+
 void vertex() {
+	dry = fract(INSTANCE_CUSTOM.g * 7.31);
+	dry *= dry;
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	vec3 eye = INV_VIEW_MATRIX[3].xyz;
 	float d = distance(origin.xz, eye.xz);
@@ -66,7 +73,10 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 a = use_texture ? texture(albedo_tex, UV) : vec4(colour, 1.0);
+	vec4 a = use_texture ? texture(albedo_tex, UV) : vec4(mix(colour, colour_dry, blades ? dry : 0.0), 1.0);
+	if (blades && !FRONT_FACING) {
+		NORMAL = -NORMAL;  // both sides of a blade take the light of the ground
+	}
 	vec3 c = plant_colour(a.rgb * tint);
 	ALBEDO = c * (0.6 + 0.4 * COLOR.r);
 	ALPHA = a.a;
