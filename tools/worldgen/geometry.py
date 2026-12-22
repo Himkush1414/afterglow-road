@@ -117,6 +117,22 @@ def ellipse_edge_distance(x, z, cx, cz, a, b):
     return np.abs(rho - 1.0) / np.maximum(np.hypot(gx, gz), 1e-12)
 
 
+def lakes(sk):
+    """The lakes of a sketch: its `lake` (rivers can start there) and any
+    others in `lakes`."""
+    return [sk["lake"]] + list(sk.get("lakes", []))
+
+
+def lakes_rho(x, z, items):
+    """Smallest normalised radius over the lakes: < 1 inside any of them."""
+    return np.minimum.reduce([ellipse_rho(x, z, k["x"], k["z"], k["a"], k["b"]) for k in items])
+
+
+def lakes_edge_distance(x, z, items):
+    """Distance to the nearest lake outline."""
+    return np.minimum.reduce([ellipse_edge_distance(x, z, k["x"], k["z"], k["a"], k["b"]) for k in items])
+
+
 def ellipse_outline(cx, cz, a, b, n):
     """n outline vertices, counter-clockwise from east, as [[x, z], ...]."""
     t = np.arange(n) * (2.0 * np.pi / n)
