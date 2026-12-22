@@ -1,7 +1,8 @@
 extends TestCase
-## HoldArm on a synthetic right arm: the hand reaches its target and turns
+## HoldArm on a synthetic arm: the hand reaches its target and turns
 ## with the view, a target out of reach moves the shoulder, half the amount
-## goes half-way, amount 0 leaves the pose alone.
+## goes half-way, amount 0 leaves the pose alone; the left arm bends the
+## other way.
 
 const SHOULDER := Vector3(-0.2, 1.4, 0.0)
 const BONE_M := 0.25
@@ -16,7 +17,7 @@ func before_each() -> void:
 	_skel = Skeleton3D.new()
 	tree.root.add_child(_skel)
 	for i in HoldArm.BONES.size():
-		_skel.add_bone(HoldArm.BONES[i])
+		_skel.add_bone("Right" + HoldArm.BONES[i])
 		_skel.set_bone_parent(i, i - 1)
 		var at := SHOULDER if i == 0 else Vector3(0.0, -BONE_M, 0.0)
 		_skel.set_bone_rest(i, Transform3D(Basis.IDENTITY, at))
@@ -68,6 +69,20 @@ func test_out_of_reach_half_way_and_off() -> void:
 	await _solve(target, 0.0)
 	_hand = _skel.get_bone_global_pose(2)
 	check_near(_hand.origin.distance_to(rest), 0.0, 1e-4, "off: pose untouched")
+
+
+func test_the_left_arm_mirrors_the_right() -> void:
+	check(not _arm.setup("Left"), "this rig has no left arm")
+	for i in HoldArm.BONES.size():
+		_skel.set_bone_name(i, "Left" + HoldArm.BONES[i])
+	if not check(_arm.setup("Left"), "arm found"):
+		return
+	var target := Vector3(-0.2, 1.4, 0.33)
+	await _solve(target, 1.0)
+	check_near(_hand.origin.distance_to(target), 0.0, 1e-3, "the hand at its target")
+	var right := HoldArm.elbow_of(Vector3.ZERO, Vector3(0, 0, 0.3), BONE_M, BONE_M)
+	var left := HoldArm.elbow_of(Vector3.ZERO, Vector3(0, 0, 0.3), BONE_M, BONE_M, _arm._elbow)
+	check(left.distance_to(right * Vector3(-1, 1, 1)) < 1e-5, "elbow out to the other side")
 
 
 func test_a_skeleton_without_arms_is_refused() -> void:

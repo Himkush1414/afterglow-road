@@ -63,11 +63,15 @@ var skeleton: Skeleton3D
 var animator: PlayerAnimator
 var spine: SpinePitch
 var hold_arm: HoldArm
+var support_arm: HoldArm
 ## Returns the swing under way as ToolSwing.motion does; unset: no swings.
 var swing_motion := Callable()
 ## Returns the right hand's place in the view while it holds a swing tool, or
 ## null (PlayerTools.hand_in_view); unset: the plain hold.
 var hand_view := Callable()
+## The same for the left hand on a swing tool's handle
+## (PlayerTools.support_in_view).
+var support_view := Callable()
 var shiver: Shiver
 ## 0 (nothing within the wall cast) .. 1 (touching): how far the arms pull in.
 var arm_retract := 0.0
@@ -192,6 +196,9 @@ func _build_rig(rig_scene: PackedScene) -> bool:
 	hold_arm = HoldArm.new()
 	skeleton.add_child(hold_arm)
 	hold_arm.setup()  # a rig without arms has nothing to hold with
+	support_arm = HoldArm.new()
+	skeleton.add_child(support_arm)
+	support_arm.setup("Left")
 	shiver = Shiver.new()
 	skeleton.add_child(shiver)
 	shiver.setup()
@@ -467,21 +474,30 @@ func update_body() -> void:
 	var move := _swing_draw * swing.x + _swing_strike * swing.y
 	hold_arm.pitch = view.pitch * (1.0 - spine.share) + move.w
 	hold_arm.target = _view_to_skeleton(_hold_point + Vector3(move.x, move.y, move.z))
-	var placed: Variant = hand_view.call() if hand_view.is_valid() else null
-	hold_arm.turn_set = placed is Transform3D
-	if placed is Transform3D:
-		# a swing tool stays in the view near a wall: it is drawn in front of it
-		hold_arm.amount = animator.hold_amount
-		hold_arm.target = _view_to_skeleton((placed as Transform3D).origin)
-		var rig_turn := (_turn() * local_transform(skeleton).basis).orthonormalized()
-		var hand_turn := view.global_basis * (placed as Transform3D).basis
-		hold_arm.turn = (rig_turn.inverse() * hand_turn).get_rotation_quaternion()
+	_place_hand(hold_arm, hand_view)
+	support_arm.amount = 0.0
+	_place_hand(support_arm, support_view)
 	var cam_inv := Transform3D(view.global_basis, view.eye_offset).affine_inverse()
 	var body := Transform3D(_turn(), Vector3.ZERO)
 	for i in _meshes.size():
 		var vl := Projection(cam_inv * body * local_transform(_meshes[i]))
 		for mat: ShaderMaterial in _materials[i]:
 			mat.set_shader_parameter("view_local", vl)
+
+
+## Sends `arm` to the place in the view that `place_in_view` returns (none:
+## left as it is). A swing tool stays in the view near a wall: it is drawn in
+## front of it.
+func _place_hand(arm: HoldArm, place_in_view: Callable) -> void:
+	var placed: Variant = place_in_view.call() if place_in_view.is_valid() else null
+	arm.turn_set = placed is Transform3D
+	if not arm.turn_set:
+		return
+	var hand := placed as Transform3D
+	arm.amount = animator.hold_amount
+	arm.target = _view_to_skeleton(hand.origin)
+	var rig_turn := (_turn() * local_transform(skeleton).basis).orthonormalized()
+	arm.turn = (rig_turn.inverse() * view.global_basis * hand.basis).get_rotation_quaternion()
 
 
 ## [right, up, back in metres, turn up in degrees] as a Vector4 in radians.

@@ -3039,9 +3039,29 @@
 				}
 			}
 		},
+		"tuning_cuff": {
+			"type": "object",
+			"fields": {
+				"radius_m": {
+					"type": "number",
+					"min": 0.001
+				},
+				"length_m": {
+					"type": "number",
+					"min": 0.001
+				},
+				"colour": {
+					"type": "string"
+				}
+			}
+		},
 		"tuning_hands": {
 			"type": "object",
 			"fields": {
+				"cuff": {
+					"type": "tuning_cuff",
+					"optional": true
+				},
 				"reach_s": {
 					"type": "number",
 					"min": 0.01
@@ -3083,6 +3103,11 @@
 				},
 				"strike": {
 					"type": "tuning_tool_pose"
+				},
+				"support_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
 				}
 			}
 		},

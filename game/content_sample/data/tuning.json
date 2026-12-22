@@ -501,7 +501,13 @@
 	},
 	"hands": {
 		"reach_s": 0.25,
+		"cuff": {
+			"radius_m": 0.033,
+			"length_m": 0.075,
+			"colour": "#6f7a70"
+		},
 		"tool_view": {
+			"support_m": 0.13,
 			"contact_max_m": 1.2,
 			"rest": {
 				"at": [
