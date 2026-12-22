@@ -28,8 +28,8 @@ func test_setup_needs_every_key() -> void:
 
 
 ## T-06-2 (state part): a mature pine (120 HP) falls on the 12th hit of a
-## power-10 axe; 8 limbing hits give exactly 4 logs and 6 sticks; a stump
-## remains and survives save and load.
+## power-10 axe; its crown gives exactly 6 sticks, 8 limbing hits 4 logs; a
+## stump remains and survives save and load.
 func test_t_06_2_twelve_hits_four_logs_six_sticks_a_stump() -> void:
 	var hits := 0
 	while _f.state(7) == TreeFelling.STANDING and hits < 50:
@@ -37,22 +37,18 @@ func test_t_06_2_twelve_hits_four_logs_six_sticks_a_stump() -> void:
 		_f.chop(7, _pine, 10.0, 0.5, 100.0)
 	check_eq(hits, 12, "hits to fell")
 	check_eq(_f.state(7), TreeFelling.FALLING)
-	check_eq(_f.landed(7, _pine), {}, "a trunk, nothing loose")
+	check_eq(_f.landed(7, _pine), {"poles": 0, "sticks": 6}, "6 sticks from the crown")
+	check_eq(_f.landed(7, _pine), {}, "once")
 	check_eq([_f.state(7), _f.logs_left(7)], [TreeFelling.FELLED, 4])
 	var logs := 0
-	var sticks := 0
-	var shares: Array[int] = []
 	var extras: Array = []
 	for i in 8:
 		var r := _f.limb(7, _pine)
 		if r.is_empty():
 			continue
 		logs += int(r.logs)
-		sticks += int(r.sticks)
-		shares.append(int(r.sticks))
 		extras.append((r.extras as Array).size())
-	check_eq([logs, sticks], [4, 6], "4 logs, 6 sticks")
-	check_eq(shares, [1, 2, 1, 2] as Array[int], "even shares")
+	check_eq(logs, 4, "4 logs")
 	check_eq(extras, [1, 0, 0, 0], "extras with the first log")
 	check_eq(_f.state(7), TreeFelling.STUMP)
 	check(_f.limb(7, _pine).is_empty(), "a stump gives nothing")

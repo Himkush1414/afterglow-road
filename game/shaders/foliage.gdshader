@@ -20,6 +20,9 @@ uniform float flex = 0.0;
 uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
 // Off for a single tree drawn outside the tiers (a falling tree): always shown.
 uniform bool tier_fade = true;
+// A felled trunk whose crown came off: no cards, branches only as stubs.
+uniform bool bare = false;
+const float STUB = 0.08;
 
 varying flat vec2 vis;
 varying flat float tint;
@@ -37,6 +40,9 @@ void vertex() {
 
 void fragment() {
 	if (!tree_dither_keep(vis, FRAGCOORD.xy)) {
+		discard;
+	}
+	if (bare && (leaf > 0.5 || COLOR.b > STUB)) {
 		discard;
 	}
 	// Both pairs are sampled so mip derivatives stay valid where bark meets a card.

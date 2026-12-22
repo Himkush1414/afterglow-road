@@ -222,7 +222,8 @@ func test_a_felled_tree_falls_and_lands() -> void:
 		await tree.physics_frame
 		if not landed.is_empty():
 			break
-	check_eq(landed, [[id, {}]], "landed once as a trunk")
+	var def := TreeDef.from_dict(_entries()[0])
+	check_eq(landed, [[id, {"poles": def.poles, "sticks": def.sticks}]], "landed once")
 	check_eq(_cut.felling.state(id), TreeFelling.FELLED)
 	check(_cut.awake().is_empty(), "no longer awake")
 	g.free()
@@ -292,12 +293,29 @@ func test_a_young_tree_turns_into_poles_and_sticks() -> void:
 	check_eq(placed.size(), 4, "1 pole and 3 sticks")
 	check(not is_instance_valid(body), "the body is gone")
 	var base := _world.map_to_world(Vector3(TREE.x, 0.0, TREE.y))
+	base.y = _world.height_at(base.x, base.z)
 	for p: Array in placed:
 		var d := Vector2(
 			(p[1] as Transform3D).origin.x - base.x, (p[1] as Transform3D).origin.z - base.z
 		)
-		check(d.length() < length + 1.0, "along the trunk (%.1f m)" % d.length())
+		check(d.length() < length + 2.0, "around the trunk (%.1f m)" % d.length())
+		check(absf((p[1] as Transform3D).basis.y.y) < 0.01, "lying")
+		var up := (p[1] as Transform3D).origin.y - base.y
+		check_near(up, TreeCutting.LAY_M, 0.02, "on the ground")
 	g.free()
+
+
+func test_a_trunk_with_logs_sheds_its_sticks_untouched() -> void:
+	var placed: Array = []
+	var body := await _landed_trunk(placed)
+	if body == null:
+		return
+	check(placed.is_empty() and not body.bare, "it lies whole at first")
+	for _i in int(60 * float(CFG.young_drop_s)) + 10:
+		await tree.physics_frame
+	check_eq(placed.size(), 4, "1 pole and 3 sticks without a chop")
+	check(is_instance_valid(body) and body.bare, "the bare trunk stays")
+	check(ToolTarget.of(body) != null, "and can still be cut")
 
 
 func test_a_missing_item_is_skipped() -> void:
@@ -319,6 +337,7 @@ func test_a_trunk_keeps_its_body() -> void:
 	var body: FallingTree = _cut.awake()[0]
 	await _fell_and_wait(id, 9.0)
 	check(is_instance_valid(body) and body.is_landed, "still there, landed")
+	check(body.bare, "its crown came off")
 	var at := body.global_transform
 	for _i in 30:
 		await tree.physics_frame
@@ -375,12 +394,13 @@ func test_limbing_gives_the_logs_sticks_and_extras() -> void:
 	for _i in 4:
 		target.struck.emit(10.0, _eye(TREE))
 	check_eq(ids.count(&"l"), 2, "2 logs")
-	check_eq(ids.count(&"s"), 3, "3 sticks")
+	check_eq(ids.count(&"s"), 3, "the crown came off with the last log at the latest")
 	check_eq(ids.count(&"fiber"), extras.size(), "the rolled extras")
 	check_eq(_cut.felling.state(id), TreeFelling.STUMP)
 	check(_cut.stumps.has(id), "its stump is drawn")
 	target.struck.emit(10.0, _eye(TREE))
-	check_eq(ids.size(), 5 + extras.size(), "nothing after the last log")
+	check_eq(ids.count(&"p"), 1, "and its pole")
+	check_eq(ids.size(), 6 + extras.size(), "nothing after the last log")
 	for _i in 60:
 		await tree.physics_frame
 	check(not is_instance_valid(body), "the trunk is gone after the fade")
