@@ -77,11 +77,11 @@ def pit_mud(ctx, g, x, z):
 
 def mask_rgba(ctx, cell_m=4.0):
     """RGBA8 per texel (rows, cols, 4): R way surface (255 inside a way's flat
-    cross-section, never inside a lot core), G wetness (255 in the wet biome,
-    else falling to 0 over `wet_distance_m` from water; mud in deep pits),
-    B rock (255 where
-    the slope exceeds `rock_slope_deg`), A tree cover (0 until placement)."""
-    from . import lots, roads  # both import the stage modules
+    cross-section, never inside a lot core; soft along footpaths), G wetness
+    (255 in the wet biome, else falling to 0 over `wet_distance_m` from water;
+    mud in deep pits and on footpaths), B rock (255 where the slope exceeds
+    `rock_slope_deg`), A tree cover (0 until placement)."""
+    from . import footpaths, lots, roads  # all import the stage modules
 
     sk, cfg = ctx.sketch, ctx.sketch["derive"]
     idx, count = texel_samples(ctx, cell_m)
@@ -96,7 +96,8 @@ def mask_rgba(ctx, cell_m=4.0):
         if win is not None:
             (rows, cols), d = win
             way[rows, cols] &= d != 0.0
-    out[..., 0] = np.where(way, 255, 0)
+    earth, path_mud = footpaths.cover(ctx, g)
+    out[..., 0] = np.where(way, 255, np.floor(255.0 * earth + 0.5))
     reach = float(cfg["wet_distance_m"])
     wet = np.full((count, count), reach)
     for w in roads.water_data(sk, ctx.seed, ctx.noise):
@@ -114,7 +115,7 @@ def mask_rgba(ctx, cell_m=4.0):
     k = int(round(bcell / cell_m))  # each biome texel covers k x k mask texels
     bio = np.repeat(np.repeat(biome_ids(ctx, bcell), k, axis=0), k, axis=1)
     gval = np.where(np.isin(bio, wet_ids), 255.0, gval)
-    gval = np.maximum(gval, 255.0 * pit_mud(ctx, g, x, z))
+    gval = np.maximum(gval, 255.0 * np.maximum(pit_mud(ctx, g, x, z), path_mud))
     out[..., 1] = np.floor(gval + 0.5).astype(np.uint8)
     nx, nz = normals(ctx, cell_m)
     ny = np.sqrt(np.maximum(1.0 - nx * nx - nz * nz, 0.0))
