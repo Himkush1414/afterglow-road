@@ -3,7 +3,9 @@ extends Node3D
 ## Water bodies of the world (05 §7) from water.json: the sea (surface at sea
 ## level wherever the ground is below it), lakes (polygon and level) and
 ## rivers and streams (centre line with a level and width per point).
-## Queries take engine coordinates; the file uses map coordinates.
+## Queries take engine coordinates; the file uses map coordinates. A river is
+## drawn over its banks (`bank_m` of the "water" tuning) and fades out over the
+## outer half of them; the queries count it as far as the middle of that fade.
 
 const SEA := &"sea"
 const LAKE := &"lake"
@@ -22,6 +24,8 @@ const REGION_M := 512.0
 const LOOK_KEYS: Array[String] = [
 	"bank_m", "shore_fade_m", "river_deep_m", "ripple_strength", "foam_amount", "shallow_opacity"
 ]
+## Share of the banks that counts as water.
+const BANK_SHARE := 0.75
 ## Points either side used to smooth a river's grade for its flow speed.
 const GRADE_SMOOTH := 2
 
@@ -38,6 +42,8 @@ var _lakes: Array[Dictionary] = []
 var _rivers: Array[Dictionary] = []
 ## Vector2i cell -> Array of [river index, segment index]
 var _cells := {}
+## How far a river reaches beyond half its width, metres.
+var _bank_reach := 0.0
 
 
 ## Reads water.json of the loaded `world`. Returns false and fills `errors`
@@ -48,6 +54,7 @@ func setup(world: WorldData) -> bool:
 	_lakes.clear()
 	_rivers.clear()
 	_cells.clear()
+	_bank_reach = float(ContentDB.tuning("water").get("bank_m", 0.0)) * BANK_SHARE
 	var text := world.read_text("water.json")
 	if text == "":
 		errors.append_array(world.errors)
@@ -199,7 +206,7 @@ func _river_at(m: Vector2) -> Array:
 		var ab := b - a
 		var t := clampf((m - a).dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0)
 		var d := m.distance_to(a + ab * t)
-		var half := lerpf(r.width[i], r.width[i + 1], t) * 0.5
+		var half := lerpf(r.width[i], r.width[i + 1], t) * 0.5 + _bank_reach
 		if d <= half and d < best:
 			best = d
 			out = [lerpf(r.level[i], r.level[i + 1], t), r.kind]
@@ -210,7 +217,7 @@ func _index_river(index: int) -> void:
 	var r: Dictionary = _rivers[index]
 	var centre: PackedVector2Array = r.centre
 	for i in centre.size() - 1:
-		var half := maxf(r.width[i], r.width[i + 1]) * 0.5
+		var half := maxf(r.width[i], r.width[i + 1]) * 0.5 + _bank_reach
 		var lo := Vector2(minf(centre[i].x, centre[i + 1].x), minf(centre[i].y, centre[i + 1].y))
 		var hi := Vector2(maxf(centre[i].x, centre[i + 1].x), maxf(centre[i].y, centre[i + 1].y))
 		lo -= Vector2(half, half)

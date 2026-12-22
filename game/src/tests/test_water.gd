@@ -99,7 +99,8 @@ func test_surface_is_above_the_ground_or_absent() -> void:
 		check_eq(wrong, 0, "%s: inconsistent answers" % dir)
 
 
-func test_stream_ribbon_ends_at_its_width() -> void:
+## The water counts as far as it is seen: over the banks, not beyond them.
+func test_a_stream_reaches_over_its_banks_and_ends_there() -> void:
 	if not _load(ContentDB.SAMPLE_ROOT + "/world"):
 		return
 	var r: Dictionary = _water.rivers()[0]
@@ -118,8 +119,15 @@ func test_stream_ribbon_ends_at_its_width() -> void:
 	var side := Vector2(-along.y, along.x)
 	var half := width[i] * 0.5
 	check_eq(_water.kind_at(_at(c.x + side.x * half * 0.5, c.y + side.y * half * 0.5)), r.kind)
-	var outside := _at(c.x + side.x * half * 1.5, c.y + side.y * half * 1.5)
-	check(_water.kind_at(outside) != r.kind, "beyond the ribbon")
+	var bank := float(ContentDB.tuning("water").get("bank_m", 0.0))
+	check(bank > 0.0, "the banks are part of the tuning")
+	var level: float = r.level[i]
+	for s: float in [-1.0, 1.0]:
+		var over := c + side * s * (half + bank * 0.5)
+		var ground := _world.height_at(_at(over.x, over.y).x, _at(over.x, over.y).z)
+		check_eq(_water.kind_at(_at(over.x, over.y)) == r.kind, ground < level, "on the bank")
+		var beyond := c + side * s * (half + bank * 1.5)
+		check(_water.kind_at(_at(beyond.x, beyond.y)) != r.kind, "beyond the banks")
 
 
 func test_a_changed_water_file_is_refused() -> void:
