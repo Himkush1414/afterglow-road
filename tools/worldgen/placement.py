@@ -5,7 +5,8 @@ model; a record's model byte is the row index).
 
 Ground is judged on 4 m texels at their centres (derive.texel_samples):
 no trees on ways, lot cores, water (sea, lake, river ribbons) or slopes
-steeper than max_slope_deg. Each biome and species gets exactly
+steeper than max_slope_deg, nor within river_margin_m of a river ribbon
+(its banks; a texel's corners reach CELL_M / sqrt 2 past its centre). Each biome and species gets exactly
 round(density x usable hectares) trees (a tree-limit band scales the
 density by height), placed by dart throwing with a Poisson-disc radius of
 tree_radius_factor x the larger canopy radius between trees of one species
@@ -65,6 +66,7 @@ def ground(ctx, cell_m=CELL_M):
     water = _water(ctx, g, x, z, h)
     open_ground = (mask[..., 0] == 0) & ~_lot_cores(ctx, g, x, z) & ~water
     usable = open_ground & (slope <= float(cfg["max_slope_deg"]))
+    usable &= ~_rivers(ctx, g, x.shape, float(cfg.get("river_margin_m", 0.0)))
     vista = np.zeros(x.shape, dtype=bool)
     if "vista" in sk:  # its own rule (_vista): only young trees beyond the grass part
         inside, along = in_vista(sk, x, z)
@@ -98,14 +100,20 @@ def _water(ctx, g, x, z, h):
     wet = h < float(sk.get("sea_level_y", 0.0))
     lk = sk["lake"]
     wet |= geometry.ellipse_rho(x, z, lk["x"], lk["z"], lk["a"], lk["b"]) < 1.0
-    for w in roads.water_data(sk, ctx.seed, ctx.noise):
-        d, seg, t = geometry.polyline_nearest(g, w["pts"], float(w["width"].max()))
+    return wet | _rivers(ctx, g, x.shape)
+
+
+def _rivers(ctx, g, shape, margin=0.0):
+    """Texels whose centre lies within `margin` metres of a river ribbon."""
+    out = np.zeros(shape, dtype=bool)
+    for w in roads.water_data(ctx.sketch, ctx.seed, ctx.noise):
+        d, seg, t = geometry.polyline_nearest(g, w["pts"], float(w["width"].max()) + margin)
         near = seg >= 0
         half = (w["width"][seg[near]] * (1 - t[near]) + w["width"][seg[near] + 1] * t[near]) / 2.0
-        inside = np.zeros(x.shape, dtype=bool)
-        inside[near] = d[near] < half
-        wet |= inside
-    return wet
+        inside = np.zeros(shape, dtype=bool)
+        inside[near] = d[near] < half + margin
+        out |= inside
+    return out
 
 
 def species_densities(sk):
