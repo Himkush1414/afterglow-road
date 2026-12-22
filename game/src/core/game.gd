@@ -430,6 +430,15 @@ func spawn_player() -> void:
 	inventory_ui.register_action(&"use", consume)
 	inventory_ui.register_action(&"unequip", func(slot: StringName) -> void: player.unequip(slot))
 	inventory_ui.follow(player.inventory, player.equipment)
+	if $UI.get_node_or_null("BookUi") == null:
+		var book := BookUi.new()
+		book.name = "BookUi"
+		$UI.add_child(book)
+		$UI.move_child(book, $UI/PauseMenu.get_index())  # under the pause menu
+		book.setup(
+			func() -> Dictionary: return BookUi.facts(player, clock),
+			Quality.preset_id.begins_with("phone")
+		)
 	if container_ui == null:
 		container_ui = ContainerUi.new()
 		container_ui.name = "ContainerUi"
