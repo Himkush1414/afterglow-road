@@ -2591,6 +2591,53 @@
 				}
 			}
 		},
+		"tuning_birds": {
+			"type": "object",
+			"fields": {
+				"flocks": {
+					"type": "int",
+					"min": 0,
+					"max": 20
+				},
+				"per_flock": {
+					"type": "int",
+					"min": 1,
+					"max": 40
+				},
+				"span_m": {
+					"type": "number",
+					"min": 0.1
+				},
+				"height_min_m": {
+					"type": "number",
+					"min": 5
+				},
+				"height_max_m": {
+					"type": "number",
+					"min": 5
+				},
+				"circle_m": {
+					"type": "number",
+					"min": 5
+				},
+				"range_m": {
+					"type": "number",
+					"min": 20
+				},
+				"spread_m": {
+					"type": "number",
+					"min": 0
+				},
+				"speed_mps": {
+					"type": "number",
+					"min": 0
+				},
+				"min_visibility_m": {
+					"type": "number",
+					"min": 0
+				}
+			}
+		},
 		"tuning_lightning": {
 			"type": "object",
 			"fields": {
@@ -4798,6 +4845,10 @@
 					},
 					"lightning": {
 						"type": "tuning_lightning"
+					},
+					"birds": {
+						"type": "tuning_birds",
+						"optional": true
 					},
 					"vitals": {
 						"type": "tuning_vitals",
