@@ -132,6 +132,53 @@ func test_the_line_a_trunk_rests_on() -> void:
 	check_eq(FallingTree.rest_line(wall, 4.5), Vector2(0, 1.5), "leans on a wall")
 
 
+## A trunk mesh of square rings that leans and bends `bend` m toward +X over
+## `top` m; above it one branch up to 8 m.
+func _bent_mesh(top: float, bend: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 9:
+		var u := k / 8.0
+		var c := Vector3(bend * (0.6 * u + 0.4 * u * u), top * u, 0.0)
+		for corner: Vector3 in [Vector3(0.2, 0, 0.2), Vector3(-0.2, 0, 0.2), Vector3(0, 0, -0.2)]:
+			st.set_color(Color(0, 0, 0))
+			st.add_vertex(c + corner)
+	for p: Vector3 in [Vector3(0, top, 0), Vector3(-3, 8, 0), Vector3(-3, 7.9, 0)]:
+		st.set_color(Color(0, 0, 0.5))
+		st.add_vertex(p)
+	return st.commit()
+
+
+## Whatever way a bent trunk falls, all of it lies on the ground: none of it
+## under the surface, and its ends not in the air.
+func test_a_bent_trunk_lies_on_the_ground() -> void:
+	var mesh := _bent_mesh(6.0, 1.0)
+	for yaw: float in [0.0, 1.6, 3.1, -1.6]:
+		var t := FallingTree.new()
+		t.setup(7, _def(), Vector3.ZERO, 0.0, 1.0, yaw, mesh, CFG)
+		check_near(t.trunk_m, 5.8, 0.1, "the trunk ends below the crown")
+		var box := t.get_child(0) as CollisionShape3D
+		check_near((box.shape as CapsuleShape3D).height, t.trunk_m, 0.01, "so does its collider")
+		tree.root.add_child(t)
+		await tree.physics_frame
+		t.settle()
+		var look := t.get_node("Look") as MeshInstance3D
+		var low := INF
+		var high := -INF
+		var off := 0.0
+		for p in FallingTree.trunk_points(mesh, Transform3D(Basis.IDENTITY, Vector3.DOWN * 0.3)):
+			var q := look.global_transform * (p + Vector3.UP * 0.3)
+			low = minf(low, q.y)
+			high = maxf(high, q.y)
+			var a := t.to_local(q)
+			off = maxf(off, Vector2(a.x, a.z).length())
+		check(low > -0.15, "yaw %s: lowest point at %.2f m" % [yaw, low])
+		check(low < 0.1, "yaw %s: it touches the ground (%.2f m)" % [yaw, low])
+		check(high < 1.0, "yaw %s: nothing stands up (%.2f m)" % [yaw, high])
+		check(off < 0.6, "yaw %s: along its collider (%.2f m)" % [yaw, off])
+		t.free()
+
+
 func test_the_wind_no_longer_leans_a_lying_tree() -> void:
 	var shared := ShaderMaterial.new()
 	shared.shader = load(FOLIAGE)

@@ -7,6 +7,8 @@ extends AnimatableBody3D
 ## moved, not simulated, so it cannot roll or slide: before it tips, the
 ## ground along the fall line gives the line the trunk will rest on. There it
 ## knocks once, `landed` is emitted, and it stays as it is.
+## Trunks lean and bend, so the mesh is looked at: going down, the look turns
+## until its trunk follows the capsule, and the trunk rests on its underside.
 ## Numbers: the "felling" tuning.
 
 ## The trunk touched the ground (or anything) away from the cut at `at`.
@@ -38,10 +40,14 @@ const KNOCK_M := 0.3
 const KNOCK_S := 0.5
 ## ground_under() looks this far above and below, metres.
 const UNDER_M := 3.0
+## Vertex colours below this are the trunk (g: leaf, b: branch order).
+const TRUNK := 0.01
 
 var tree_id := -1
-## Trunk length from the cut to the top (m).
+## Tree length from the cut to the top (m).
 var length_m := 0.0
+## Length of its trunk (m); above it there are only branches.
+var trunk_m := 0.0
 ## The fall time this tree was set up with (s).
 var fall_s := 0.0
 ## Seconds since tipping began (-1 while waiting).
@@ -65,6 +71,12 @@ var _rest_at := Vector3.ZERO
 ## The look's own tree material and how far its trunk leans in the wind.
 var _look: ShaderMaterial = null
 var _flex := 0.0
+## The look standing, and the turn that lays its trunk along the axis.
+var _mesh_node: MeshInstance3D = null
+var _upright := Transform3D.IDENTITY
+var _lean := Quaternion.IDENTITY
+## How far the trunk reaches toward the ground at each step of its length.
+var _reach := PackedFloat32Array()
 
 
 ## The keys of the "felling" tuning `cfg` this body needs that are missing.
@@ -148,9 +160,7 @@ func setup(
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = radius
-	capsule.height = maxf(length, 2.0 * radius)
 	shape.shape = capsule
-	shape.position = Vector3.UP * capsule.height / 2.0
 	add_child(shape)
 	var look := MeshInstance3D.new()
 	look.name = "Look"
@@ -171,15 +181,65 @@ func setup(
 		look.mesh = trunk
 		look.position = Vector3.UP * length / 2.0
 	add_child(look)
+	_mesh_node = look
+	_upright = look.transform
 	var u := float(((id * 2654435761) >> 8) & 0xFFFF) / 65535.0
 	fall_s = lerpf(float(cfg.fall_min_s), float(cfg.fall_max_s), u)
 	_dir = Vector3(cos(fall_yaw), 0.0, sin(fall_yaw))
 	_axis = Vector3.UP.cross(_dir).normalized()
 	_radius = radius
+	_measure(trunk_points(mesh, _upright) if mesh != null else PackedVector3Array())
+	capsule.height = maxf(trunk_m, 2.0 * radius)
+	shape.position = Vector3.UP * capsule.height / 2.0
 	_cut = position
 	_rest_at = position
 	_spin = spin_for(fall_s, length)
 	_wait = float(cfg.fall_delay_s)
+
+
+## The vertices of the trunk of tree mesh `mesh` above the cut, placed by
+## `at` (empty: the mesh does not tell its trunk from its branches).
+static func trunk_points(mesh: Mesh, at: Transform3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var arrays := mesh.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_COLOR] == null:
+		return out
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i in points.size():
+		if colours[i].b < TRUNK and colours[i].g < TRUNK:
+			var p := at * points[i]
+			if p.y >= 0.0:
+				out.append(p)
+	return out
+
+
+## Works out the trunk's length, its lean and its reach toward the ground
+## from its `points` (none: a straight trunk as long as the tree).
+func _measure(points: PackedVector3Array) -> void:
+	trunk_m = length_m
+	_reach.clear()
+	_reach.resize(maxi(ceili(length_m / PROBE_STEP_M), 4) + 1)
+	_reach.fill(_radius)
+	if points.is_empty():
+		return
+	var top := Vector3.ZERO
+	for p in points:
+		top = p if p.y > top.y else top
+	if top.y < 2.0 * _radius:
+		return
+	_lean = Quaternion(top.normalized(), Vector3.UP)
+	trunk_m = minf(top.length(), length_m)
+	var n := _reach.size() - 1
+	_reach.fill(-INF)
+	for p in points:
+		var q := _lean * p
+		var k := clampi(roundi(q.y / length_m * n), 0, n)
+		_reach[k] = maxf(_reach[k], q.dot(_dir))
+	var last := roundi(trunk_m / length_m * n)
+	for k in range(0, last + 1):  # steps between two rings of the mesh
+		if _reach[k] == -INF:
+			_reach[k] = _reach[k - 1] if k > 0 else _radius
 
 
 func _physics_process(delta: float) -> void:
@@ -251,6 +311,8 @@ func _pose(angle: float) -> void:
 	var down := smoothstep(0.5, 1.0, angle / _rest_angle)
 	var at := _cut.lerp(_rest_at, down)
 	global_transform = Transform3D(Basis(_axis, angle), at)
+	var turn := Basis(Quaternion.IDENTITY.slerp(_lean, down))
+	_mesh_node.transform = Transform3D(turn, Vector3.ZERO) * _upright
 	if _look != null:
 		_look.set_shader_parameter("flex", _flex * (1.0 - down))
 
@@ -258,20 +320,22 @@ func _pose(angle: float) -> void:
 ## Finds where the trunk will lie from the heights under the fall line.
 func _find_rest() -> void:
 	var space := get_world_3d().direct_space_state
-	var ground := PackedVector2Array([Vector2(0.0, _cut.y)])
 	var foot := _ray_down(space, _cut + Vector3.UP * 0.1, 2.0 * length_m)
-	if foot != -INF:
-		ground[0].y = foot
-	var n := maxi(ceili(length_m / PROBE_STEP_M), 4)
+	var bed := _radius * BED
+	var ground := PackedVector2Array(
+		[Vector2(0.0, (foot if foot != -INF else _cut.y) + _reach[0] - bed)]
+	)
+	var n := _reach.size() - 1
 	for i in range(1, n + 1):
+		if _reach[i] == -INF:
+			break  # only branches from here on
 		var d := length_m * i / n
 		var y := _ray_down(space, _cut + _dir * d + Vector3.UP * length_m, 2.0 * length_m)
 		if y != -INF:
-			ground.append(Vector2(d, y))
-	var line := rest_line(ground, length_m * BALANCE)
+			ground.append(Vector2(d, y + _reach[i] - bed))
+	var line := rest_line(ground, trunk_m * BALANCE)
 	_rest_angle = PI / 2.0 - atan(line.y)
-	var above := Basis(_axis, _rest_angle) * -_dir * _radius * (1.0 - BED)
-	_rest_at = Vector3(_cut.x, line.x, _cut.z) + above
+	_rest_at = Vector3(_cut.x, line.x, _cut.z)
 
 
 func _ray_down(space: PhysicsDirectSpaceState3D, from: Vector3, reach: float) -> float:
@@ -281,7 +345,8 @@ func _ray_down(space: PhysicsDirectSpaceState3D, from: Vector3, reach: float) ->
 
 
 ## The line [height at the cut end, slope] a rigid trunk rests on over
-## `ground` (points (distance from the cut end, height), the first at the
+## `ground` (points (distance from the cut end, height of the axis when the
+## trunk touches the ground there), the first at the
 ## cut end) when it balances at distance `balance`: the two points on either
 ## side of the balance point that carry it highest there. When that would
 ## lift the cut end too far, the end stays down and the trunk leans on the
