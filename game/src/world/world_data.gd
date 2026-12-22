@@ -19,12 +19,13 @@ var sample_m := 0.0
 var origin_offset_m := 0.0
 var samples := 0
 var biome_cells := 0
+## SHA-256 per world file, from meta.json.
+var hashes := {}
 var _height_scale := 0.0
 var _height_offset := 0.0
 var _heights := PackedByteArray()
 var _biomes := PackedByteArray()
 var _dir := ""
-var _hashes := {}
 ## folder -> its parsed index.json (files with sha256 and count)
 var _indexes := {}
 var _mask := PackedByteArray()
@@ -61,7 +62,7 @@ func load_dir(dir: String) -> bool:
 		return false
 	samples = int(round(size_m / sample_m)) + 1
 	_dir = dir
-	_hashes = m.get("sha256", {})
+	hashes = m.get("sha256", {})
 	_indexes.clear()
 	var cells := int(round(size_m / BIOME_CELL_M))
 	var heights := read_layer("height.bin", samples * samples * 2)
@@ -86,7 +87,7 @@ func read_layer(file_name: String, decoded_size: int) -> PackedByteArray:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(data)
-	if ctx.finish().hex_encode() != str(_hashes.get(file_name, "")):
+	if ctx.finish().hex_encode() != str(hashes.get(file_name, "")):
 		errors.append("%s/%s: SHA-256 differs from meta.json" % [_dir, file_name])
 		return PackedByteArray()
 	var out := data.decompress(decoded_size, FileAccess.COMPRESSION_ZSTD)
@@ -107,7 +108,7 @@ func read_text(file_name: String) -> String:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(data)
-	if ctx.finish().hex_encode() != str(_hashes.get(file_name, "")):
+	if ctx.finish().hex_encode() != str(hashes.get(file_name, "")):
 		errors.append("%s/%s: SHA-256 differs from meta.json" % [_dir, file_name])
 		return ""
 	return data.get_string_from_utf8()
@@ -149,7 +150,7 @@ func index_of(folder: String) -> Dictionary:
 
 ## True when meta.json lists `file_name` (optional layers may be absent).
 func has_layer(file_name: String) -> bool:
-	return _hashes.has(file_name)
+	return hashes.has(file_name)
 
 
 ## The folder the world was loaded from.

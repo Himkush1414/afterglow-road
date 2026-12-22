@@ -256,6 +256,7 @@ func _save_players() -> Variant:
 	if player != null and player.motor != null:
 		var p := world.world_to_map(player.motor.global_position)
 		entry["pos"] = [p.x, p.y, p.z]
+		entry["ground"] = WorldMatch.id(world, WorldMatch.HEIGHTS)
 		entry["yaw"] = player.cam.yaw
 		entry["pitch"] = player.cam.pitch
 		entry["inventory"] = player.inventory.to_save()
@@ -333,9 +334,10 @@ func spawn_player() -> void:
 	if not player.setup(player_look, cust):
 		Log.error("player", "; ".join(player.errors))
 		return
+	var ground := str(_saved_player.get("ground", ""))
 	var pos: Variant = _saved_player.get("pos")
 	if pos is Array and (pos as Array).size() == 3:
-		player.motor.global_position = world.map_to_world(Vector3(pos[0], pos[1], pos[2]))
+		player.motor.global_position = WorldMatch.place(world, pos, ground)
 		player.cam.yaw = float(_saved_player.get("yaw", 0.0))
 		player.cam.pitch = float(_saved_player.get("pitch", 0.0))
 	else:
@@ -354,15 +356,14 @@ func spawn_player() -> void:
 	player.wake_gmin = float(_saved_player.get("wake_gmin", clock.now_gmin))  # new: woke now
 	var rp: Variant = _saved_player.get("respawn")
 	if rp is Dictionary and rp.get("pos") is Array and (rp.pos as Array).size() == 3:
-		var m := Vector3(float(rp.pos[0]), float(rp.pos[1]), float(rp.pos[2]))
 		player.respawn = {
 			"kind": str(rp.get("kind", "")),
 			"uid": int(rp.get("uid", 0)),
-			"pos": world.map_to_world(m)
+			"pos": WorldMatch.place(world, rp.pos, ground)
 		}
 	var sp: Variant = _saved_player.get("safe_pos")
 	if sp is Array and (sp as Array).size() == 3:
-		player.safe.pos = world.map_to_world(Vector3(float(sp[0]), float(sp[1]), float(sp[2])))
+		player.safe.pos = WorldMatch.place(world, sp, ground)
 	var items: Variant = _saved_player.get("inventory")
 	if items is Array:
 		player.inventory.load_save(items, ContentDB.item)
@@ -875,6 +876,7 @@ func _save_packs() -> Variant:
 				{
 					"uid": pack.uid,
 					"pos": [m.x, m.y, m.z],
+					"ground": WorldMatch.id(world, WorldMatch.HEIGHTS),
 					"items": pack.item_container().items.to_save(),
 				}
 			)
@@ -892,11 +894,11 @@ func _spawn_packs() -> void:
 	for d: Variant in _saved_packs:
 		if not d is Dictionary or not d.get("pos") is Array or not d.get("items") is Array:
 			continue
-		var m := Vector3(float(d.pos[0]), float(d.pos[1]), float(d.pos[2]))
 		var stacks: Array = []
 		for e: Variant in d.items:
 			stacks.append(ItemStack.from_save(e, ContentDB.item) if e is Dictionary else null)
-		_add_pack(int(d.get("uid", 0)), world.map_to_world(m), stacks)
+		var at := WorldMatch.place(world, d.pos, str(d.get("ground", "")))
+		_add_pack(int(d.get("uid", 0)), at, stacks)
 	_saved_packs = []
 
 

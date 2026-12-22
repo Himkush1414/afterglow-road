@@ -406,6 +406,13 @@ func test_felled_trees_stay_down_after_loading() -> void:
 				break
 		check(_cut.stumps.has(id), "its stump")
 		check_eq(placed.has(&"l"), data == falling, "wood only when it was still to come")
+	after_each()
+	before_each()
+	if _setup():
+		var other := (done as Dictionary).duplicate(true)
+		other["of"] = "another world"
+		check(_cut.load_save(other), "a save from another world loads")
+		check(not _cut.record_of(id).is_empty(), "its tree numbers mean nothing here")
 	check(not _cut.load_save(null), "refuses other data")
 	g.free()
 
