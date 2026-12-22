@@ -8,6 +8,8 @@ const DIR := "user://tests/blocking_saves"
 const MIN_TRUNK_R_M := 0.1
 ## Allowed overlap at contact (collision margins), metres.
 const CONTACT_SLACK_M := 0.08
+## Height above the ground at which body and trunk meet, metres.
+const BODY_MIDDLE_M := 0.9
 
 
 func before_each() -> void:
@@ -53,7 +55,10 @@ func test_the_player_cannot_walk_through_a_tree_trunk() -> void:
 		return
 	var shape := (trunk.get_child(0) as CollisionShape3D).shape
 	var r: float = shape.get("radius")
+	# A trunk can lean: where its axis is at the height of the body.
 	var t := trunk.global_position
+	var up := trunk.global_basis.y
+	t += up * ((g.world.height_at(t.x, t.z) + BODY_MIDDLE_M - t.y) / up.y)
 	var from := t + Vector3(3.0, 0.0, 0.0)
 	from.y = g.world.height_at(from.x, from.z) + 0.2
 	g.player.reads_input = false
