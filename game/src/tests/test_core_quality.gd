@@ -42,6 +42,12 @@ func test_every_preset_value_is_applied_and_readable_back() -> void:
 		check_eq(Engine.max_fps, int(p.frame_cap), "%s frame cap" % id)
 
 
+func test_shadow_filter_of_a_preset() -> void:
+	var low := RenderingServer.SHADOW_QUALITY_SOFT_LOW
+	check_eq(Quality.shadow_filter({}), low, "the engine's default")
+	check_eq(Quality.shadow_filter({"shadow_filter": 3}), 3, "as the preset says")
+
+
 func test_player_settings_override_scale_and_cap() -> void:
 	var id: String = Quality.presets().keys()[0]
 	Settings.set_value("video", "render_scale", 0.55)

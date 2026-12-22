@@ -820,6 +820,22 @@
 					"type": "int",
 					"min": 256
 				},
+				"shadow_filter": {
+					"type": "int",
+					"min": 0,
+					"max": 5,
+					"optional": true
+				},
+				"shadow_blend": {
+					"type": "bool",
+					"optional": true
+				},
+				"sun_width_deg": {
+					"type": "number",
+					"min": 0,
+					"max": 5,
+					"optional": true
+				},
 				"shadowed_point_lights": {
 					"type": "int",
 					"min": 0
