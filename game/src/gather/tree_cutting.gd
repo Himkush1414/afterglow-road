@@ -220,7 +220,7 @@ func _limb(_power: float, _from: Vector3, body: FallingTree, def: TreeDef, shed:
 	for _k in int(got.logs):
 		ids.append(StringName(str(_cfg.log_item)))
 	ids.append_array(extras_of(body.tree_id, got.extras))
-	var along := body.length_m * (i + 0.5) / maxi(def.logs, 1)
+	var along := body.trunk_m * (i + 0.5) / maxi(def.logs, 1)
 	var at := body.global_transform * (Vector3.UP * along) + Vector3.UP * DROP_LIFT_M
 	var side := body.global_transform.basis.x.normalized()
 	for k in ids.size():
