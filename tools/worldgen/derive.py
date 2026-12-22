@@ -86,9 +86,8 @@ def mask_rgba(ctx, cell_m=4.0):
         near = seg >= 0
         half = (w["width"][seg[near]] * (1 - t[near]) + w["width"][seg[near] + 1] * t[near]) / 2.0
         wet[near] = np.minimum(wet[near], np.maximum(d[near] - half, 0.0))
-    lk = sk["lake"]
-    inside = geometry.ellipse_rho(x, z, lk["x"], lk["z"], lk["a"], lk["b"]) < 1.0
-    edge = geometry.ellipse_edge_distance(x, z, lk["x"], lk["z"], lk["a"], lk["b"])
+    inside = geometry.lakes_rho(x, z, geometry.lakes(sk)) < 1.0
+    edge = geometry.lakes_edge_distance(x, z, geometry.lakes(sk))
     wet = np.minimum(wet, np.where(inside, 0.0, edge))
     gval = 255.0 * (1.0 - stages.smoothstep(0.0, reach, wet))
     names = biome.names(sk)

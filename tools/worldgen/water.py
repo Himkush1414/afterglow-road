@@ -2,6 +2,7 @@
 levels) and the sea level, plus its acceptance check."""
 import json
 
+from . import geometry
 from .grid import Grid
 from .pipeline import run
 
@@ -27,7 +28,7 @@ def dumps(doc):
 
 def check(doc, sketch):
     """Errors against the water rules: every river level is non-increasing
-    from source to mouth; every lake has the sketch's level."""
+    from source to mouth; every lake has its level from the sketch."""
     errors = []
     for r in doc["rivers"]:
         lv = r["level"]
@@ -37,8 +38,8 @@ def check(doc, sketch):
             if lv[i] > lv[i - 1]:
                 errors.append(f"{r['id']}: level rises at vertex {i} ({lv[i - 1]} -> {lv[i]})")
                 break
-    want = float(sketch["lake"]["level"])
+    want = {lk["id"]: float(lk["level"]) for lk in geometry.lakes(sketch)}
     for lk in doc["lakes"]:
-        if lk["level"] != want:
-            errors.append(f"{lk['id']}: level {lk['level']}, expected {want}")
+        if lk["level"] != want.get(lk["id"]):
+            errors.append(f"{lk['id']}: level {lk['level']}, expected {want.get(lk['id'])}")
     return errors

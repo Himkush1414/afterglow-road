@@ -98,8 +98,7 @@ def _lot_cores(ctx, g, x, z):
 def _water(ctx, g, x, z, h):
     sk = ctx.sketch
     wet = h < float(sk.get("sea_level_y", 0.0))
-    lk = sk["lake"]
-    wet |= geometry.ellipse_rho(x, z, lk["x"], lk["z"], lk["a"], lk["b"]) < 1.0
+    wet |= geometry.lakes_rho(x, z, geometry.lakes(sk)) < 1.0
     return wet | _rivers(ctx, g, x.shape)
 
 

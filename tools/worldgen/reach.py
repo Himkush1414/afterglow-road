@@ -12,13 +12,13 @@ from .pipeline import stage
 
 def water_depth(ctx):
     """Depth of standing or running water over every sample (0 on land):
-    sea below its level, the lake inside its outline, rivers and streams
+    sea below its level, lakes inside their outlines, rivers and streams
     near their centre lines below their surface."""
     sk, g, h = ctx.sketch, ctx.grid, ctx.layers["height"]
     surface = np.where(h < float(sk.get("sea_level_y", 0.0)), float(sk.get("sea_level_y", 0.0)), -np.inf)
-    lk = sk["lake"]
-    inside = geometry.ellipse_rho(ctx.x, ctx.z, lk["x"], lk["z"], lk["a"], lk["b"]) < 1.0
-    surface = np.where(inside, np.maximum(surface, float(lk["level"])), surface)
+    for lk in geometry.lakes(sk):
+        inside = geometry.ellipse_rho(ctx.x, ctx.z, lk["x"], lk["z"], lk["a"], lk["b"]) < 1.0
+        surface = np.where(inside, np.maximum(surface, float(lk["level"])), surface)
     for w in roads.water_data(sk, ctx.seed, ctx.noise):
         d, seg, t = geometry.polyline_nearest(g, w["pts"], float(w["width"].max()))
         near = seg >= 0
