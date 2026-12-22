@@ -9,6 +9,8 @@ shader_type sky;
 // shader blends them over blend_s real seconds from blend_t0 (shader TIME,
 // measured by ShaderClock).
 
+#include "res://shaders/common/cloud_shape.gdshaderinc"
+
 uniform vec3 prev_zenith : source_color = vec3(0.0);
 uniform vec3 next_zenith : source_color = vec3(0.0);
 uniform vec3 prev_horizon : source_color = vec3(0.0);
@@ -119,12 +121,20 @@ vec4 clouds(vec3 dir, vec3 sun_dir, vec3 sun_colour, vec3 zenith, vec3 horizon, 
 
 	vec2 uv_cu = (POSITION.xz + flat_dir * cumulus_height_m + drift) / cumulus_tile_m;
 	vec2 warp = texture(cirrus_tex, uv_cu * 0.5 + 0.37).rg - 0.5;
-	float n = texture(cumulus_tex, uv_cu + warp * 0.18).r;
-	float edge = 1.0 - cover;
-	float cu_a = smoothstep(edge - 0.08, edge + 0.12, n) * fade;
-	float thick = smoothstep(edge, edge + 0.35, n);
-	vec3 under = lit * (0.6 - 0.4 * dark);
-	vec3 cu_col = mix(lit, under, thick);
+	uv_cu += warp * 0.06;
+	// Small billows eat into the edges of the large shapes.
+	float billow = texture(cumulus_tex, uv_cu * 5.3 + 0.21).r - 0.5;
+	float base = texture(cumulus_tex, uv_cu).r;
+	float n = base + billow * 0.2;
+	float edge = cloud_edge(cover);
+	float cu_a = cloud_amount(n, cover) * fade;
+	float thick = smoothstep(edge, edge + 0.3, n);
+	// The side toward the sun is lit: there the cloud thins out that way.
+	vec2 to_sun = sun_dir.xz / max(sun_dir.y, 0.3) * 0.03;
+	float ahead = texture(cumulus_tex, uv_cu + to_sun).r;
+	float shade = smoothstep(-0.06, 0.1, ahead - base + billow * 0.12);
+	vec3 under = mix(lit * 0.62, mix(zenith, horizon, 0.6) * 0.8, 0.45) * (1.0 - 0.5 * dark);
+	vec3 cu_col = mix(lit * 1.08, under, max(shade, thick * 0.55) * smoothstep(0.0, 0.25, thick));
 	cu_col += sun_colour * toward * low_sun * (1.0 - thick) * 1.2;
 
 	// Cumulus over cirrus, premultiplied; returned straight for mix().
