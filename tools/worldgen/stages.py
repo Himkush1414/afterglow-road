@@ -206,12 +206,12 @@ def lake_basin(h, x, z, lk):
 
 @stage("lake")
 def _stage_lake(ctx):
-    lk = ctx.sketch["lake"]
-    ctx.layers["height"] = lake_basin(ctx.layers["height"], ctx.x, ctx.z, lk)
-    outline = geometry.ellipse_outline(lk["x"], lk["z"], lk["a"], lk["b"], LAKE_OUTLINE_VERTICES)
-    ctx.water.setdefault("lakes", []).append(
-        {"id": lk["id"], "level": float(lk["level"]), "polygon": [[round(float(px), 3), round(float(pz), 3)] for px, pz in outline]}
-    )
+    for lk in geometry.lakes(ctx.sketch):
+        ctx.layers["height"] = lake_basin(ctx.layers["height"], ctx.x, ctx.z, lk)
+        outline = geometry.ellipse_outline(lk["x"], lk["z"], lk["a"], lk["b"], LAKE_OUTLINE_VERTICES)
+        ctx.water.setdefault("lakes", []).append(
+            {"id": lk["id"], "level": float(lk["level"]), "polygon": [[round(float(px), 3), round(float(pz), 3)] for px, pz in outline]}
+        )
 
 
 WATER_KINDS = ("river", "stream")
@@ -241,7 +241,9 @@ def centre_profile(sk, seed, with_noise, pts):
     there by the corridor rule)."""
     x, z = pts[:, 0], pts[:, 1]
     h = macro(x, z, sk, seed, with_noise) + scarp(x, z, sk["scarp"], sk["size_m"])
-    return lake_basin(h, x, z, sk["lake"])
+    for lk in geometry.lakes(sk):
+        h = lake_basin(h, x, z, lk)
+    return h
 
 
 def river_bed(sk, terrain, depth, start):

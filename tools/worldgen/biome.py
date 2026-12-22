@@ -46,15 +46,11 @@ class Inputs:
         return self.get("coast", lambda: stages.coast_distance(self.x, self.z, c, self.seed, self.with_noise))
 
     def lake_rho(self):
-        """Normalised elliptic radius of the lake (1 on the outline)."""
-        lk = self.sketch["lake"]
-        return self.get("rho", lambda: geometry.ellipse_rho(self.x, self.z, lk["x"], lk["z"], lk["a"], lk["b"]))
+        """Normalised elliptic radius of the nearest lake (1 on its outline)."""
+        return self.get("rho", lambda: geometry.lakes_rho(self.x, self.z, geometry.lakes(self.sketch)))
 
     def lake_edge_d(self):
-        lk = self.sketch["lake"]
-        return self.get(
-            "lake_edge", lambda: geometry.ellipse_edge_distance(self.x, self.z, lk["x"], lk["z"], lk["a"], lk["b"])
-        )
+        return self.get("lake_edge", lambda: geometry.lakes_edge_distance(self.x, self.z, geometry.lakes(self.sketch)))
 
     def water_line_d(self, cap):
         def f():

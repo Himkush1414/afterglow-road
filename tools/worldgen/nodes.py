@@ -95,8 +95,7 @@ def banks(gd, beds, lake, biomes, cell_m):
 def _lake_mask(sk, gd):
     from . import geometry
 
-    lk = sk["lake"]
-    return geometry.ellipse_rho(gd["x"], gd["z"], lk["x"], lk["z"], lk["a"], lk["b"]) < 1.0
+    return geometry.lakes_rho(gd["x"], gd["z"], geometry.lakes(sk)) < 1.0
 
 
 def _darts(rng, gap, weight, n, cell_m):

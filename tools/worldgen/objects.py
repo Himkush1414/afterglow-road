@@ -100,12 +100,11 @@ AREA_KINDS = {
 }
 
 
-def reed_shore(rng, sk):
-    """Reed beds along `reed_lake_shore` of the lake outline (the plain
+def reed_shore(rng, sk, lk):
+    """Reed beds along `reed_lake_shore` of the outline of lake `lk` (the plain
     ellipse), in `reed_stretches` stretches, one every `reed_every_m`, 1 m
     inside the water."""
     fg = sk["placement"]["forage"]
-    lk = sk["lake"]
     a, b = float(lk["a"]), float(lk["b"])
     perimeter = math.pi * (3 * (a + b) - math.sqrt((3 * a + b) * (a + 3 * b)))
     every = float(fg["reed_every_m"])
@@ -143,10 +142,13 @@ def area_objects(ctx, gd, cover, cell_m=placement.CELL_M):
         yaw = rng.integers(0, 360, x.size)
         objs.extend((kind, tid, float(a), float(b), int(c)) for a, b, c in zip(x, z, yaw))
         counts[name] = (n, x.size)
-    x, z, want = reed_shore(rng, ctx.sketch)
-    yaw = rng.integers(0, 360, x.size)
-    objs.extend(("forage", "reed_bed", float(a), float(b), int(c)) for a, b, c in zip(x, z, yaw))
-    counts["reed_bed_shore"] = (want, x.size)
+    planned = placed = 0
+    for lk in geometry.lakes(ctx.sketch):
+        x, z, want = reed_shore(rng, ctx.sketch, lk)
+        yaw = rng.integers(0, 360, x.size)
+        objs.extend(("forage", "reed_bed", float(a), float(b), int(c)) for a, b, c in zip(x, z, yaw))
+        planned, placed = planned + want, placed + x.size
+    counts["reed_bed_shore"] = (planned, placed)
     return objs, counts
 
 

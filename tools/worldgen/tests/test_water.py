@@ -7,7 +7,11 @@ import sys
 import tempfile
 import unittest
 
-from tools.worldgen import water
+import numpy as np
+
+from tools.worldgen import geometry, objects, placement, reach, water
+from tools.worldgen.grid import Grid
+from tools.worldgen.pipeline import run
 from tools.worldgen.tests.sample import sketch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -31,6 +35,28 @@ class WaterFileTest(unittest.TestCase):
         doc["lakes"][0]["level"] = 49.0
         errors = water.check(doc, sk)
         self.assertEqual(len(errors), 2, errors)
+
+    def test_a_second_lake_is_water_everywhere(self):
+        """Its bed, level, outline, reeds and tree-free ground all follow."""
+        sk = sketch()
+        tarn = {"id": "tarn", "x": 1700.0, "z": 1500.0, "level": 40.0, "a": 60.0, "b": 40.0, "max_depth": 3.0, "shore_blend_m": 20.0}
+        sk["lakes"] = [tarn]
+        doc = water.document(sk)
+        self.assertEqual([k["id"] for k in doc["lakes"]], ["pond", "tarn"])
+        self.assertEqual(water.check(doc, sk), [])
+        doc["lakes"][1]["level"] = 41.0
+        self.assertEqual(len(water.check(doc, sk)), 1)
+        bed = run(sk, Grid.crop(1700, 1500, 64, 2), sk["world_seed"], until="lake")
+        self.assertAlmostEqual(float(bed.layers["height"].min()), 37.0, places=2)
+        ctx = run(sk, Grid.full(sk["size_m"], 2), sk["world_seed"], until="roads")
+        self.assertGreater(float(reach.water_depth(ctx)[750, 850]), 2.0)
+        gd = placement.ground(ctx)
+        inside = geometry.ellipse_rho(gd["x"], gd["z"], 1700.0, 1500.0, 60.0, 40.0) < 1.0
+        self.assertTrue(gd["water"][inside].all())
+        self.assertFalse(gd["usable"][inside].any())
+        x, z, want = objects.reed_shore(np.random.default_rng(1), sk, tarn)
+        self.assertEqual(x.size, want)
+        self.assertTrue(np.all(geometry.ellipse_rho(x, z, 1700.0, 1500.0, 60.0, 40.0) < 1.0))
 
     def test_schema_and_byte_stable_text(self):
         sk = sketch()
