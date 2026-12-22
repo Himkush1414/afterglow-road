@@ -151,6 +151,33 @@ func chop(tree_id: int, power: float, from: Vector3) -> void:
 		_drop(tree_id, rec, yaw)
 
 
+## The state of every tree not standing (TreeFelling.to_save).
+func to_save() -> Dictionary:
+	return felling.to_save(_fallen.keys())
+
+
+## Takes the trees out of the world that `data` (to_save) has as felled and
+## draws their stumps. A tree saved before it turned into its wood falls
+## once more, so no wood is lost.
+func load_save(data: Variant) -> bool:
+	if not data is Dictionary:
+		return false
+	felling.load_save(data)
+	var gone := _field.removed
+	for id: int in felling.down():
+		var rec := record_of(id)
+		if rec.is_empty():
+			continue
+		gone[id] = true
+		if felling.state(id) == TreeFelling.FALLING:
+			_drop(id, rec, felling.fall_yaw(id))
+		elif felling.state(id) == TreeFelling.STUMP:
+			_fallen[id] = rec
+			_add_stump(id, rec.def)
+	_field.removed = gone
+	return true
+
+
 ## Fallen trees still moving (oldest first).
 func awake() -> Array[FallingTree]:
 	return _awake

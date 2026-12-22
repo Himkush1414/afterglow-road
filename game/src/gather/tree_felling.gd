@@ -8,7 +8,7 @@ extends RefCounted
 ## Numbers: the "felling" tuning and the tree defs.
 
 const KEYS: Array[String] = ["fall_wind_deg", "fall_wind_ref_ms"]
-## Save values (06 §A12); FALLING is not saved (it loads as STUMP).
+## Save values (06 §A12). FALLING: its wood is still to come.
 const STANDING := 0
 const STUMP := 2
 const REMOVED := 3
@@ -115,14 +115,20 @@ func tap_ready_gmin(id: int) -> float:
 	return float(_harvest.get(id, -INF))
 
 
+## The trees not standing: id -> [state, t_gmin, fall_yaw].
+func down() -> Dictionary:
+	return _trees
+
+
 ## {"trees": {id: [state, t_gmin, fall_yaw]}, "tree_harvest":
-## {id: ready_gmin}} with ids as strings; a falling tree is saved as a stump.
-func to_save() -> Dictionary:
+## {id: ready_gmin}} with ids as strings; the trees `down` still to turn
+## into wood are saved as falling.
+func to_save(down: Array = []) -> Dictionary:
 	var trees := {}
 	for id: int in _trees:
 		var r: Array = (_trees[id] as Array).duplicate()
-		if int(r[0]) == FALLING:
-			r[0] = STUMP
+		if id in down:
+			r[0] = FALLING
 		trees[str(id)] = r
 	var harvest := {}
 	for id: int in _harvest:
@@ -139,7 +145,7 @@ func load_save(d: Dictionary) -> void:
 	if trees is Dictionary:
 		for key: String in trees:
 			var r: Variant = trees[key]
-			if r is Array and (r as Array).size() == 3 and int(r[0]) in [STUMP, REMOVED]:
+			if r is Array and (r as Array).size() == 3 and int(r[0]) in [STUMP, REMOVED, FALLING]:
 				_trees[int(key)] = [int(r[0]), float(r[1]), float(r[2])]
 	var harvest: Variant = d.get("tree_harvest", {})
 	if harvest is Dictionary:

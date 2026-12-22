@@ -117,7 +117,7 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	UiState.reset()
 	SaveGame.active_slot = ""
-	for name: String in ["clock", "ids", "weather", "players", "packs"]:
+	for name: String in ["clock", "ids", "weather", "players", "packs", "trees"]:
 		SaveGame.unregister_section(name)
 	SaveGame.meta_source = func() -> Dictionary: return {}
 	SaveGame.region_source = func() -> Dictionary: return {}
@@ -203,6 +203,7 @@ func _ready() -> void:
 			add_child(stumps)
 			stumps.setup(world, ContentDB.root)
 			tree_cutting.stumps = stumps
+			SaveGame.register_section("trees", tree_cutting.to_save, tree_cutting.load_save)
 		else:
 			Log.warn("trees", "; ".join(tree_cutting.errors))
 		weather.terrain = terrain
