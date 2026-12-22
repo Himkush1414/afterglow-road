@@ -22,7 +22,7 @@ class MineTest(unittest.TestCase):
         cls.bench, cls.trench = cls.ctx.cuts
 
     def test_order(self):
-        self.assertEqual([n for n, _ in STAGES][9:11], ["lots", "mine"])
+        self.assertEqual([n for n, _ in STAGES][9:12], ["lots", "relief", "mine"])
 
     def coords(self, cx, cz, ax, az):
         return cuts.box_coords(*self.grid.coords(), cx, cz, ax, az)
@@ -88,7 +88,7 @@ class QuarryTest(unittest.TestCase):
         cls.q = next(c for c in cls.ctx.cuts if c["type"] == "quarry")
 
     def test_order(self):
-        self.assertEqual([n for n, _ in STAGES][10:12], ["mine", "quarry"])
+        self.assertEqual([n for n, _ in STAGES][11:13], ["mine", "quarry"])
 
     def box(self):
         dx, dz = self.q["downhill"]

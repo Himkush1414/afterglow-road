@@ -40,6 +40,7 @@ class Context:
         self.lots = []  # flattened lots with their height
         self.lot_pending = []  # places whose buildings wait for a settlement layout
         self.lot_way_overlaps = []  # (lot, way) pairs whose footprint meets a way
+        self.pits = []  # [x, z, radius, depth] of the pits of the relief stage
         self.cuts = []  # benches and trenches cut into the ground
         self.settlement = None  # settlement plan: lots, streets, handled places
         self.pocket_fill = None  # what the pocket stage changed
@@ -49,7 +50,8 @@ def load_stages():
     """Imports the stage modules in run order (importing registers them)."""
     from . import roads, stages  # noqa: F401  (stages registers first: roads imports it)
     from . import lots  # noqa: F401  (after the roads)
-    from . import cuts  # noqa: F401  (after the lots)
+    from . import relief  # noqa: F401  (after the lots)
+    from . import cuts  # noqa: F401  (after the relief)
     from . import reach  # noqa: F401  (last: needs the final ways and cuts)
 
 
