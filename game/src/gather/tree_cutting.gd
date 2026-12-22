@@ -8,29 +8,23 @@ extends Node
 ## `tree_felled`. In its place a FallingTree falls (06 §A5.3); when it comes
 ## to rest the felling rules learn it and `tree_landed` tells what the
 ## landing gives. At most `max_awake` fallen trees move at once: the oldest
-## is laid down at once when another falls (06 §A11). young_drop_s after
-## landing the crown turns into the tree's poles and sticks: loose items on
-## the ground around it, placed by `place_item` (06 §A5.4). A tree without
-## logs is gone then; a trunk with logs is a chop target: every
-## limb_hits_per_log hits give a log (from the base up), the extras with the
-## first; after the last log the trunk goes after crown_fade_s (06 §A5.5).
+## is laid down at once when another falls (06 §A11). A fallen tree is no
+## chop target. young_drop_s after landing all of it turns into its wood:
+## loose items lying on the ground, placed by `place_item` (06 §A5.4); a tree
+## with logs leaves a stump.
 
 ## Tree `tree_id` starts falling toward `yaw` (angle of the map (x, z)
 ## direction).
 signal tree_felled(tree_id: int, yaw: float)
-## Tree `tree_id` came to rest; its crown will give `drops` ({"poles",
-## "sticks"}).
+## Tree `tree_id` came to rest and will turn into `drops` ({"logs", "poles",
+## "sticks", "extras"}).
 signal tree_landed(tree_id: int, drops: Dictionary)
 ## Standing tree `tree_id` was tapped and gave `qty` of item `item` (06 §A5.6).
 signal tree_tapped(tree_id: int, item: StringName, qty: int)
 
 ## The "felling" tuning keys for the drops.
-const DROP_KEYS: Array[String] = [
-	"young_drop_s", "pole_item", "stick_item", "log_item", "crown_fade_s"
-]
-## Height above the trunk line a dropped piece starts at (m).
-const DROP_LIFT_M := 0.3
-## A piece of the crown is laid this far above the ground, metres.
+const DROP_KEYS: Array[String] = ["young_drop_s", "pole_item", "stick_item", "log_item"]
+## A piece is laid with its middle this far above the ground, metres.
 const LAY_M := 0.08
 ## The crown starts at this share of the trunk; its sticks lie from there to
 ## the top, up to CROWN_WIDTH of the crown radius to either side.
@@ -39,8 +33,9 @@ const CROWN_WIDTH := 0.6
 ## A stick lies turned from the trunk's line by up to this (radians), as a
 ## branch does.
 const STICK_TURN := 1.2
-## Side gap between the pieces one limbing hit releases (m).
-const PIECE_GAP_M := 0.35
+## The same for a log, and how far beside the trunk's line it lies (m).
+const LOG_TURN := 0.5
+const LOG_ASIDE_M := 0.3
 
 ## Fallen trees still moving, at most this many (06 §A11).
 @export var max_awake := 6
@@ -52,7 +47,7 @@ var errors: PackedStringArray = []
 var place_item: Callable = func(w: WorldItem, at: Transform3D) -> void:
 	add_child(w)
 	w.global_transform = at
-## Draws the stump of a tree limbed to its last log (null: none).
+## Draws the stumps of felled trees (null: none).
 var stumps: Stumps = null
 ## Shakes the struck tree (06 §A5.2).
 var shake := TreeShake.new()
@@ -124,11 +119,9 @@ func listen(trunks: TrunkColliders) -> void:
 ## What tree `tree_id` is and its life left (ToolTarget.about).
 func about(tree_id: int) -> Dictionary:
 	var rec := record_of(tree_id)
-	return {} if rec.is_empty() else _about(tree_id, rec.def)
-
-
-func _about(tree_id: int, def: TreeDef) -> Dictionary:
-	return {"name_key": def.name_key, "left": felling.life(tree_id, def)}
+	if rec.is_empty():
+		return {}
+	return {"name_key": (rec.def as TreeDef).name_key, "left": felling.life(tree_id, rec.def)}
 
 
 ## One chop of `power` on tree `tree_id` by a hitter whose eye is at engine
@@ -198,38 +191,8 @@ func _on_landed(tree_id: int, _xform: Transform3D, def: TreeDef, body: FallingTr
 	tree_landed.emit(tree_id, drops)
 	if drops.is_empty():
 		return
-	var shed := _shed.bind(body, def, drops)
-	get_tree().create_timer(float(_cfg.young_drop_s), false, true).timeout.connect(shed)
-	if felling.state(tree_id) == TreeFelling.FELLED:
-		var target := ToolTarget.new()
-		target.tool_class = &"chop"
-		target.about = _about.bind(tree_id, def)
-		body.add_child(target)
-		target.struck.connect(_limb.bind(body, def, shed))
-
-
-## One limbing hit on the felled trunk `body` of `def`: the log it releases
-## (if any) and the extras lie at that log's place on the trunk. The crown
-## comes off with the last log at the latest (`shed`).
-func _limb(_power: float, _from: Vector3, body: FallingTree, def: TreeDef, shed: Callable) -> void:
-	var got := felling.limb(body.tree_id, def)
-	if got.is_empty():
-		return
-	var i := def.logs - felling.logs_left(body.tree_id) - 1
-	var ids: Array[StringName] = []
-	for _k in int(got.logs):
-		ids.append(StringName(str(_cfg.log_item)))
-	ids.append_array(extras_of(body.tree_id, got.extras))
-	var along := body.trunk_m * (i + 0.5) / maxi(def.logs, 1)
-	var at := body.global_transform * (Vector3.UP * along) + Vector3.UP * DROP_LIFT_M
-	var side := body.global_transform.basis.x.normalized()
-	for k in ids.size():
-		_spawn(ids[k], at + side * PIECE_GAP_M * (k - (ids.size() - 1) / 2.0))
-	if felling.state(body.tree_id) == TreeFelling.STUMP:
-		shed.call()
-		_add_stump(body.tree_id, def)
-		var fade := get_tree().create_timer(float(_cfg.crown_fade_s), false, true)
-		fade.timeout.connect(_gone.bind(body))
+	var wait := get_tree().create_timer(float(_cfg.young_drop_s), false, true)
+	wait.timeout.connect(_break_up.bind(body, def, drops))
 
 
 ## The item ids the extra drops `extras` ({"item", "qty", "chance",
@@ -256,11 +219,6 @@ func _add_stump(id: int, def: TreeDef) -> void:
 		stumps.add(id, rec.map, rec.yaw, def.trunk_r_m * float(rec.scale), def.species)
 
 
-func _gone(body: FallingTree) -> void:
-	if is_instance_valid(body):
-		body.queue_free()
-
-
 ## A loose item `id` placed at `at` (engine) turned by `turn`; a missing item
 ## is reported once and skipped.
 func _spawn(id: StringName, at: Vector3, turn := Basis()) -> void:
@@ -277,21 +235,26 @@ func _spawn(id: StringName, at: Vector3, turn := Basis()) -> void:
 	place_item.call(w, Transform3D(turn, at))
 
 
-## The crown of the fallen `body` comes off, once: its `drops` ({"poles",
-## "sticks"}) lie on the ground, the poles along the trunk, the sticks around
-## the crown. The bare trunk stays when it has logs to give, else it is gone.
-func _shed(body: FallingTree, def: TreeDef, drops: Dictionary) -> void:
-	if not is_instance_valid(body) or body.bare:
+## The fallen `body` turns into its wood `drops` (TreeFelling.landed), all of
+## it lying on the ground: logs, poles and extras along the trunk, the sticks
+## around the crown. A tree with logs leaves its stump.
+func _break_up(body: FallingTree, def: TreeDef, drops: Dictionary) -> void:
+	if not is_instance_valid(body) or body.is_queued_for_deletion():
 		return
-	body.strip()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = body.tree_id
-	var poles := int(drops.get("poles", 0))
-	for k in poles:
-		var along := body.length_m * (k + 0.5) / poles
-		_lay(body, StringName(str(_cfg.pole_item)), along, 0.0, rng.randf_range(-0.1, 0.1))
+	var trunk: Array[StringName] = []
+	for _k in int(drops.logs):
+		trunk.append(StringName(str(_cfg.log_item)))
+	for _k in int(drops.poles):
+		trunk.append(StringName(str(_cfg.pole_item)))
+	trunk.append_array(extras_of(body.tree_id, drops.extras))
+	for k in trunk.size():
+		var along := body.trunk_m * (k + 0.5) / trunk.size()
+		var turn := rng.randf_range(-1.0, 1.0) * LOG_TURN
+		_lay(body, trunk[k], along, rng.randf_range(-1.0, 1.0) * LOG_ASIDE_M, turn)
 	var wide := def.canopy_r_m * body.length_m / def.height_m * CROWN_WIDTH
-	var sticks := int(drops.get("sticks", 0))
+	var sticks := int(drops.sticks)
 	for k in sticks:
 		var u := (k + rng.randf_range(0.2, 0.8)) / sticks
 		var along := body.length_m * lerpf(CROWN_FROM, 1.0, u)
@@ -299,8 +262,8 @@ func _shed(body: FallingTree, def: TreeDef, drops: Dictionary) -> void:
 		var out := side * rng.randf_range(0.2, 1.0) * wide
 		var turn := side * rng.randf_range(0.2, 1.0) * STICK_TURN
 		_lay(body, StringName(str(_cfg.stick_item)), along, out, turn)
-	if felling.state(body.tree_id) != TreeFelling.REMOVED:
-		return
+	if felling.state(body.tree_id) == TreeFelling.STUMP:
+		_add_stump(body.tree_id, def)
 	_fallen.erase(body.tree_id)
 	body.queue_free()
 

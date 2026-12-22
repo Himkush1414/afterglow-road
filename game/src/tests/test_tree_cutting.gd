@@ -6,7 +6,6 @@ const TIERS := [40.0, 120.0, 450.0, 2400.0]
 ## Map position of the first sample tree.
 const TREE := Vector2(20.0, 30.0)
 const CFG := {
-	"limb_hits_per_log": 2,
 	"fall_wind_deg": 20,
 	"fall_wind_ref_ms": 20,
 	"fall_delay_s": 0.4,
@@ -17,7 +16,6 @@ const CFG := {
 	"pole_item": "p",
 	"stick_item": "s",
 	"log_item": "l",
-	"crown_fade_s": 0.6,
 	"shake": {"move_m": 0.03, "ref_radius_m": 0.2, "hz": 5.0, "damping": 6.0},
 }
 
@@ -28,8 +26,6 @@ var _wind := Vector3.ZERO
 var _felled: Array = []
 ## The game minute the clock reads.
 var _now := 100.0
-## Ground made by _landed_trunk (freed after each test).
-var _g: StaticBody3D = null
 
 
 func before_each() -> void:
@@ -44,9 +40,6 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	if is_instance_valid(_g):
-		_g.free()
-	_g = null
 	_cut.free()
 	_field.free()
 	_world.free()
@@ -216,7 +209,7 @@ func test_setup_needs_the_fall_keys() -> void:
 	check(", ".join(_cut.errors).contains("fall_max_s"), "names the key")
 
 
-## The felled tree falls in its place, comes to rest and is then FELLED.
+## The felled tree falls in its place, comes to rest and is then a stump.
 func test_a_felled_tree_falls_and_lands() -> void:
 	if not _setup():
 		return
@@ -237,8 +230,9 @@ func test_a_felled_tree_falls_and_lands() -> void:
 		if not landed.is_empty():
 			break
 	var def := TreeDef.from_dict(_entries()[0])
-	check_eq(landed, [[id, {"poles": def.poles, "sticks": def.sticks}]], "landed once")
-	check_eq(_cut.felling.state(id), TreeFelling.FELLED)
+	check_eq(landed.size(), 1, "landed once")
+	check_eq([landed[0][0], landed[0][1].logs, landed[0][1].sticks], [id, def.logs, def.sticks])
+	check_eq(_cut.felling.state(id), TreeFelling.STUMP)
 	check(_cut.awake().is_empty(), "no longer awake")
 	g.free()
 
@@ -319,19 +313,6 @@ func test_a_young_tree_turns_into_poles_and_sticks() -> void:
 	g.free()
 
 
-func test_a_trunk_with_logs_sheds_its_sticks_untouched() -> void:
-	var placed: Array = []
-	var body := await _landed_trunk(placed)
-	if body == null:
-		return
-	check(placed.is_empty() and not body.bare, "it lies whole at first")
-	for _i in int(60 * float(CFG.young_drop_s)) + 10:
-		await tree.physics_frame
-	check_eq(placed.size(), 4, "1 pole and 3 sticks without a chop")
-	check(is_instance_valid(body) and body.bare, "the bare trunk stays")
-	check(ToolTarget.of(body) != null, "and can still be cut")
-
-
 func test_a_missing_item_is_skipped() -> void:
 	var placed: Array = []
 	if not _young(placed, [&"p"]):
@@ -342,82 +323,47 @@ func test_a_missing_item_is_skipped() -> void:
 	g.free()
 
 
-func test_a_trunk_keeps_its_body() -> void:
+## A felled tree is no chop target, and 3 s later all of it is wood lying on
+## the ground: nothing stands on end, nothing is left to hit but the stump.
+func test_a_tree_with_logs_turns_into_lying_wood_and_a_stump() -> void:
+	var seed_was := Rng.save_seed
+	Rng.save_seed = 41
 	if not _setup():
 		return
 	var g := _ground()
-	var id := _first_id()
-	_cut.chop(id, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
-	var body: FallingTree = _cut.awake()[0]
-	await _fell_and_wait(id, 9.0)
-	check(is_instance_valid(body) and body.is_landed, "still there, landed")
-	check(body.bare, "its crown came off")
-	var at := body.global_transform
-	for _i in 30:
-		await tree.physics_frame
-	check_eq(body.global_transform, at, "and lies still")
-	g.free()
-
-
-## The first sample tree (2 logs, 3 sticks, extra: fiber at 50 %) felled
-## and landed on flat ground; placed item ids go to `placed`.
-func _landed_trunk(placed: Array) -> FallingTree:
-	if not _setup():
-		return null
-	_g = _ground()
 	_cut.stumps = Stumps.new()
 	_cut.add_child(_cut.stumps)
 	_cut.stumps.setup(_world, ContentDB.SAMPLE_ROOT)
-	var any: ItemDef = ContentDB.item(StringName(ContentDB.ids("items")[0]))
-	_cut.item_of = func(_id: StringName) -> ItemDef: return any
-	_cut.place_item = func(w: WorldItem, _at: Transform3D) -> void:
-		placed.append(w)
-		w.free()
-	var id := _first_id()
-	_cut.chop(id, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
-	var body: FallingTree = _cut.awake()[0]
-	check(ToolTarget.of(body) == null, "no chop target while falling")
-	for _i in 60 * 8:
-		await tree.physics_frame
-		if body.is_landed:
-			break
-	return body
-
-
-func test_limbing_gives_the_logs_sticks_and_extras() -> void:
-	var seed_was := Rng.save_seed
-	Rng.save_seed = 41
-	var placed: Array = []
 	var ids: Array = []
-	var body := await _landed_trunk(placed)
-	if body == null:
-		return
-	var id := body.tree_id
-	_cut.place_item = func(w: WorldItem, _at: Transform3D) -> void:
-		ids.append(w.stack.def.id)
-		w.free()
 	_cut.item_of = func(item: StringName) -> ItemDef:
 		var d := ItemDef.new()
 		d.id = item
 		return d
-	var target := ToolTarget.of(body)
-	if not check(target != null, "a chop target once landed"):
-		return
+	_cut.place_item = func(w: WorldItem, at: Transform3D) -> void:
+		ids.append(w.stack.def.id)
+		check(absf(at.basis.y.y) < 0.01, "%s lies" % w.stack.def.id)
+		w.free()
+	var id := _first_id()
+	_cut.chop(id, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
+	var body: FallingTree = _cut.awake()[0]
+	for _i in 60 * 8:
+		await tree.physics_frame
+		if body.is_landed:
+			break
+	check(body.is_landed and ids.is_empty(), "it lies whole at first")
+	check(ToolTarget.of(body) == null, "and is no chop target")
+	check(_cut.about(id).is_empty(), "with nothing to show")
+	for _i in int(60 * float(CFG.young_drop_s)) + 10:
+		await tree.physics_frame
 	var def := TreeDef.from_dict(_entries()[0])
-	var extras := _cut.extras_of(id, def.extra_drops)
-	for _i in 4:
-		target.struck.emit(10.0, _eye(TREE))
-	check_eq(ids.count(&"l"), 2, "2 logs")
-	check_eq(ids.count(&"s"), 3, "the crown came off with the last log at the latest")
-	check_eq(ids.count(&"fiber"), extras.size(), "the rolled extras")
+	check_eq(ids.count(&"l"), def.logs, "its logs")
+	check_eq(ids.count(&"p"), def.poles, "its poles")
+	check_eq(ids.count(&"s"), def.sticks, "its sticks")
+	check_eq(ids.count(&"fiber"), _cut.extras_of(id, def.extra_drops).size(), "the rolled extras")
+	check(not is_instance_valid(body), "the tree is gone")
 	check_eq(_cut.felling.state(id), TreeFelling.STUMP)
 	check(_cut.stumps.has(id), "its stump is drawn")
-	target.struck.emit(10.0, _eye(TREE))
-	check_eq(ids.count(&"p"), 1, "and its pole")
-	check_eq(ids.size(), 6 + extras.size(), "nothing after the last log")
-	for _i in 60:
-		await tree.physics_frame
-	check(not is_instance_valid(body), "the trunk is gone after the fade")
+	g.free()
 	Rng.save_seed = seed_was
 
 

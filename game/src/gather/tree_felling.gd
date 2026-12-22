@@ -3,16 +3,13 @@ extends RefCounted
 ## The state of every tree touched by tools (06 §A5, §A7, §A12; Q-255).
 ## Chop damage adds up per tree id for the session; at 0 the tree falls,
 ## toward the player-to-tree direction turned toward the wind. Landing gives
-## its poles and sticks. A tree with logs then is a felled trunk whose
-## limbing gives one log (the extras with the first) every
-## limb_hits_per_log hits, then a stump; one without logs is removed.
+## all its wood; a tree with logs leaves a stump, one without is removed.
 ## Tapping gives harvest_no_fell, then waits out its cooldown.
 ## Numbers: the "felling" tuning and the tree defs.
 
-const KEYS: Array[String] = ["limb_hits_per_log", "fall_wind_deg", "fall_wind_ref_ms"]
-## Save values (06 §A12); FALLING is not saved (it loads as FELLED).
+const KEYS: Array[String] = ["fall_wind_deg", "fall_wind_ref_ms"]
+## Save values (06 §A12); FALLING is not saved (it loads as STUMP).
 const STANDING := 0
-const FELLED := 1
 const STUMP := 2
 const REMOVED := 3
 const FALLING := 4
@@ -22,10 +19,8 @@ var errors: PackedStringArray = []
 var _cfg := {}
 ## id -> damage taken while standing (session only).
 var _damage := {}
-## id -> [state, t_gmin, fall_yaw, logs_left]
+## id -> [state, t_gmin, fall_yaw]
 var _trees := {}
-## id -> limbing hits toward the next log (session only).
-var _limb := {}
 ## id -> game minute the tree can be tapped again.
 var _harvest := {}
 
@@ -46,18 +41,12 @@ func state(id: int) -> int:
 	return int(_trees[id][0]) if _trees.has(id) else STANDING
 
 
-## Logs left on the felled trunk of `id` (0 otherwise).
-func logs_left(id: int) -> int:
-	return int(_trees[id][3]) if state(id) == FELLED else 0
-
-
-## The share of its life tree `id` of `def` has left: of its hit points while
-## it stands, of the hits its lying trunk takes once felled (0..1).
+## The share of its hit points tree `id` of `def` has left (0..1; 0 once
+## felled).
 func life(id: int, def: TreeDef) -> float:
-	if state(id) == STANDING:
-		return 1.0 - float(_damage.get(id, 0.0)) / maxf(def.hp, 1.0)
-	var all := maxi(def.logs, 1) * int(_cfg.limb_hits_per_log)
-	return (logs_left(id) * int(_cfg.limb_hits_per_log) - int(_limb.get(id, 0))) / float(all)
+	if state(id) != STANDING:
+		return 0.0
+	return 1.0 - float(_damage.get(id, 0.0)) / maxf(def.hp, 1.0)
 
 
 ## The yaw the tree `id` falls toward (radians; 0 when it never fell).
@@ -75,7 +64,7 @@ func chop(id: int, def: TreeDef, power: float, yaw: float, now_gmin: float) -> b
 		_damage[id] = dmg
 		return false
 	_damage.erase(id)
-	_trees[id] = [FALLING, now_gmin, yaw, def.logs]
+	_trees[id] = [FALLING, now_gmin, yaw]
 	return true
 
 
@@ -93,35 +82,13 @@ func fall_direction(from: Vector2, tree: Vector2, wind_dir: Vector2, wind_ms: fl
 	return yaw + clampf(gap, -turn, turn)
 
 
-## The falling tree `id` came to rest: what its crown gives, {"poles",
-## "sticks"}; its trunk is left to limb when it has logs. {} when it was not
-## falling.
+## The falling tree `id` came to rest: the wood it gives, {"logs", "poles",
+## "sticks", "extras"}. {} when it was not falling.
 func landed(id: int, def: TreeDef) -> Dictionary:
 	if state(id) != FALLING:
 		return {}
-	_trees[id][0] = FELLED if def.logs > 0 else REMOVED
-	return {"poles": def.poles, "sticks": def.sticks}
-
-
-## One limbing hit on the felled trunk `id`: every limb_hits_per_log hits
-## gives {"logs": 1, "extras": def.extra_drops on the first log, else []};
-## after the last log the trunk is a stump. {} for a hit that gives nothing
-## yet.
-func limb(id: int, def: TreeDef) -> Dictionary:
-	if state(id) != FELLED:
-		return {}
-	var hits := int(_limb.get(id, 0)) + 1
-	if hits < int(_cfg.limb_hits_per_log):
-		_limb[id] = hits
-		return {}
-	_limb.erase(id)
-	var left := int(_trees[id][3])
-	var i := def.logs - left  # the log given now, from the base
-	left -= 1
-	_trees[id][3] = left
-	if left <= 0:
-		_trees[id][0] = STUMP
-	return {"logs": 1, "extras": def.extra_drops if i == 0 else []}
+	_trees[id][0] = STUMP if def.logs > 0 else REMOVED
+	return {"logs": def.logs, "poles": def.poles, "sticks": def.sticks, "extras": def.extra_drops}
 
 
 ## Taps standing tree `id` of `def` with a tool of `tool_class` at
@@ -148,14 +115,14 @@ func tap_ready_gmin(id: int) -> float:
 	return float(_harvest.get(id, -INF))
 
 
-## {"trees": {id: [state, t_gmin, fall_yaw, logs_left]}, "tree_harvest":
-## {id: ready_gmin}} with ids as strings; a falling tree is saved felled.
+## {"trees": {id: [state, t_gmin, fall_yaw]}, "tree_harvest":
+## {id: ready_gmin}} with ids as strings; a falling tree is saved as a stump.
 func to_save() -> Dictionary:
 	var trees := {}
 	for id: int in _trees:
 		var r: Array = (_trees[id] as Array).duplicate()
 		if int(r[0]) == FALLING:
-			r[0] = FELLED
+			r[0] = STUMP
 		trees[str(id)] = r
 	var harvest := {}
 	for id: int in _harvest:
@@ -168,13 +135,12 @@ func load_save(d: Dictionary) -> void:
 	_trees.clear()
 	_harvest.clear()
 	_damage.clear()
-	_limb.clear()
 	var trees: Variant = d.get("trees", {})
 	if trees is Dictionary:
 		for key: String in trees:
 			var r: Variant = trees[key]
-			if r is Array and (r as Array).size() == 4 and int(r[0]) in [FELLED, STUMP, REMOVED]:
-				_trees[int(key)] = [int(r[0]), float(r[1]), float(r[2]), int(r[3])]
+			if r is Array and (r as Array).size() == 3 and int(r[0]) in [STUMP, REMOVED]:
+				_trees[int(key)] = [int(r[0]), float(r[1]), float(r[2])]
 	var harvest: Variant = d.get("tree_harvest", {})
 	if harvest is Dictionary:
 		for key: String in harvest:
