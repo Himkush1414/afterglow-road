@@ -108,7 +108,9 @@ def water_data(sk, seed, with_noise):
 
 def line_crossings(sk, line, pts, s, water):
     """Where a way crosses water: type, point, arc on the way, yaw (degrees,
-    compass bearing of the way), and width, bed and level of the water."""
+    compass bearing of the way), and width, bed and level of the water. A
+    water line can name its own kind for tracks and streets that are no road:
+    `track_crossing`."""
     cr = sk.get("crossings", {})
     out = []
     for w in water:
@@ -118,6 +120,8 @@ def line_crossings(sk, line, pts, s, water):
 
             if line["kind"] in ("road", "street"):
                 kind = cr.get("road", "bridge")
+            elif w["line"].get("track_crossing"):
+                kind = w["line"]["track_crossing"]
             else:
                 kind = cr.get("track_stream", "footbridge") if w["line"]["kind"] == "stream" else cr.get("track_river", "ford")
             dx, dz = pts[i + 1] - pts[i]

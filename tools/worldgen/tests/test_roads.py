@@ -174,6 +174,18 @@ class CrossingTest(unittest.TestCase):
         types = [c["type"] for c in roads.line_crossings(sk, sk["lines"][0], pts, s, roads.water_data(sk, 1, True))]
         self.assertEqual(types, ["named"])
 
+    def test_a_water_line_names_its_own_track_crossing(self):
+        sk = sketch()
+        path = next(ln for ln in sk["lines"] if ln["id"] == "path")
+        pts, s = roads.resample_arc(roads.geometry.catmull_rom(path["points"]))
+        water = roads.water_data(sk, 1, True)
+        before = [(c["water"], c["type"]) for c in roads.line_crossings(sk, path, pts, s, water)]
+        self.assertIn(("brook", "ford"), before)
+        for ln in sk["lines"]:
+            ln["track_crossing"] = "plank"
+        after = [c["type"] for c in roads.line_crossings(sk, path, pts, s, roads.water_data(sk, 1, True))]
+        self.assertEqual(after, ["plank"] * len(before))
+
     def test_bridge_keeps_the_channel_open(self):
         sk, ctx = self.run_crossings()
         c = next(c for c in ctx.crossings if c["type"] == "bridge_small")

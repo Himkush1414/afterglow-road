@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from tools.worldgen import placement
+from tools.worldgen import placement, roads
 from tools.worldgen.grid import Grid
 from tools.worldgen.pipeline import run
 from tools.worldgen.tests.sample import sketch
@@ -39,6 +39,21 @@ class PlacementTest(unittest.TestCase):
         cls.gd = placement.ground(cls.ctx)
         cls.expect = placement.expected_counts(cls.sk, cls.gd)
         cls.rec = placement.place_trees(cls.ctx, TABLE, cls.gd)
+
+    def test_the_river_margin_keeps_trees_off_the_banks(self):
+        sk = sketch()
+        ctx = run(sk, Grid.full(sk["size_m"], 2), sk["world_seed"], until="roads")
+        margin = 7.0
+        before = placement.ground(ctx)["usable"]
+        sk["placement"]["river_margin_m"] = margin
+        gd = placement.ground(ctx)
+        self.assertFalse(np.any(gd["usable"] & ~before), "nothing becomes usable")
+        self.assertGreater(before.sum(), gd["usable"].sum())
+        xy = np.stack([gd["x"][gd["usable"]], gd["z"][gd["usable"]]], axis=1)
+        for w in roads.water_data(sk, ctx.seed, ctx.noise):
+            for p, width in zip(w["pts"][::5], w["width"][::5]):
+                near = np.hypot(xy[:, 0] - p[0], xy[:, 1] - p[1]).min()
+                self.assertGreaterEqual(near, width / 2.0 + margin - 0.1)
 
     def test_counts_match_density_times_usable_area(self):
         report = placement.count_report(self.rec, self.expect, TABLE)
