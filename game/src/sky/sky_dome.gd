@@ -70,6 +70,8 @@ var story_ended := false
 ## Tiling noise of the two cloud layers.
 var cumulus_texture: NoiseTexture2D
 var cirrus_texture: NoiseTexture2D
+## The birds around the viewer (null: content without them).
+var birds: Birds = null
 ## Parameter updates so far (one per game minute shown).
 var updates := 0
 
@@ -134,6 +136,7 @@ func setup(
 	_setup_glow(lights.sky_config().get("glow", {}))
 	if not env_cfg.is_empty():
 		_setup_environment(env_cfg)
+	_setup_birds(ContentDB.tuning("birds"))
 	_next.clear()
 	_shown_gmin = -1
 	_measure_time.call_deferred()
@@ -153,6 +156,23 @@ func _process(delta: float) -> void:
 		show_minute(g)
 	if cam != null:
 		follow_glow(cam.global_position)
+		if birds != null:
+			var sun: Vector3 = _next.sun_dir
+			birds.fly(delta, cam.global_position, sun.y, visibility_m)
+
+
+func _setup_birds(cfg: Dictionary) -> void:
+	if birds != null:
+		birds.free()
+		birds = null
+	if cfg.is_empty():
+		return
+	birds = Birds.new()
+	birds.name = "Birds"
+	birds.top_level = true
+	add_child(birds)
+	if not birds.setup(cfg, Rng.save_seed):
+		errors.append_array(birds.errors)
 
 
 ## Hands the shader the values of game minute `gmin`, blending from the

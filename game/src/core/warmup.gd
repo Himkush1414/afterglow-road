@@ -15,6 +15,7 @@ const FRAMES := 2
 const SCENES: Array[String] = []
 ## Every custom shader (tests require each file under res://shaders).
 const SHADERS: Array[String] = [
+	"res://shaders/bird.gdshader",
 	"res://shaders/body.gdshader",
 	"res://shaders/body_double.gdshader",
 	"res://shaders/fire.gdshader",
