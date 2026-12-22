@@ -19,6 +19,12 @@ signal impacted(energy_j: float, damage: float, sound: int, target: Node)
 const STAND_IN_M := 0.12
 const PILE_MIN := 2
 const PILE_MAX := 5
+## An item's other shapes are files beside its world scene: ..._1.glb,
+## ..._2.glb and so on.
+const FIRST_SHAPE := "_1.glb"
+
+## first shape file -> the files of all shapes
+static var _shapes := {}
 
 var stack: ItemStack
 var uid := 0
@@ -103,7 +109,7 @@ func copies() -> int:
 func _build_visual() -> void:
 	var box := AABB()
 	for i in copies():
-		var copy := visual_of(stack.def)
+		var copy := visual_of(stack.def, uid + i)
 		# a pile: copies side by side, every other one on top
 		copy.position = Vector3((i % 2) * STAND_IN_M, (i / 2) * STAND_IN_M * 0.5, 0.0)
 		add_child(copy)
@@ -186,11 +192,33 @@ func _fit_burnable() -> void:
 	burnable.position = _shape.position
 
 
-## The look of one unit of `item`: its world scene, or a stand-in box.
-static func visual_of(item: ItemDef) -> Node3D:
-	if item.world_scene != "" and ResourceLoader.exists(item.world_scene):
-		return ItemLook.apply((load(item.world_scene) as PackedScene).instantiate() as Node3D)
-	return stand_in()
+## The look of one unit of `item`: its world scene (of an item with several
+## shapes the one for `pick`), or a stand-in box.
+static func visual_of(item: ItemDef, pick := 0) -> Node3D:
+	var path := item.world_scene
+	if path == "" or not ResourceLoader.exists(path):
+		return stand_in()
+	var scene := load(shape_for(path, pick)) as PackedScene
+	return ItemLook.apply(scene.instantiate() as Node3D)
+
+
+## The file `pick` (any number) chooses among the shapes of `first`.
+static func shape_for(first: String, pick: int) -> String:
+	if not first.ends_with(FIRST_SHAPE):
+		return first
+	var all := shapes_of(first)
+	return all[posmod(pick, all.size())]
+
+
+## The files of all shapes of the item whose first is `first`.
+static func shapes_of(first: String) -> PackedStringArray:
+	if not _shapes.has(first):
+		var all := PackedStringArray([first])
+		var stem := first.trim_suffix(FIRST_SHAPE)
+		while ResourceLoader.exists("%s_%d.glb" % [stem, all.size() + 1]):
+			all.append("%s_%d.glb" % [stem, all.size() + 1])
+		_shapes[first] = all
+	return _shapes[first]
 
 
 ## A plain box for items without a world scene.
