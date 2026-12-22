@@ -397,6 +397,18 @@
 		"ripple_period_s": 1.0,
 		"ripple_strength": 0.5
 	},
+	"birds": {
+		"flocks": 5,
+		"per_flock": 7,
+		"span_m": 2.4,
+		"height_min_m": 22,
+		"height_max_m": 55,
+		"circle_m": 60,
+		"range_m": 320,
+		"spread_m": 14,
+		"speed_mps": 11,
+		"min_visibility_m": 2000
+	},
 	"lightning": {
 		"seed_key": 7,
 		"interval_min_s": 10,
