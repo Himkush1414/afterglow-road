@@ -24,7 +24,7 @@ with a "skin" group, skin_albedo.png and skin_nra.png of its size in
 <content>/data/customization.json a #rrggbb colour.
 Item meshes (22 §3, T-22-4), when <content>/assetgen/items.json exists:
 every item of <content>/data/items.json has a preset entry and a
-<content>/assets/models/items/<category>_<id>_1.glb within the triangle
+<content>/assets/models/items/<category>_<id>_<n>.glb within the triangle
 budget the preset gives its category, with vertex colour (COLOR_0) on every
 surface, a grip_r node and, for two-handed items (hold "2h"), a grip_l node.
 Item icons (22 §3), when the item preset gives "icon_size": every item has
@@ -332,13 +332,13 @@ def check_items(content):
         preset = json.load(f)
     with open(os.path.join(content, "data", "items.json"), encoding="utf-8") as f:
         items = json.load(f)["items"]
-    specs = {spec["id"] for spec in preset["items"]}
+    specs = {spec["id"]: spec for spec in preset["items"]}
     errors = []
-    for item in items:
+    for item, n in [(i, n) for i in items for n in range(1, specs.get(i["id"], {}).get("variants", 1) + 1)]:
         if item["id"] not in specs:
             errors.append(f"{item['id']}: no entry in the item preset")
             continue
-        path = os.path.join(content, ITEM_DIR, f"{preset['category']}_{item['id']}_1.glb")
+        path = os.path.join(content, ITEM_DIR, f"{preset['category']}_{item['id']}_{n}.glb")
         if not os.path.exists(path):
             errors.append(f"{path}: missing")
             continue

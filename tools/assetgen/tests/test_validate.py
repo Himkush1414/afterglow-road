@@ -205,6 +205,17 @@ class ItemTest(unittest.TestCase):
                 self.assertTrue(any(fragment in e for e in errors), (fragment, errors))
             self.assertEqual(len(errors), 5, errors)
 
+    def test_every_shape_of_an_item_is_checked(self):
+        with tempfile.TemporaryDirectory() as d:
+            models = self._content(d)
+            preset = {"category": "item", "budgets": {"resource": 200, "tool": 800}, "items": [{"id": "a", "variants": 3}, {"id": "b"}, {"id": "c"}]}
+            with open(os.path.join(d, "assetgen", "items.json"), "w") as f:
+                json.dump(preset, f)
+            for name, tris in (("a_1", 10), ("a_2", 201), ("b_1", 10), ("c_1", 10)):
+                _write_glb(os.path.join(models, f"item_{name}.glb"), [("m", [("bark", tris, True)])], ["grip_r", "grip_l"])
+            errors = validate.check_items(d)
+            self.assertEqual([e.split(": ")[-1] for e in errors], ["201 triangles (budget 200)", "missing"])
+
     def test_preset_gaps_are_reported(self):
         with tempfile.TemporaryDirectory() as d:
             models = self._content(d)
