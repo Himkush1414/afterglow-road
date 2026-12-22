@@ -12,11 +12,7 @@ const CFG := {
 	"fall_delay_s": 0.4,
 	"fall_min_s": 2.5,
 	"fall_max_s": 4.0,
-	"rest_max_s": 6.0,
 	"stump_h_m": 0.3,
-	"mass_young_kg": 60,
-	"mass_mature_kg": 600,
-	"mass_old_kg": 1500,
 	"young_drop_s": 1.5,
 	"pole_item": "p",
 	"stick_item": "s",
@@ -199,11 +195,11 @@ func test_setup_needs_the_fall_keys() -> void:
 	if not _setup():
 		return
 	var less := CFG.duplicate()
-	less.erase("rest_max_s")
+	less.erase("fall_max_s")
 	var wind := func(_at: Vector3) -> Vector3: return Vector3.ZERO
 	var now := func() -> float: return 0.0
 	check(not _cut.setup(_field, _world, [], wind, now, less), "fails")
-	check(", ".join(_cut.errors).contains("rest_max_s"), "names the key")
+	check(", ".join(_cut.errors).contains("fall_max_s"), "names the key")
 
 
 ## The felled tree falls in its place, comes to rest and is then FELLED.
@@ -246,7 +242,7 @@ func test_too_many_awake_freezes_the_oldest() -> void:
 	var body: FallingTree = _cut.awake()[0]
 	_cut.chop(second, 1000.0, _eye(TREE - Vector2(2.0, 0.0)))
 	check_eq(landed, [first], "the first is frozen and landed")
-	check(body.is_landed and body.freeze, "frozen")
+	check(body.is_landed, "at rest")
 	check_eq(_cut.awake().size(), 1, "the second still falls")
 
 
@@ -323,6 +319,10 @@ func test_a_trunk_keeps_its_body() -> void:
 	var body: FallingTree = _cut.awake()[0]
 	await _fell_and_wait(id, 9.0)
 	check(is_instance_valid(body) and body.is_landed, "still there, landed")
+	var at := body.global_transform
+	for _i in 30:
+		await tree.physics_frame
+	check_eq(body.global_transform, at, "and lies still")
 	g.free()
 
 

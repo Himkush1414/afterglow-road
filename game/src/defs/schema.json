@@ -1875,25 +1875,9 @@
 					"type": "number",
 					"min": 0.1
 				},
-				"rest_max_s": {
-					"type": "number",
-					"min": 0.1
-				},
 				"stump_h_m": {
 					"type": "number",
 					"min": 0
-				},
-				"mass_young_kg": {
-					"type": "number",
-					"min": 0.1
-				},
-				"mass_mature_kg": {
-					"type": "number",
-					"min": 0.1
-				},
-				"mass_old_kg": {
-					"type": "number",
-					"min": 0.1
 				},
 				"young_drop_s": {
 					"type": "number",
