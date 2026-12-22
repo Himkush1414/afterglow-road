@@ -9,7 +9,7 @@ extends RefCounted
 
 signal changed
 
-enum Take { STORED, IN_HANDS, NO_ROOM }
+enum Take { STORED, PARTLY, NO_ROOM }
 
 const KEYS: Array[String] = ["base_slots", "belt_slots", "base_kg"]
 ## Category order of the sort (12 §5).
@@ -74,14 +74,15 @@ func resize(extra_slots: int, extra_kg: float) -> Array[ItemStack]:
 
 
 ## Takes `stack` (12 §3): returns STORED (all of it is in the slots),
-## IN_HANDS (what did not fit is left in `stack`, for the hands) or NO_ROOM
-## (nothing stored). `stack` keeps whatever was not stored.
-func take(stack: ItemStack, hands_empty: bool) -> Take:
-	if space_for(stack) < stack.n and not hands_empty:
+## PARTLY (only with `part`: what fits is stored) or NO_ROOM (nothing
+## stored). `stack` keeps whatever was not stored.
+func take(stack: ItemStack, part := false) -> Take:
+	var room := space_for(stack)
+	if room == 0 or (room < stack.n and not part):
 		return Take.NO_ROOM
 	_store(stack)
 	changed.emit()
-	return Take.STORED if stack.n == 0 else Take.IN_HANDS
+	return Take.STORED if stack.n == 0 else Take.PARTLY
 
 
 ## How many units of `stack` the slots could take now.

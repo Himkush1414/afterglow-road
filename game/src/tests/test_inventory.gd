@@ -85,21 +85,18 @@ func test_t_12_2_tool_on_the_belt_resource_off_it() -> void:
 	check(_inv.slots[7] != null and _inv.slots[7].n == 1, "rest to the next non-belt slot")
 
 
-func test_t_12_3_full_slots_hands_or_no_room() -> void:
+func test_t_12_3_full_slots_and_a_partial_fit() -> void:
 	for i in 8:
 		_inv.slots[i] = ItemStack.of(_axe)
 	var s := ItemStack.of(_stone, 3)
-	check_eq(_inv.take(s, true), Inventory.Take.IN_HANDS, "empty hands hold it")
-	check_eq(s.n, 3, "all of it left for the hands")
-	var t := ItemStack.of(_stone, 3)
-	check_eq(_inv.take(t, false), Inventory.Take.NO_ROOM, "full hands: no room")
-	check_eq(t.n, 3, "nothing taken")
+	check_eq(_inv.take(s), Inventory.Take.NO_ROOM, "no free slot")
+	check_eq(_inv.take(s, true), Inventory.Take.NO_ROOM, "nor for a part of it")
+	check_eq(s.n, 3, "nothing taken")
 	_inv.slots[7] = ItemStack.of(_stone, 4)
-	var u := ItemStack.of(_stone, 3)
-	check_eq(_inv.take(u, false), Inventory.Take.NO_ROOM, "partial fit with full hands: nothing")
-	check_eq(_inv.slots[7].n, 4, "slot unchanged")
-	check_eq(_inv.take(u, true), Inventory.Take.IN_HANDS, "partial fit with empty hands")
-	check_eq([_inv.slots[7].n, u.n], [5, 2], "one stored, two for the hands")
+	check_eq(_inv.take(s), Inventory.Take.NO_ROOM, "all or nothing")
+	check_eq([_inv.slots[7].n, s.n], [4, 3], "slot unchanged")
+	check_eq(_inv.take(s, true), Inventory.Take.PARTLY, "what fits")
+	check_eq([_inv.slots[7].n, s.n], [5, 2], "one stored, two left")
 
 
 func test_t_12_4_load_ratio_and_speed() -> void:

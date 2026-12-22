@@ -1,7 +1,7 @@
 class_name WorldItem
 extends RigidBody3D
 ## One item stack lying loose in the world (12 §3, §10): an interactable
-## (item name, take, hold in hands; item focus priority) with mass from the
+## (item name, take; item focus priority) with mass from the
 ## stack's weight. It shows the item's world scene when the item has one and
 ## a plain stand-in box otherwise; a stack of more than one shows a pile of
 ## 2–5 copies. An item of a flammable material carries a Burnable over its
@@ -49,7 +49,6 @@ func setup(item_stack: ItemStack, item_uid := 0) -> void:
 	mass = maxf(0.01, stack.weight_kg())
 	interactable.name_key = stack.def.name_key
 	interactable.primary_key = "prompt.take"
-	interactable.hold_key = "prompt.hold_item"
 	interactable.priority = Interactable.PRIORITY_ITEM
 	add_child(interactable)
 	_build_visual()

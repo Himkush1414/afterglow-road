@@ -174,20 +174,19 @@ func _use_held(held: ItemStack, used: int, before: int) -> void:
 		_p.release_held()
 
 
-## Puts `s` in the bag, the rest in empty hands, or drops it ahead.
+## Puts `s` in the bag and drops what does not fit ahead.
 func _give(s: ItemStack) -> void:
 	var n := s.n
-	match _p.inventory.take(s, _p.hands.held == null):
-		Inventory.Take.STORED:
-			_p.message.emit("msg.gain", {"n": n, "item": _p.tr(s.def.name_key)})
-		Inventory.Take.IN_HANDS:
-			_p.hold_stack(s, -1)
-		Inventory.Take.NO_ROOM:
-			var w := WorldItem.new()
-			w.setup(s)
-			w.by_player = true
-			w.dropped_gmin = _p.clock_now.call()
-			var cfg := ContentDB.tuning("handling")
-			var start := HandlingRules.drop_start(_p.chest_position(), -_p.cam.global_basis.z, cfg)
-			_p.place_item.call(w, Transform3D(Basis(Vector3.UP, _p.cam.yaw), start[0]))
-			w.linear_velocity = start[1]
+	var r := _p.inventory.take(s, true)
+	if r != Inventory.Take.NO_ROOM:
+		_p.message.emit("msg.gain", {"n": n - s.n, "item": _p.tr(s.def.name_key)})
+	if r == Inventory.Take.STORED:
+		return
+	var w := WorldItem.new()
+	w.setup(s)
+	w.by_player = true
+	w.dropped_gmin = _p.clock_now.call()
+	var cfg := ContentDB.tuning("handling")
+	var start := HandlingRules.drop_start(_p.chest_position(), -_p.cam.global_basis.z, cfg)
+	_p.place_item.call(w, Transform3D(Basis(Vector3.UP, _p.cam.yaw), start[0]))
+	w.linear_velocity = start[1]

@@ -312,7 +312,7 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 		):
 			_drink_from_water()
 	elif intent == &"interact" and kind == &"hold":
-		if not take_focused(true) and not fire_use.hold():
+		if not take_focused() and not fire_use.hold():
 			_fill_held()
 	elif intent == &"interact" and kind == &"release":
 		fire_use.release()
@@ -390,7 +390,6 @@ func step_belt(dir: int) -> void:
 ## its held pose; false when the hands refuse the pose.
 func hold_stack(stack: ItemStack, slot: int) -> bool:
 	release_held()
-	var carry := is_carry_item(stack.def)
 	var pose := String(stack.def.held_pose)
 	if not (ContentDB.tuning("hands").get("held_offsets", {}) as Dictionary).has(pose):
 		pose = "small_1h"
@@ -401,7 +400,6 @@ func hold_stack(stack: ItemStack, slot: int) -> bool:
 		return false
 	held_stack = stack
 	held_slot = slot
-	motor.carry_mode = PlayerMotor.Carry.SHOULDER if carry else PlayerMotor.Carry.NONE
 	offhand.right_hand_changed(held_stack, held_slot)
 	return true
 
@@ -419,15 +417,6 @@ func release_held() -> void:
 		motor.carry_mode = PlayerMotor.Carry.NONE
 	if placing():
 		cancel_placement()  # nothing left to place
-
-
-## Whether `item` is carried on the shoulder instead of held (12 §3).
-static func is_carry_item(item: ItemDef) -> bool:
-	return item.hold == &"carry"
-
-
-func _hold_max_kg() -> float:
-	return float(ContentDB.tuning("handling").get("hold_max_kg", INF))
 
 
 ## Sets the held stack down (12 §3 "Drop held"): ahead of the chest with a
@@ -647,52 +636,39 @@ func _sleep_focused() -> bool:
 	return true
 
 
-func take_focused(into_hands := false) -> bool:
+## Reaches for the focused loose item and puts it into the inventory, never
+## into the hands (Q-298); false when none is focused or it is too heavy.
+func take_focused() -> bool:
 	var it := interactor.focused if interactor else null
 	if it == null or not it.get_parent() is WorldItem or hands.is_reaching():
 		return false
-	if is_carry_item((it.get_parent() as WorldItem).stack.def):
-		into_hands = true  # carried, never in the bag (12 §3 "Carry")
-		if held_slot >= 0:
-			release_held()  # the held tool is stowed while carrying
-	if into_hands and hands.held != null:
-		message.emit("msg.hands_full", {})
-		return false
-	if not into_hands and not motor.can_pick_up():
+	if not motor.can_pick_up():
 		message.emit("msg.too_heavy", {})
 		return false
 	_taking = it.get_parent() as WorldItem
 	if not hands.reach(_taking.global_position):
 		_taking = null
 		return false
-	hands.reached.connect(_finish_take.bind(into_hands), CONNECT_ONE_SHOT)
+	hands.reached.connect(_finish_take, CONNECT_ONE_SHOT)
 	return true
 
 
-func _finish_take(into_hands: bool) -> void:
+func _finish_take() -> void:
 	var w := _taking
 	_taking = null
 	if not is_instance_valid(w) or w.is_queued_for_deletion():
 		message.emit("msg.gone", {})
 		return
-	if into_hands:
-		if hands.held != null:
-			message.emit("msg.hands_full", {})
-		elif not is_carry_item(w.stack.def) and w.stack.weight_kg() > _hold_max_kg():
-			message.emit("msg.too_heavy", {})
-		elif hold_stack(w.stack, -1):
-			w.queue_free()
+	var before := w.stack.n
+	var r := inventory.take(w.stack, true)
+	if r != Inventory.Take.NO_ROOM:
+		message.emit("msg.gain", {"n": before - w.stack.n, "item": tr(w.stack.def.name_key)})
+	if r == Inventory.Take.STORED:
+		w.queue_free()
 		return
-	var taken := w.stack.n
-	match inventory.take(w.stack, hands.held == null):
-		Inventory.Take.STORED:
-			message.emit("msg.gain", {"n": taken, "item": tr(w.stack.def.name_key)})
-			w.queue_free()
-		Inventory.Take.IN_HANDS:
-			if hold_stack(w.stack, -1):  # what did not fit goes to the empty hands
-				w.queue_free()
-		Inventory.Take.NO_ROOM:
-			message.emit("msg.no_room", {})
+	if r == Inventory.Take.PARTLY:
+		w.refresh()  # the rest stays where it lies
+	message.emit("msg.no_room", {})
 
 
 func _attach_hands() -> bool:
