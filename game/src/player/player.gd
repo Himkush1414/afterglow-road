@@ -50,6 +50,7 @@ var ignition := Ignition.new()
 ## Interact on a focused fire: quick actions, the lighting hold, the panel.
 var fire_use := PlayerFireUse.new(self)
 var tools := PlayerTools.new(self)
+var trace := MoveTrace.new()
 var thermal := Thermal.new()
 var interactor: Interactor
 var placement := Placement.new()
@@ -703,6 +704,8 @@ func _attach_hands() -> bool:
 ## The placement node becomes a child in setup(); a player freed before
 ## that frees it here.
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED:
+		trace.arm()
 	if what == NOTIFICATION_PREDELETE and placement.get_parent() == null:
 		placement.free()
 
@@ -940,6 +943,8 @@ func apply_intents() -> void:
 			_sprint_latched = false
 		sprint = _sprint_latched
 	motor.sprint = sprint
+	var tick_s := get_physics_process_delta_time()
+	trace.tick(tick_s, move != Vector2.ZERO, motor.global_position, MoveTrace.state_of.bind(motor))
 
 
 ## Whether `action` went down since the last call for it.
