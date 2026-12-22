@@ -191,6 +191,10 @@ plant_look={
 "type": "vec4",
 "value": Vector4(1, 1, 0.3, 0.5)
 }
+plant_crown_depth={
+"type": "float",
+"value": 0.0
+}
 tree_shake_at={
 "type": "vec2",
 "value": Vector2(0, 0)

@@ -24,6 +24,7 @@ uniform bool tier_fade = true;
 varying flat vec2 vis;
 varying flat float tint;
 varying float leaf;
+varying float shade;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -33,6 +34,7 @@ void vertex() {
 	vis = tier_fade ? tree_tier_visibility(tier, origin) : vec2(1.0);
 	tint = INSTANCE_CUSTOM.g;
 	leaf = COLOR.g > 0.25 ? 1.0 : 0.0;
+	shade = crown_shade(COLOR.a);
 }
 
 void fragment() {
@@ -48,7 +50,7 @@ void fragment() {
 	vec4 a = mix(ba, la, leaf);
 	vec4 n = mix(bn, ln, leaf);
 	vec3 c = tree_tinted(a.rgb, tint);
-	ALBEDO = is_leaf ? plant_colour(c) : c;
+	ALBEDO = is_leaf ? plant_colour(c) * shade : c;
 	BACKLIGHT = is_leaf ? ALBEDO * plant_look.z : vec3(0.0);
 	SPECULAR = is_leaf ? plant_look.w : 0.3;
 	ALPHA = is_leaf ? a.a : 1.0;
