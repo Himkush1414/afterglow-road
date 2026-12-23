@@ -314,7 +314,12 @@ func test_fog_reaches_the_environment() -> void:
 	dome.show_minute(721)
 	check(env.fog_enabled and env.fog_mode == Environment.FOG_MODE_EXPONENTIAL, "exponential fog")
 	check_near(env.fog_density, 0.002, 1e-9, "density")
-	check_eq(env.fog_light_color, dome.values_at(721.0).horizon, "fog takes the horizon colour")
+	var now := dome.values_at(721.0)
+	var haze := env.fog_light_color
+	check_eq(haze, SkyDome.haze_colour(now.horizon, now.zenith), "colour of the sky over the hills")
+	var horizon: Color = now.horizon
+	var zenith: Color = now.zenith
+	check(haze.r < horizon.r and haze.r - zenith.r > horizon.r - haze.r, "nearer to the horizon's")
 	dome.show_minute(6 * 60)
 	check_near(env.fog_density, 0.012, 1e-9, "dawn mist: six times the density")
 	check_eq(env.fog_height_density, 0.0, "it grows with distance: near things stay clear")

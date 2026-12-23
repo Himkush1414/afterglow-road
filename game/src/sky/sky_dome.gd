@@ -17,6 +17,8 @@ const STARS_FULL_DEG := -12.0
 ## clock; between hitches the offset holds to a few milliseconds).
 const MEASURE_EVERY_GMIN := 60
 const HITCH_S := 0.2
+## Share of the zenith in the sky just over far hills.
+const HAZE_SKY := 0.3
 ## The dawn mist thins out over this height above mist_top_y (metres).
 const MIST_EDGE_M := 60.0
 ## Values blended by the shader, without their prev_/next_ prefix.
@@ -350,6 +352,12 @@ static func fog_density(visibility: float, k: float) -> float:
 	return k / visibility if visibility > 0.0 else 0.0
 
 
+## Colour of the haze before far hills: that of the sky just over them, or
+## they would stand out paler than the sky at a low sun.
+static func haze_colour(horizon: Color, zenith: Color) -> Color:
+	return horizon.lerp(zenith, HAZE_SKY)
+
+
 ## How much the fog covers the sky: 0 at clear_m and beyond, 1 at full_m
 ## and nearer, falling with the logarithm of the visibility between.
 static func sky_affect(visibility: float, clear_m: float, full_m: float) -> float:
@@ -399,7 +407,7 @@ func _apply_fog(now: Dictionary, hours: float) -> void:
 	var top := float(_env.mist_top_y)
 	mist *= 1.0 - smoothstep(top, top + MIST_EDGE_M, viewer_y)
 	environment.fog_density = density * lerpf(1.0, float(_env.mist_mult), mist)
-	environment.fog_light_color = now.horizon
+	environment.fog_light_color = haze_colour(now.horizon, now.zenith)
 	environment.fog_light_energy = 1.0
 	environment.fog_aerial_perspective = 0.0
 	environment.fog_sky_affect = sky_affect(
