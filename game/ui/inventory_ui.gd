@@ -498,8 +498,14 @@ func sort() -> void:
 
 
 func _style_slot(b: Button, is_selected: bool) -> void:
-	var style := _selected_style if is_selected else _slot_style
-	for state: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+	paint_slot(b, _selected_style if is_selected else _slot_style)
+
+
+## Gives button `b` the frame `style` (default: that of a plain slot).
+static func paint_slot(b: Button, style: StyleBox = null) -> void:
+	if style == null:
+		style = _slot_box(Color(TEXT, 0.2))
+	for state: StringName in [&"normal", &"hover", &"pressed", &"focus", &"disabled"]:
 		b.add_theme_stylebox_override(state, style)
 
 

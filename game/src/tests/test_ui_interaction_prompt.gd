@@ -53,6 +53,20 @@ func test_texts_and_visibility() -> void:
 	it.free()
 
 
+func test_follows_what_the_object_offers() -> void:
+	var it := _interactable("prompt.carry")
+	_prompt.show_focus(it)
+	it.primary_key = "prompt.cook"
+	it.hold_key = ""
+	_prompt._process(0.1)
+	check_eq(_prompt.action_label.text, tr("prompt.cook"))
+	check(not _prompt.hold_label.is_visible_in_tree(), "no hold action any more")
+	it.primary_key = ""
+	_prompt._process(0.1)
+	check(not _prompt.action_label.is_visible_in_tree(), "no lone glyph without an action")
+	it.free()
+
+
 func test_hidden_outside_play_even_while_paused() -> void:
 	var it := _interactable("")
 	_prompt.show_focus(it)

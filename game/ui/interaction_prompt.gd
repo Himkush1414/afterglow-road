@@ -38,6 +38,8 @@ var life := TargetLife.new()
 
 var _strikes := false
 var _box := VBoxContainer.new()
+## The action keys shown now.
+var _keys: Array[String] = []
 var _interactor: Interactor
 
 
@@ -63,6 +65,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	visible = UiState.playing()
+	if is_instance_valid(focused) and not _shows(focused):
+		show_focus(focused)  # what it offers has changed
 	_box.modulate.a = fade.step([focused, InputRouter.device], delta, minimal)
 	var strikes: bool = can_strike.is_valid() and can_strike.call()
 	life.show_target(target_info.call() if target_info.is_valid() else {}, delta)
@@ -88,13 +92,19 @@ func follow(interactor: Interactor, strikes := Callable(), info := Callable()) -
 	show_focus(interactor.focused)
 
 
+func _shows(it: Interactable) -> bool:
+	return _keys.size() == 2 and _keys[0] == it.primary_key and _keys[1] == it.hold_key
+
+
 ## Shows the prompt for `it` (null hides it).
 func show_focus(it: Interactable) -> void:
 	focused = it
 	_box.visible = it != null
 	if it != null:
+		_keys = [it.primary_key, it.hold_key]
 		name_label.text = tr(it.name_key)
 		action_label.text = tr(it.primary_key)
+		action_label.get_parent().visible = it.primary_key != ""
 		hold_label.text = tr("prompt.hold").format({"action": tr(it.hold_key)})
 		hold_label.get_parent().visible = it.hold_key != ""
 		_update_glyphs()
