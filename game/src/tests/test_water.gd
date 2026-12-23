@@ -252,3 +252,14 @@ func test_the_desktop_path_follows_the_preset() -> void:
 	var mobile := RenderingServer.get_current_rendering_method() == "mobile"
 	check_eq(Water.uses_desktop_path(), not mobile, "refraction on: desktop path unless Mobile")
 	Quality.current = saved
+
+
+func test_a_wide_lake_mirrors_its_banks_only_low_down() -> void:
+	var small := PackedVector2Array(
+		[Vector2(0, 0), Vector2(60, 0), Vector2(60, 90), Vector2(0, 90)]
+	)
+	var wide := PackedVector2Array([Vector2(0, 0), Vector2(1000, 0), Vector2(900, 800)])
+	check_near(Water.bank_rise(small), Water.BANK_TREES_M / 30.0, 1e-5)
+	check_near(Water.bank_rise(wide), Water.BANK_TREES_M / 400.0, 1e-5)
+	var puddle := PackedVector2Array([Vector2(5, 5), Vector2(7, 5), Vector2(6, 8)])
+	check_eq(Water.bank_rise(puddle), 1.0, "never more than straight up")

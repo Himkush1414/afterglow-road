@@ -26,6 +26,8 @@ const LOOK_KEYS: Array[String] = [
 ]
 ## Share of the banks that counts as water.
 const BANK_SHARE := 0.75
+## Height of the trees on a shore, for how far up the water mirrors them.
+const BANK_TREES_M := 16.0
 ## Points either side used to smooth a river's grade for its flow speed.
 const GRADE_SMOOTH := 2
 
@@ -110,11 +112,16 @@ func build(ground: Texture2D) -> void:
 	grid.size = Vector2(SEA_GRID_M, SEA_GRID_M)
 	grid.subdivide_width = SEA_GRID_QUADS - 1
 	grid.subdivide_depth = SEA_GRID_QUADS - 1
-	sea.add_child(_mesh_node(grid, still))
-	sea.add_child(_mesh_node(_ring_mesh(SEA_GRID_M * 0.5, SEA_FAR_M), still))
+	var open := still.duplicate() as ShaderMaterial
+	open.set_shader_parameter("bank_mirror", 0.0)  # no banks at sea
+	sea.add_child(_mesh_node(grid, open))
+	sea.add_child(_mesh_node(_ring_mesh(SEA_GRID_M * 0.5, SEA_FAR_M), open))
 	sea.position.y = sea_level
 	for lake in _lakes:
-		var node := _mesh_node(_lake_mesh(lake), still)
+		var m := still.duplicate() as ShaderMaterial
+		var most: float = still.get_shader_parameter("bank_mirror")
+		m.set_shader_parameter("bank_mirror", minf(most, bank_rise(lake.polygon)))
+		var node := _mesh_node(_lake_mesh(lake), m)
 		add_child(node)
 		lake_meshes.append(node)
 	var speeds := _flow_speeds(
@@ -125,6 +132,16 @@ func build(ground: Texture2D) -> void:
 			var node := _mesh_node(piece, flowing)
 			add_child(node)
 			river_meshes.append(node)
+
+
+## Rise of the ray from the middle of a lake to the tops of the trees on its
+## nearest shores: lower down the water mirrors the banks. The wider the
+## lake, the less of it does.
+static func bank_rise(polygon: PackedVector2Array) -> float:
+	var box := Rect2(polygon[0], Vector2.ZERO)
+	for p in polygon:
+		box = box.expand(p)
+	return BANK_TREES_M / maxf(minf(box.size.x, box.size.y) * 0.5, BANK_TREES_M)
 
 
 ## Keeps the sea grid under the camera, snapped to its quads.
