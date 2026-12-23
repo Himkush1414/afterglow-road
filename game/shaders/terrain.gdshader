@@ -71,6 +71,12 @@ uniform float macro_far_m = 0.0;
 uniform float wetness = 0.0;
 uniform float wet_albedo = 1.0;
 uniform float wet_roughness = 1.0;
+// The plants of each layer where they are too far to be drawn: their colour
+// and the share of the ground they hide (rgb, a), from cover_from_m on and
+// fully at cover_to_m.
+uniform vec4 layer_cover[12];
+uniform float cover_from_m = 0.0;
+uniform float cover_to_m = 0.0;
 // How wet the ground is where the mask marks a shore, in any weather.
 uniform float shore_wet : hint_range(0.0, 1.0) = 0.0;
 // Share of flat ground under puddles when it is fully wet.
@@ -174,6 +180,7 @@ void fragment() {
 	vec3 nw = n;
 	float soaked = wetness;
 	float puddle = 0.0;
+	vec4 cover = vec4(0.0);
 	if (layer_count > 0) {
 		float w[MAX_LAYERS];
 		for (int i = 0; i < MAX_LAYERS; i++) {
@@ -239,12 +246,14 @@ void fragment() {
 				float bw = max(ah[i].a + w[i] - top + height_blend, 0.0) + 1e-4 * w[i];
 				a += vec4(ah[i].rgb * layer_tint[i], ah[i].a) * bw;
 				t_sum += layer_tint[i] * bw;
+				cover += vec4(layer_cover[i].rgb * layer_cover[i].a, layer_cover[i].a) * bw;
 				nra += sample_layer(layer_nra, i, v_pos, n, i == triplanar_layer, hide, dxz) * bw;
 				total += bw;
 			}
 		}
 		if (total > 0.0) {
 			albedo = a.rgb / total;
+			cover /= total;
 			// lighter and darker, drier and greener areas a few steps to a field wide
 			float broad = texture(ground_noise, map / 130.0).r + texture(ground_noise, map / 31.0).g - 1.0;
 			albedo *= 1.0 + broad_variation * broad * vec3(1.0, 0.92, 0.8);
@@ -274,6 +283,13 @@ void fragment() {
 	);
 	if (use_macro) {
 		albedo = mix(albedo, texture(macro_tex, map / size_m).rgb * tint, far);
+	}
+	if (cover.a > 0.0 && cover_to_m > 0.0) {
+		// tufts and gaps, coarser than a pixel for as long as possible
+		float tufts = texture(ground_noise, map / 3.1).r * 0.6 + texture(ground_noise, map / 17.0).g * 0.4;
+		float plants = smoothstep(cover_from_m, cover_to_m, distance(v_pos, CAMERA_POSITION_WORLD));
+		plants *= clamp(cover.a + (tufts - 0.5) * 0.7, 0.0, 1.0);
+		albedo = mix(albedo, cover.rgb / cover.a * (0.75 + 0.5 * tufts), plants);
 	}
 	nw = normalize(mix(nw, n, far));
 	puddle *= 1.0 - far;

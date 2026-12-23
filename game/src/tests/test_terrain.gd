@@ -188,3 +188,18 @@ func test_ground_noise_is_spread_evenly() -> void:
 			if data[i * 4 + channel] > 191:
 				above += 1
 		check_near(above / float(128 * 128), 0.25, 0.03, "channel %d" % channel)
+
+
+func test_far_plants_start_where_the_near_ones_end() -> void:
+	var cfg := {
+		"from_share": 0.5,
+		"to_share": 1.0,
+		"layers": {"b": {"colour": "#ffffff", "share": 0.6}},
+	}
+	var p := Terrain.cover_params(["a", "b"], cfg, 40)
+	check_eq(p.cover_from_m, 20.0, "from half the plants' radius")
+	check_eq(p.cover_to_m, 40.0, "to all of it")
+	var cover: PackedVector4Array = p.layer_cover
+	check_eq(cover[0], Vector4.ZERO, "a layer without plants stays bare")
+	check(absf(cover[1].w - 0.6) < 0.001, "the share of the second: %s" % cover[1])
+	check_eq(Terrain.cover_params(["a"], {}, 40).cover_to_m, 0.0, "off without data")
