@@ -96,6 +96,7 @@ func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 		_contact = Vector3.INF
 		if touched.has("point"):
 			_contact = _p.cam.global_transform.affine_inverse() * (touched.point as Vector3)
+		swing.stopped = _contact.is_finite()
 	_space = null
 
 
@@ -183,6 +184,7 @@ func _on_hit() -> void:
 		return
 	_struck = true
 	var touched := _aimed()
+	swing.stopped = not touched.is_empty()
 	var target := ToolTarget.of(touched.get("collider"))
 	var out := strike(target, _p.cam.global_position)
 	landed.emit(touched, target if is_instance_valid(target) else null, out)

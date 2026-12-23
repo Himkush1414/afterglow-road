@@ -47,6 +47,18 @@ func test_rest_and_a_miss_ignore_the_point() -> void:
 	check(miss.origin.distance_to(Vector3(0.2, -0.2, -0.6)) < 1e-5, "full strike with no contact")
 
 
+func test_a_miss_swings_on_to_the_follow_pose() -> void:
+	var strike := _view.grip(Vector2(0.0, 1.0))
+	check(_view.grip(Vector2(0.0, 2.0)).is_equal_approx(strike), "none given: stays")
+	var v := ToolView.new()
+	var cfg := CFG.duplicate()
+	cfg.follow = {"at": [0.0, -0.4, -0.5], "handle": [-1, -0.2, -0.6], "edge": [0, -1, 0]}
+	check(v.setup(cfg), ", ".join(v.errors))
+	check(v.grip(Vector2(0.0, 1.0)).is_equal_approx(strike), "the strike itself is the same")
+	var past := v.grip(Vector2(0.0, 2.0)).origin
+	check(past.distance_to(Vector3(0.0, -0.4, -0.5)) < 1e-5, "ends there")
+
+
 func test_the_working_edge_is_the_far_side_of_the_head() -> void:
 	var item := Node3D.new()
 	var head := MeshInstance3D.new()

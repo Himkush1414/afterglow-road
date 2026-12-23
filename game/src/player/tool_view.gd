@@ -1,7 +1,8 @@
 class_name ToolView
 extends RefCounted
 ## Where a held swing tool is in the first-person view (Q-285): three key
-## poses of its grip (rest, drawn back, strike) blended by ToolSwing.motion.
+## poses of its grip (rest, drawn back, strike) blended by ToolSwing.motion,
+## and an optional fourth, "follow", that a miss swings on to.
 ## When the swing will strike something, the strike pose is moved so that the
 ## tool's working edge meets the struck point, so the tool stops on the
 ## surface and never goes into it. Each hand closes around the handle from the
@@ -44,6 +45,8 @@ func setup(cfg: Dictionary) -> bool:
 	for name in POSES:
 		var d: Dictionary = cfg[name]
 		_poses.append(grip_frame(_vec(d.at), _vec(d.handle), _vec(d.edge)))
+	var past: Dictionary = cfg.get("follow", cfg.strike)
+	_poses.append(grip_frame(_vec(past.at), _vec(past.handle), _vec(past.edge)))
 	return true
 
 
@@ -81,7 +84,8 @@ static func edge_of(item: Node3D, grip: Transform3D) -> Vector3:
 	return sum / n if n > 0 else Vector3.ZERO
 
 
-## The grip in the view for the swing `motion` (x drawn back, y in the strike);
+## The grip in the view for the swing `motion` (x drawn back, y in the strike,
+## from 1 to 2 on toward the follow pose);
 ## `contact`: the point to strike in the view, or INF when there is none.
 func grip(motion: Vector2, contact := Vector3.INF) -> Transform3D:
 	var strike := _poses[2]
@@ -90,6 +94,8 @@ func grip(motion: Vector2, contact := Vector3.INF) -> Transform3D:
 		# not stretch and the edge still covers the point on the screen
 		strike.origin = contact.limit_length(_contact_max_m) - strike.basis * edge
 		strike.origin.z = minf(strike.origin.z, -NEAREST_M)
+	if motion.y > 1.0:
+		return strike.interpolate_with(_poses[3], motion.y - 1.0)
 	return _poses[0].interpolate_with(_poses[1], motion.x).interpolate_with(strike, motion.y)
 
 
