@@ -236,15 +236,11 @@ static func _layer_arrays(layers: Array, means: Array[Color] = []) -> Array[Text
 			if not ResourceLoader.exists(path):
 				return []
 			var img := (load(path) as Texture2D).get_image()
-			if img.is_compressed():
-				img.decompress()
-			img.convert(Image.FORMAT_RGBA8)
 			if size == Vector2i.ZERO:
 				size = img.get_size()
 			if img.get_size() != size:
 				Log.error("terrain", "%s: %s, expected %s" % [path, img.get_size(), size])
 				return []
-			img.generate_mipmaps()
 			(ah if k == 0 else nra).append(img)
 			if k == 0:
 				means.append(OuterRing.mean_colour(img))
@@ -252,10 +248,28 @@ static func _layer_arrays(layers: Array, means: Array[Color] = []) -> Array[Text
 		return []
 	var out: Array[Texture2DArray] = []
 	for images: Array[Image] in [ah, nra]:
+		same_format(images)
 		var arr := Texture2DArray.new()
 		arr.create_from_images(images)
 		out.append(arr)
 	return out
+
+
+## Images of one array must share a format. Imported with block compression
+## and mipmaps they stay as they are (a quarter of the video memory);
+## otherwise all are unpacked to RGBA8 with new mipmaps.
+static func same_format(images: Array[Image]) -> void:
+	var first := images[0]
+	if images.all(
+		func(i: Image) -> bool:
+			return i.is_compressed() and i.has_mipmaps() and i.get_format() == first.get_format()
+	):
+		return
+	for img in images:
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		img.generate_mipmaps()
 
 
 static func _texture(px: int, format: int, data: PackedByteArray) -> ImageTexture:
