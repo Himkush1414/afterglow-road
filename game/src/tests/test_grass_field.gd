@@ -134,6 +134,28 @@ func test_instance_transform_stands_on_the_ground() -> void:
 	check_near(t.basis.x.dot(t.basis.z), 0.0, 1e-5, "a yaw turn, not a shear")
 
 
+func test_instances_carry_the_slope_of_the_ground() -> void:
+	var f := _field()
+	var a := f.build_cell(CELL)[0]
+	var o := f.cell_origin(CELL)
+	var steepest := 0.0
+	var off := 0
+	for k in a.size() / GrassField.STRIDE:
+		var at := k * GrassField.STRIDE
+		var p := o + Vector3(a[at + 3], 0.0, a[at + 11])
+		var slope := Vector2(a[at + 14], a[at + 15])
+		steepest = maxf(steepest, slope.length())
+		var step := 0.01
+		var rise := Vector2(
+			_world.height_at(p.x + step, p.z) - a[at + 7],
+			_world.height_at(p.x, p.z + step) - a[at + 7]
+		)
+		# A step may cross into the next triangle; count, do not fail on one.
+		off += int((rise / step - slope).length() > 0.05)
+	check(steepest > 0.01, "the sample ground is not flat here")
+	check(off < a.size() / GrassField.STRIDE / 20, "slope as the heightmap has it (%d off)" % off)
+
+
 func test_nothing_in_holes_on_ways_or_in_water() -> void:
 	var f := _field()
 	var o := f.cell_origin(CELL)
