@@ -10,20 +10,6 @@ const CONSOLE_SCENE := "res://ui/debug_console.tscn"
 const PERF_SCENE := "res://ui/perf_overlay.tscn"
 ## The player is placed this far above the terrain and settles onto it.
 const SPAWN_LIFT_M := 0.05
-## Text keys of the sleep refusal and wake reasons (13 §6, Q-173).
-const SLEEP_REFUSAL_LINES := {
-	"tired": "sleep.no.awake",
-	"cold": "sleep.no.cold",
-	"water": "sleep.no.water",
-	"damage": "sleep.no.hurt",
-}
-const WAKE_LINES := {
-	"warmth": "wake.cold",
-	"hunger": "wake.hunger",
-	"thirst": "wake.thirst",
-	"health": "wake.hurt",
-	"damage": "wake.hurt",
-}
 
 static var current: Game
 
@@ -39,6 +25,8 @@ var player: Player
 var prompt: InteractionPrompt
 var toasts: Toasts
 var inventory_ui: InventoryUi
+## What the local player can make.
+var crafting := PlayerCrafting.new()
 var bag_button: BagButton
 var container_ui: ContainerUi
 var fire_panel: FirePanel
@@ -276,6 +264,7 @@ func _save_players() -> Variant:
 		vitals["stamina"] = player.stamina.value
 		entry["vitals"] = vitals
 		entry["effects"] = player.effects.to_save()
+		entry["crafting"] = crafting.to_save()
 		entry["wake_deaths"] = player.wake_deaths
 		entry["wake_gmin"] = player.wake_gmin
 		if not player.respawn.is_empty():
@@ -438,6 +427,7 @@ func spawn_player() -> void:
 	inventory_ui.register_action(&"use", consume)
 	inventory_ui.register_action(&"unequip", func(slot: StringName) -> void: player.unequip(slot))
 	inventory_ui.follow(player.inventory, player.equipment)
+	crafting.attach(player, inventory_ui, toasts, _saved_player.get("crafting"))
 	if $UI.get_node_or_null("BookUi") == null:
 		var book := BookUi.new()
 		book.name = "BookUi"
@@ -720,8 +710,8 @@ func sleep_at(place: Dictionary, enclosure: float, hours := -1.0) -> String:
 	var gmin := r.until_morning_gmin(clock.now_gmin) if hours < 0.0 else r.rest_gmin(hours)
 	var refused := sleep.begin(player, clock, str(place.get("kind", "")), enclosure, gmin)
 	if refused != "":
-		if toasts != null and SLEEP_REFUSAL_LINES.has(refused):
-			toasts.show_key(SLEEP_REFUSAL_LINES[refused])
+		if toasts != null and SleepSession.REFUSAL_LINES.has(refused):
+			toasts.show_key(SleepSession.REFUSAL_LINES[refused])
 		return refused
 	_sleep_place = place.duplicate()
 	_sleep_morning = hours < 0.0
@@ -732,8 +722,8 @@ func sleep_at(place: Dictionary, enclosure: float, hours := -1.0) -> String:
 func _on_sleep_requested(at: Dictionary) -> void:
 	var refused := sleep.refusal_for(player, clock)
 	if refused != "":
-		if toasts != null and SLEEP_REFUSAL_LINES.has(refused):
-			toasts.show_key(SLEEP_REFUSAL_LINES[refused])
+		if toasts != null and SleepSession.REFUSAL_LINES.has(refused):
+			toasts.show_key(SleepSession.REFUSAL_LINES[refused])
 		return
 	var r := sleep.rules
 	var q := r.quality(str(at.get("kind", "")), float(at.get("enclosure", 0.0)))
@@ -745,7 +735,7 @@ func _on_sleep_requested(at: Dictionary) -> void:
 func _on_woke(reason: String) -> void:
 	var line := "wake.morning" if reason == "" and _sleep_morning else ""
 	if reason != "":
-		line = WAKE_LINES.get(reason, "")
+		line = SleepSession.WAKE_LINES.get(reason, "")
 	if toasts != null and line != "":
 		toasts.show_key(line)
 	if player != null and not _sleep_place.is_empty():

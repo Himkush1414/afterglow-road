@@ -10,6 +10,20 @@ signal woke(reason: String)
 ## A sleep started.
 signal started
 
+## Text keys of the sleep refusal and wake reasons (13 §6, Q-173).
+const REFUSAL_LINES := {
+	"tired": "sleep.no.awake",
+	"cold": "sleep.no.cold",
+	"water": "sleep.no.water",
+	"damage": "sleep.no.hurt",
+}
+const WAKE_LINES := {
+	"warmth": "wake.cold",
+	"hunger": "wake.hunger",
+	"thirst": "wake.thirst",
+	"health": "wake.hurt",
+	"damage": "wake.hurt",
+}
 var rules := SleepRules.new()
 var active := false
 ## Game minute the sleep ends.

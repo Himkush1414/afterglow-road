@@ -327,6 +327,8 @@ func test_in_game_escape_closes_only_the_panel() -> void:
 		check(ui.get_index() < menu.get_index(), "drawn under the pause menu")
 		check(ui.inventory == Game.current.player.inventory, "shows the player's bag")
 		check(ui.handlers.has(&"drop"), "the game handles Drop")
+		check(ui.craft.crafting == Game.current.crafting.rules, "lists what can be made")
+		check(ui.craft.visible, "beside the bag")
 		check(ui.handlers.has(&"unequip"), "the game handles Take off")
 		check(ui.equipment == Game.current.player.equipment, "shows what the player wears")
 		var bag: BagButton = Game.current.bag_button
