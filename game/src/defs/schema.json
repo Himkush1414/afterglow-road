@@ -1053,6 +1053,31 @@
 					"min": 0,
 					"optional": true
 				},
+				"layer_tile_m": {
+					"type": "map",
+					"values": {
+						"type": "number",
+						"min": 0.1
+					},
+					"optional": true
+				},
+				"patches": {
+					"type": "list",
+					"of": {
+						"type": "terrain_patch"
+					},
+					"optional": true
+				},
+				"border_wander_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"broad_variation": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
 				"layer_tint": {
 					"type": "map",
 					"values": {
@@ -1064,6 +1089,29 @@
 						}
 					},
 					"optional": true
+				}
+			}
+		},
+		"terrain_patch": {
+			"type": "object",
+			"fields": {
+				"in": {
+					"type": "id"
+				},
+				"layer": {
+					"type": "id"
+				},
+				"size_m": {
+					"type": "number",
+					"min": 0.1
+				},
+				"cover": {
+					"type": "number",
+					"min": 0
+				},
+				"edge": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},

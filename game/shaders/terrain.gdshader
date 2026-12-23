@@ -28,7 +28,7 @@ uniform float lift = 0.0;
 // nearest cells) -> slope layers -> mask R (way) and G (wet) -> height blend
 // with each layer's height (albedo alpha); beyond macro_near_m the far colour
 // takes over (fully at macro_far_m); weather wetness darkens and smooths.
-const int MAX_LAYERS = 8;
+const int MAX_LAYERS = 12;
 uniform sampler2D biome_tex : filter_nearest, repeat_disable;
 uniform sampler2D mask_tex : filter_linear, repeat_disable;
 uniform sampler2D macro_tex : source_color, filter_linear_mipmap, repeat_disable;
@@ -46,8 +46,24 @@ uniform int dirt_layer = -1;
 uniform int mud_layer = -1;
 uniform int triplanar_layer = -1;
 // Colour of each layer times this; 1 = as painted.
-uniform vec3 layer_tint[8];
-uniform float tile_m = 1.0;
+uniform vec3 layer_tint[12];
+// Metres one repeat of each layer's texture covers.
+uniform float layer_tile[12];
+// Layers that lie in patches inside another one (litter and moss in the
+// forest, pebbles on the bank): patch_in, patch_layer; patch_shape = (size of
+// a patch in metres, share of the ground covered, width of the edge 0..1).
+const int MAX_PATCHES = 4;
+uniform int patch_in[4];
+uniform int patch_layer[4];
+uniform vec3 patch_shape[4];
+// Tiling noise (r, g: two fields, both spread evenly over 0..1).
+uniform sampler2D ground_noise : filter_linear_mipmap, repeat_enable;
+// Borders between biome cells wander by this many metres.
+uniform float border_wander_m = 0.0;
+// Broad lighter and darker areas: strength 0..1.
+uniform float broad_variation = 0.0;
+// Two shifted samples per layer hide the repeat of its texture (desktop).
+uniform bool break_tiling = false;
 uniform float height_blend = 0.0;
 uniform float macro_near_m = 0.0;
 uniform float macro_far_m = 0.0;
@@ -109,15 +125,37 @@ void pull(inout float w[MAX_LAYERS], int layer, float amount) {
 	w[layer] += amount;
 }
 
-vec4 sample_layer(sampler2DArray tex, int layer, vec3 pos, vec3 n, bool tri) {
-	if (!tri) {
-		return texture(tex, vec3(pos.xz / tile_m, float(layer)));
+vec4 fetch_layer(sampler2DArray tex, int layer, vec2 uv, vec2 dx, vec2 dy) {
+	return textureGrad(tex, vec3(uv, float(layer)), dx, dy);
+}
+
+// The layer at `pos`: seen from above, or from three sides (tri). `hide` =
+// (which pair of shifts, how far from the first to the second): the texture
+// is read at one of eight shifts, crossfading where the shift changes.
+vec4 sample_layer(sampler2DArray tex, int layer, vec3 pos, vec3 n, bool tri, vec2 hide, vec4 dxz) {
+	float size = max(layer_tile[layer], 0.01);
+	if (tri) {
+		vec3 b = pow(abs(n), vec3(4.0));
+		b /= b.x + b.y + b.z;
+		return texture(tex, vec3(pos.zy / size, float(layer))) * b.x
+			+ texture(tex, vec3(pos.xz / size, float(layer))) * b.y
+			+ texture(tex, vec3(pos.xy / size, float(layer))) * b.z;
 	}
-	vec3 b = pow(abs(n), vec3(4.0));
-	b /= b.x + b.y + b.z;
-	return texture(tex, vec3(pos.zy / tile_m, float(layer))) * b.x
-		+ texture(tex, vec3(pos.xz / tile_m, float(layer))) * b.y
-		+ texture(tex, vec3(pos.xy / tile_m, float(layer))) * b.z;
+	vec2 uv = pos.xz / size;
+	vec2 dx = dxz.xy / size;
+	vec2 dy = dxz.zw / size;
+	if (!break_tiling) {
+		return fetch_layer(tex, layer, uv, dx, dy);
+	}
+	vec2 a = sin(vec2(3.0, 7.0) * hide.x);
+	vec2 b = sin(vec2(3.0, 7.0) * (hide.x + 1.0));
+	if (hide.y <= 0.0) {
+		return fetch_layer(tex, layer, uv + a, dx, dy);
+	}
+	if (hide.y >= 1.0) {
+		return fetch_layer(tex, layer, uv + b, dx, dy);
+	}
+	return mix(fetch_layer(tex, layer, uv + a, dx, dy), fetch_layer(tex, layer, uv + b, dx, dy), hide.y);
 }
 
 void fragment() {
@@ -134,7 +172,10 @@ void fragment() {
 		for (int i = 0; i < MAX_LAYERS; i++) {
 			w[i] = 0.0;
 		}
-		vec2 c = map / biome_cell_m - 0.5;
+		vec4 dxz = vec4(dFdx(v_pos.xz), dFdy(v_pos.xz));
+		vec2 wander = texture(ground_noise, map / 47.0).rg - 0.5;
+		wander += (texture(ground_noise, map / 11.0).gr - 0.5) * 0.35;
+		vec2 c = (map + wander * 2.0 * border_wander_m) / biome_cell_m - 0.5;
 		ivec2 c0 = ivec2(floor(c));
 		vec2 f = c - vec2(c0);
 		ivec2 last = textureSize(biome_tex, 0) - ivec2(1);
@@ -153,16 +194,31 @@ void fragment() {
 			pull(w, slope_layer[s], smoothstep(slope_deg[s] - half_band, slope_deg[s] + half_band, slope));
 		}
 		if (use_mask) {
-			vec4 m = texture(mask_tex, map / size_m);
+			vec4 m = texture(mask_tex, (map + wander * 1.6) / size_m);
 			pull(w, dirt_layer, m.r);
 			pull(w, mud_layer, m.g);
 		}
+		for (int p = 0; p < MAX_PATCHES; p++) {
+			int from = patch_in[p];
+			int to = patch_layer[p];
+			if (from < 0 || to < 0 || w[from] <= 0.001) {
+				continue;
+			}
+			vec2 at = map / patch_shape[p].x + vec2(0.37, 0.71) * float(p);
+			float f = texture(ground_noise, at * 0.25).r * 0.7 + texture(ground_noise, at * 1.1).g * 0.3;
+			float edge = max(patch_shape[p].z, 0.01);
+			float amount = smoothstep(1.0 - patch_shape[p].y - edge, 1.0 - patch_shape[p].y + edge, f) * w[from];
+			w[from] -= amount;
+			w[to] += amount;
+		}
+		float turn = texture(ground_noise, map / 23.0).g * 8.0;
+		vec2 hide = vec2(floor(turn), smoothstep(0.35, 0.65, fract(turn)));
 		// height blend: layers whose height stands out win at the borders
 		vec4 ah[MAX_LAYERS];
 		float top = -1.0;
 		for (int i = 0; i < MAX_LAYERS; i++) {
 			if (i < layer_count && w[i] > 0.001) {
-				ah[i] = sample_layer(layer_ah, i, v_pos, n, i == triplanar_layer);
+				ah[i] = sample_layer(layer_ah, i, v_pos, n, i == triplanar_layer, hide, dxz);
 				top = max(top, ah[i].a + w[i]);
 			}
 		}
@@ -175,12 +231,15 @@ void fragment() {
 				float bw = max(ah[i].a + w[i] - top + height_blend, 0.0) + 1e-4 * w[i];
 				a += ah[i].rgb * layer_tint[i] * bw;
 				t_sum += layer_tint[i] * bw;
-				nra += sample_layer(layer_nra, i, v_pos, n, i == triplanar_layer) * bw;
+				nra += sample_layer(layer_nra, i, v_pos, n, i == triplanar_layer, hide, dxz) * bw;
 				total += bw;
 			}
 		}
 		if (total > 0.0) {
 			albedo = a / total;
+			// lighter and darker, drier and greener areas a few steps to a field wide
+			float broad = texture(ground_noise, map / 130.0).r + texture(ground_noise, map / 31.0).g - 1.0;
+			albedo *= 1.0 + broad_variation * broad * vec3(1.0, 0.92, 0.8);
 			tint = t_sum / total;
 			nra /= total;
 			rough = nra.b;
