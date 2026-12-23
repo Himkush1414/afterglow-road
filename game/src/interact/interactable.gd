@@ -16,6 +16,9 @@ const PRIORITY_SURFACE := 0
 const PRIORITY_ITEM := 1
 const PRIORITY_FIRE := 2
 const META := &"interactable"
+## Meta of a mesh that draws this material while focused, not the overlay
+## (plants: the overlay would not bend with them in the wind).
+const OWN_LOOK := &"focus_material"
 const RIM_SHADER := preload("res://shaders/focus_rim.gdshader")
 const PULSE_SHADER := preload("res://shaders/focus_pulse.gdshader")
 
@@ -34,7 +37,7 @@ static var _materials := {}
 
 var focused := false
 
-## MeshInstance3D -> its overlay before the focus, while focused.
+## MeshInstance3D -> its overlay (or own material) before the focus.
 var _saved := {}
 
 
@@ -56,6 +59,10 @@ func set_focused(on: bool) -> void:
 	if on:
 		var mat := highlight_material()
 		for m: MeshInstance3D in get_parent().find_children("*", "MeshInstance3D", true, false):
+			if m.has_meta(OWN_LOOK):
+				_saved[m] = m.material_override
+				m.material_override = m.get_meta(OWN_LOOK)
+				continue
 			_saved[m] = m.material_overlay
 			m.material_overlay = mat
 	else:
@@ -75,7 +82,11 @@ static func highlight_material() -> ShaderMaterial:
 
 func _restore() -> void:
 	for m: MeshInstance3D in _saved:
-		if is_instance_valid(m):
+		if not is_instance_valid(m):
+			continue
+		if m.has_meta(OWN_LOOK):
+			m.material_override = _saved[m]
+		else:
 			m.material_overlay = _saved[m]
 	_saved.clear()
 

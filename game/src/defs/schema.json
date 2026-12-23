@@ -2793,6 +2793,365 @@
 				}
 			}
 		},
+		"spot_kind": {
+			"type": "object",
+			"fields": {
+				"item": {
+					"type": "string",
+					"optional": true
+				},
+				"node": {
+					"type": "string",
+					"optional": true
+				},
+				"prompt": {
+					"type": "string",
+					"optional": true
+				},
+				"size": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0.1
+					},
+					"optional": true
+				},
+				"regrow_gdays": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"per_ha": {
+					"type": "map",
+					"values": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"shore_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"depth_m": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					},
+					"optional": true
+				},
+				"solid": {
+					"type": "bool",
+					"optional": true
+				},
+				"look": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"blades": {
+							"type": "object",
+							"optional": true,
+							"fields": {
+								"count": {
+									"type": "int",
+									"min": 1
+								},
+								"height_m": {
+									"type": "list",
+									"min_len": 2,
+									"of": {
+										"type": "number",
+										"min": 0.01
+									}
+								},
+								"width_m": {
+									"type": "number",
+									"min": 0.001
+								},
+								"spread_m": {
+									"type": "number",
+									"min": 0
+								},
+								"bend": {
+									"type": "number",
+									"min": 0
+								},
+								"colour": {
+									"type": "string"
+								},
+								"dry_colour": {
+									"type": "string"
+								},
+								"leaflets": {
+									"type": "int",
+									"min": 1,
+									"optional": true
+								},
+								"leaf_width": {
+									"type": "number",
+									"min": 0.05,
+									"optional": true
+								},
+								"leaflet_m": {
+									"type": "number",
+									"min": 0.001,
+									"optional": true
+								},
+								"heads": {
+									"type": "int",
+									"min": 1,
+									"optional": true
+								},
+								"petals": {
+									"type": "int",
+									"min": 0,
+									"optional": true
+								},
+								"head_m": {
+									"type": "number",
+									"min": 0.001,
+									"optional": true
+								},
+								"head_colour": {
+									"type": "string",
+									"optional": true
+								},
+								"centre_colour": {
+									"type": "string",
+									"optional": true
+								},
+								"berries": {
+									"type": "int",
+									"min": 1,
+									"optional": true
+								},
+								"berry_m": {
+									"type": "number",
+									"min": 0.001,
+									"optional": true
+								}
+							}
+						},
+						"mushrooms": {
+							"type": "object",
+							"optional": true,
+							"fields": {
+								"count": {
+									"type": "int",
+									"min": 1,
+									"max": 40
+								},
+								"height_m": {
+									"type": "list",
+									"min_len": 2,
+									"of": {
+										"type": "number",
+										"min": 0
+									},
+									"optional": false
+								},
+								"cap_m": {
+									"type": "list",
+									"min_len": 2,
+									"of": {
+										"type": "number",
+										"min": 0
+									},
+									"optional": false
+								},
+								"spread_m": {
+									"type": "number",
+									"min": 0
+								},
+								"cap": {
+									"type": "string"
+								},
+								"stem": {
+									"type": "string"
+								}
+							}
+						},
+						"scale": {
+							"type": "list",
+							"min_len": 2,
+							"of": {
+								"type": "number",
+								"min": 0
+							},
+							"optional": true
+						},
+						"left": {
+							"type": "object",
+							"optional": true,
+							"fields": {
+								"blades": {
+									"type": "object",
+									"optional": true,
+									"fields": {
+										"count": {
+											"type": "int",
+											"min": 1
+										},
+										"height_m": {
+											"type": "list",
+											"min_len": 2,
+											"of": {
+												"type": "number",
+												"min": 0.01
+											}
+										},
+										"width_m": {
+											"type": "number",
+											"min": 0.001
+										},
+										"spread_m": {
+											"type": "number",
+											"min": 0
+										},
+										"bend": {
+											"type": "number",
+											"min": 0
+										},
+										"colour": {
+											"type": "string"
+										},
+										"dry_colour": {
+											"type": "string"
+										},
+										"leaflets": {
+											"type": "int",
+											"min": 1,
+											"optional": true
+										},
+										"leaf_width": {
+											"type": "number",
+											"min": 0.05,
+											"optional": true
+										},
+										"leaflet_m": {
+											"type": "number",
+											"min": 0.001,
+											"optional": true
+										},
+										"heads": {
+											"type": "int",
+											"min": 1,
+											"optional": true
+										},
+										"petals": {
+											"type": "int",
+											"min": 0,
+											"optional": true
+										},
+										"head_m": {
+											"type": "number",
+											"min": 0.001,
+											"optional": true
+										},
+										"head_colour": {
+											"type": "string",
+											"optional": true
+										},
+										"centre_colour": {
+											"type": "string",
+											"optional": true
+										},
+										"berries": {
+											"type": "int",
+											"min": 1,
+											"optional": true
+										},
+										"berry_m": {
+											"type": "number",
+											"min": 0.001,
+											"optional": true
+										}
+									}
+								},
+								"mushrooms": {
+									"type": "object",
+									"optional": true,
+									"fields": {
+										"count": {
+											"type": "int",
+											"min": 1,
+											"max": 40
+										},
+										"height_m": {
+											"type": "list",
+											"min_len": 2,
+											"of": {
+												"type": "number",
+												"min": 0
+											},
+											"optional": false
+										},
+										"cap_m": {
+											"type": "list",
+											"min_len": 2,
+											"of": {
+												"type": "number",
+												"min": 0
+											},
+											"optional": false
+										},
+										"spread_m": {
+											"type": "number",
+											"min": 0
+										},
+										"cap": {
+											"type": "string"
+										},
+										"stem": {
+											"type": "string"
+										}
+									}
+								},
+								"scale": {
+									"type": "list",
+									"min_len": 2,
+									"of": {
+										"type": "number",
+										"min": 0
+									},
+									"optional": true
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"tuning_spots": {
+			"type": "object",
+			"fields": {
+				"cell_m": {
+					"type": "number",
+					"min": 4
+				},
+				"range_m": {
+					"type": "number",
+					"min": 4
+				},
+				"gap_m": {
+					"type": "number",
+					"min": 0
+				},
+				"slope_max_deg": {
+					"type": "number",
+					"min": 0
+				},
+				"kinds": {
+					"type": "map",
+					"values": {
+						"type": "spot_kind"
+					}
+				}
+			}
+		},
 		"tuning_mist": {
 			"type": "object",
 			"fields": {
@@ -3280,6 +3639,11 @@
 							"min": 1,
 							"optional": true
 						},
+						"leaf_width": {
+							"type": "number",
+							"min": 0.05,
+							"optional": true
+						},
 						"leaflet_m": {
 							"type": "number",
 							"min": 0.001,
@@ -3306,6 +3670,16 @@
 						},
 						"centre_colour": {
 							"type": "string",
+							"optional": true
+						},
+						"berries": {
+							"type": "int",
+							"min": 1,
+							"optional": true
+						},
+						"berry_m": {
+							"type": "number",
+							"min": 0.001,
 							"optional": true
 						}
 					}
@@ -5374,6 +5748,10 @@
 					},
 					"lightning": {
 						"type": "tuning_lightning"
+					},
+					"spots": {
+						"type": "tuning_spots",
+						"optional": true
 					},
 					"mist": {
 						"type": "tuning_mist",
