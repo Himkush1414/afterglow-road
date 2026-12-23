@@ -48,6 +48,8 @@ var eye_offset := Vector3.ZERO
 ## Extra forward move of the eye along the view's heading, metres (the
 ## mirror screen's lean in).
 var lean_m := 0.0
+## Short pushes of the view (hits, landings).
+var kick := ViewKick.new()
 ## Read the look intents from InputRouter in _process (off in tests).
 var reads_input := true
 
@@ -74,6 +76,7 @@ func setup(body: PlayerMotor, cfg: Dictionary) -> bool:
 	near = float(cfg.near_m)
 	far = float(cfg.far_m)
 	_eye_m = _eye_target()
+	kick.setup(cfg.get("kick", {}))
 	apply_settings()
 	return true
 
@@ -84,6 +87,7 @@ func apply_settings() -> void:
 	var lo := float(_cfg.fov_phone_min_deg if phone else _cfg.fov_desktop_min_deg)
 	var hi := float(_cfg.fov_phone_max_deg if phone else _cfg.fov_desktop_max_deg)
 	fov = clampf(float(Settings.get_value("video", "fov")), lo, hi)
+	kick.apply_settings()
 	_head_bob = clampf(float(Settings.get_value("gameplay", "head_bob")), 0.0, 0.5)
 
 
@@ -123,7 +127,8 @@ func update_view(delta: float) -> void:
 		)
 		eye = stable.lerp(head_eye, _head_bob)
 	eye_offset = eye + flat * Vector3(0.0, 0.0, -low_pitch_shift_m() - lean_m)
-	global_transform = Transform3D(flat * Basis(Vector3.RIGHT, pitch), base + eye_offset)
+	var turn := flat * Basis(Vector3.RIGHT, pitch) * kick.advance(delta)
+	global_transform = Transform3D(turn, base + eye_offset)
 	motor.yaw = yaw
 
 
