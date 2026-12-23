@@ -62,6 +62,16 @@ class PlacementTest(unittest.TestCase):
             self.assertGreater(want, 0, (bid, sp))
             self.assertLessEqual(abs(have - want), max(1, 0.02 * want), (bid, sp, want, have))
 
+    def test_no_tree_stands_in_the_sea_or_a_lake(self):
+        lake = {"x": 50.0, "z": 50.0, "a": 10.0, "b": 10.0}
+        sk = {"sea_level_y": 0.0, "lake": lake, "placement": {"shore_m": 0.5}}
+        # the ground rises by 0.1 m a metre to the east, from -1 m
+        height = np.tile(np.arange(0, 101, 2) * 0.1 - 1.0, (51, 1))
+        x = np.array([5.0, 14.0, 16.0, 90.0, 50.0, 60.5, 39.5])
+        z = np.array([5.0, 5.0, 5.0, 5.0, 50.0, 50.0, 50.0])
+        dry = placement.on_dry_ground(x, z, height, 2.0, sk)
+        self.assertEqual(dry.tolist(), [False, False, True, True, False, True, True])
+
     def test_mixed_uses_the_catch_all_mix(self):
         dens = placement.species_densities(self.sk)
         self.assertAlmostEqual(sum(dens[3].values()), 8.0)

@@ -6,7 +6,9 @@ model; a record's model byte is the row index).
 Ground is judged on 4 m texels at their centres (derive.texel_samples):
 no trees on ways, lot cores, water (sea, lake, river ribbons) or slopes
 steeper than max_slope_deg, nor within river_margin_m of a river ribbon
-(its banks; a texel's corners reach CELL_M / sqrt 2 past its centre). Each biome and species gets exactly
+(its banks; a texel's corners reach CELL_M / sqrt 2 past its centre). With a
+shore_m, every tree is judged once more at its own spot and goes when it is in
+a lake or less than shore_m above the sea (on_dry_ground). Each biome and species gets exactly
 round(density x usable hectares) trees (a tree-limit band scales the
 density by height), placed by dart throwing with a Poisson-disc radius of
 tree_radius_factor x the larger canopy radius between trees of one species
@@ -261,7 +263,22 @@ def place_trees(ctx, table, gd=None, cell_m=CELL_M):
     count = rec["model"].size
     rec["yaw"] = rng.integers(0, 256, count, dtype=np.uint8)
     rec["scale"] = rng.integers(0, 256, count, dtype=np.uint8)
-    return rec
+    if "shore_m" not in cfg:
+        return rec
+    dry = on_dry_ground(rec["x"], rec["z"], ctx.layers["height"], ctx.grid.sample_m, sk)
+    return {k: v[dry] for k, v in rec.items()}
+
+
+def on_dry_ground(x, z, height, sample_m, sk):
+    """Which points (map metres) lie at least placement.shore_m above the
+    sea and outside every lake; `height` covers the map."""
+    col, row = np.asarray(x) / sample_m, np.asarray(z) / sample_m
+    c = np.clip(np.floor(col).astype(int), 0, height.shape[1] - 2)
+    r = np.clip(np.floor(row).astype(int), 0, height.shape[0] - 2)
+    u, v = col - c, row - r
+    h = (height[r, c] * (1 - u) + height[r, c + 1] * u) * (1 - v) + (height[r + 1, c] * (1 - u) + height[r + 1, c + 1] * u) * v
+    dry = h >= float(sk.get("sea_level_y", 0.0)) + float(sk["placement"]["shore_m"])
+    return dry & (geometry.lakes_rho(np.asarray(x), np.asarray(z), geometry.lakes(sk)) >= 1.0)
 
 
 class _Fitter:
