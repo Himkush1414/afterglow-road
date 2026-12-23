@@ -176,7 +176,7 @@ func _ready() -> void:
 			SaveGame.register_section("trees", tree_cutting.to_save, tree_cutting.load_save)
 		else:
 			Log.warn("trees", "; ".join(tree_cutting.errors))
-		GameSpots.add_to(self)
+		GameAnimals.add_to(self, GameSpots.add_to(self))
 		weather.terrain = terrain
 		wind.world = world
 		rain.world = world

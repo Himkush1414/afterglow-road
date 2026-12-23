@@ -37,7 +37,9 @@ static func add_to(game: Game) -> GameSpots:
 	s.condition_met = s._holds
 	if not s.setup(game.world, cfg):
 		Log.warn("spots", "; ".join(s.errors))
-	s.yielded.connect(s._hand_over)
+	s.yielded.connect(
+		func(stacks: Array[ItemStack], at: Vector3) -> void: hand_over(game, stacks, at)
+	)
 	game.add_child(s)
 	SaveGame.register_section(SECTION, s.to_save, s.load_save)
 	return s
@@ -73,20 +75,21 @@ func _holds(condition: String) -> bool:
 	return false
 
 
-func _hand_over(stacks: Array[ItemStack], at: Vector3) -> void:
-	var p := _game.player
+## Puts `stacks` into the player's inventory; what finds no room lies at `at`.
+static func hand_over(game: Game, stacks: Array[ItemStack], at: Vector3) -> void:
+	var p := game.player
 	var full := false
 	for s in stacks:
 		var n := s.n
 		p.inventory.take(s, true)
 		if s.n < n:
-			p.message.emit("msg.gain", {"n": n - s.n, "item": tr(s.def.name_key)})
+			p.message.emit("msg.gain", {"n": n - s.n, "item": p.tr(s.def.name_key)})
 		if s.n > 0:
 			full = true
 			var w := WorldItem.new()
 			w.setup(s)
 			w.by_player = true
-			w.dropped_gmin = _game.clock.now_gmin
+			w.dropped_gmin = game.clock.now_gmin
 			p.place_item.call(w, Transform3D(Basis.IDENTITY, at))
 	if full:
 		p.message.emit("msg.no_room", {})

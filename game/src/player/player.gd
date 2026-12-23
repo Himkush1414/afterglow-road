@@ -649,10 +649,10 @@ func take_focused() -> bool:
 	var it := interactor.focused if interactor else null
 	if it == null or hands.is_reaching():
 		return false
-	if it.get_parent() is ResourceSpot:
-		var spot := it.get_parent() as ResourceSpot
-		if hands.reach(spot.middle()):
-			hands.reached.connect(spot.gather, CONNECT_ONE_SHOT)
+	var place := it.get_parent()
+	if place.has_method(&"gather"):  # a resource spot or a carcass
+		if hands.reach(place.call(&"middle")):
+			hands.reached.connect(Callable(place, &"gather"), CONNECT_ONE_SHOT)
 		return true
 	if not it.get_parent() is WorldItem:
 		return false
