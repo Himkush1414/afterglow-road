@@ -5,7 +5,8 @@ extends Node3D
 ## turned in `place_step_deg` steps. Invalid with a reason (a ui.csv key)
 ## when out of reach, steeper than `place_slope_deg`, in water, or when its
 ## box (mesh bounds, slightly smaller, lifted 1 cm) touches a body. Numbers:
-## the "handling" tuning group and the interaction reach.
+## the "handling" tuning group and the interaction reach. start_free shows
+## something else in place of a held item: a piece to set up (Camp).
 
 const GHOST_SHADER := preload("res://shaders/ghost.gdshader")
 const VALID_COLOUR := Color(0.3, 1.0, 0.4)
@@ -13,6 +14,8 @@ const INVALID_COLOUR := Color(1.0, 0.25, 0.2)
 ## Lift and shrink of the overlap box, so resting on the surface is no overlap.
 const LIFT_M := 0.01
 const SHRINK := 0.98
+## A free piece may touch the uneven ground up to this height.
+const FREE_LIFT_M := 0.3
 
 var ghost: Node3D
 var valid := false
@@ -25,6 +28,8 @@ var pose := Transform3D.IDENTITY
 var exclude: Array[RID] = []
 ## Water query: an object with depth_at(pos), or null.
 var water: Object = null
+## For a free piece: called with its place when it is put down.
+var done := Callable()
 
 var _material := ShaderMaterial.new()
 var _bounds := AABB()
@@ -32,6 +37,8 @@ var _box := BoxShape3D.new()
 var _slope_deg := 30.0
 var _step_deg := 15.0
 var _reach_m := 2.5
+var _upright := false
+var _lift_m := LIFT_M
 
 
 ## Shows the ghost of `item`; `handling`: the "handling" tuning group.
@@ -40,12 +47,32 @@ func start(item: ItemDef, handling: Dictionary, reach_m: float) -> void:
 	_slope_deg = float(handling.get("place_slope_deg", 30.0))
 	_step_deg = float(handling.get("place_step_deg", 15.0))
 	_reach_m = reach_m
+	_show(WorldItem.visual_of(item))
+	_box.size = (_bounds.size * SHRINK).max(Vector3.ONE * 0.005)
+
+
+## Shows the ghost of the piece `look`; `rules`: size (Vector3), slope_deg,
+## upright (else it lies on the slope), reach_m, step_deg. `when_done` gets
+## its place.
+func start_free(look: Node3D, rules: Dictionary, when_done: Callable) -> void:
+	stop()
+	_slope_deg = rules.slope_deg
+	_step_deg = rules.step_deg
+	_reach_m = rules.reach_m
+	_upright = rules.upright
+	_lift_m = FREE_LIFT_M
+	done = when_done
+	_show(look)
+	_box.size = (_bounds.size * SHRINK - Vector3(0.0, FREE_LIFT_M, 0.0)).max(Vector3.ONE * 0.1)
+	_bounds.position.y = 0.0  # what lies below its zero goes into the ground
+
+
+func _show(look: Node3D) -> void:
 	_material.shader = GHOST_SHADER
-	ghost = WorldItem.visual_of(item)
+	ghost = look
 	add_child(ghost)
 	ghost.top_level = true
 	_bounds = WorldItem.bounds_of(ghost)
-	_box.size = (_bounds.size * SHRINK).max(Vector3.ONE * 0.005)
 	cover(ghost, _material)
 	yaw = 0.0
 	valid = false
@@ -63,6 +90,9 @@ func stop() -> void:
 		ghost.queue_free()
 	ghost = null
 	valid = false
+	done = Callable()
+	_upright = false
+	_lift_m = LIFT_M
 
 
 ## Turns the ghost by `steps` rotate steps.
@@ -85,7 +115,7 @@ func update(space: PhysicsDirectSpaceState3D, origin: Vector3, dir: Vector3) -> 
 	ghost.visible = true
 	var normal: Vector3 = hit.normal
 	var up := normal if normal.angle_to(Vector3.UP) <= deg_to_rad(89.0) else Vector3.UP
-	var basis := _basis_on(up)
+	var basis := _basis_on(Vector3.UP if _upright else up)
 	# the ghost's base (lowest bound) on the hit point
 	pose = Transform3D(basis, hit.position - basis * Vector3(0.0, _bounds.position.y, 0.0))
 	ghost.global_transform = pose
@@ -112,7 +142,10 @@ func _basis_on(up: Vector3) -> Basis:
 func _overlaps(space: PhysicsDirectSpaceState3D) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _box
-	var centre := pose * _bounds.get_center() + pose.basis.y * LIFT_M
+	var middle := _bounds.get_center()
+	if _lift_m > LIFT_M:
+		middle.y = _box.size.y * 0.5
+	var centre := pose * middle + pose.basis.y * _lift_m
 	q.transform = Transform3D(pose.basis, centre)
 	q.exclude = exclude
 	return not space.intersect_shape(q, 1).is_empty()

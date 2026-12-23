@@ -1,0 +1,359 @@
+class_name Camp
+extends Node3D
+## What the player set up in the open (16 §2, free pieces): fires, a tent, a
+## bedroll, boxes and a block to chop on. A piece is chosen in the crafting
+## list, shown as a ghost and paid for when it is put down; packing it up
+## gives back what was paid. All of it is saved, by place in the world and
+## height over the ground.
+
+const SECTION := "camp"
+## Pieces that can be set up, and what kind of thing each is.
+const FIRE := &"fire"
+const BED := &"bed"
+const BOX := &"box"
+const STATION := &"station"
+const KINDS := {
+	&"campfire": FIRE,
+	&"tent": BED,
+	&"bedroll": BED,
+	&"storage_box": BOX,
+	&"chopping_block": STATION,
+}
+## Layers: 2 world (stops walkers), 3 player pieces (keeps rain off), 9 wind.
+const SOLID := 1 << 1
+const PIECE := 1 << 2
+const WIND := 1 << 8
+const BOX_SLOTS := 24
+## How well a tent keeps weather out (16 §6).
+const TENT_ENCLOSURE := 0.9
+const REACH_M := 4.5
+const BED_SLOPE_DEG := 15.0
+const SLOPE_DEG := 20.0
+const CANVAS_M := 0.03
+
+## uid -> {"id", "node", "paid": [{"item", "qty"}]}.
+var pieces := {}
+
+var _game: Game
+
+
+## Adds the camp to `game` and follows its crafting list.
+static func add_to(game: Game) -> Camp:
+	var c := Camp.new()
+	c.name = "Camp"
+	c._game = game
+	game.add_child(c)
+	game.crafting.place_wanted.connect(c.begin)
+	SaveGame.register_section(SECTION, c.to_save, c.load_save)
+	return c
+
+
+func _exit_tree() -> void:
+	SaveGame.unregister_section(SECTION)
+
+
+## The pieces of the content that can be set up here.
+static func known() -> Array[PieceDef]:
+	var out: Array[PieceDef] = []
+	for id: StringName in KINDS:
+		var p := ContentDB.piece(id)
+		if p != null:
+			out.append(p)
+	return out
+
+
+## Shows the ghost of the piece `recipe` stands for; putting it down pays.
+func begin(recipe: RecipeDef) -> void:
+	var piece := ContentDB.piece(recipe.piece)
+	var player := _game.player
+	if piece == null or player == null:
+		return
+	_game.inventory_ui.close()
+	player.cancel_placement()
+	var bed: bool = KINDS[piece.id] == BED
+	player.placement.water = player.motor.water
+	player.placement.start_free(
+		look_of(piece),
+		{
+			"size": piece.size_m,
+			"slope_deg": BED_SLOPE_DEG if bed else SLOPE_DEG,
+			"upright": not bed,
+			"reach_m": REACH_M,
+			"step_deg": float(ContentDB.tuning("handling").get("place_step_deg", 15.0)),
+		},
+		func(at: Transform3D) -> void: _pay_and_put(recipe, piece, at)
+	)
+	player.interactor.blocked = true
+	InputRouter.placing = true
+
+
+func _pay_and_put(recipe: RecipeDef, piece: PieceDef, at: Transform3D) -> void:
+	var rules := _game.crafting.rules
+	var paid: Array = rules.plan(recipe)[0]
+	if rules.make(recipe, ContentDB.item, _game.clock.now_gmin) == null:
+		_game.player.message.emit("msg.missing_parts", {})
+		return
+	var node := put(piece.id, at, paid)
+	if node is FirePlace:  # the wood it cost is laid ready to light
+		for o: Dictionary in paid:
+			for i in int(o.qty):
+				(node as FirePlace).fire.add(ContentDB.item(StringName(str(o.item))))
+
+
+## Sets up piece `id` at `at`; `paid` comes back when it is packed up. `uid`
+## and `extra` are those of a saved one. The node, or null.
+func put(id: StringName, at: Transform3D, paid: Array, uid := 0, extra: Variant = null) -> Node3D:
+	var piece := ContentDB.piece(id)
+	if piece == null or not KINDS.has(id):
+		return null
+	if uid == 0:
+		uid = Ids.next()
+	var node: Node3D = null
+	match KINDS[id]:
+		FIRE:
+			node = _fire(piece, at, extra)
+		BED:
+			node = _bed(piece, uid)
+		BOX:
+			node = _box(piece, uid, extra)
+		STATION:
+			node = _station(piece)
+	if node == null:
+		return null
+	if node.get_parent() == null:
+		if node.has_signal(&"packed"):
+			node.connect(&"packed", pack.bind(uid))
+		add_child(node)
+		node.global_transform = at
+	pieces[uid] = {"id": id, "node": node, "paid": paid.duplicate(true)}
+	_clear_ground()
+	return node
+
+
+## Keeps plants from growing through what stands here.
+func _clear_ground() -> void:
+	var holes := PackedVector3Array()
+	for uid: int in pieces:
+		var node: Node3D = pieces[uid].node
+		var id: StringName = pieces[uid].id
+		var size := ContentDB.piece(id).size_m
+		if KINDS[id] == BED:  # its model lies along Z
+			size = Vector3(size.z, size.y, size.x)
+		holes.append_array(holes_of(size, node.global_transform))
+	for f: Node in _game.get_children():
+		if f is GrassField:
+			(f as GrassField).set_holes(holes)
+
+
+## Circles (x, z, radius) in a row that cover a piece of `size` at `at`.
+static func holes_of(size: Vector3, at: Transform3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var wide := minf(size.x, size.z)
+	var length := maxf(size.x, size.z)
+	var n := maxi(1, roundi(length / (wide * 0.5)))
+	var step := length / n
+	var radius := Vector2(wide * 0.5, step * 0.5).length()
+	var along := at.basis.x if size.x > size.z else at.basis.z
+	for i in n:
+		var c := at.origin + along * (step * (i + 0.5) - length * 0.5)
+		out.append(Vector3(c.x, c.z, radius))
+	return out
+
+
+func _fire(piece: PieceDef, at: Transform3D, saved: Variant) -> Node3D:
+	var place := _game.add_fire(String(piece.id), at)
+	if place == null:
+		return null
+	if piece.scene != "":
+		place.add_child(look_of(piece))
+	if saved is Dictionary:
+		place.fire.load_save(saved, ContentDB.item)
+	return place
+
+
+func _bed(piece: PieceDef, uid: int) -> CampBed:
+	var b := CampBed.new()
+	b.kind = String(piece.id)
+	b.name_key = piece.name_key
+	b.uid = uid
+	b.collision_mask = 0
+	b.add_child(look_of(piece))
+	if piece.size_m.y > 1.0:
+		b.enclosure = TENT_ENCLOSURE
+		b.collision_layer = PIECE | WIND
+		for s in canvas_shapes(Vector3(piece.size_m.z, piece.size_m.y, piece.size_m.x)):
+			b.add_child(s)
+	else:
+		b.collision_layer = 1 << (ResourceSpot.SOFT_LAYER - 1)
+		b.add_child(_block(Vector3(piece.size_m.z, 0.16, piece.size_m.x)))
+	return b
+
+
+func _box(piece: PieceDef, uid: int, saved: Variant) -> CampBox:
+	var b := CampBox.new()
+	b.sid = uid
+	b.capacity = BOX_SLOTS
+	b.name_key = piece.name_key
+	b.collision_layer = SOLID
+	b.collision_mask = 0
+	b.add_child(look_of(piece))
+	b.add_child(_block(piece.size_m))
+	var c := b.item_container()
+	c.opened = true  # nothing to roll
+	if saved is Array:
+		c.load_save(saved, ContentDB.item)
+	return b
+
+
+func _station(piece: PieceDef) -> CampStation:
+	var s := CampStation.new()
+	s.name_key = piece.name_key
+	s.height_m = piece.size_m.y
+	s.collision_layer = SOLID
+	s.collision_mask = 0
+	s.add_child(look_of(piece))
+	s.add_child(_block(piece.size_m))
+	s.used.connect(func() -> void: _open_station(piece.id))
+	return s
+
+
+func _open_station(id: StringName) -> void:
+	_game.crafting.rules.used_station(id)
+	_game.inventory_ui.open()
+	_game.inventory_ui.craft.at(id)
+
+
+## Takes piece `uid` down: what was paid goes to the player, what has no room
+## lies at the place. A box must be empty.
+func pack(uid: int) -> bool:
+	var p: Dictionary = pieces.get(uid, {})
+	if p.is_empty():
+		return false
+	if p.node is CampBox and not (p.node as CampBox).is_empty():
+		_game.player.message.emit("msg.box_not_empty", {})
+		return false
+	var node: Node3D = p.node
+	var back: Array[ItemStack] = []
+	for o: Dictionary in p.paid:
+		var def := ContentDB.item(StringName(str(o.item)))
+		if def != null:
+			back.append(ItemStack.of(def, int(o.qty), _game.clock.now_gmin))
+	pieces.erase(uid)
+	_clear_ground()
+	node.queue_free()
+	GameSpots.hand_over(_game, back, node.global_position + Vector3.UP * 0.3)
+	return true
+
+
+## The model of a piece, or a plain round of its size when it has none.
+static func look_of(piece: PieceDef) -> Node3D:
+	if piece.scene != "" and ResourceLoader.exists(piece.scene):
+		return ItemLook.apply((load(piece.scene) as PackedScene).instantiate() as Node3D)
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = piece.size_m.x * 0.45
+	mesh.bottom_radius = piece.size_m.x * 0.5
+	mesh.height = maxf(piece.size_m.y * 0.5, 0.1)
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position.y = mesh.height * 0.5
+	return node
+
+
+static func _block(size: Vector3) -> CollisionShape3D:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var node := CollisionShape3D.new()
+	node.shape = shape
+	node.position.y = size.y * 0.5
+	return node
+
+
+## The two slopes and the back wall of a tent of `size`, open toward +Z.
+static func canvas_shapes(size: Vector3) -> Array[CollisionShape3D]:
+	var out: Array[CollisionShape3D] = []
+	var half := size.x * 0.5
+	var slope := BoxShape3D.new()
+	slope.size = Vector3(Vector2(half, size.y).length(), CANVAS_M, size.z)
+	for side: float in [-1.0, 1.0]:
+		var s := CollisionShape3D.new()
+		s.shape = slope
+		s.position = Vector3(side * half * 0.5, size.y * 0.5, 0.0)
+		s.rotation.z = -side * atan2(size.y, half)
+		out.append(s)
+	var wall := ConvexPolygonShape3D.new()
+	var points := PackedVector3Array()
+	for z: float in [0.0, CANVAS_M]:
+		points.append(Vector3(-half, 0.0, z))
+		points.append(Vector3(half, 0.0, z))
+		points.append(Vector3(0.0, size.y, z))
+	wall.points = points
+	var back := CollisionShape3D.new()
+	back.shape = wall
+	back.position.z = -size.z * 0.5
+	out.append(back)
+	return out
+
+
+## [{"uid", "id", "at": [map x, metres over the ground, map z], "turn":
+## [quaternion], "paid", "extra"}].
+func to_save() -> Array:
+	var out: Array = []
+	for uid: int in pieces:
+		var p: Dictionary = pieces[uid]
+		var node: Node3D = p.node
+		if not is_instance_valid(node):
+			continue
+		var at := node.global_position
+		var map := _game.world.world_to_map(at)
+		var q := node.global_basis.get_rotation_quaternion()
+		var extra: Variant = null
+		if node is FirePlace:
+			extra = (node as FirePlace).fire.to_save()
+		elif node is CampBox:
+			extra = (node as CampBox).item_container().to_save()
+		(
+			out
+			. append(
+				{
+					"uid": uid,
+					"id": String(p.id),
+					"at": [map.x, at.y - _game.world.height_at(at.x, at.z), map.z],
+					"turn": [q.x, q.y, q.z, q.w],
+					"paid": p.paid,
+					"extra": extra,
+				}
+			)
+		)
+	return out
+
+
+## Sets everything up as it was saved; false when it is no such list.
+func load_save(data: Variant) -> bool:
+	if data == null:
+		return true
+	if not data is Array:
+		return false
+	for uid: int in pieces:
+		(pieces[uid].node as Node).queue_free()
+	pieces.clear()
+	for e: Variant in data:
+		if not e is Dictionary or not e.get("at") is Array or not e.get("turn") is Array:
+			continue
+		var a: Array = e.at
+		var t: Array = e.turn
+		if a.size() != 3 or t.size() != 4:
+			continue
+		var at := _game.world.map_to_world(Vector3(float(a[0]), 0.0, float(a[2])))
+		at.y = _game.world.height_at(at.x, at.z) + float(a[1])
+		var q := Quaternion(float(t[0]), float(t[1]), float(t[2]), float(t[3])).normalized()
+		var paid: Array = e.get("paid", [])
+		var made := put(
+			StringName(str(e.get("id", ""))),
+			Transform3D(Basis(q), at),
+			paid,
+			int(e.get("uid", 0)),
+			e.get("extra")
+		)
+		if made == null:
+			Log.warn("camp", "saved piece %s is not in the content" % e.get("id"))
+	return true

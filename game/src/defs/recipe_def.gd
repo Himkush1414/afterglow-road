@@ -17,6 +17,29 @@ var time_unit: StringName
 var unlock: PackedStringArray = []
 ## [{"item": id, "qty": int}] (read-only).
 var byproducts: Array = []
+## The build piece it sets up instead of making an item (&"": none).
+var piece: StringName
+## Text key of that piece's name.
+var piece_name := ""
+
+
+## The recipe that sets up `p`: known as soon as anything it costs is met.
+static func for_piece(p: PieceDef) -> RecipeDef:
+	var r := RecipeDef.new()
+	r.id = StringName("piece_" + String(p.id))
+	r.piece = p.id
+	r.piece_name = p.name_key
+	r.qty = 1
+	r.station = &"hand"
+	if p.tool_class != &"":
+		r.tool_classes.append(p.tool_class)
+	r.inputs = p.cost
+	r.time = 1.0
+	r.time_unit = &"s"
+	for options: Array in p.cost:
+		for o: Dictionary in options:
+			r.unlock.append("item:" + str(o.item))
+	return r
 
 
 static func from_dict(d: Dictionary) -> RecipeDef:

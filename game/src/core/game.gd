@@ -177,6 +177,7 @@ func _ready() -> void:
 		else:
 			Log.warn("trees", "; ".join(tree_cutting.errors))
 		GameAnimals.add_to(self, GameSpots.add_to(self))
+		Camp.add_to(self)
 		weather.terrain = terrain
 		wind.world = world
 		rain.world = world
