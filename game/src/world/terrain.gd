@@ -210,6 +210,7 @@ func _setup_surface(world: WorldData) -> bool:
 		"layer_count": layers.size() if not arrays.is_empty() else 0,
 	}
 	p.merge(patch_params(layers, cfg.get("patches", [])))
+	p.merge(cover_params(layers, cfg.get("cover", {}), Quality.value("grass_radius_m")))
 	for key: String in p:
 		_material.set_shader_parameter(key, p[key])
 	if not arrays.is_empty():
@@ -229,6 +230,27 @@ static func layer_tints(layers: Array, tints: Dictionary) -> PackedVector3Array:
 			var t: Array = tints[layers[i]]
 			out[i] = Vector3(float(t[0]), float(t[1]), float(t[2]))
 	return out
+
+
+## The shader's far plants from the "cover" object `cfg` (layers: name ->
+## colour and share): they take over around the plants' radius `plants_m` of
+## the quality preset, from from_share to to_share of it.
+static func cover_params(layers: Array, cfg: Dictionary, plants_m: Variant) -> Dictionary:
+	var out := PackedVector4Array()
+	out.resize(MAX_LAYERS)
+	if cfg.is_empty():
+		return {"layer_cover": out, "cover_to_m": 0.0}
+	for i in mini(layers.size(), MAX_LAYERS):
+		var row: Dictionary = cfg.layers.get(layers[i], {})
+		if not row.is_empty():
+			var c := Color.html(row.colour).srgb_to_linear()
+			out[i] = Vector4(c.r, c.g, c.b, float(row.share))
+	var radius := float(plants_m) if plants_m is float or plants_m is int else 0.0
+	return {
+		"layer_cover": out,
+		"cover_from_m": radius * float(cfg.from_share),
+		"cover_to_m": maxf(radius * float(cfg.to_share), 0.1),
+	}
 
 
 ## Metres one texture repeat covers per layer: `layer_tile_m`, else `tile_m`.
