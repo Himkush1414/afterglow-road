@@ -3153,6 +3153,11 @@
 					"type": "int",
 					"min": 1
 				},
+				"water_depth_max_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
 				"scale": {
 					"type": "list",
 					"min_len": 2,
@@ -3261,6 +3266,21 @@
 		"tuning_grass": {
 			"type": "object",
 			"fields": {
+				"patches": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"size_m": {
+							"type": "number",
+							"min": 1
+						},
+						"least": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						}
+					}
+				},
 				"cell_m": {
 					"type": "number",
 					"min": 4

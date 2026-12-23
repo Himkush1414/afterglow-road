@@ -201,6 +201,34 @@ func test_nothing_in_holes_on_ways_or_in_water() -> void:
 	check(after.size() < before.size(), "fewer plants")
 
 
+func test_patches_swing_around_the_same_mean() -> void:
+	var cfg := CFG.duplicate(true)
+	cfg["patches"] = {"size_m": 20.0, "least": 0.3}
+	var f := _field(1.0, cfg)
+	var sum := 0.0
+	var low := 2.0
+	var high := 0.0
+	for i in 4000:
+		var k := f.lushness(float(i % 100) * 13.0, floorf(i / 100.0) * 13.0)
+		sum += k
+		low = minf(low, k)
+		high = maxf(high, k)
+	check_near(sum / 4000.0, 1.0, 0.08, "mean")
+	check(low >= 0.3 - 1e-5 and low < 0.5, "bare stretches: %.2f" % low)
+	check(high <= 1.7 + 1e-5 and high > 1.5, "lush stretches: %.2f" % high)
+	check_eq(_field().lushness(5.0, 5.0), 1.0, "even without patches")
+
+
+func test_a_type_may_stand_in_deeper_water() -> void:
+	var cfg := CFG.duplicate(true)
+	cfg.types["tuft"]["water_depth_max_m"] = 0.6
+	var f := _field(1.0, cfg)
+	f.depth_of = func(_p: Vector3) -> float: return 0.4
+	var arrays := f.build_cell(CELL)
+	check(arrays[0].size() > 0, "the reed kind stands in 0.4 m")
+	check_eq(arrays[3].size(), 0, "the others do not")
+
+
 func test_unknown_layer_or_type_is_an_error() -> void:
 	var cfg := CFG.duplicate(true)
 	cfg.layers["lava"] = {"density": 1.0, "types": {"tuft": 1.0}}

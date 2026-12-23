@@ -14,7 +14,10 @@ extends Node3D
 ## `road_mask_below`, where the water is deeper than `water_depth_max_m`,
 ## or inside a hole circle (T-06-9). The random numbers are drawn before
 ## any of those checks, so a hole only removes plants and never moves the
-## others. All numbers come from the "grass" tuning.
+## others. With "patches" in the tuning the density swings between lush and
+## bare stretches (noise "size_m" wide, never below the share "least"); the
+## mean stays the same. A type's own "water_depth_max_m" lets it stand in
+## deeper water than the rest. All numbers come from the "grass" tuning.
 ##
 ## Streaming (06 §B2, §B5): every cell reaching within `radius_m` of the eye
 ## is built on a worker thread (EMPTY -> BUILDING), at most MAX_BUILDS at a
@@ -91,8 +94,13 @@ var _share_type: Array[PackedInt32Array] = []
 ## Per type: first draw index, variants, scale range (packed for the build loop).
 var _type_draw := PackedInt32Array()
 var _type_variants := PackedInt32Array()
+var _type_depth := PackedFloat32Array()
 var _type_scale_lo := PackedFloat32Array()
 var _type_scale_hi := PackedFloat32Array()
+## Lush and bare stretches (null: even growth) and the least share of the
+## density a bare one keeps.
+var _patches: FastNoiseLite = null
+var _least := 1.0
 ## The pattern bank: PATTERNS sub-cell patterns of _cap plants each, every
 ## plant's random numbers drawn once in configure (position in the
 ## sub-cell, layer and type picks 0..1, yaw as cos and sin, size 0..1, fade
@@ -181,6 +189,15 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 	_seed = int(cfg.get("seed", 0))
 	var params: Dictionary = cfg.get("shader", {})
 	_fade_band = maxf(float(params.fade_band), 0.0) if params.has("fade_band") else -1.0
+	var stretches: Dictionary = cfg.get("patches", {})
+	_patches = null
+	if not stretches.is_empty():
+		_patches = FastNoiseLite.new()
+		_patches.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		_patches.fractal_octaves = 2
+		_patches.seed = _seed
+		_patches.frequency = 1.0 / float(stretches.size_m)
+		_least = float(stretches.least)
 	mask = world.mask()
 	mask_side = world.mask_side() if not mask.is_empty() else 0
 	var layers: Array = terrain.get("layers", [])
@@ -192,6 +209,7 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 	_type_variants.clear()
 	_type_scale_lo.clear()
 	_type_scale_hi.clear()
+	_type_depth.clear()
 	var type_index := {}
 	var types: Dictionary = cfg.types
 	for name: String in types:
@@ -201,6 +219,7 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 		_type_draw.append(draws.size())
 		_type_variants.append(int(t.variants))
 		_type_scale_lo.append(float(scale[0]))
+		_type_depth.append(float(t.get("water_depth_max_m", cfg.water_depth_max_m)))
 		_type_scale_hi.append(float(scale[1]))
 		for v in int(t.variants):
 			draws.append([name, v])
@@ -251,7 +270,8 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 	var top := 0.0
 	for d in _density:
 		top = maxf(top, d)
-	_fill_patterns(maxi(1, ceili(top * SUB_M * SUB_M * _mult)))
+	var most := 1.0 if _patches == null else 2.0 - _least
+	_fill_patterns(maxi(1, ceili(top * SUB_M * SUB_M * _mult * most)))
 	return errors.is_empty()
 
 
@@ -319,7 +339,6 @@ func _build_cell(
 	rng.seed = _cell_seed(cell)
 	var origin := cell_origin(cell)
 	var cell_holes := _holes_near(origin, hole_list)
-	var max_depth := float(_cfg.water_depth_max_m)
 	var road := float(_cfg.road_mask_below)
 	var area := SUB_M * SUB_M
 	var subs := roundi(cell_m / SUB_M)
@@ -346,7 +365,7 @@ func _build_cell(
 				w[li] *= _density[li]
 				expect += w[li]
 			var weight_sum := expect
-			expect *= area * _mult
+			expect *= area * _mult * lushness(origin.x + x0, origin.z + z0)
 			var n := floori(expect)
 			if rng.randf() < expect - n:
 				n += 1
@@ -380,7 +399,7 @@ func _build_cell(
 					continue
 				if water:
 					var depth := float(depth_of.call(Vector3(origin.x + lx, 0.0, origin.z + lz)))
-					if depth > max_depth:
+					if depth > _type_depth[ti]:
 						continue
 				# Height on the heightmap's triangles, as WorldData.height_at.
 				var fx := lx * inv_step
@@ -444,6 +463,14 @@ func _build_cell(
 		out.append(arr)
 		ends_out.append(e)
 	return out
+
+
+## Factor on the plant density at engine (x, z): 1 on average, between
+## _least and 2 - _least.
+func lushness(x: float, z: float) -> float:
+	if _patches == null:
+		return 1.0
+	return lerpf(1.0, 1.0 + clampf(_patches.get_noise_2d(x, z) * 2.2, -1.0, 1.0), 1.0 - _least)
 
 
 ## How many plants of a draw (bucket ends `ends`) a cell must draw when its
