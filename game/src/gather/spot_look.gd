@@ -1,17 +1,25 @@
 class_name SpotLook
 extends RefCounted
 ## What a place to gather at looks like, from the "look" of its kind: plants
-## of real blades (GrassBlades), mushrooms, one of several models, or, without
-## a look, the loose item itself. "left" is what stays when it is gathered.
-## Meshes are made once per look and variant and shared.
+## of real blades (GrassBlades), mushrooms, a rock (one of the RockKit models),
+## a heap of earth, or, without a look, the loose item itself. "left" is what
+## stays when it is gathered. Meshes are made once per look and variant and
+## shared.
 
 const VARIANTS := 3
 const BLADE_SHADER := "res://shaders/grass.gdshader"
+const STONE_SHADER := "res://shaders/node_rock.gdshader"
 const CAP_SIDES := 9
+const HEAP_SIDES := 20
+const HEAP_RINGS := 8
+## How far the edge of a heap goes under the ground it lies on.
+const HEAP_EDGE_M := 0.28
 ## How much brighter a plant is while it is looked at.
 const FOCUS_GAIN := 1.7
 
 static var _meshes := {}
+static var _stones := {}
+static var _noise: ImageTexture
 
 
 ## The look of kind `k` in the size `size` (0..1), or null when nothing is to
@@ -39,7 +47,15 @@ static func build(k: Dictionary, pick: int, size: float, left: bool) -> Node3D:
 	elif look.has("mushrooms"):
 		var m: Dictionary = look.mushrooms
 		node.mesh = _shared([m, pick % VARIANTS], mushrooms.bind(m, pick % VARIANTS))
+	elif look.has("rock"):
+		var models: Array = look.rock.models
+		node.mesh = RockKit.shared().mesh(str(models[pick % models.size()]))
+		_stony(node, look.rock, left)
+	elif look.has("heap"):
+		node.mesh = _shared([look.heap, pick % VARIANTS], heap.bind(look.heap, pick % VARIANTS))
+		_stony(node, look.heap, left)
 	var scales: Array = look.get("scale", [1, 1])
+	node.position.y = -float(look.get("sink_m", 0.0))
 	node.scale = Vector3.ONE * lerpf(float(scales[0]), float(scales[1]), size)
 	return node
 
@@ -70,6 +86,22 @@ static func bounds(root: Node3D) -> AABB:
 	return out
 
 
+## A convex shape around the mesh of `look`, in its parent's frame.
+static func hull(look: Node3D) -> Shape3D:
+	var node := look as MeshInstance3D
+	if node == null or node.mesh == null:
+		return null
+	var key := hash([node.mesh, "hull"])
+	if not _meshes.has(key):
+		_meshes[key] = node.mesh.create_convex_shape(true, true)
+	var points: PackedVector3Array = (_meshes[key] as ConvexPolygonShape3D).points
+	for i in points.size():
+		points[i] = node.transform * points[i]
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	return shape
+
+
 static func _shared(key: Array, make: Callable) -> Mesh:
 	var h := hash(key)
 	if not _meshes.has(h):
@@ -97,6 +129,72 @@ static func _plant_material(blades: Dictionary, gain: float) -> ShaderMaterial:
 	mat.set_shader_parameter("blade_height_m", float(blades.height_m[1]))
 	mat.set_shader_parameter("radius_m", 1000.0)  # the node's own range ends it
 	return mat
+
+
+## Gives `node` the stone material of `cfg` (layer, tint, vein, vein_share,
+## vein_metal), and the brighter one for being looked at.
+static func _stony(node: MeshInstance3D, cfg: Dictionary, left: bool) -> void:
+	node.material_override = _stone_material(cfg, 1.0)
+	if not left:
+		node.set_meta(Interactable.OWN_LOOK, _stone_material(cfg, FOCUS_GAIN))
+
+
+static func _stone_material(cfg: Dictionary, gain: float) -> ShaderMaterial:
+	var key := hash([cfg, gain])
+	if _stones.has(key):
+		return _stones[key]
+	var mat := ShaderMaterial.new()
+	mat.shader = load(STONE_SHADER)
+	var maps := RockKit.layer_maps(str(cfg.get("layer", "")))
+	mat.set_shader_parameter("textured", not maps.is_empty())
+	if not maps.is_empty():
+		mat.set_shader_parameter("albedo_height", maps[0])
+		mat.set_shader_parameter("normal_rough_ao", maps[1])
+	if _noise == null:
+		_noise = ImageTexture.create_from_image(Terrain.noise_image())
+	mat.set_shader_parameter("ground_noise", _noise)
+	var tint: Array = cfg.get("tint", [1, 1, 1])
+	mat.set_shader_parameter("tint", Vector3(tint[0], tint[1], tint[2]))
+	if cfg.has("vein"):
+		mat.set_shader_parameter("vein_color", Color.html(cfg.vein))
+		mat.set_shader_parameter("vein_share", float(cfg.get("vein_share", 0.3)))
+		mat.set_shader_parameter("vein_metal", float(cfg.get("vein_metal", 0.0)))
+	mat.set_shader_parameter("gain", gain)
+	_stones[key] = mat
+	return mat
+
+
+## A low heap of earth, radius_m wide and height_m high, lumpy; a negative
+## height is a dug hollow with a raised rim. Its edge goes under the ground.
+static func heap(cfg: Dictionary, variant: int) -> Mesh:
+	var noise := FastNoiseLite.new()
+	noise.seed = 4243 + variant
+	noise.frequency = 0.9
+	var radius := float(cfg.radius_m)
+	var height := float(cfg.height_m)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in HEAP_RINGS + 1:
+		var t := float(ring) / HEAP_RINGS
+		for i in HEAP_SIDES:
+			var a := TAU * i / HEAP_SIDES
+			var way := Vector2(cos(a), sin(a))
+			var wide := radius * (1.0 + 0.35 * noise.get_noise_2dv(way * 1.3))
+			var p := way * wide * t
+			var rise := height * pow(cos(t * PI * 0.5), 1.3)
+			if height < 0.0:
+				rise = -height * 0.7 * sin(t * PI) + height * 0.4 * (1.0 - t)
+			var lump := noise.get_noise_3d(p.x * 2.2, 7.0, p.y * 2.2) * absf(height) * 0.45
+			var y := rise + lump * (1.0 - t * t) - HEAP_EDGE_M * smoothstep(0.7, 1.0, t)
+			st.add_vertex(Vector3(p.x, y, p.y))
+	for ring in HEAP_RINGS:
+		for i in HEAP_SIDES:
+			var o := ring * HEAP_SIDES + i
+			var e := ring * HEAP_SIDES + (i + 1) % HEAP_SIDES
+			for v: int in [o, o + HEAP_SIDES, e, e, o + HEAP_SIDES, e + HEAP_SIDES]:
+				st.add_index(v)
+	st.generate_normals()
+	return st.commit()
 
 
 ## A group of `count` mushrooms within spread_m: a bent stem and a round cap,

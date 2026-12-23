@@ -168,3 +168,53 @@ func test_a_plant_looks_brighter_while_focused() -> void:
 	it.set_focused(false)
 	check(m.material_override == null, "and back")
 	body.free()
+
+
+func test_placed_kinds_come_from_outside() -> void:
+	var cfg := _cfg()
+	cfg.kinds = {"laid": {"item": ContentDB.ids("items")[0], "regrow_gdays": 0}}
+	check(_spots.setup(_world, cfg), ", ".join(_spots.errors))
+	var known := [false]
+	_spots.placed_in = func(cell: Vector2i) -> Variant:
+		if not known[0]:
+			return null
+		if cell != Vector2i.ZERO:
+			return []
+		var at := Vector3(5, _world.height_at(5, 5), 5)
+		var one := {"id": "laid:5:5", "kind": "laid", "at": at, "yaw": 0.0, "size": 0.5}
+		var odd := one.duplicate()
+		odd.kind = "unheard_of"
+		return [one, odd]
+	for i in 60:
+		_spots.follow(Vector3(5, 0, 5))
+	check_eq(_spots.spots().size(), 0, "nothing while its region is unknown")
+	known[0] = true
+	for i in 60:
+		_spots.follow(Vector3(5, 0, 5))
+	check_eq(_spots.spots().size(), 1, "the one of a known kind")
+	_spots.spots()[0].gather()
+	check_eq(_got.size(), 1, "taken")
+	_now += 100.0 * 1440.0
+	check_eq(_spots.left_of("laid:5:5", _spots.spots()[0].kind), 0.0, "0 days: never again")
+
+
+func test_dry_kinds_go_ashore() -> void:
+	var wet := Vector3(10, _world.height_at(10, 33), 33)
+	var land := _spots.ashore(wet)
+	check(land.z <= 30.0 and land.distance_to(wet) < 8.0, "the near shore: %s" % land)
+	check_eq(_spots.ashore(Vector3(10, 0, 5)), Vector3(10, 0, 5), "dry stays")
+
+
+func test_stone_looks_have_a_hull_and_a_hollow() -> void:
+	var cfg := {"radius_m": 1.0, "height_m": 0.3}
+	var box := SpotLook.heap(cfg, 0).get_aabb()
+	check(box.end.y > 0.2 and box.position.y < -0.1, "a heap, its edge in the ground: %s" % box)
+	var up: PackedVector3Array = SpotLook.heap(cfg, 0).surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+	check(up[0].y > 0.5, "it faces up: %s" % up[0])
+	cfg.height_m = -0.3
+	check(SpotLook.heap(cfg, 0).get_aabb().end.y < box.end.y, "dug out it is lower")
+	var k := {"look": {"rock": {"models": ["boulder_1"]}, "scale": [2, 2]}, "solid": true}
+	var look := SpotLook.build(k, 0, 0.5, false)
+	var hull := SpotLook.hull(look) as ConvexPolygonShape3D
+	check(hull != null and hull.points.size() >= 8, "a hull to bump into")
+	look.free()

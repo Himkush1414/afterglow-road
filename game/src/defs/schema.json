@@ -3010,7 +3010,8 @@
 					"values": {
 						"type": "number",
 						"min": 0
-					}
+					},
+					"optional": true
 				},
 				"shore_m": {
 					"type": "number",
@@ -3301,10 +3302,192 @@
 										"min": 0
 									},
 									"optional": true
+								},
+								"rock": {
+									"type": "object",
+									"optional": true,
+									"fields": {
+										"models": {
+											"type": "list",
+											"min_len": 1,
+											"of": {
+												"type": "string"
+											}
+										},
+										"layer": {
+											"type": "string",
+											"optional": true
+										},
+										"tint": {
+											"type": "list",
+											"min_len": 3,
+											"of": {
+												"type": "number",
+												"min": 0
+											},
+											"optional": true
+										},
+										"vein": {
+											"type": "string",
+											"optional": true
+										},
+										"vein_share": {
+											"type": "number",
+											"min": 0,
+											"max": 1,
+											"optional": true
+										},
+										"vein_metal": {
+											"type": "number",
+											"min": 0,
+											"max": 1,
+											"optional": true
+										}
+									}
+								},
+								"heap": {
+									"type": "object",
+									"optional": true,
+									"fields": {
+										"radius_m": {
+											"type": "number",
+											"min": 0.1
+										},
+										"height_m": {
+											"type": "number"
+										},
+										"layer": {
+											"type": "string",
+											"optional": true
+										},
+										"tint": {
+											"type": "list",
+											"min_len": 3,
+											"of": {
+												"type": "number",
+												"min": 0
+											},
+											"optional": true
+										},
+										"vein": {
+											"type": "string",
+											"optional": true
+										},
+										"vein_share": {
+											"type": "number",
+											"min": 0,
+											"max": 1,
+											"optional": true
+										},
+										"vein_metal": {
+											"type": "number",
+											"min": 0,
+											"max": 1,
+											"optional": true
+										}
+									}
+								},
+								"sink_m": {
+									"type": "number",
+									"min": 0,
+									"optional": true
 								}
 							}
+						},
+						"rock": {
+							"type": "object",
+							"optional": true,
+							"fields": {
+								"models": {
+									"type": "list",
+									"min_len": 1,
+									"of": {
+										"type": "string"
+									}
+								},
+								"layer": {
+									"type": "string",
+									"optional": true
+								},
+								"tint": {
+									"type": "list",
+									"min_len": 3,
+									"of": {
+										"type": "number",
+										"min": 0
+									},
+									"optional": true
+								},
+								"vein": {
+									"type": "string",
+									"optional": true
+								},
+								"vein_share": {
+									"type": "number",
+									"min": 0,
+									"max": 1,
+									"optional": true
+								},
+								"vein_metal": {
+									"type": "number",
+									"min": 0,
+									"max": 1,
+									"optional": true
+								}
+							}
+						},
+						"heap": {
+							"type": "object",
+							"optional": true,
+							"fields": {
+								"radius_m": {
+									"type": "number",
+									"min": 0.1
+								},
+								"height_m": {
+									"type": "number"
+								},
+								"layer": {
+									"type": "string",
+									"optional": true
+								},
+								"tint": {
+									"type": "list",
+									"min_len": 3,
+									"of": {
+										"type": "number",
+										"min": 0
+									},
+									"optional": true
+								},
+								"vein": {
+									"type": "string",
+									"optional": true
+								},
+								"vein_share": {
+									"type": "number",
+									"min": 0,
+									"max": 1,
+									"optional": true
+								},
+								"vein_metal": {
+									"type": "number",
+									"min": 0,
+									"max": 1,
+									"optional": true
+								}
+							}
+						},
+						"sink_m": {
+							"type": "number",
+							"min": 0,
+							"optional": true
 						}
 					}
+				},
+				"dry": {
+					"type": "bool",
+					"optional": true
 				}
 			}
 		},
@@ -6253,6 +6436,10 @@
 						"type": "tuning_lightning"
 					},
 					"spots": {
+						"type": "tuning_spots",
+						"optional": true
+					},
+					"nodes": {
 						"type": "tuning_spots",
 						"optional": true
 					},

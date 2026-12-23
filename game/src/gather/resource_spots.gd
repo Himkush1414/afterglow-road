@@ -4,7 +4,8 @@ extends Node3D
 ## cells, and each cell always has the same spots, by the ground there, the
 ## water near it and the numbers of the "spots" tuning. Cells within range_m
 ## of the player have bodies. A spot gives its yield by hand or tool, shows
-## that it is gathered, and is full again after its game days. Only what was
+## that it is gathered, and is full again after its game days. Kinds without
+## per_ha are placed: their spots come from placed_in. Only what was
 ## touched is kept, and saved.
 
 ## `stacks` came out of a spot at `at` (its middle, engine space).
@@ -14,6 +15,11 @@ const KEYS: Array[String] = ["cell_m", "range_m", "gap_m", "slope_max_deg", "kin
 const DAY_GMIN := 1440.0
 ## Tries around a place to find water for a kind that grows near it.
 const SHORE_LOOKS := 8
+## How far a dry kind placed in the water looks for land, in how many ways,
+## and how far from the water's edge it then lies.
+const SHORE_M := 16
+const SHORE_WAYS := 16
+const SHORE_STEP_M := 1.2
 ## Share of range_m from which loose items are drawn.
 const SMALL_SHARE := 0.5
 
@@ -22,6 +28,9 @@ var errors: PackedStringArray = []
 var layer_at := func(_pos: Vector3) -> StringName: return &""
 var depth_of := func(_pos: Vector3) -> float: return 0.0
 var minute_now := func() -> float: return 0.0
+## The placed spots of a cell: [{id, kind (name), at, yaw, size (0..1)}], or
+## null when they are not known yet.
+var placed_in := func(_cell: Vector2i) -> Variant: return []
 ## Whether the condition a drop names holds now.
 var condition_met := func(_name: String) -> bool: return false
 
@@ -58,12 +67,13 @@ func setup(world: WorldData, cfg: Dictionary) -> bool:
 ## The facts of a kind: from its node, or a single loose item.
 func _read_kind(name: String, d: Dictionary) -> Dictionary:
 	var k := {
-		"per_ha": d.per_ha,
+		"per_ha": d.get("per_ha", {}),
 		"shore_m": float(d.get("shore_m", 0.0)),
 		"depth_m": d.get("depth_m", [0.0, 0.0]),
 		"look": d.get("look", {}),
 		"size": d.get("size", [1, 1]),
 		"solid": bool(d.get("solid", false)),
+		"dry": bool(d.get("dry", false)),
 		"tool_class": &"hand",
 		"min_tier": 0,
 		"hp": 1.0,
@@ -120,7 +130,14 @@ func follow(eye: Vector3) -> void:
 					s.queue_free()
 				_live.erase(c)
 	if not _waiting.is_empty():
-		_make_cell(_waiting.pop_front())
+		var next: Vector2i = _waiting.pop_front()
+		var placed: Variant = placed_in.call(next)
+		if placed == null:
+			_waiting.append(next)
+			return
+		var all := places(next)
+		all.append_array(placed.filter(func(p: Dictionary) -> bool: return _kinds.has(p.kind)))
+		_make_cell(next, all)
 
 
 ## The spots of `cell`: [{id, kind (name), at, yaw, size (0..1)}].
@@ -131,6 +148,8 @@ func places(cell: Vector2i) -> Array[Dictionary]:
 	var rng := Rng.for_key(hash([cell.x, cell.y, "spots"]))
 	for name: String in _kinds:
 		var k: Dictionary = _kinds[name]
+		if k.per_ha.is_empty():
+			continue
 		var most := 0.0
 		for layer: String in k.per_ha:
 			most = maxf(most, float(k.per_ha[layer]))
@@ -177,15 +196,33 @@ func _fits(k: Dictionary, at: Vector3) -> bool:
 	return false
 
 
+## The nearest dry ground around `at` that is not steep, a step back from the
+## water; `at` itself when it is dry, or when there is none within SHORE_M.
+func ashore(at: Vector3) -> Vector3:
+	if float(depth_of.call(at)) <= 0.0:
+		return at
+	for ring in range(1, SHORE_M + 1):
+		for i in SHORE_WAYS:
+			var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / SHORE_WAYS)
+			var to := at + way * (ring + SHORE_STEP_M)
+			to.y = _world.height_at(to.x, to.z)
+			var edge := at + way * ring
+			edge.y = _world.height_at(edge.x, edge.z)
+			if float(depth_of.call(edge)) <= 0.0 and float(depth_of.call(to)) <= 0.0:
+				if absf(to.y - edge.y) < SHORE_STEP_M:
+					return to
+	return at
+
+
 static func _crowded(others: Array[Dictionary], at: Vector3, gap: float) -> bool:
 	return others.any(
 		func(o: Dictionary) -> bool: return (o.at as Vector3).distance_squared_to(at) < gap * gap
 	)
 
 
-func _make_cell(cell: Vector2i) -> void:
+func _make_cell(cell: Vector2i, all: Array[Dictionary]) -> void:
 	var list: Array[ResourceSpot] = []
-	for p in places(cell):
+	for p in all:
 		var k: Dictionary = _kinds[p.kind]
 		var s := ResourceSpot.new()
 		var pick := hash(p.id)
@@ -198,7 +235,7 @@ func _make_cell(cell: Vector2i) -> void:
 					look, float(_cfg.range_m) * (SMALL_SHARE if k.has("item") else 1.0)
 				)
 				s.add_child(look)
-		s.setup(self, p.id, k, box)
+		s.setup(self, p.id, k, box, SpotLook.hull(s.full) if k.solid else null)
 		add_child(s)
 		s.global_transform = Transform3D(Basis(Vector3.UP, float(p.yaw)), p.at)
 		s.show_state(left_of(p.id, k) > 0.0)
