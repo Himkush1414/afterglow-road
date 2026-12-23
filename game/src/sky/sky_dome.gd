@@ -20,6 +20,13 @@ const HITCH_S := 0.2
 ## The dawn mist thins out over this height above mist_top_y (metres).
 const MIST_EDGE_M := 60.0
 ## Values blended by the shader, without their prev_/next_ prefix.
+## Sky brightness (linear) at which bounced light starts to have its own
+## colour, and from which it has all of it.
+const BOUNCE_DUSK := 0.03
+const BOUNCE_DAY := 0.2
+## Sun elevations between which colours fade to those of the night.
+const COLOUR_FULL_DEG := -2.0
+const COLOUR_NONE_DEG := -11.0
 const KEYS: Array[String] = [
 	"zenith",
 	"horizon",
@@ -218,6 +225,12 @@ func show_minute(gmin: int) -> void:
 	material.set_shader_parameter("blend_s", _clock.gmin_real_s() / scale)
 	material.set_shader_parameter("blend_t0", t0)
 	environment.ambient_light_energy = float(now.ambient_energy)
+	if _env.has("bounce"):
+		environment.ambient_light_color = bounce_colour(_env.bounce, now.zenith, now.horizon)
+	if _env.has("saturation"):
+		environment.adjustment_saturation = saturation_at(
+			_env, _clock.sun_elevation_deg(_hours(gmin))
+		)
 	_apply_fog(now, _hours(gmin))
 	if mist != null:
 		mist.light(_hours(gmin), cloud_cover, mist_allowed, now)
@@ -248,6 +261,27 @@ func values_at(gmin: float) -> Dictionary:
 		"glow": glow_strength(e),
 		"ambient_energy": r.ambient_energy,
 	}
+
+
+## Light thrown back by leaves and ground: the `colour` of the "bounce"
+## numbers `cfg`, `gain` times as bright as the middle of the sky colours.
+## As the sky darkens it turns to the sky's own colour, as the eye sees it.
+static func bounce_colour(cfg: Dictionary, zenith: Color, horizon: Color) -> Color:
+	var tint := Color.html(cfg.colour).srgb_to_linear()
+	var sky := zenith.srgb_to_linear().lerp(horizon.srgb_to_linear(), 0.5)
+	var bright := sky.get_luminance()
+	var k := bright / maxf(tint.get_luminance(), 1e-4)
+	var day := smoothstep(BOUNCE_DUSK, BOUNCE_DAY, bright)
+	var c := sky.lerp(Color(tint.r * k, tint.g * k, tint.b * k), day)
+	return (c * float(cfg.gain)).linear_to_srgb()
+
+
+## Colour strength at sun elevation `sun_deg`: eyes see little colour in the
+## dark, so it falls to night_saturation while the sun sets.
+static func saturation_at(cfg: Dictionary, sun_deg: float) -> float:
+	var full := float(cfg.saturation)
+	var night := float(cfg.get("night_saturation", full))
+	return lerpf(night, full, smoothstep(COLOUR_NONE_DEG, COLOUR_FULL_DEG, sun_deg))
 
 
 ## Glow band strength at sun elevation `sun_deg`: 0 with the sun up, full
@@ -412,6 +446,8 @@ func _setup_environment(cfg: Dictionary) -> void:
 	environment.glow_enabled = true
 	environment.glow_intensity = float(cfg.glow_intensity)
 	environment.glow_hdr_threshold = float(cfg.glow_threshold)
+	if cfg.has("bounce"):
+		environment.ambient_light_sky_contribution = 1.0 - float(cfg.bounce.share)
 	var c: Variant = cfg.ambient_floor_colour
 	if c is String and Color.html_is_valid(c):
 		var lin := Color.html(c).srgb_to_linear() * float(cfg.ambient_floor_energy)

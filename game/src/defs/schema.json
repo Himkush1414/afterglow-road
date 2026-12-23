@@ -1469,6 +1469,29 @@
 					"type": "number",
 					"min": 0
 				},
+				"night_saturation": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"bounce": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"colour": {
+							"type": "string"
+						},
+						"share": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						},
+						"gain": {
+							"type": "number",
+							"min": 0
+						}
+					}
+				},
 				"ambient_floor_colour": {
 					"type": "string"
 				},

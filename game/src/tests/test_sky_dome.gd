@@ -386,3 +386,25 @@ func test_a_world_without_places_has_no_glow_target() -> void:
 	check_eq(world.errors, PackedStringArray(), "nothing read")
 	world.free()
 	dome.free()
+
+
+func test_bounced_light_is_as_bright_as_the_sky_in_its_own_colour() -> void:
+	var cfg := {"colour": "#B9AF8C", "share": 0.5, "gain": 1.0}
+	var sky := Color("#2F74D0")
+	var c := SkyDome.bounce_colour(cfg, sky, sky)
+	check(c.r > c.b, "warm under a blue sky")
+	var lum := c.srgb_to_linear().get_luminance()
+	check(absf(lum - sky.srgb_to_linear().get_luminance()) < 0.002, "as bright: %s" % lum)
+	cfg.gain = 2.0
+	var night := SkyDome.bounce_colour(cfg, Color("#05070D"), Color("#0B1220"))
+	check(night.srgb_to_linear().get_luminance() < 0.02, "dark at night")
+	check(night.b > night.r, "and blue")
+
+
+func test_colours_fade_at_night() -> void:
+	var cfg := {"saturation": 1.1, "night_saturation": 0.4}
+	check_eq(SkyDome.saturation_at(cfg, 30.0), 1.1, "by day")
+	check_eq(SkyDome.saturation_at(cfg, -20.0), 0.4, "at night")
+	var dusk := SkyDome.saturation_at(cfg, -6.0)
+	check(dusk > 0.5 and dusk < 1.0, "between at dusk: %s" % dusk)
+	check_eq(SkyDome.saturation_at({"saturation": 1.1}, -20.0), 1.1, "only when asked")
