@@ -27,6 +27,9 @@ var aimed_at := {}
 ## Where a held swing tool is in the view.
 var view := ToolView.new()
 
+## Bow, sling and spear.
+var arms: PlayerWeapons
+
 var _p: Player
 var _hinted := false
 var _shown := false  # `view` has its numbers
@@ -38,6 +41,7 @@ var _space: PhysicsDirectSpaceState3D = null
 
 func _init(player: Player) -> void:
 	_p = player
+	arms = PlayerWeapons.new(player)
 	swing.began.connect(_on_began)
 	swing.hit.connect(_on_hit)
 
@@ -54,7 +58,7 @@ func setup(cfg: Dictionary) -> bool:
 ## Primary pressed: starts swinging what the right hand holds; false when
 ## it does not swing or a swing is under way.
 func press() -> bool:
-	return swing.start(_held(), _tired())
+	return arms.press() or swing.start(_held(), _tired())
 
 
 ## Whether what the right hand holds swings.
@@ -75,11 +79,13 @@ func target_info() -> Dictionary:
 ## Primary let go: the swing under way is the last.
 func release() -> void:
 	swing.holding = false
+	arms.release()
 
 
 ## The held item changed: no more swings.
 func cancel() -> void:
 	swing.cancel()
+	arms.cancel()
 
 
 ## Advances the swings by `delta` (a physics tick) in `space`.
@@ -88,6 +94,8 @@ func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	swing.tick(delta, _tired())
 	if _held() != null and _held().tool != null:
 		view.choose(_held().tool.tool_class)
+	var bent := is_instance_valid(arms.look) and arms.drawing
+	view.pulled = arms.look.pull_m if bent else 0.0
 	_p.hands.place_left(_supports())
 	var touched := _aimed() if _p.held_stack != null and can_swing() else {}
 	in_reach = _strikes(touched)
@@ -115,16 +123,23 @@ func strike(target: ToolTarget, from := Vector3.ZERO) -> StringName:
 			_hinted = true
 			_p.message.emit("hint.wrong_tool", {})
 	elif out == ToolUse.BROKE:
-		_p.message.emit("msg.tool_broke", {"item": _p.tr(s.def.name_key)})
-		if _p.held_slot >= 0:
-			_p.inventory.remove(_p.held_slot, s.n)
-		else:
-			_p.release_held()
+		broke(s)
 	return out
+
+
+## The held tool `s` is used up: it leaves its slot or the hands.
+func broke(s: ItemStack) -> void:
+	_p.message.emit("msg.tool_broke", {"item": _p.tr(s.def.name_key)})
+	if _p.held_slot >= 0:
+		_p.inventory.remove(_p.held_slot, s.n)
+	else:
+		_p.release_held()
 
 
 ## The swing's motion for this rendered frame (between physics ticks).
 func motion() -> Vector2:
+	if arms.armed():
+		return arms.motion()
 	var tick_s := 1.0 / Engine.physics_ticks_per_second
 	return swing.motion(Engine.get_physics_interpolation_fraction() * tick_s)
 
@@ -154,7 +169,12 @@ func support_in_view() -> Variant:
 
 ## Whether a swing tool is held at its place in the view.
 func _in_view() -> bool:
-	return _shown and _p.held_stack != null and _p.hands.held != null and can_swing()
+	return (
+		_shown
+		and _p.held_stack != null
+		and _p.hands.held != null
+		and (can_swing() or arms.shoots())
+	)
 
 
 ## Whether the left hand holds the handle too.

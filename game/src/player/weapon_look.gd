@@ -1,0 +1,113 @@
+class_name WeaponLook
+extends Node3D
+## The moving parts of a held bow or sling (PlayerWeapons): a string that
+## bends to the drawing hand with the arrow on it, or the whole sling turning
+## about the hand, faster the further it is drawn. A child of the held
+## visual, in the frame of its grip: +Y along the handle, +X ahead. Numbers:
+## the "look" object of the item's "weapon".
+
+const STRING_SURFACE := "string"
+const STRING_SIDES := 5
+
+## How far the drawing hand is behind the handle, metres (0: no string).
+var pull_m := 0.0
+
+var _look := {}
+var _held: Node3D
+## Child of the held visual -> its transform at rest (what a sling turns).
+var _parts := {}
+var _ammo: Node3D
+var _ammo_len := 0.0
+var _strings: Array[MeshInstance3D] = []
+var _angle := 0.0
+
+
+## Adds the parts to the held visual `held`; `ammo` is what it shoots.
+func setup(held: Node3D, look: Dictionary, ammo: ItemDef) -> void:
+	_look = look
+	_held = held
+	for c in held.get_children():
+		if c is Node3D:
+			_parts[c] = (c as Node3D).transform
+	name = "WeaponLook"
+	held.add_child(self)
+	if ammo != null:
+		_ammo = WorldItem.visual_of(ammo)
+		add_child(_ammo)
+		_ammo_len = WorldItem.bounds_of(_ammo).size.y
+		ItemLook.in_view(_ammo)
+		_ammo.visible = false
+	if look.has("tip"):
+		_hide_string()
+		for i in 2:
+			var m := MeshInstance3D.new()
+			m.mesh = _string_mesh(float(look.string_r), Color.html(look.string_colour))
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ItemLook.in_view(m)
+			add_child(m)
+			_strings.append(m)
+	show_draw(0.0, false, 0.0)
+
+
+## Shows it drawn `share` (0..1); `loaded`: with a piece of ammunition.
+## `delta`: seconds since the last call.
+func show_draw(share: float, loaded: bool, delta: float) -> void:
+	if _ammo != null:
+		_ammo.visible = loaded
+	if _look.has("tip"):
+		pull_m = lerpf(float(_look.pull_m[0]), float(_look.pull_m[1]), share)
+		var nock := Vector3(-pull_m, 0.0, 0.0)
+		var tip := Vector3(float(_look.tip[0]), float(_look.tip[1]), 0.0)
+		_stretch(_strings[0], tip, nock)
+		_stretch(_strings[1], Vector3(tip.x, -tip.y, 0.0), nock)
+		if _ammo != null:
+			# the item points along its +Y
+			_ammo.basis = Basis(Vector3.BACK, -PI * 0.5)
+			_ammo.position = nock + Vector3(_ammo_len * 0.5, 0.012, 0.0)
+	elif _look.has("turn_hz"):
+		if share > 0.0:
+			_angle = fposmod(_angle + TAU * float(_look.turn_hz) * sqrt(share) * delta, TAU)
+		else:
+			_angle = lerp_angle(_angle, 0.0, minf(delta * 8.0, 1.0))
+		var turn := Transform3D(Basis(Vector3.RIGHT, _angle), Vector3.ZERO)
+		transform = turn
+		for c: Node3D in _parts:
+			c.transform = turn * (_parts[c] as Transform3D)
+		if _ammo != null:
+			_ammo.position = Vector3(0.0, -float(_look.pouch_m), 0.0)
+
+
+## The model's own string gives way to the moving one.
+func _hide_string() -> void:
+	var none := StandardMaterial3D.new()
+	none.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	none.albedo_color = Color(0.0, 0.0, 0.0, 0.0)
+	for n: Node in [_held] + _held.find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		if m == null or m.mesh == null:
+			continue
+		for i in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(i)
+			if mat != null and mat.resource_name == STRING_SURFACE:
+				m.set_surface_override_material(i, none)
+
+
+## A thread of length 1 along +Y from its origin.
+static func _string_mesh(r: float, colour: Color) -> Mesh:
+	var c := CylinderMesh.new()
+	c.top_radius = r
+	c.bottom_radius = r
+	c.height = 1.0
+	c.radial_segments = STRING_SIDES
+	c.rings = 1
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = colour
+	mat.roughness = 0.9
+	c.material = mat
+	return c
+
+
+static func _stretch(m: MeshInstance3D, from: Vector3, to: Vector3) -> void:
+	var way := to - from
+	m.basis = Projectile.heading(way) * Basis.from_scale(Vector3(1.0, way.length(), 1.0))
+	m.position = (from + to) * 0.5

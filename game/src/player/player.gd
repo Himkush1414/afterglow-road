@@ -397,7 +397,7 @@ func hold_stack(stack: ItemStack, slot: int) -> bool:
 	if not (ContentDB.tuning("hands").get("held_offsets", {}) as Dictionary).has(pose):
 		pose = "small_1h"
 	var visual := WorldItem.visual_of(stack.def)
-	if not hands.hold(visual, pose):
+	if not hands.hold(visual, pose, bool(stack.def.flight.get("sticks", false))):
 		visual.free()
 		errors.append_array(hands.errors)
 		return false
@@ -454,7 +454,11 @@ func _drop(w: WorldItem, cfg: Dictionary) -> WorldItem:
 ## Throws the held stack after a hold of `hold_s` seconds (12 §3 "Throw").
 func throw_held(hold_s: float) -> WorldItem:
 	var cfg := ContentDB.tuning("handling")
-	if held_stack == null or not HandlingRules.missing(cfg).is_empty():
+	if (
+		held_stack == null
+		or not HandlingRules.missing(cfg).is_empty()
+		or tools.arms.throw_it(hold_s)
+	):
 		return null
 	var forward := -cam.global_basis.z
 	var start := HandlingRules.drop_start(chest_position(), forward, cfg)
@@ -715,6 +719,7 @@ func _physics_process(delta: float) -> void:
 		_feel_fires(delta)
 		_tick_vitals()
 		_tick_torches()
+		tools.arms.tick(delta, _charge_s)
 		tools.tick(delta, get_world_3d().direct_space_state)
 		_show_offhand()
 		_light_torches()

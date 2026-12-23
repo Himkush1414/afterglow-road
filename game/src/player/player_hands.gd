@@ -49,6 +49,9 @@ var _attach_left: BoneAttachment3D
 var _phase := 0
 var _t := 0.0
 var _left_placed := false
+## Where the held item is gripped, in its frame; read once, since its parts
+## may move (a sling).
+var _held_grip := Transform3D.IDENTITY
 
 
 ## Works on `skel` (a humanoid profile skeleton) with the "hands" tuning
@@ -108,7 +111,7 @@ func is_reaching() -> bool:
 
 ## Puts `item` in the right hand in `pose` (a held_pose id); false with
 ## `errors` for an unknown pose. A held item is released first.
-func hold(item: Node3D, pose: String) -> bool:
+func hold(item: Node3D, pose: String, pointed := false) -> bool:
 	errors.clear()
 	var offsets: Dictionary = _cfg.held_offsets
 	if not offsets.has(pose):
@@ -118,7 +121,8 @@ func hold(item: Node3D, pose: String) -> bool:
 	_place(item, offset(pose), _attach)
 	held = item
 	held_pose = pose
-	held_edge = ToolView.edge_of(item, item.transform * _grip_of(item))
+	_held_grip = _grip_of(item)
+	held_edge = ToolView.edge_of(item, item.transform * _held_grip, pointed)
 	var grip_l := item.find_child(GRIP_L, true, false) as Node3D
 	if grip_l and pose in (_cfg.two_handed_poses as Array):
 		_left_ik.set_target_node(0, _left_ik.get_path_to(grip_l))
@@ -155,7 +159,7 @@ func release_left() -> Node3D:
 func turn_held(turn: float) -> void:
 	if held != null:
 		var grip := offset(held_pose) * Transform3D(Basis(Vector3.UP, -turn), Vector3.ZERO)
-		held.transform = grip * _grip_of(held).affine_inverse()
+		held.transform = grip * _held_grip.affine_inverse()
 
 
 ## `t` mirrored across the x axis (a right-hand offset made a left one).
