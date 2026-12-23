@@ -12,15 +12,27 @@ side and bottom for the atlas baker, and the bark and leaf texture sets
 the game draws it with (the shape's "bark_set" / "leaf_set"; no leaf set
 when leafless). T0-T2 have two surfaces: "bark"
 (tapered tubes for the trunk and limbs, cylinder UVs in metres) and "leaves"
-(clumped cards with soft normals pointing away from the crown centre, UVs into
-a cell of the species leaf atlas). A species preset without "clumps" makes
-leafless models (bark only); "lie_length_m" lays the trunk on the ground;
-"stems" > 1 grows several trunks from the base (shrubs). A preset model
+(cards with soft normals, UVs into a cell of the species leaf atlas). A species
+preset without "crown" makes leafless models (bark only); "lie_length_m" lays
+the trunk on the ground; "roots" swells its foot into lobes; "stems" > 1 grows several trunks from the base (shrubs). A preset model
 may name a "shape" other than its species (two shapes of one species).
 A shape's "sizes" maps a tree size to overrides (tools/assetgen/shapes.py).
 
-All tiers share one skeleton and one set of clump positions, so their
-silhouettes match; they differ in tube resolution, branch depth and card
+A crown is one of two kinds ("crown": {"kind"}):
+- "clouds": leaf clouds fill the outline "profile" ([height 0-1 of the crown,
+  radius 0-1 of canopy_r_m], from "base" x height_m up); "clouds" of them,
+  each "cloud_r" x canopy_r_m wide and "squash" as high as wide, sit in a
+  spiral at "depth" of the outline. Every cloud hangs on its own limb that
+  leaves the trunk "limb_deg" below it, as thick as its share of the leaf
+  mass asks for (the limbs' sections add up to the trunk's, "pipe" times),
+  with "twigs" thinner branches into the cloud. Cards lie on the clouds.
+- "sprays": "branches" stand around the trunk from "base" up, as long as the
+  outline allows, bent by "droop" and "rise"; flat cards lie along them.
+Cards point "hang" (-1 down .. 1 up), are "aspect" times as high as wide and
+"card_m" [T0, T1, T2] wide before they are scaled to cover the same area.
+
+All tiers share one skeleton and one set of clouds, so their silhouettes
+match; they differ in tube resolution, branch depth and card
 count. The cards fill the triangle budget left after the bark: the tier's
 maximum times its "fill" (the shape's "fill" when the tier has none).
 
@@ -148,7 +160,7 @@ def skeleton(rnd, tree, sp):
         stems.append(trunk)
     branches = list(stems)
     parents = list(stems)
-    for level, spec in enumerate(sp["levels"], start=1):
+    for level, spec in enumerate(sp.get("levels", []), start=1):
         kids = []
         for parent in parents:
             count = spec["count"] if level == 1 else rnd.randint(*spec["count"])
@@ -180,43 +192,131 @@ def skeleton(rnd, tree, sp):
     return branches
 
 
-def clumps(rnd, branches, sp):
-    """Clump centres on the outer part of every branch without children."""
-    cs = sp.get("clumps")
+def outline(profile, h):
+    """Radius share of a crown outline at height share h."""
+    if h <= profile[0][0]:
+        return profile[0][1]
+    for (h0, r0), (h1, r1) in zip(profile, profile[1:]):
+        if h <= h1:
+            return r0 + (r1 - r0) * (h - h0) / max(h1 - h0, 1e-6)
+    return profile[-1][1]
+
+
+def reach_to(rnd, branch, start, first, end, r0, r1, spec, reach0):
+    """A limb from `start` that sets out along `first` and curves to `end`,
+    with random crook."""
+    length = (end - start).length
+    n = max(3, math.ceil(length / spec["seg_m"]))
+    handle = start + first.normalized() * length * 0.55
+    wild = spec.get("crook", 0.05) * length
+    p, reach = None, reach0
+    for i in range(n + 1):
+        t = i / n
+        q = start * (1 - t) ** 2 + handle * (2 * t * (1 - t)) + end * t * t
+        if 0 < i < n:
+            q = q + unit_random(rnd) * wild * rnd.random() * (1.0 - abs(2.0 * t - 1.0))
+        reach += (q - p).length if p is not None else 0.0
+        p = q
+        branch.points.append(q)
+        branch.radii.append(r0 + (r1 - r0) * t**0.8)
+        branch.reach.append(reach)
+
+
+def crown_axis(trunk, z):
+    """Position, radius and reach of a trunk at height z (its top above it)."""
+    pts = trunk.points
+    for k in range(len(pts) - 1):
+        if pts[k + 1].z >= z or k == len(pts) - 2:
+            f = min(1.0, max(0.0, (z - pts[k].z) / max(pts[k + 1].z - pts[k].z, 1e-6)))
+            r = trunk.radii[k] + (trunk.radii[k + 1] - trunk.radii[k]) * f
+            return pts[k].lerp(pts[k + 1], f), r, trunk.reach[k] + (trunk.reach[k + 1] - trunk.reach[k]) * f
+    return pts[-1], trunk.radii[-1], trunk.reach[-1]
+
+
+def cloud_crown(rnd, branches, tree, sp):
+    """Leaf clouds {c, r (x y z half axes), phase, reach} and their limbs."""
+    c = sp["crown"]
+    height, wide = tree["height_m"], tree["canopy_r_m"]
+    z0, stems = c["base"] * height, list(branches)
     out = []
-    for b in branches if cs else []:
-        if b.level == 0 or b.children:
-            continue
-        length = b.reach[-1] - b.reach[0]
-        n = max(1, int(length * (1.0 - cs["from"]) / cs["spacing_m"]))
-        for i in range(n):
-            t = 1.0 - i / n * (1.0 - cs["from"])
-            p, _, _, reach = point_at(b, t)
-            out.append({"c": p + unit_random(rnd) * cs["radius_m"] * 0.3, "branch": b, "reach": reach})
+    turn = rnd.uniform(0.0, 2.0 * math.pi)
+    for i in range(c["clouds"]):
+        u = (i + rnd.uniform(0.25, 0.75)) / c["clouds"]
+        r = wide * c["cloud_r"] * rnd.uniform(0.8, 1.2) * (1.0 - 0.25 * u)
+        up = r * c.get("squash", 0.8)
+        z = min(z0 + up * 0.6 + u * (height - z0 - up * 0.6), height - up)
+        h = (z - z0) / (height - z0)
+        off = max(0.0, outline(c["profile"], h) * wide - r) * rnd.uniform(*c.get("depth", [0.75, 1.0]))
+        a = turn + i * 2.39996 + rnd.uniform(-0.35, 0.35)
+        stem = stems[i % len(stems)]
+        axis, _, _ = crown_axis(stem, z)
+        if len(stems) > 1:
+            axis = Vector((0.0, 0.0, z))
+        out.append({"c": Vector((axis.x + math.cos(a) * off, axis.y + math.sin(a) * off, z)), "r": Vector((r, r, up)), "phase": rnd.uniform(PHASE_MIN, 1.0), "stem": stem})
+    mass = sum(q["r"].x ** 2 for q in out)
+    limb = sp["limbs"]
+    for q in out:
+        stem, centre = q["stem"], q["c"]
+        axis, _, _ = crown_axis(stem, centre.z)
+        side = math.hypot(centre.x - axis.x, centre.y - axis.y)
+        drop = side * math.tan(math.radians(rnd.uniform(*limb["limb_deg"])))
+        lowest = limb.get("lowest", 0.9) * z0
+        z = min(max(centre.z - drop, lowest), stem.points[-1].z * 0.97)
+        start, r_at, reach = crown_axis(stem, z)
+        out_dir = Vector((centre.x - start.x, centre.y - start.y, 0.0))
+        out_dir = out_dir.normalized() if out_dir.length > 1e-3 else Vector((1.0, 0.0, 0.0))
+        first = out_dir + UP * limb.get("rise", 0.4)
+        r0 = min(0.8 * r_at, max(limb["min_r_m"], stem.radii[0] * math.sqrt(q["r"].x ** 2 / mass) * limb.get("pipe", 1.0)))
+        b = Branch(1, q["phase"])
+        reach_to(rnd, b, start, first, centre, r0, max(limb["min_r_m"] * 0.6, 0.3 * r0), limb, 0.0)
+        stem.children += 1
+        branches.append(b)
+        q["reach"] = b.reach[-1]
+        for _ in range(limb.get("twigs", 3)):
+            t = rnd.uniform(0.35, 0.9)
+            p, d, pr, preach = point_at(b, t)
+            v = unit_random(rnd)
+            v.z = abs(v.z) * 0.6
+            end = centre + Vector((v.x * q["r"].x, v.y * q["r"].y, v.z * q["r"].z)) * 0.8
+            k = Branch(2, q["phase"])
+            reach_to(rnd, k, p, d + v * 0.5, end, max(limb["min_r_m"] * 0.5, pr * 0.55), limb["min_r_m"] * 0.4, limb, preach)
+            b.children += 1
+            branches.append(k)
     return out
 
 
-def fit(branches, cl, tree, sp):
-    """Scales the tree so its top is at height_m and the crown radius (95th
-    percentile of clump distance from the trunk axis) is canopy_r_m. A
-    leafless tree is scaled to its height only; a lying trunk is kept."""
+def spray_crown(rnd, branches, tree, sp):
+    """Branches with flat sprays along them: [{b, len}]."""
+    c, limb = sp["crown"], sp["limbs"]
+    height, wide = tree["height_m"], tree["canopy_r_m"]
+    trunk = branches[0]
+    z0 = c["base"] * height
+    out = []
+    for i in range(c["branches"]):
+        u = (i + rnd.uniform(0.0, 1.0)) / c["branches"]
+        z = z0 + (height - z0) * u * 0.985
+        length = wide * outline(c["profile"], u) * rnd.uniform(0.78, 1.12)
+        start, r_at, _ = crown_axis(trunk, z)
+        a = i * 2.39996 + rnd.uniform(-0.4, 0.4)
+        lift = math.radians(limb["lift_deg"][0] + (limb["lift_deg"][1] - limb["lift_deg"][0]) * u + rnd.uniform(-6, 6))
+        d = Vector((math.cos(a) * math.cos(lift), math.sin(a) * math.cos(lift), math.sin(lift)))
+        b = Branch(1, rnd.uniform(PHASE_MIN, 1.0))
+        r0 = min(0.7 * r_at, max(limb["min_r_m"], length * limb.get("thick", 0.012)))
+        grow(rnd, b, start, d, max(length, 0.15), r0, r0 * 0.25, limb, 0.0)
+        branches.append(b)
+        trunk.children += 1
+        out.append({"b": b, "len": max(length, 0.15)})
+    return out
+
+
+def fit(branches, tree, sp):
+    """Scales a leafless tree so that its top is at height_m; a lying trunk is
+    kept."""
     if "lie_length_m" in sp["trunk"]:
         return
-    if not cl:
-        top = max(p.z for b in branches for p in b.points)
-        for p in (p for b in branches for p in b.points):
-            p.z *= tree["height_m"] / top
-        return
-    cr = sp["clumps"]["radius_m"]
-    top = max(max(p.z for b in branches for p in b.points), max(c["c"].z + cr for c in cl))
-    dist = sorted(math.hypot(c["c"].x, c["c"].y) + cr for c in cl)
-    crown = dist[int(0.95 * (len(dist) - 1))]
-    sz, sxy = tree["height_m"] / top, tree["canopy_r_m"] / crown
-    pts = [p for b in branches for p in b.points] + [c["c"] for c in cl]
-    for p in pts:
-        p.x *= sxy
-        p.y *= sxy
-        p.z *= sz
+    top = max(p.z for b in branches for p in b.points)
+    for p in (p for b in branches for p in b.points):
+        p.z *= tree["height_m"] / top
 
 
 # ------------------------------------------------------------------- meshes
@@ -241,25 +341,60 @@ def ao_in_crown(p, centre, half):
     return min(1.0, q.length), q
 
 
-def tube(s, b, radial, ring_m, uv_m, max_reach, height, centre, half):
-    """A tapered tube along a branch; the tip closes in a point."""
+def ring_places(b, ring_m, roots):
+    """Fractions of the branch at which its tube gets a ring; closer together
+    over the root flare."""
     length = b.reach[-1] - b.reach[0]
     rings = max(2, math.ceil(length / ring_m) + 1)
+    places = [j / (rings - 1) for j in range(rings)]
+    if roots:
+        near = [k * roots["height_m"] / length for k in (0.12, 0.3, 0.6)]
+        step = 0.35 * ring_m / length  # no thin rings beside the regular ones
+        places = sorted(places + [t for t in near if t < 0.5 and min(abs(t - q) for q in places) > step])
+    return places
+
+
+def root_swell(roots, height, angle, phase):
+    """Factor on the trunk radius `height` metres above the ground: lobes that
+    run out into the roots."""
+    fall = math.exp(-3.0 * max(height, 0.0) / roots["height_m"])
+    lobe = 0.5 + 0.5 * math.cos(roots["count"] * angle + phase + 0.8 * math.sin(angle + phase))
+    return 1.0 + roots["reach"] * fall * (0.3 + 0.7 * lobe * lobe)
+
+
+def tube(s, b, radial, ring_m, uv_m, max_reach, height, centre, half, roots=None):
+    """A tapered tube along a branch; the tip closes in a point. The bark
+    texture goes round a whole number of times, the same all the way up, so
+    it neither twists as the branch tapers nor shows a seam. A trunk with
+    `roots` ("count", "height_m", "reach") swells into lobes at its foot and
+    goes on "depth_m" below the ground."""
+    places = ring_places(b, ring_m, roots)
+    turns = max(1, round(2.0 * math.pi * b.radii[0] / uv_m))
+    along = max(2.0 * math.pi * b.radii[0] / turns, 0.25 * uv_m)  # metres per repeat
+    phase = b.points[0].x * 7.0 + b.points[-1].x * 3.0 + b.points[-1].y
     base = len(s.verts)
-    for j in range(rings):
-        t = j / (rings - 1)
-        p, d, r, reach = point_at(b, t)
-        side = perpendicular(d)
+    side = None
+    if roots:
+        places = [None] + places  # the ring below the ground
+    for t in places:
+        below = roots["depth_m"] if t is None else 0.0
+        p, d, r, reach = point_at(b, t or 0.0)
+        p = p - UP * below
+        reach -= below
+        # carried along the branch, so that the rings never turn against each other
+        side = perpendicular(d) if side is None else (side - d * side.dot(d)).normalized()
         other = d.cross(side)
         depth, _ = ao_in_crown(p, centre, half)
-        ao = (0.55 + 0.45 * min(1.0, p.z / (0.25 * height))) * (0.75 + 0.25 * depth)
+        ao = (0.55 + 0.45 * min(1.0, max(p.z, 0.0) / (0.25 * height))) * (0.75 + 0.25 * depth)
         for i in range(radial + 1):  # the seam vertex repeats with u = full turn
             a = 2.0 * math.pi * i / radial
             n = side * math.cos(a) + other * math.sin(a)
-            s.verts.append(p + n * r)
-            s.normals.append(n)
-            s.uvs.append((i / radial * 2.0 * math.pi * max(r, 0.05) / uv_m, (reach - b.reach[0]) / uv_m))
+            swell = root_swell(roots, p.z, a, phase) if roots else 1.0
+            s.verts.append(p + n * r * swell)
+            s.normals.append(n if swell < 1.05 else (n + UP * min(0.8, swell - 1.0)).normalized())
+            s.uvs.append((i / radial * turns, (reach - b.reach[0]) / along))
             s.colors.append((b.phase, 0.0, 0.0 if b.level == 0 else min(1.0, reach / max_reach), min(1.0, ao)))
+    rings = len(places)
     for j in range(rings - 1):
         r0, r1 = base + j * (radial + 1), base + (j + 1) * (radial + 1)
         for i in range(radial):
@@ -269,65 +404,115 @@ def tube(s, b, radial, ring_m, uv_m, max_reach, height, centre, half):
         k = len(s.verts)
         s.verts.append(tip + d * b.radii[-1])
         s.normals.append(d)
-        s.uvs.append((0.0, (reach - b.reach[0]) / uv_m))
+        s.uvs.append((0.0, (reach - b.reach[0]) / along))
         s.colors.append(s.colors[-1])
         last = base + (rings - 1) * (radial + 1)
         for i in range(radial):
             s.faces.append((last + i, last + i + 1, k))
 
 
-def cards(s, rnd, cl, count, sp, max_reach, centre, half):
-    """`count` cards spread over the clumps (all clumps when count allows,
-    else an even subset), sized so the crown keeps the same covered area."""
-    cs = sp["clumps"]
-    order = list(range(len(cl)))
-    rnd.shuffle(order)
-    used = order if count >= len(cl) else sorted(order[:count])
-    per = [count // len(used) + (1 if k < count % len(used) else 0) for k in range(len(used))]
-    size = min(cs["card_max_m"], cs["card_m"] * math.sqrt(cs["cards_ref"] * len(cl) / max(count, 1)))
+def card(s, rnd, sp, p, normal, up, size, soft, phase, reach, ao):
+    """One leaf card: centre p, facing `normal`, its spray growing along `up`,
+    `soft` the direction its leaves are lit from most."""
     grid = sp["leaf_grid"]
-    for ci, n in zip(used, per):
-        c = cl[ci]
-        for _ in range(n):
-            p = c["c"] + unit_random(rnd) * cs["radius_m"] * rnd.uniform(0.0, 0.6)
-            out = (p - centre).normalized() if (p - centre).length > 1e-4 else UP
-            normal = (unit_random(rnd) + out * cs.get("outward", 0.5) + UP * cs.get("upward", 0.3)).normalized()
-            a = perpendicular(normal)
-            a = (a * math.cos(rnd.uniform(0, math.pi)) + normal.cross(a) * math.sin(rnd.uniform(0, math.pi))).normalized()
-            bvec = normal.cross(a)
-            if bvec.dot(out) < 0.0:  # the card's +v edge points out of the crown
-                bvec = -bvec
-                a = -a
-            h = size * 0.5
-            cell = rnd.choice(sp["leaf_cells"])
-            u0, v0 = (cell % grid) / grid, (cell // grid) / grid
-            inset = 0.5 / 256.0
-            flip = rnd.random() < 0.5
-            base = len(s.verts)
-            for du, dv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-                v = p + a * (du * h) + bvec * (dv * h)
-                depth, q = ao_in_crown(v, centre, half)
-                soft = q.normalized() if q.length > 1e-4 else UP
-                s.verts.append(v)
-                s.normals.append((soft * 0.8 + normal * 0.2).normalized())
-                uu = (du if not flip else -du) * 0.5 + 0.5
-                s.uvs.append((u0 + inset + uu * (1.0 / grid - 2 * inset), v0 + inset + (dv * 0.5 + 0.5) * (1.0 / grid - 2 * inset)))
-                ao = 0.45 + 0.55 * depth + 0.1 * max(0.0, q.z)
-                s.colors.append((c["branch"].phase, 0.5 if dv < 0 else 1.0, min(1.0, c["reach"] / max_reach), min(1.0, ao)))
-            s.faces.append((base, base + 1, base + 2, base + 3))
+    a = up.cross(normal)
+    a = a.normalized() if a.length > 1e-4 else perpendicular(normal)
+    bvec = normal.cross(a).normalized()
+    cell = rnd.choice(sp["leaf_cells"])
+    u0, v0 = (cell % grid) / grid, (cell // grid) / grid
+    inset = 0.5 / 256.0
+    flip = rnd.random() < 0.5
+    base = len(s.verts)
+    hw, hh = size * 0.5, size * 0.5 * sp["crown"].get("aspect", 1.0)
+    for du, dv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        s.verts.append(p + a * (du * hw) + bvec * (dv * hh))
+        # rounded a little over the card, so that neighbours do not shade alike
+        s.normals.append((soft + a * (0.25 * du) + bvec * (0.25 * dv)).normalized())
+        uu = (du if not flip else -du) * 0.5 + 0.5
+        s.uvs.append((u0 + inset + uu * (1.0 / grid - 2 * inset), v0 + inset + (dv * 0.5 + 0.5) * (1.0 / grid - 2 * inset)))
+        s.colors.append((phase, 0.5 if dv < 0 else 1.0, reach, min(1.0, max(0.0, ao))))
+    s.faces.append((base, base + 1, base + 2, base + 3))
 
 
-def build_tier(rnd, branches, cl, tier, budget, tree, sp):
+def cloud_cards(s, rnd, clouds, count, sp, k, max_reach, centre, half):
+    """`count` cards over the clouds by their surface; larger when fewer, so
+    that a crown keeps its covered area."""
+    c = sp["crown"]
+    area = sum(q["r"].x * q["r"].x + q["r"].x * q["r"].z for q in clouds) * 2.0 * math.pi
+    size = min(c["card_m"][k], math.sqrt(area * c.get("cover", 2.0) / max(count, 1)))
+    hang = c.get("hang", 0.3)
+    left = count
+    for i, q in enumerate(clouds):
+        share = (q["r"].x * q["r"].x + q["r"].x * q["r"].z) * 2.0 * math.pi / area
+        n = left if i == len(clouds) - 1 else min(left, round(count * share))
+        left -= n
+        away = q["c"] - centre
+        away = Vector([away[m] / max(half[m], 0.01) for m in range(3)])
+        for j in range(n):
+            # evenly over the cloud, more on the side that looks out of the crown
+            z = 1.0 - 2.0 * (j + rnd.random()) / n
+            a = j * 2.39996 + q["phase"] * 7.0
+            d = Vector((math.cos(a) * math.sqrt(1.0 - z * z), math.sin(a) * math.sqrt(1.0 - z * z), z))
+            if d.dot(away) < -0.35 * away.length and rnd.random() < 0.75:
+                d = -d
+            if d.z < -0.5 and rnd.random() < 0.5:
+                d.z = -d.z
+            far = rnd.uniform(*c.get("shell", [0.6, 1.15]))
+            p = q["c"] + Vector((d.x * q["r"].x, d.y * q["r"].y, d.z * q["r"].z)) * far
+            face = (d + unit_random(rnd) * c.get("loose", 0.7)).normalized()
+            up = (d * 0.5 + UP * hang + unit_random(rnd) * 0.6).normalized()
+            _, whole = ao_in_crown(p, centre, half)
+            soft = (d * 0.55 + (whole.normalized() if whole.length > 1e-4 else UP) * 0.45 + UP * 0.15).normalized()
+            open_sky = 0.42 + 0.33 * min(1.0, whole.length) + 0.2 * max(0.0, d.z) + 0.15 * (far - 0.8)
+            card(s, rnd, sp, p, face, up, size * rnd.uniform(0.8, 1.2), soft, q["phase"], min(1.0, q["reach"] / max_reach), open_sky)
+
+
+def spray_cards(s, rnd, sprays, count, sp, k, max_reach, centre, half):
+    """`count` flat cards along the branches by their length."""
+    c = sp["crown"]
+    total = sum(q["len"] for q in sprays)
+    size = min(c["card_m"][k], math.sqrt(total * c.get("cover", 2.0) * tree_width(sprays) / max(count, 1)))
+    left = count
+    for i, q in enumerate(sprays):
+        n = left if i == len(sprays) - 1 else min(left, max(1, round(count * q["len"] / total)))
+        left -= n
+        b = q["b"]
+        for j in range(n):
+            t = 0.12 + 0.86 * (j + rnd.uniform(0.3, 0.9)) / n
+            p, d, _, reach = point_at(b, min(1.0, t))
+            roll = math.radians(rnd.uniform(-1.0, 1.0) * c.get("roll_deg", 30))
+            if j % 3 == 2:
+                roll += math.radians(c.get("curtain_deg", 70)) * (1 if rnd.random() < 0.5 else -1)
+            side = d.cross(UP).normalized()
+            flat = side.cross(d).normalized()
+            face = (flat * math.cos(roll) + side * math.sin(roll)).normalized()
+            turn = rnd.uniform(-0.7, 0.7)
+            up = (d * math.cos(turn) + side * math.sin(turn) - UP * c.get("sag", 0.15)).normalized()
+            _, whole = ao_in_crown(p, centre, half)
+            outward = Vector((p.x - centre.x, p.y - centre.y, 0.0))
+            outward = outward.normalized() if outward.length > 1e-3 else UP
+            soft = (outward * 0.6 + UP * 0.55 + face * 0.25).normalized()
+            card(s, rnd, sp, p, face, up, min(size, q["len"] * 1.3 + 0.25) * rnd.uniform(0.85, 1.15), soft, b.phase, min(1.0, reach / max_reach), 0.4 + 0.6 * t)
+
+
+def tree_width(sprays):
+    """Mean spray width that covers the space between branches (metres)."""
+    return max(0.3, 0.35 * sum(q["len"] for q in sprays) / len(sprays))
+
+
+def build_tier(rnd, branches, cl, tier, budget, tree, sp, k):
     if cl:
-        centre, half = crown_frame([c["c"] for c in cl], sp["clumps"]["radius_m"])
+        pts = [q["c"] for q in cl] if "c" in cl[0] else [p for q in cl for p in q["b"].points]
+        centre, half = crown_frame(pts, cl[0]["r"].x if "r" in cl[0] else 0.0)
     else:  # leafless: the frame of the branches stands in for the crown
         centre, half = crown_frame([p for b in branches for p in b.points], 0.0)
     max_reach = max([b.reach[-1] for b in branches if b.level > 0] or [1.0])
     bark = Surface()
+    roots = sp["trunk"].get("roots")
     for b in branches:
         if b.level <= tier["levels"]:
             radial = tier["radial"] if b.level == 0 else max(3, tier["radial"] // (2 * b.level))
-            tube(bark, b, radial, tier["ring_m"] * (1 + b.level), sp["uv_m"], max_reach, tree["height_m"], centre, half)
+            tube(bark, b, radial, tier["ring_m"] * (1 + b.level), sp["uv_m"], max_reach, tree["height_m"], centre, half, roots if b.level == 0 else None)
     target = int(budget * tier.get("fill", sp["fill"]))  # a tier may use less than its maximum
     if bark.tris() > target:
         raise ValueError(f"{tree['id']} {tier}: bark uses {bark.tris()} of {target} triangles")
@@ -337,7 +522,8 @@ def build_tier(rnd, branches, cl, tier, budget, tree, sp):
     room = target - bark.tris()
     if room < 2:
         raise ValueError(f"{tree['id']} {tier}: bark uses {bark.tris()} of {budget} triangles")
-    cards(leaves, rnd, cl, room // 2, sp, max_reach, centre, half)
+    draw = cloud_cards if sp["crown"]["kind"] == "clouds" else spray_cards
+    draw(leaves, rnd, cl, room // 2, sp, k, max_reach, centre, half)
     return [bark, leaves]
 
 
@@ -461,12 +647,15 @@ def main():
         for n in range(1, tree["variants"] + 1):
             rnd = random.Random(f"{model['id']}:{model['seed']}:{n}")
             branches = skeleton(rnd, tree, sp)
-            cl = clumps(rnd, branches, sp)
-            fit(branches, cl, tree, sp)
+            cl = []
+            if "crown" in sp:
+                cl = (cloud_crown if sp["crown"]["kind"] == "clouds" else spray_crown)(rnd, branches, tree, sp)
+            else:
+                fit(branches, tree, sp)
             name = f"{preset['category']}_{model['id']}_{n}"
             objs, counts = [], []
             for k, tier_name in enumerate(TIERS):
-                surfaces = build_tier(rnd, branches, cl, sp["tiers"][k], budgets[k], tree, sp)
+                surfaces = build_tier(rnd, branches, cl, sp["tiers"][k], budgets[k], tree, sp, k)
                 if k == 0:
                     side, bottom = billboard_frame(surfaces, bb["fill"])
                 objs.append(to_object(f"{name}_{tier_name}", surfaces))

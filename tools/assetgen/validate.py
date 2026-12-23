@@ -7,7 +7,7 @@ T-22-3 (tree models), file side: every model the tree preset
 tree definition (<content>/data/trees.json); every
 <content>/assets/models/trees/tree_*.glb has the meshes _t0, _t1 and _t2,
 each within the triangle budget of its size (T-22-2) and with a bark and a
-leaves surface (bark only when the model's shape preset has no clumps) that all
+leaves surface (bark only when the model's shape preset has no crown) that all
 carry RGBA vertex colours (COLOR_0, VEC4); and a _t3 billboard quad (2
 triangles, "billboard" surface, vertex colours) whose atlas cell is listed,
 unique and inside the grid in <models>/<category>_models.json, and holds
@@ -113,7 +113,7 @@ def check_trees(content):
             errors.append(f"{name}: no tree definition")
             continue
         shape = shapes.get(tree["id"]) or shape_for(preset, {"id": tree["id"]}, tree)
-        surfaces = SURFACES if "clumps" in shape else SURFACES[:1]
+        surfaces = SURFACES if "crown" in shape else SURFACES[:1]
         errors += check_model(os.path.join(model_dir, name), name[: -len(".glb")], preset["budgets"][tree["size"]], surfaces)
     return errors
 
