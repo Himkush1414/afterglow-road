@@ -26,7 +26,8 @@ extends Node3D
 ## Sub-cell side in metres (one mask texel, 04 §2).
 const SUB_M := 4.0
 ## 16 floats per instance: a 3 x 4 transform, then custom data
-## (fade key 0..1, wind phase 0..1, 0, 0).
+## (fade key 0..1, wind phase 0..1, slope of the ground: rise per metre
+## along x and along z).
 const STRIDE := 16
 ## Hole circles at most (06 §B2).
 const MAX_HOLES := 64
@@ -390,11 +391,17 @@ func _build_cell(
 				var tz := fz - j
 				var o := j * side + i
 				var y: float
+				var rise_x: float
+				var rise_z: float
 				if tx + tz <= 1.0:
-					y = hs[o] + (hs[o + 1] - hs[o]) * tx + (hs[o + side] - hs[o]) * tz
+					rise_x = hs[o + 1] - hs[o]
+					rise_z = hs[o + side] - hs[o]
+					y = hs[o] + rise_x * tx + rise_z * tz
 				else:
 					var h11 := hs[o + side + 1]
-					y = h11 + (hs[o + side] - h11) * (1.0 - tx) + (hs[o + 1] - h11) * (1.0 - tz)
+					rise_x = h11 - hs[o + side]
+					rise_z = h11 - hs[o + 1]
+					y = h11 - rise_x * (1.0 - tx) - rise_z * (1.0 - tz)
 				var sc := _type_scale_lo[ti] + (_type_scale_hi[ti] - _type_scale_lo[ti]) * size
 				var c := _p_cos[q] * sc
 				var sn := _p_sin[q] * sc
@@ -417,8 +424,8 @@ func _build_cell(
 							lz,
 							key,
 							_p_phase[q],
-							0.0,
-							0.0
+							rise_x * inv_step,
+							rise_z * inv_step
 						]
 					)
 				)

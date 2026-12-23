@@ -1,7 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 // Ground cover (06 §B4). Per instance (MultiMesh custom data): r fade key
-// 0..1, g wind phase 0..1. Vertex colour R is the tip weight (0 at the root,
+// 0..1, g wind phase 0..1, ba the slope of the ground (rise per metre along x
+// and z): the plant is sheared by it, so that every root stands on the
+// ground and the blades still grow upright. Vertex colour R is the tip weight (0 at the root,
 // 1 at the tip). The tip leans downwind by
 //   tip × (lean_base + lean_per_ms × w) × blade height
 // with w the gust field at the plant (wind.gdshaderinc, so gust fronts
@@ -68,6 +70,7 @@ void vertex() {
 		vec2 shift = length(lean) > 0.0 ? normalize(lean) * l : vec2(0.0);
 		float sink = h - sqrt(h * h - l * l);
 		vec3 offset = vec3(shift.x, -sink, shift.y) * tip;
+		offset.y += dot((m * VERTEX).xz, INSTANCE_CUSTOM.ba);
 		VERTEX += inverse(m) * offset;
 	}
 }
