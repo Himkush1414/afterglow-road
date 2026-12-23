@@ -205,6 +205,8 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	tools.hit.exclude = [motor.get_rid()]
 	if not tools.setup(ContentDB.tuning("gathering")):
 		Log.warn("player", "gathering tuning: %s: no tool swings" % ", ".join(tools.errors))
+	tools.landed.connect(cam.kick.on_swing)
+	motor.landed.connect(cam.kick.on_land)
 	var chips := HitChips.new()
 	add_child(chips)
 	if chips.setup(ContentDB.tuning("gathering").get("chips", {})):

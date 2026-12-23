@@ -2253,9 +2253,48 @@
 				}
 			}
 		},
+		"tuning_view_kick": {
+			"type": "object",
+			"fields": {
+				"rate": {
+					"type": "number",
+					"min": 1
+				},
+				"max_deg": {
+					"type": "number",
+					"min": 0
+				},
+				"hit_deg": {
+					"type": "list",
+					"min_len": 3,
+					"of": {
+						"type": "number"
+					}
+				},
+				"miss_deg": {
+					"type": "list",
+					"min_len": 3,
+					"of": {
+						"type": "number"
+					}
+				},
+				"land_from_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"land_deg_per_ms": {
+					"type": "number",
+					"min": 0
+				}
+			}
+		},
 		"tuning_camera": {
 			"type": "object",
 			"fields": {
+				"kick": {
+					"type": "tuning_view_kick",
+					"optional": true
+				},
 				"stand_eye_m": {
 					"type": "number",
 					"min": 0.01
