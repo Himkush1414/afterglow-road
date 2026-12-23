@@ -1,7 +1,7 @@
 class_name Camp
 extends Node3D
 ## What the player set up in the open (16 §2, free pieces): fires, a tent, a
-## bedroll, boxes and a block to chop on. A piece is chosen in the crafting
+## bedroll, boxes, a block to chop on, a furnace and a kiln. A piece is chosen in the crafting
 ## list, shown as a ghost and paid for when it is put down; packing it up
 ## gives back what was paid. All of it is saved, by place in the world and
 ## height over the ground.
@@ -14,6 +14,8 @@ const BOX := &"box"
 const STATION := &"station"
 const KINDS := {
 	&"campfire": FIRE,
+	&"furnace": FIRE,
+	&"kiln": FIRE,
 	&"tent": BED,
 	&"bedroll": BED,
 	&"storage_box": BOX,
@@ -164,6 +166,9 @@ func _fire(piece: PieceDef, at: Transform3D, saved: Variant) -> Node3D:
 	if place == null:
 		return null
 	place.can_pack = true
+	place.station_used.connect(_open_station.bind(piece.id))
+	if piece.size_m.y > 1.0:  # more than a ring of stones to step over
+		place.add_child(_block(piece.size_m))
 	if piece.scene != "":
 		place.add_child(look_of(piece))
 	if saved is Dictionary:

@@ -5211,6 +5211,10 @@
 				"enclosed": {
 					"type": "bool",
 					"optional": true
+				},
+				"work": {
+					"type": "fire_work",
+					"optional": true
 				}
 			}
 		},
@@ -6286,6 +6290,22 @@
 					"values": {
 						"type": "animal_kind"
 					}
+				}
+			}
+		},
+		"fire_work": {
+			"type": "object",
+			"fields": {
+				"slots": {
+					"type": "int",
+					"min": 1
+				},
+				"min_heat": {
+					"type": "int",
+					"min": 1
+				},
+				"hot_fuel": {
+					"type": "bool"
 				}
 			}
 		}

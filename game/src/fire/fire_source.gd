@@ -79,12 +79,16 @@ var attempts := 0
 var rain_gmin := 0.0
 ## Grill and pot slots (setup_cooking); null without them.
 var cooking: FireCooking
+## What this fire makes of ore, stone or wood (its type's "work"), or null.
+var work: FireWork
 ## Heat level from which the grill and pots cook (tuning, read at setup).
 var cook_min_heat := 0
 ## Item id of the charcoal this fire leaves (tuning, read at setup).
 var charcoal_item := &""
 ## Fuel classes this type of fire takes.
 var classes: Array = []
+## Built around with walls: wind and rain do not reach it.
+var enclosed := false
 ## Litres of water that put it out.
 var douse_liters := 0.0
 var errors: PackedStringArray = []
@@ -106,6 +110,10 @@ func setup_cooking(recipes: Array, item_of: Callable) -> bool:
 	if not ok:
 		errors.append_array(cooking.errors)
 		cooking = null
+	work = null
+	if _type.has("work"):
+		work = FireWork.new()
+		work.setup(_type.work, StringName(kind), recipes, item_of, _cfg.heat_by_fuel)
 	return ok
 
 
@@ -151,6 +159,7 @@ func setup(cfg: Dictionary, fire_kind: String) -> bool:
 	cook_min_heat = int(cfg.cook_min_heat)
 	charcoal_item = StringName(str(cfg.charcoal_item))
 	classes = _type.classes
+	enclosed = bool(_type.get("enclosed", false))
 	douse_liters = float(cfg.douse_liters)
 	return true
 
@@ -354,9 +363,11 @@ func _burn(now: float, rate: float) -> void:
 	var left := now - last_gmin
 	last_gmin = maxf(last_gmin, now)
 	var hot := 0.0
+	var worked := 0.0
 	while left > 1e-9:
 		var at := now - left  # the game minute reached so far
 		var was_hot := heat_level() >= cook_min_heat
+		var working := work != null and work.is_hot(self)
 		var before := left
 		match state:
 			State.IGNITING:
@@ -379,6 +390,10 @@ func _burn(now: float, rate: float) -> void:
 				left = 0.0
 		if was_hot:
 			hot += before - left
+		if working:
+			worked += before - left
+	if work != null:
+		work.run(worked, now)
 	if cooking != null:
 		cooking.cook(hot, now)
 
@@ -445,6 +460,7 @@ func to_save() -> Dictionary:
 		"attempts": attempts,
 		"rain_gmin": rain_gmin,
 		"cooking": cooking.to_save() if cooking != null else {},
+		"work": work.to_save() if work != null else {},
 	}
 
 
@@ -480,6 +496,8 @@ func load_save(d: Dictionary, item_of: Callable) -> bool:
 	rain_gmin = float(d.get("rain_gmin", 0.0))
 	if cooking != null:
 		cooking.load_save(d.get("cooking", {}))
+	if work != null:
+		work.load_save(d.get("work", {}))
 	relight_left_s = -1.0
 	changed.emit()
 	return true
