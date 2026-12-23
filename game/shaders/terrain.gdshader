@@ -280,7 +280,8 @@ void fragment() {
 	ALBEDO = albedo * mix(1.0, wet_albedo, soaked) * (1.0 - 0.45 * puddle);
 	ROUGHNESS = mix(mix(rough, wet_roughness, soaked), 0.08, puddle);
 	// the sky map knows no trees: a puddle under them must not shine white
-	SPECULAR = mix(0.5, 0.28, puddle);
+	// dry earth is rough inside its pores: next to no shine, even at a low angle
+	SPECULAR = mix(mix(0.08, 0.2, soaked), 0.28, puddle);
 	AO = ao;
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 }
