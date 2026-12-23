@@ -204,6 +204,8 @@ func _setup_surface(world: WorldData) -> bool:
 		"macro_far_m": float(cfg.get("macro_far_m", 0.0)),
 		"wet_albedo": float(cfg.get("wet_albedo", 1.0)),
 		"wet_roughness": float(cfg.get("wet_roughness", 1.0)),
+		"shore_wet": float(cfg.get("shore_wet", 0.0)),
+		"puddle_cover": float(cfg.get("puddle_cover", 0.0)),
 		"triplanar_layer": steepest if desktop else -1,
 		"layer_count": layers.size() if not arrays.is_empty() else 0,
 	}

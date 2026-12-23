@@ -27,7 +27,8 @@ uniform float lift = 0.0;
 // Ground surface (fragment). Layer weights: biome (bilinear over the four
 // nearest cells) -> slope layers -> mask R (way) and G (wet) -> height blend
 // with each layer's height (albedo alpha); beyond macro_near_m the far colour
-// takes over (fully at macro_far_m); weather wetness darkens and smooths.
+// takes over (fully at macro_far_m); weather wetness darkens and smooths, as does the wet
+// ground at a shore, and fills hollows on flat ground with puddles.
 const int MAX_LAYERS = 12;
 uniform sampler2D biome_tex : filter_nearest, repeat_disable;
 uniform sampler2D mask_tex : filter_linear, repeat_disable;
@@ -70,6 +71,10 @@ uniform float macro_far_m = 0.0;
 uniform float wetness = 0.0;
 uniform float wet_albedo = 1.0;
 uniform float wet_roughness = 1.0;
+// How wet the ground is where the mask marks a shore, in any weather.
+uniform float shore_wet : hint_range(0.0, 1.0) = 0.0;
+// Share of flat ground under puddles when it is fully wet.
+uniform float puddle_cover : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_pos;
 
@@ -167,6 +172,8 @@ void fragment() {
 	float rough = 0.95;
 	float ao = 1.0;
 	vec3 nw = n;
+	float soaked = wetness;
+	float puddle = 0.0;
 	if (layer_count > 0) {
 		float w[MAX_LAYERS];
 		for (int i = 0; i < MAX_LAYERS; i++) {
@@ -197,6 +204,7 @@ void fragment() {
 			vec4 m = texture(mask_tex, (map + wander * 1.6) / size_m);
 			pull(w, dirt_layer, m.r);
 			pull(w, mud_layer, m.g);
+			soaked = max(soaked, shore_wet * smoothstep(0.1, 0.7, m.g));
 		}
 		for (int p = 0; p < MAX_PATCHES; p++) {
 			int from = patch_in[p];
@@ -223,20 +231,20 @@ void fragment() {
 			}
 		}
 		float total = 0.0;
-		vec3 a = vec3(0.0);
+		vec4 a = vec4(0.0);
 		vec3 t_sum = vec3(0.0);
 		vec4 nra = vec4(0.0);
 		for (int i = 0; i < MAX_LAYERS; i++) {
 			if (i < layer_count && w[i] > 0.001) {
 				float bw = max(ah[i].a + w[i] - top + height_blend, 0.0) + 1e-4 * w[i];
-				a += ah[i].rgb * layer_tint[i] * bw;
+				a += vec4(ah[i].rgb * layer_tint[i], ah[i].a) * bw;
 				t_sum += layer_tint[i] * bw;
 				nra += sample_layer(layer_nra, i, v_pos, n, i == triplanar_layer, hide, dxz) * bw;
 				total += bw;
 			}
 		}
 		if (total > 0.0) {
-			albedo = a / total;
+			albedo = a.rgb / total;
 			// lighter and darker, drier and greener areas a few steps to a field wide
 			float broad = texture(ground_noise, map / 130.0).r + texture(ground_noise, map / 31.0).g - 1.0;
 			albedo *= 1.0 + broad_variation * broad * vec3(1.0, 0.92, 0.8);
@@ -248,6 +256,14 @@ void fragment() {
 			vec2 d = nra.rg * 2.0 - 1.0;
 			vec3 t = normalize(vec3(1.0, 0.0, 0.0) - n * n.x);
 			vec3 bt = cross(n, t);
+			// puddles stand in the hollows of the ground and of its texture
+			if (puddle_cover * wetness > 0.0) {
+				float low = texture(ground_noise, map / 19.0).r * 0.75 + texture(ground_noise, map / 5.3).g * 0.25;
+				float cover = puddle_cover * wetness;
+				float hollow = low + (a.a / total - 0.5) * 0.12;
+				puddle = (1.0 - smoothstep(cover - 0.09, cover + 0.02, hollow)) * (1.0 - smoothstep(4.0, 9.0, slope));
+				d *= 1.0 - puddle;
+			}
 			nw = normalize(n * sqrt(max(1.0 - dot(d, d), 0.0)) + t * d.x + bt * d.y);
 		}
 	}
@@ -260,8 +276,11 @@ void fragment() {
 		albedo = mix(albedo, texture(macro_tex, map / size_m).rgb * tint, far);
 	}
 	nw = normalize(mix(nw, n, far));
-	ALBEDO = albedo * mix(1.0, wet_albedo, wetness);
-	ROUGHNESS = mix(rough, wet_roughness, wetness);
+	puddle *= 1.0 - far;
+	ALBEDO = albedo * mix(1.0, wet_albedo, soaked) * (1.0 - 0.45 * puddle);
+	ROUGHNESS = mix(mix(rough, wet_roughness, soaked), 0.08, puddle);
+	// the sky map knows no trees: a puddle under them must not shine white
+	SPECULAR = mix(0.5, 0.28, puddle);
 	AO = ao;
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 }
