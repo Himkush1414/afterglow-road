@@ -161,3 +161,30 @@ func test_layer_images_keep_a_shared_compressed_format() -> void:
 	for img in mixed:
 		check_eq(img.get_format(), Image.FORMAT_RGBA8, "mixed: unpacked")
 		check(img.has_mipmaps(), "mixed: mipmaps made")
+
+
+func test_layer_tile_sizes_fall_back_to_the_shared_one() -> void:
+	var tiles := Terrain.layer_tiles(["a", "b"], {"tile_m": 3.0, "layer_tile_m": {"b": 5.0}})
+	check_eq(tiles.size(), Terrain.MAX_LAYERS)
+	check_eq([tiles[0], tiles[1]], [3.0, 5.0])
+
+
+func test_patch_rules_name_layers_and_leave_unused_slots_off() -> void:
+	var p := Terrain.patch_params(
+		["floor", "moss"],
+		[{"in": "floor", "layer": "moss", "size_m": 4.0, "cover": 0.25, "edge": 0.1}]
+	)
+	check_eq(p.patch_in, PackedInt32Array([0, -1, -1, -1]))
+	check_eq(p.patch_layer, PackedInt32Array([1, -1, -1, -1]))
+	check((p.patch_shape[0] as Vector3).is_equal_approx(Vector3(4.0, 0.25, 0.1)), "patch shape")
+
+
+func test_ground_noise_is_spread_evenly() -> void:
+	# A patch rule covering a quarter of the ground must cover about a quarter.
+	var data := Terrain.noise_image(128).get_data()
+	for channel in 2:
+		var above := 0
+		for i in 128 * 128:
+			if data[i * 4 + channel] > 191:
+				above += 1
+		check_near(above / float(128 * 128), 0.25, 0.03, "channel %d" % channel)

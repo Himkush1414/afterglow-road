@@ -18,7 +18,10 @@ const TEXTURE_PREFIX := "terrain_"
 const BIOME_IDS := 32
 const SLOPE_SLOTS := 2
 ## Layer slots of the shader.
-const MAX_LAYERS := 8
+const MAX_LAYERS := 12
+const MAX_PATCHES := 4
+## Side of the tiling noise image behind wandering borders and patches.
+const NOISE_PX := 256
 ## Texel size of the normal and mask layers (04 §2).
 const LAYER_TEXEL_M := 4.0
 
@@ -191,7 +194,11 @@ func _setup_surface(world: WorldData) -> bool:
 		"dirt_layer": index.get(cfg.get("dirt_layer", ""), -1),
 		"mud_layer": index.get(cfg.get("mud_layer", ""), -1),
 		"layer_tint": tints,
-		"tile_m": float(cfg.get("tile_m", 1.0)),
+		"layer_tile": layer_tiles(layers, cfg),
+		"border_wander_m": float(cfg.get("border_wander_m", 0.0)),
+		"broad_variation": float(cfg.get("broad_variation", 0.0)),
+		"break_tiling": desktop,
+		"ground_noise": ImageTexture.create_from_image(noise_image()),
 		"height_blend": float(cfg.get("height_blend", 0.0)),
 		"macro_near_m": float(cfg.get("macro_near_m", 0.0)),
 		"macro_far_m": float(cfg.get("macro_far_m", 0.0)),
@@ -200,6 +207,7 @@ func _setup_surface(world: WorldData) -> bool:
 		"triplanar_layer": steepest if desktop else -1,
 		"layer_count": layers.size() if not arrays.is_empty() else 0,
 	}
+	p.merge(patch_params(layers, cfg.get("patches", [])))
 	for key: String in p:
 		_material.set_shader_parameter(key, p[key])
 	if not arrays.is_empty():
@@ -218,6 +226,59 @@ static func layer_tints(layers: Array, tints: Dictionary) -> PackedVector3Array:
 		if tints.has(layers[i]):
 			var t: Array = tints[layers[i]]
 			out[i] = Vector3(float(t[0]), float(t[1]), float(t[2]))
+	return out
+
+
+## Metres one texture repeat covers per layer: `layer_tile_m`, else `tile_m`.
+static func layer_tiles(layers: Array, cfg: Dictionary) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(MAX_LAYERS)
+	out.fill(float(cfg.get("tile_m", 1.0)))
+	var own: Dictionary = cfg.get("layer_tile_m", {})
+	for i in mini(layers.size(), MAX_LAYERS):
+		out[i] = float(own.get(layers[i], out[i]))
+	return out
+
+
+## Shader numbers of the `patches` rules [{in, layer, size_m, cover, edge}];
+## unused slots and unknown layers are -1.
+static func patch_params(layers: Array, patches: Array) -> Dictionary:
+	var from := PackedInt32Array([-1, -1, -1, -1])
+	var to := PackedInt32Array([-1, -1, -1, -1])
+	var shape := PackedVector3Array()
+	shape.resize(MAX_PATCHES)
+	shape.fill(Vector3.ONE)
+	for i in mini(patches.size(), MAX_PATCHES):
+		var p: Dictionary = patches[i]
+		from[i] = layers.find(p["in"])
+		to[i] = layers.find(p.layer)
+		shape[i] = Vector3(float(p.size_m), float(p.cover), float(p.edge))
+	return {"patch_in": from, "patch_layer": to, "patch_shape": shape}
+
+
+## Two tiling noise fields (r, g) whose values are spread evenly over 0..1,
+## so that a threshold covers the share of the ground it names.
+static func noise_image(px := NOISE_PX) -> Image:
+	var out := Image.create_empty(px, px, false, Image.FORMAT_RGBA8)
+	var data := PackedByteArray()
+	data.resize(px * px * 4)
+	data.fill(255)
+	for channel in 2:
+		var noise := FastNoiseLite.new()
+		noise.seed = 71 + channel
+		noise.frequency = 6.0 / px
+		noise.fractal_octaves = 3
+		var raw := noise.get_seamless_image(px, px, false, false, 0.2, false).get_data()
+		var below := PackedInt32Array()
+		below.resize(256)
+		for v in raw:
+			below[v] += 1
+		for v in range(1, 256):
+			below[v] += below[v - 1]
+		for i in raw.size():
+			data[i * 4 + channel] = below[raw[i]] * 255 / raw.size()
+	out.set_data(px, px, false, Image.FORMAT_RGBA8, data)
+	out.generate_mipmaps()
 	return out
 
 
