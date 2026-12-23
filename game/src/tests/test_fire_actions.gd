@@ -165,3 +165,29 @@ func test_one_lighting_attempt_pays_the_igniter() -> void:
 	_lay(g, false)
 	FireActions.light(g, ign, last, 0.0, 0.0, 0.0, 8)
 	check_eq(last.n, 0, "a used-up igniter leaves the hand")
+
+
+func test_the_prompt_says_what_a_tap_does() -> void:
+	var f := _fire()
+	check_eq(FireActions.tap_prompt(f, null), "", "an empty fire has nothing to take")
+	var moss := ItemStack.of(_item("moss", 2.0, "T"), 1)
+	check_eq(FireActions.tap_prompt(f, moss), "prompt.add_tinder")
+	check_eq(FireActions.tap_prompt(f, ItemStack.of(_item("twig", 6.0, "K"), 1)), "prompt.add_fuel")
+	check_eq(FireActions.tap_prompt(f, ItemStack.of(_of(&"raw"), 1)), "prompt.cook")
+	check_eq(FireActions.tap_prompt(f, ItemStack.of(_of(&"coal"), 1)), "", "no use for it")
+	var flask := ItemStack.of(_of(&"flask"), 1)
+	flask.liters = 1.0
+	check_eq(FireActions.tap_prompt(f, flask), "", "nothing to put out")
+	f.state = FireSource.State.BURNING
+	check_eq(FireActions.tap_prompt(f, flask), "prompt.douse")
+	flask.liters = 0.0
+	check_eq(FireActions.tap_prompt(f, flask), "", "an empty flask")
+	var pot := ItemStack.of(_of(&"pot"), 1)
+	check_eq(FireActions.tap_prompt(f, pot), "prompt.set_pot")
+	check(f.cooking.put_pot(0, pot))
+	check_eq(FireActions.tap_prompt(f, null), "", "its water is not boiled")
+	(f.cooking.pots[0].stack as ItemStack).clean = true
+	check_eq(FireActions.tap_prompt(f, null), "prompt.take_pot")
+	f.cooking.take_pot(0)
+	f.charcoal = 2
+	check_eq(FireActions.tap_prompt(f, null), "prompt.take_charcoal")

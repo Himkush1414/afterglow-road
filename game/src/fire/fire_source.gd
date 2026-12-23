@@ -83,6 +83,10 @@ var cooking: FireCooking
 var cook_min_heat := 0
 ## Item id of the charcoal this fire leaves (tuning, read at setup).
 var charcoal_item := &""
+## Fuel classes this type of fire takes.
+var classes: Array = []
+## Litres of water that put it out.
+var douse_liters := 0.0
 var errors: PackedStringArray = []
 
 var _cfg := {}
@@ -146,6 +150,8 @@ func setup(cfg: Dictionary, fire_kind: String) -> bool:
 	kind = fire_kind
 	cook_min_heat = int(cfg.cook_min_heat)
 	charcoal_item = StringName(str(cfg.charcoal_item))
+	classes = _type.classes
+	douse_liters = float(cfg.douse_liters)
 	return true
 
 
@@ -224,11 +230,7 @@ func is_lit() -> bool:
 ## of the refusal (fire.full, fire.needs_heat).
 func add(def: ItemDef) -> String:
 	var cls := def.fuel_class
-	if (
-		cls == &""
-		or def.fuel_gmin <= 0.0
-		or not (_type.get("classes", []) as Array).has(String(cls))
-	):
+	if cls == &"" or def.fuel_gmin <= 0.0 or not classes.has(String(cls)):
 		return NOT_FUEL
 	match cls:
 		TINDER:
@@ -386,13 +388,12 @@ func _burn(now: float, rate: float) -> void:
 ## douse_liters. False, with nothing changed, when the fire is not lit or
 ## the container holds less than that.
 func douse(water: ItemStack, now: float) -> bool:
-	var need := float(_cfg.douse_liters)
-	if water == null or not ItemStack.holds_water(water.def) or water.liters < need:
+	if water == null or not ItemStack.holds_water(water.def) or water.liters < douse_liters:
 		return false
 	advance_to(now)
 	if not is_lit():
 		return false
-	water.liters -= need
+	water.liters -= douse_liters
 	_go_out()
 	wetness = 1.0
 	rain_gmin = 0.0

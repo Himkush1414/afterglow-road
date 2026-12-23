@@ -42,6 +42,36 @@ static func tap(f: FireSource, held: ItemStack, now: float, item_of: Callable) -
 	return _result("", false)
 
 
+## Text key of what a tap would do now, or "" when it would do nothing.
+static func tap_prompt(f: FireSource, held: ItemStack) -> String:
+	var cooking := f.cooking
+	if held == null:
+		if cooking != null:
+			for slot in cooking.grill:
+				if not slot.is_empty() and _is_done(cooking, slot):
+					return "prompt.take_food"
+			for pot in cooking.pots:
+				if not pot.is_empty() and (pot.stack as ItemStack).clean:
+					return "prompt.take_pot"
+		return "prompt.take_charcoal" if f.charcoal > 0 else ""
+	if held.def.fuel_gmin > 0.0 and f.classes.has(String(held.def.fuel_class)):
+		var tinder := held.def.fuel_class == FireSource.TINDER
+		return "prompt.add_tinder" if tinder else "prompt.add_fuel"
+	if cooking != null and cooking.recipe_for(held.def.id) != null:
+		return "prompt.cook"
+	if cooking != null and cooking.is_pot(held.def.id):
+		if cooking.pots.any(func(p: Dictionary) -> bool: return p.is_empty()):
+			return "prompt.set_pot"
+	if f.is_lit() and ItemStack.holds_water(held.def) and held.liters >= f.douse_liters:
+		return "prompt.douse"
+	return ""
+
+
+## Whether the piece on grill slot `slot` is cooked (nothing more to make).
+static func _is_done(cooking: FireCooking, slot: Dictionary) -> bool:
+	return cooking.recipe_for((slot.stack as ItemStack).def.id) == null
+
+
 ## One lighting attempt on `f` with the igniter `held`, wind `w_eff`, rain
 ## `rain_load` on the lay, at game minute `now`; `uid` seeds the roll. The
 ## igniter pays its cost (a used-up igniter leaves `held`: n = 0). Key:
@@ -72,7 +102,7 @@ static func _take(f: FireSource, now: float, item_of: Callable) -> Dictionary:
 	if cooking != null:
 		for i in cooking.grill.size():
 			var slot: Dictionary = cooking.grill[i]
-			if not slot.is_empty() and cooking.recipe_for((slot.stack as ItemStack).def.id) == null:
+			if not slot.is_empty() and _is_done(cooking, slot):
 				return _result("", true, cooking.take(i))
 		for i in cooking.pots.size():
 			var pot: Dictionary = cooking.pots[i]

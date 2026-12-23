@@ -19,6 +19,7 @@ extends Control
 signal message(key: String, args: Dictionary)
 
 const KIND := &"fire"
+const ACTION_PX := 110
 
 var place: FirePlace
 var view: FireView
@@ -129,6 +130,9 @@ func _init() -> void:
 	pack_button.add_theme_font_size_override(&"font_size", InventoryUi.FONT_SIZE)
 	pack_button.pressed.connect(_take_apart)
 	actions.add_child(pack_button)
+	for b: Button in [light_button, smother_button, pack_button]:
+		InventoryUi.paint_slot(b)
+		b.custom_minimum_size = Vector2(ACTION_PX, InventoryUi.SLOT_PX * 0.6)
 	hide()
 
 
@@ -373,6 +377,7 @@ func _slot(parent: Node) -> Button:
 	b.clip_text = true
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.add_theme_font_size_override(&"font_size", InventoryUi.FONT_SIZE)
+	InventoryUi.paint_slot(b)
 	parent.add_child(b)
 	return b
 

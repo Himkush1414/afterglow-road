@@ -32,12 +32,34 @@ func lighting() -> bool:
 	return not _lighting.is_empty()
 
 
-## Interact tapped; false when no fire is focused.
+## Keeps the prompt of the fire in focus to what a tap and a hold do now.
+func show_prompt() -> void:
+	var place := focused()
+	if place == null:
+		return
+	var held := _p.held_stack
+	var now: float = _p.clock_now.call()
+	var tap_key := FireActions.tap_prompt(place.fire, held)
+	var light := _can_take_flame(held, place.fire, now)
+	if place.fire.state == FireSource.State.LAID and _p.ignition.igniter_of(held, now) != "":
+		light = true
+	var hold_key := "prompt.light" if light else "prompt.look"
+	if tap_key == "" and not light:
+		hold_key = ""  # the tap shows the panel already
+	place.interactable.primary_key = tap_key if tap_key != "" else "prompt.look"
+	place.interactable.hold_key = hold_key
+
+
+## Interact tapped; false when no fire is focused. When there is nothing to
+## do with what is held, the fire's panel is asked for.
 func tap() -> bool:
 	var place := focused()
 	if place == null:
 		return false
 	var held := _p.held_stack
+	if FireActions.tap_prompt(place.fire, held) == "":
+		_p.fire_panel_requested.emit(place)
+		return true
 	var before := held.n if held != null else 0
 	var r := FireActions.tap(place.fire, held, _p.clock_now.call(), ContentDB.item)
 	if held != null:
@@ -81,6 +103,7 @@ func release() -> void:
 
 ## Counts the lighting hold down by `delta` real seconds.
 func tick(delta: float) -> void:
+	show_prompt()
 	if _lighting.is_empty():
 		return
 	_lighting.left_s = float(_lighting.left_s) - delta
