@@ -137,6 +137,35 @@ func remove(i: int, count := -1) -> ItemStack:
 	return part
 
 
+## Takes `count` units of item `id` out of the slots, from the bag before the
+## belt and small stacks first; returns how many it took.
+func take_out(id: StringName, count: int) -> int:
+	var from: Array[int] = []
+	for i in slots.size():
+		if slots[i] != null and (slots[i] as ItemStack).def.id == id:
+			from.append(i)
+	from.sort_custom(
+		func(a: int, b: int) -> bool:
+			if (a < belt_slots) != (b < belt_slots):
+				return a >= belt_slots
+			return (slots[a] as ItemStack).n < (slots[b] as ItemStack).n
+	)
+	var left := count
+	for i in from:
+		if left <= 0:
+			break
+		var s: ItemStack = slots[i]
+		var part := mini(left, s.n)
+		left -= part
+		if part == s.n:
+			slots[i] = null
+		else:
+			s.split(part)
+	if left < count:
+		changed.emit()
+	return count - left
+
+
 ## Whether a slot is free (where a split part would go).
 func has_free_slot() -> bool:
 	return _free_slot(false) >= 0
