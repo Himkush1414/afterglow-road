@@ -10,8 +10,9 @@ extends Node
 ## outside and behind the shoulder (TwoBoneIK3D does nothing without a pole
 ## node in 4.7). The left hand can hold one item of its own (the off-hand
 ## torch, 12 §7) at the pose's offset mirrored across the body's x axis.
-## The first-person view shows no arms: a cuff closes each wrist ("cuff":
-## radius_m, length_m, colour; none without it).
+## The first-person view does not draw the body's arms: sleeves on the arm
+## bones do ("sleeve": wrist, elbow and shoulder radius, colour, folds), or a
+## cuff closes each wrist ("cuff": radius_m, length_m, colour); none without.
 ## Numbers: the "hands" tuning group.
 
 ## The right hand touches the reach target.
@@ -79,7 +80,10 @@ func setup(skel: Skeleton3D, cfg: Dictionary) -> bool:
 	_attach_left.name = "LeftHandAttachment"
 	skeleton.add_child(_attach_left)
 	_attach_left.bone_name = LEFT_ARM[2]
-	if _cfg.has("cuff"):
+	if _cfg.has("sleeve"):
+		for bones: Array[String] in [RIGHT_ARM, LEFT_ARM]:
+			_add_sleeve(bones, _cfg.sleeve)
+	elif _cfg.has("cuff"):
 		for hand: BoneAttachment3D in [_attach, _attach_left]:
 			hand.add_child(_cuff(_cfg.cuff))
 	_right_ik = _arm_ik("RightArmIK", RIGHT_ARM, _reach_target)
@@ -228,6 +232,36 @@ func advance(delta: float) -> void:
 		_phase = 0
 		_right_ik.influence = 0.0
 		_right_ik.active = false
+
+
+## A sleeve from the shoulder to the elbow and one on to the wrist.
+func _add_sleeve(bones: Array[String], cfg: Dictionary) -> void:
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(str(cfg.colour))
+	cloth.vertex_color_use_as_albedo = true
+	cloth.roughness = 0.95
+	cloth.metallic_specular = 0.2
+	var radii: Array[float] = [float(cfg.shoulder_m), float(cfg.elbow_m), float(cfg.wrist_m)]
+	for i in 2:
+		var from := skeleton.find_bone(bones[i])
+		var to := skeleton.find_bone(bones[i + 1])
+		var way := skeleton.get_bone_global_rest(from).affine_inverse()
+		var end := way * skeleton.get_bone_global_rest(to).origin
+		var part := MeshInstance3D.new()
+		part.name = "Sleeve"
+		var over := float(cfg.over_wrist_m) if i == 1 else 0.0
+		part.mesh = Sleeve.build(
+			end.length() + over, radii[i], radii[i + 1], float(cfg.fold_m), i == 1, i
+		)
+		part.basis = Basis(Quaternion(Vector3.UP, end.normalized()))
+		(part.mesh as ArrayMesh).surface_set_material(0, cloth)
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var at := BoneAttachment3D.new()
+		at.name = bones[i] + "Sleeve"
+		skeleton.add_child(at)
+		at.bone_name = bones[i]
+		ItemLook.in_view(part)
+		at.add_child(part)
 
 
 ## A rounded band around the wrist; the hand's bone starts there and points
