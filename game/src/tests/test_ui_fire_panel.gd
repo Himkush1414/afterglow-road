@@ -241,6 +241,27 @@ func test_smother_after_the_hold() -> void:
 	check_near(_ui.smother_bar.value, 0.0, 1e-6, "hold reset")
 
 
+func test_only_a_cold_clear_fire_of_the_player_is_taken_apart() -> void:
+	check(not _ui.pack_button.visible, "not one that belongs to the place")
+	var asked := [0]
+	_place.packed.connect(func() -> void: asked[0] += 1)
+	_place.can_pack = true
+	_ui.refresh()
+	check(_ui.pack_button.visible and not _ui.pack_button.disabled, "cold and clear")
+	_place.fire.cooking.put_pot(0, ItemStack.of(_items["pot"], 1))
+	_ui.refresh()
+	check(_ui.pack_button.disabled, "a pot stands on it")
+	_place.fire.cooking.take_pot(0)
+	_place.fire.state = FireSource.State.BURNING
+	_ui.refresh()
+	check(_ui.pack_button.disabled, "it burns")
+	_place.fire.state = FireSource.State.OUT
+	_ui.refresh()
+	_ui.pack_button.pressed.emit()
+	check_eq(asked[0], 1)
+	check(not _ui.visible and not tree.paused, "closed first")
+
+
 func test_letting_go_cancels_the_smother() -> void:
 	var f := _burning()
 	_ui.smother_button.button_down.emit()

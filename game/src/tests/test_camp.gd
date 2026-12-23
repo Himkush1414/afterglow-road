@@ -88,3 +88,24 @@ func test_a_box_is_taken_apart_only_when_empty() -> void:
 	)
 	check(not b.is_empty())
 	b.free()
+
+
+func test_of_a_fires_wood_only_whole_pieces_come_back() -> void:
+	var wood: ItemDef = null
+	var other: ItemDef = null
+	for id: String in ContentDB.ids("items"):
+		var d := ContentDB.item(StringName(id))
+		if d.fuel_class != &"" and d.fuel_gmin > 0.0:
+			wood = d
+		elif d.fuel_class == &"":
+			other = d
+	check(wood != null and other != null, "the sample has both")
+	if wood == null or other == null:
+		return
+	var paid := [{"item": String(other.id), "qty": 5}, {"item": String(wood.id), "qty": 3}]
+	check_eq(Camp.returned(paid, null).size(), 2, "of other pieces everything")
+	var place := FirePlace.new()
+	place.fire.kindling = [[wood.id, wood.fuel_gmin], [wood.id, wood.fuel_gmin * 0.4]]
+	var back := Camp.returned(paid, place)
+	check_eq(back, [paid[0], {"item": wood.id, "qty": 1}])
+	place.free()

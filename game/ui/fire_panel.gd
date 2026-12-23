@@ -48,6 +48,7 @@ var pot_bar: ProgressBar
 var pot_label: Label
 var light_button: Button
 var smother_button: Button
+var pack_button: Button
 ## The Smother hold so far, 0..1.
 var smother_bar: ProgressBar
 var bag_belt: HBoxContainer
@@ -123,6 +124,11 @@ func _init() -> void:
 	smother_button.button_up.connect(_stop_smother)
 	smother.add_child(smother_button)
 	smother_bar = _bar(smother)
+	pack_button = Button.new()
+	pack_button.text = "prompt.take_apart"
+	pack_button.add_theme_font_size_override(&"font_size", InventoryUi.FONT_SIZE)
+	pack_button.pressed.connect(_take_apart)
+	actions.add_child(pack_button)
 	hide()
 
 
@@ -203,6 +209,13 @@ func _light() -> void:
 	refresh()
 
 
+## Ends the fire place itself: only cold and with nothing on it.
+func _take_apart() -> void:
+	var p := place
+	close()
+	p.packed.emit()
+
+
 func _stop_smother() -> void:
 	_smother_s = -1.0
 	smother_bar.value = 0.0
@@ -251,6 +264,8 @@ func refresh() -> void:
 		grill_bars[i].value = clampf(float(slot.gmin) / r.time, 0.0, 1.0) if r != null else 0.0
 	_show_pot(cooking.pots[0] if not cooking.pots.is_empty() else {}, f)
 	smother_button.disabled = f.state != FireSource.State.BURNING
+	pack_button.visible = place.can_pack
+	pack_button.disabled = f.is_lit() or not cooking.is_clear()
 	var held: ItemStack = held_of.call()
 	var igniter := ignition.igniter_of(held, clock_now.call()) if ignition else ""
 	var laid := f.state == FireSource.State.LAID

@@ -157,6 +157,11 @@ func cook(gmin: float, now: float) -> void:
 				slot.stack = ItemStack.of(out, r.qty, now - (slot.gmin - r.time))
 
 
+## Whether nothing lies on the grill and no pot stands on the fire.
+func is_clear() -> bool:
+	return (grill + pots).all(func(s: Dictionary) -> bool: return s.is_empty())
+
+
 ## {"grill": [per slot: null or {"stack", "recipe", "gmin"}], "pots": [per
 ## slot: null or {"stack", "gmin"}]}, the stacks in ItemStack save form.
 func to_save() -> Dictionary:
