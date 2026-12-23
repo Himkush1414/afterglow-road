@@ -11,6 +11,8 @@ const HANDS_KEYS: Array[String] = ["swing_s", "hit_s", "stamina", "power"]
 const HAND := &"hand"
 ## The node class bare hands also work on, slowly.
 const DIG := &"dig"
+## The class of animals: anything that cuts, stabs or hits hurts them.
+const HUNT := &"hunt"
 ## Outcomes of resolve (Q-254).
 const MISS := &"miss"
 const WRONG := &"wrong"
@@ -48,6 +50,8 @@ func power(tool: ItemDef, node_class: StringName, min_tier: int) -> float:
 	var hands := float((_cfg.get("hands", {}) as Dictionary).get("power", 0))
 	if node_class == HAND:
 		return hands
+	if node_class == HUNT:
+		return tool.tool.power if tool != null and tool.tool != null else 0.0
 	if tool == null or tool.tool == null:
 		return hands if node_class == DIG and min_tier <= 0 else 0.0
 	if tool.tool.tool_class != node_class or tool.tool.tier < min_tier:

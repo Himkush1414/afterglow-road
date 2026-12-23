@@ -5755,6 +5755,326 @@
 					"max": 1
 				}
 			}
+		},
+		"animal_look": {
+			"type": "object",
+			"fields": {
+				"middle": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number"
+					}
+				},
+				"box": {
+					"type": "list",
+					"min_len": 3,
+					"of": {
+						"type": "number"
+					}
+				},
+				"back": {
+					"type": "string"
+				},
+				"belly": {
+					"type": "string"
+				},
+				"leg": {
+					"type": "string"
+				},
+				"body": {
+					"type": "list",
+					"min_len": 3,
+					"of": {
+						"type": "list",
+						"min_len": 4,
+						"of": {
+							"type": "number"
+						}
+					}
+				},
+				"neck": {
+					"type": "list",
+					"min_len": 4,
+					"of": {
+						"type": "list",
+						"min_len": 4,
+						"of": {
+							"type": "number"
+						}
+					}
+				},
+				"skull": {
+					"type": "int",
+					"min": 1
+				},
+				"front": {
+					"type": "object",
+					"fields": {
+						"x": {
+							"type": "number",
+							"min": 0
+						},
+						"joint": {
+							"type": "int",
+							"min": 1
+						},
+						"rings": {
+							"type": "list",
+							"min_len": 3,
+							"of": {
+								"type": "list",
+								"min_len": 3,
+								"of": {
+									"type": "number"
+								}
+							}
+						}
+					}
+				},
+				"hind": {
+					"type": "object",
+					"fields": {
+						"x": {
+							"type": "number",
+							"min": 0
+						},
+						"joint": {
+							"type": "int",
+							"min": 1
+						},
+						"rings": {
+							"type": "list",
+							"min_len": 3,
+							"of": {
+								"type": "list",
+								"min_len": 3,
+								"of": {
+									"type": "number"
+								}
+							}
+						}
+					}
+				},
+				"ears": {
+					"type": "object",
+					"fields": {
+						"at": {
+							"type": "list",
+							"min_len": 3,
+							"of": {
+								"type": "number"
+							}
+						},
+						"way": {
+							"type": "list",
+							"min_len": 3,
+							"of": {
+								"type": "number"
+							}
+						},
+						"length_m": {
+							"type": "number",
+							"min": 0
+						},
+						"width_m": {
+							"type": "number",
+							"min": 0
+						}
+					}
+				},
+				"eyes": {
+					"type": "object",
+					"fields": {
+						"at": {
+							"type": "list",
+							"min_len": 3,
+							"of": {
+								"type": "number"
+							}
+						},
+						"radius_m": {
+							"type": "number",
+							"min": 0
+						}
+					}
+				},
+				"tail": {
+					"type": "object",
+					"fields": {
+						"at": {
+							"type": "list",
+							"min_len": 2,
+							"of": {
+								"type": "number"
+							}
+						},
+						"way": {
+							"type": "list",
+							"min_len": 2,
+							"of": {
+								"type": "number"
+							}
+						},
+						"length_m": {
+							"type": "number",
+							"min": 0
+						},
+						"radius_m": {
+							"type": "number",
+							"min": 0
+						},
+						"colour": {
+							"type": "string"
+						}
+					}
+				},
+				"horns": {
+					"type": "object",
+					"fields": {
+						"colour": {
+							"type": "string"
+						},
+						"branches": {
+							"type": "list",
+							"min_len": 1,
+							"of": {
+								"type": "list",
+								"min_len": 2,
+								"of": {
+									"type": "list",
+									"min_len": 4,
+									"of": {
+										"type": "number"
+									}
+								}
+							}
+						}
+					},
+					"optional": true
+				},
+				"gait": {
+					"type": "object",
+					"fields": {
+						"hop": {
+							"type": "bool",
+							"optional": true
+						},
+						"full_ms": {
+							"type": "number",
+							"min": 0
+						},
+						"stride_m": {
+							"type": "number",
+							"min": 0
+						},
+						"run_stride_m": {
+							"type": "number",
+							"min": 0
+						},
+						"walk_deg": {
+							"type": "number",
+							"min": 0
+						},
+						"run_deg": {
+							"type": "number",
+							"min": 0
+						},
+						"walk_bend_deg": {
+							"type": "number",
+							"min": 0
+						},
+						"run_bend_deg": {
+							"type": "number",
+							"min": 0
+						},
+						"bounce_m": {
+							"type": "number",
+							"min": 0
+						},
+						"pitch_deg": {
+							"type": "number",
+							"min": 0
+						},
+						"graze_neck_deg": {
+							"type": "number"
+						},
+						"graze_head_deg": {
+							"type": "number"
+						}
+					}
+				}
+			}
+		},
+		"animal_kind": {
+			"type": "object",
+			"fields": {
+				"layers": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "string"
+					}
+				},
+				"group": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "int",
+						"min": 1
+					}
+				},
+				"look": {
+					"type": "animal_look"
+				}
+			}
+		},
+		"tuning_animals": {
+			"type": "object",
+			"fields": {
+				"near_m": {
+					"type": "number",
+					"min": 0
+				},
+				"far_m": {
+					"type": "number",
+					"min": 0
+				},
+				"gone_m": {
+					"type": "number",
+					"min": 0
+				},
+				"tries_s": {
+					"type": "number",
+					"min": 0
+				},
+				"crouch_mult": {
+					"type": "number",
+					"min": 0
+				},
+				"sprint_mult": {
+					"type": "number",
+					"min": 0
+				},
+				"shot_scare_m": {
+					"type": "number",
+					"min": 0
+				},
+				"carcass_gmin": {
+					"type": "number",
+					"min": 0
+				},
+				"hide_item": {
+					"type": "id",
+					"ref": "items"
+				},
+				"kinds": {
+					"type": "map",
+					"values": {
+						"type": "animal_kind"
+					}
+				}
+			}
 		}
 	},
 	"files": {
@@ -6036,6 +6356,10 @@
 					},
 					"fire_fx": {
 						"type": "tuning_fire_fx",
+						"optional": true
+					},
+					"animals": {
+						"type": "tuning_animals",
 						"optional": true
 					}
 				}
