@@ -20,6 +20,8 @@ SEED_RIDGED = 301
 AMP_CELL_M = 8.0
 RIDGED_OCTAVES = 4
 LAKE_OUTLINE_VERTICES = 64
+# Width of the strip at the water line where a rim rises to its height.
+RIM_RISE_M = 3.0
 EROSION_RATE = 0.5  # share of the largest excess moved per iteration
 
 
@@ -267,10 +269,31 @@ def carve(h, d, bed, width, surface, cfg, valley):
     return np.minimum(h, chan)
 
 
+def lake_rim(h, x, z, lk, channel):
+    """Raises the ground outside a lake with a `rim` so the water has a bank
+    all round: height_m above the level within a few steps, flat for width_m,
+    then falling by `slope` (rise per metre) to the ground that was there.
+    `channel` (the river beds and their banks) stays open."""
+    rim = lk["rim"]
+    d = geometry.ellipse_edge_distance(x, z, lk["x"], lk["z"], lk["a"], lk["b"])
+    top = lk["level"] + rim["height_m"] * smoothstep(0.0, RIM_RISE_M, d) - rim["slope"] * np.maximum(d - rim["width_m"], 0.0)
+    outside = geometry.ellipse_rho(x, z, lk["x"], lk["z"], lk["a"], lk["b"]) >= 1.0
+    return np.where(outside, np.maximum(h, np.minimum(top, channel)), h)
+
+
+def mouth_level(sk, pts):
+    """Level of the lake with a rim that a line ends in, else minus infinity."""
+    for lk in geometry.lakes(sk):
+        if "rim" in lk and geometry.ellipse_rho(pts[-1, 0], pts[-1, 1], lk["x"], lk["z"], lk["a"], lk["b"]) < 1.0:
+            return float(lk["level"])
+    return -np.inf
+
+
 @stage("rivers")
 def _stage_rivers(ctx):
     sk, cfg = ctx.sketch, ctx.sketch["rivers"]
     tan_b = math.tan(math.radians(cfg["bank_deg"]))
+    channel = np.full_like(ctx.layers["height"], np.inf)
     for wl in water_lines(sk):
         ln, pts = wl["line"], wl["pts"]
         terrain = centre_profile(sk, ctx.seed, ctx.noise, pts)
@@ -287,7 +310,11 @@ def _stage_rivers(ctx):
                 return v[k] * (1.0 - tt) + v[k + 1] * tt
 
             h = ctx.layers["height"]
-            h[near] = carve(h[near], d[near], at(bed), at(wl["width"]), at(level), cfg, valley)
+            mouth = mouth_level(sk, pts)  # a river does not cut its valley below the lake it ends in
+            cut_bed, surface = np.maximum(bed, mouth - wl["depth"]), np.maximum(level, mouth)
+            h[near] = carve(h[near], d[near], at(cut_bed), at(wl["width"]), at(surface), cfg, valley)
+            bank = at(cut_bed) + np.maximum(d[near] - at(wl["width"]) / 2.0, 0.0) * tan_b
+            channel[near] = np.minimum(channel[near], bank)
         ctx.water.setdefault("rivers", []).append(
             {
                 "id": ln["id"],
@@ -299,6 +326,9 @@ def _stage_rivers(ctx):
                 "end_terrain_m": round(float(terrain[-1]), 3),
             }
         )
+    for lk in geometry.lakes(sk):
+        if "rim" in lk:
+            ctx.layers["height"] = lake_rim(ctx.layers["height"], ctx.x, ctx.z, lk, channel)
 
 
 def scarp_band(x, z, sc, size_m):

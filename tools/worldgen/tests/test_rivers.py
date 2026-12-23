@@ -93,6 +93,26 @@ class RiverTest(unittest.TestCase):
         rec = {r["id"]: r for r in run(sk, g, sk["world_seed"], until="rivers").water["rivers"]}["brook"]
         self.assertLessEqual(after[on_line].max(), max(rec["level"]))
 
+    def test_a_rim_holds_the_lake_where_rivers_pass(self):
+        sk = sketch()
+        lk = sk["lake"]
+        run_at = lambda k: run(k, Grid.full(k["size_m"], 4), k["world_seed"], until="rivers")
+        before = run_at(sk)
+        lk["rim"] = {"height_m": 0.5, "width_m": 8.0, "slope": 0.33}
+        after = run_at(sk)
+        x, z, h = after.x, after.z, after.layers["height"]
+        d = geometry.ellipse_edge_distance(x, z, lk["x"], lk["z"], lk["a"], lk["b"])
+        outside = geometry.ellipse_rho(x, z, lk["x"], lk["z"], lk["a"], lk["b"]) >= 1.0
+        bank = outside & (d > 3.0) & (d < 8.0)
+        for w in stages.water_lines(sk):
+            bank &= geometry.polyline_distance(after.grid, w["pts"], 30.0) >= 30.0
+        self.assertTrue(bank.any())
+        self.assertGreaterEqual(h[bank].min(), lk["level"] + 0.5 - 1e-6)
+        far = outside & (d > 8.0 + 60.0)
+        for w in stages.water_lines(sk):
+            far &= geometry.polyline_distance(after.grid, w["pts"], 300.0) >= 300.0
+        np.testing.assert_allclose(h[far], before.layers["height"][far])
+
     def test_stream_has_no_valley(self):
         sk = sketch()
         g = Grid(1450.0 + 60.0, 600.0, 2.0, 1, 1)  # 60 m east of the rill
