@@ -60,7 +60,11 @@ func setup(cfg: Dictionary) -> bool:
 	quad.size = Vector2.ONE * float(cfg.size_m)
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# lit, so a puff is not a lamp in the dark; light also passes through it
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mat.backlight_enabled = true
+	mat.backlight = Color(0.6, 0.6, 0.6)
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
 	var soft := GradientTexture2D.new()
