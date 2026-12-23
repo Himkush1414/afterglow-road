@@ -13,8 +13,8 @@ render_mode cull_disabled;
 uniform int tier : hint_range(0, 2) = 0;
 uniform sampler2D bark_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D bark_nra : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D leaf_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D leaf_nra : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D leaf_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D leaf_nra : filter_linear_mipmap, repeat_enable;
 uniform float height_m = 10.0;
 uniform float flex = 0.0;
 uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
@@ -41,25 +41,37 @@ void fragment() {
 	if (!tree_dither_keep(vis, FRAGCOORD.xy)) {
 		discard;
 	}
-	// Both pairs are sampled so mip derivatives stay valid where bark meets a card.
+	// Each pixel samples only the pair it shows: leaf cards overlap many
+	// times, most of all in the shadow cascades. Explicit derivatives keep
+	// the mips valid inside the branches.
 	bool is_leaf = leaf > 0.5;
-	vec4 la = texture(leaf_albedo, UV);
-	vec4 ba = texture(bark_albedo, UV);
-	vec4 ln = texture(leaf_nra, UV);
-	vec4 bn = texture(bark_nra, UV);
-	vec4 a = mix(ba, la, leaf);
-	vec4 n = mix(bn, ln, leaf);
-	vec3 c = tree_tinted(a.rgb, tint);
-	ALBEDO = is_leaf ? plant_colour(c) * shade : c;
-	BACKLIGHT = is_leaf ? ALBEDO * plant_look.z : vec3(0.0);
-	SPECULAR = is_leaf ? plant_look.w : 0.3;
-	ALPHA = is_leaf ? a.a : 1.0;
-	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
-	vec2 d = n.rg * 2.0 - 1.0;
-	NORMAL_MAP = vec3(n.rg, sqrt(max(1.0 - dot(d, d), 0.0)) * 0.5 + 0.5);
-	ROUGHNESS = n.b;
-	AO = n.a * COLOR.a;
-	if (is_leaf && !FRONT_FACING) {
-		NORMAL = -NORMAL;  // keep the soft crown normal on the card's back face
+	vec2 dx = dFdx(UV);
+	vec2 dy = dFdy(UV);
+	vec4 a = vec4(1.0);
+	if (is_leaf) {
+		a = textureGrad(leaf_albedo, UV, dx, dy);
+		if (a.a < alpha_cut) {
+			discard;
+		}
+	}
+	if (!IN_SHADOW_PASS) {
+		vec4 n;
+		if (is_leaf) {
+			n = textureGrad(leaf_nra, UV, dx, dy);
+		} else {
+			a = textureGrad(bark_albedo, UV, dx, dy);
+			n = textureGrad(bark_nra, UV, dx, dy);
+		}
+		vec3 c = tree_tinted(a.rgb, tint);
+		ALBEDO = is_leaf ? plant_colour(c) * shade : c;
+		BACKLIGHT = is_leaf ? ALBEDO * plant_look.z : vec3(0.0);
+		SPECULAR = is_leaf ? plant_look.w : 0.3;
+		vec2 d = n.rg * 2.0 - 1.0;
+		NORMAL_MAP = vec3(n.rg, sqrt(max(1.0 - dot(d, d), 0.0)) * 0.5 + 0.5);
+		ROUGHNESS = n.b;
+		AO = n.a * COLOR.a;
+		if (is_leaf && !FRONT_FACING) {
+			NORMAL = -NORMAL;  // keep the soft crown normal on the card's back face
+		}
 	}
 }
