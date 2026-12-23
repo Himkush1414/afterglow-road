@@ -143,3 +143,21 @@ func test_layer_tints_follow_the_layer_order() -> void:
 	check_eq(tints.size(), Terrain.MAX_LAYERS, "one for each slot of the shader")
 	check_eq(tints[0], Vector3.ONE, "not listed: as painted")
 	check_eq(tints[1], Vector3(0.5, 1.0, 1.5), "listed")
+
+
+func test_layer_images_keep_a_shared_compressed_format() -> void:
+	var make := func(compressed: bool) -> Image:
+		var img := Image.create_empty(16, 16, true, Image.FORMAT_RGBA8)
+		img.fill(Color(0.4, 0.5, 0.2, 0.5))
+		if compressed:
+			img.compress(Image.COMPRESS_S3TC)
+		return img
+	var packed: Array[Image] = [make.call(true), make.call(true)]
+	var format := packed[0].get_format()
+	Terrain.same_format(packed)
+	check_eq(packed[0].get_format(), format, "both compressed: kept")
+	var mixed: Array[Image] = [make.call(true), make.call(false)]
+	Terrain.same_format(mixed)
+	for img in mixed:
+		check_eq(img.get_format(), Image.FORMAT_RGBA8, "mixed: unpacked")
+		check(img.has_mipmaps(), "mixed: mipmaps made")
