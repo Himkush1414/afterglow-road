@@ -1,0 +1,55 @@
+class_name PlayerCrafting
+extends RefCounted
+## The local player's crafting: the content's recipes with the player's
+## inventory, what the save knows, the bag's column, a line for each new
+## recipe, and things made without room laid down at the feet.
+
+var rules := Crafting.new()
+
+var _player: Player
+var _toasts: Toasts
+
+
+## Starts afresh for `player`; `saved`: the player's saved crafting or null.
+func attach(player: Player, bag: InventoryUi, toasts: Toasts, saved: Variant) -> void:
+	_player = player
+	_toasts = toasts
+	rules = Crafting.new()
+	var list: Array[RecipeDef] = []
+	for id: String in ContentDB.ids("recipes"):
+		list.append(ContentDB.recipe(StringName(id)))
+	rules.setup(list, player.inventory)
+	if saved is Dictionary:
+		var gone := rules.load_save(saved)
+		if not gone.is_empty():
+			Log.warn("crafting", "saved recipes not in the content: %s" % ", ".join(gone))
+	rules.learned.connect(_on_learned)
+	bag.craft.clock_now = player.clock_now
+	if not bag.craft.made.is_connected(_on_made):
+		bag.craft.made.connect(_on_made)
+	bag.follow_crafting(rules)
+
+
+func to_save() -> Dictionary:
+	return rules.to_save()
+
+
+func _on_learned(recipe: RecipeDef) -> void:
+	var def := ContentDB.item(recipe.output)
+	if def != null and _toasts != null:
+		_toasts.show_key("msg.new_idea", {"item": _toasts.tr(def.name_key)})
+
+
+func _on_made(_recipe: RecipeDef, left: Array[ItemStack]) -> void:
+	var cfg := ContentDB.tuning("handling")
+	if not HandlingRules.missing(cfg).is_empty():
+		return
+	for s in left:
+		var w := WorldItem.new()
+		w.setup(s)
+		w.by_player = true
+		w.dropped_gmin = _player.clock_now.call()
+		var view := _player.cam.global_basis
+		var start := HandlingRules.drop_start(_player.chest_position(), -view.z, cfg)
+		_player.place_item.call(w, Transform3D(Basis(Vector3.UP, _player.cam.yaw), start[0]))
+		w.linear_velocity = start[1]

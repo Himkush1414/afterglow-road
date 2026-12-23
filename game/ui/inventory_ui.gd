@@ -18,8 +18,9 @@ extends Control
 ## the GearColumn shows the worn items: tapping one selects it (the bag
 ## selection clears, and the other way round), shows its tooltip and offers
 ## Take off (the "unequip" handler, Callable(slot: StringName)).
-## Phone layout (18 §6, Q-160): a tab row (Bag, Gear) switches between the
-## bag parts and the worn slots; the belt row stays visible.
+## Right of it the CraftColumn lists what can be made (15 §3).
+## Phone layout (18 §6, Q-160): a tab row (Bag, Gear, Make) switches between
+## the bag parts, the worn slots and the recipes; the belt row stays visible.
 
 const KIND := &"inventory"
 const COLUMNS := 4
@@ -44,6 +45,7 @@ var tip_label: Label
 var split_box: SplitBox
 var action_bar: HBoxContainer
 var gear: GearColumn
+var craft: CraftColumn
 var unequip_button: Button
 var equipment: Equipment
 ## Selected worn slot, or "".
@@ -102,7 +104,7 @@ func _init() -> void:
 	tab_row = HBoxContainer.new()
 	tab_row.add_theme_constant_override(&"separation", GAP_PX)
 	rows.add_child(tab_row)
-	for t: StringName in [&"bag", &"gear"]:
+	for t: StringName in [&"bag", &"gear", &"make"]:
 		var tb := Button.new()
 		tb.text = "inv.tab." + String(t)
 		tb.add_theme_font_size_override(&"font_size", FONT_SIZE)
@@ -176,6 +178,8 @@ func _init() -> void:
 	sort_button.add_theme_font_size_override(&"font_size", FONT_SIZE)
 	sort_button.pressed.connect(sort)
 	load_row.add_child(sort_button)
+	craft = CraftColumn.new(_slot_style, _selected_style)
+	columns.add_child(craft)
 	set_phone(OS.has_feature("mobile"))
 	hide()
 
@@ -186,11 +190,13 @@ func set_phone(on: bool) -> void:
 	show_tab(tab)
 
 
-## Shows tab `t` ("bag" or "gear"); on desktop both columns stay visible.
+## Shows tab `t` ("bag", "gear" or "make"); on desktop all columns stay
+## visible.
 func show_tab(t: StringName) -> void:
 	tab = t
 	tab_row.visible = phone
 	gear.visible = not phone or t == &"gear"
+	craft.visible = craft.crafting != null and (not phone or t == &"make")
 	for c in _bag_parts:
 		c.visible = not phone or t == &"bag"
 	for id: StringName in tab_buttons:
@@ -224,6 +230,12 @@ func follow(inv: Inventory, eq: Equipment = null) -> void:
 	refresh()
 
 
+## Lists what `c` knows in the crafting column.
+func follow_crafting(c: Crafting) -> void:
+	craft.follow(c)
+	show_tab(tab)
+
+
 func open() -> void:
 	if visible or inventory == null:
 		return
@@ -243,6 +255,7 @@ func close() -> void:
 	if split_box.visible:
 		split_box.cancel()
 	_hold_slot = -1
+	craft.release()
 	if UiState.panel == KIND:
 		UiState.set_mode(UiState.Mode.GAME)
 		get_tree().paused = false
@@ -263,6 +276,7 @@ func refresh() -> void:
 	load_bar.value = inventory.load_ratio()
 	var kg := {"kg": kg_text(inventory.weight_kg()), "cap": kg_text(inventory.capacity_kg)}
 	load_label.text = tr("inv.load_value").format(kg)
+	craft.refresh()
 	_show_tip()
 
 
