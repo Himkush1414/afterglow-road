@@ -8,11 +8,16 @@ extends StaticBody3D
 ## counts the embers relight in real seconds and gives the weather to the
 ## look. Numbers: the "fire" and "fire_fx" tuning groups.
 
+## Asked to be taken apart (only a fire the player built: can_pack).
+signal packed
+
 ## Text key of the fire's name (the build piece's name).
 @export var name_key := ""
 ## Dynamic id (03 §5); seeds the lighting rolls.
 @export var uid := 0
 
+## Whether the panel offers to take it apart.
+var can_pack := false
 var fire := FireSource.new()
 var visual := FireVisual.new()
 var interactable := Interactable.new()

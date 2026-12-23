@@ -120,9 +120,8 @@ func put(id: StringName, at: Transform3D, paid: Array, uid := 0, extra: Variant 
 			node = _station(piece)
 	if node == null:
 		return null
+	node.connect(&"packed", pack.bind(uid))
 	if node.get_parent() == null:
-		if node.has_signal(&"packed"):
-			node.connect(&"packed", pack.bind(uid))
 		add_child(node)
 		node.global_transform = at
 	pieces[uid] = {"id": id, "node": node, "paid": paid.duplicate(true)}
@@ -164,6 +163,7 @@ func _fire(piece: PieceDef, at: Transform3D, saved: Variant) -> Node3D:
 	var place := _game.add_fire(String(piece.id), at)
 	if place == null:
 		return null
+	place.can_pack = true
 	if piece.scene != "":
 		place.add_child(look_of(piece))
 	if saved is Dictionary:
@@ -234,7 +234,7 @@ func pack(uid: int) -> bool:
 		return false
 	var node: Node3D = p.node
 	var back: Array[ItemStack] = []
-	for o: Dictionary in p.paid:
+	for o in returned(p.paid, node as FirePlace):
 		var def := ContentDB.item(StringName(str(o.item)))
 		if def != null:
 			back.append(ItemStack.of(def, int(o.qty), _game.clock.now_gmin))
@@ -243,6 +243,25 @@ func pack(uid: int) -> bool:
 	node.queue_free()
 	GameSpots.hand_over(_game, back, node.global_position + Vector3.UP * 0.3)
 	return true
+
+
+## What taking a piece apart gives back: what was paid, but of a fire's wood
+## only the pieces still whole in it.
+static func returned(paid: Array, fire: FirePlace) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for o: Dictionary in paid:
+		var def := ContentDB.item(StringName(str(o.item)))
+		if fire == null or def == null or def.fuel_class == &"":
+			out.append(o)
+	if fire == null:
+		return out
+	for piece: Array in [fire.fire.tinder] + fire.fire.kindling + fire.fire.fuel:
+		if piece.is_empty():
+			continue
+		var def := ContentDB.item(StringName(str(piece[0])))
+		if def != null and float(piece[1]) >= def.fuel_gmin:
+			out.append({"item": def.id, "qty": 1})
+	return out
 
 
 ## The model of a piece, or a plain round of its size when it has none.
