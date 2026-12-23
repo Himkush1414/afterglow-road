@@ -163,7 +163,8 @@ func test_sleeves_take_the_place_of_the_cuffs() -> void:
 			continue
 		var i := _skel.find_bone(bone)
 		var child := _skel.get_bone_children(i)[0]
-		var end := _skel.get_bone_global_rest(i).affine_inverse() * _skel.get_bone_global_rest(child).origin
+		var frame := _skel.get_bone_global_rest(i).affine_inverse()
+		var end := frame * _skel.get_bone_global_rest(child).origin
 		check((part.basis.y).angle_to(end) < 1e-3, "%s: along the bone" % bone)
 
 
