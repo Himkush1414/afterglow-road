@@ -42,3 +42,8 @@ func test_puffs_once_per_breath_while_cold() -> void:
 	_b.cold = false
 	check(not _b.tick(every * 3.0), "warm again: none")
 	check_eq(_b.puffs, 2)
+
+
+func test_a_puff_is_lit_like_the_rest() -> void:
+	var mat := (_b.draw_pass_1 as QuadMesh).material as StandardMaterial3D
+	check(mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED, "no lamp in the dark")
