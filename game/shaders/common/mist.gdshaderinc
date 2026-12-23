@@ -15,6 +15,7 @@ uniform float drift_m = 40.0;
 uniform float period_s = 120.0;
 uniform float near_m = 30.0;
 #ifdef SOFT
+uniform float soft_m = 9.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 #endif
 
@@ -50,7 +51,7 @@ void fragment() {
 #ifdef SOFT
 	vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_tex, SCREEN_UV, 0.0).r, 1.0);
 	float behind = -q.z / q.w + (VIEW_MATRIX * vec4(v_world, 1.0)).z;
-	a *= smoothstep(0.0, 9.0, behind);
+	a *= smoothstep(0.0, soft_m, behind);
 #endif
 	vec3 look = normalize(v_world - CAMERA_POSITION_WORLD);
 	ALBEDO = colour + sun_colour * pow(max(dot(look, sun_dir), 0.0), 6.0) * 0.6;

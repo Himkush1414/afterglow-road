@@ -87,3 +87,25 @@ func test_missing_numbers_are_named() -> void:
 	check(not m.setup({"cell_m": 10.0}, _ground, _ground, 1.0, false))
 	check(m.errors.has("mist: missing radius_m"), str(m.errors))
 	m.free()
+
+
+func test_far_clouds_have_their_own_hours_reach_and_light() -> void:
+	var cfg := CFG.duplicate()
+	var far := {"height_hours": [[5.0, 7.0, 0.8]], "height_reach_m": 150.0, "lit": 1.0, "lift": 0.0}
+	cfg.merge(far, true)
+	var m := MistBanks.new()
+	var dry := func(_p: Vector3) -> float: return 0.0
+	check(m.setup(cfg, _ground, dry, 1.0, true), str(m.errors))
+	var mat := m.material_override as ShaderMaterial
+	check_eq(mat.shader.resource_path, MistBanks.SHADER_FAR, "drawn before the haze")
+	m.light(6.0, 0.1, false, NOW)
+	check_near(m.height_strength, 0.8, 1e-6, "in the morning under a clear sky")
+	m.follow(Vector3(400, 0, 0))
+	check(m.multimesh.visible_instance_count > 0, "on the ridge")
+	var dusk := {"horizon": Color.BLUE, "sun_colour": Color.RED, "sun_dir": Vector3(0, 1, 0)}
+	m.light(6.0, 0.1, false, dusk)
+	var colour: Color = mat.get_shader_parameter("colour")
+	check(colour.r > colour.b, "lit by the sun, not the haze")
+	m.light(12.0, 0.1, false, NOW)
+	check(not m.visible, "gone at a clear noon")
+	m.free()
