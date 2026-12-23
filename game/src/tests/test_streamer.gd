@@ -136,7 +136,9 @@ func test_deltas_survive_unload_and_return_on_load() -> void:
 	_west_of(r, 100.0)
 	_streamer.update()
 	_streamer.update()
-	check_eq(_streamer.region_node(r).delta(), {"changed": 1}, "applied again on load")
+	var again := _streamer.region_node(r).delta()
+	check_eq(again.get("changed"), 1, "applied again on load")
+	check_eq(again.size(), 3, "with the ground and the file it belongs to")
 
 
 func test_the_sample_world_has_one_region() -> void:
