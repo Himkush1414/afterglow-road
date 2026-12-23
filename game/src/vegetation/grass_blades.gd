@@ -19,7 +19,9 @@ const TURN := 2.39996
 ## The plant for `cfg`: `count` blades, height_m [low, high], width_m at the
 ## root, spread_m radius of the roots and bend (sideways share of the height
 ## at the tip). Optional: leaflets (pairs along each blade: a fern frond)
-## with leaflet_m, the length of the longest; heads (blades that end in a
+## with leaflet_m, the length of the longest, and leaf_width (its share of
+## the length: broad leaves on a twig instead, with `berries` of radius
+## berry_m on each); heads (blades that end in a
 ## flower) with petals (0: a seed spike) and head_m, its radius.
 ## `segments`: parts a blade is bent in. The same `seed_value` gives the
 ## same plant.
@@ -48,7 +50,13 @@ static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3) -> ArrayMe
 		var side := out.cross(Vector3.UP).rotated(Vector3.UP, rng.randf_range(-0.7, 0.7))
 		var blade := Blade.new(root, out * lean, height, side, rng.randf())
 		if leaflets > 0:
-			_frond(st, blade, leaflets, float(cfg.leaflet_m) * height / float(heights[1]))
+			var longest := float(cfg.leaflet_m) * height / float(heights[1])
+			if cfg.has("leaf_width"):
+				_twig(st, blade, leaflets, longest, float(cfg.leaf_width), rng)
+				for k in int(cfg.get("berries", 0)):
+					_berry(st, blade, rng.randf_range(0.45, 0.98), float(cfg.berry_m), rng)
+			else:
+				_frond(st, blade, leaflets, longest)
 		else:
 			_strip(st, blade, float(cfg.width_m), segments)
 		if i < heads:
@@ -121,6 +129,43 @@ static func _frond(st: SurfaceTool, b: Blade, pairs: int, longest: float) -> voi
 			_vertex(st, b, here, t)
 			_vertex(st, b, next, t)
 			_vertex(st, b, tip, minf(t + 0.1, 1.0))
+
+
+## A thin stem with `pairs` pairs of broad leaves, each folded along its
+## middle and turned a little its own way.
+static func _twig(
+	st: SurfaceTool, b: Blade, pairs: int, longest: float, wide: float, rng: RandomNumberGenerator
+) -> void:
+	_strip(st, b, longest * 0.05, 2)
+	for k in pairs:
+		var t := 0.25 + 0.75 * float(k + 1) / pairs
+		var here := b.at(t)
+		var along := (here - b.at(t - 0.1)).normalized()
+		var length := longest * rng.randf_range(0.65, 1.0) * (1.15 - 0.45 * t)
+		for s: float in [-1.0, 1.0]:
+			var out := (b.side * s + along * rng.randf_range(0.2, 0.7)).rotated(
+				along, rng.randf_range(-0.9, 0.9)
+			)
+			out = (out.normalized() - Vector3.UP * 0.12).normalized() * length
+			var across := out.cross(Vector3.UP).normalized() * length * wide * 0.5
+			var fold := here + out * 0.45 + Vector3.UP * length * 0.05
+			var tip := here + out - Vector3.UP * length * 0.12
+			for p: Vector3 in [here, fold - across, tip, here, tip, fold + across]:
+				_vertex(st, b, p, t)
+
+
+## A round berry that hangs beside the twig at `t`.
+static func _berry(
+	st: SurfaceTool, b: Blade, t: float, radius: float, rng: RandomNumberGenerator
+) -> void:
+	var aside := Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU)
+	var at := b.at(t) + aside * radius * 2.5 - Vector3.UP * radius
+	for k in 4:
+		var u := aside.rotated(Vector3.UP, k * PI * 0.5) * radius
+		var v := aside.rotated(Vector3.UP, (k + 1) * PI * 0.5) * radius
+		for end: Vector3 in [Vector3.UP * radius, Vector3.DOWN * radius]:
+			for p: Vector3 in [end, u, v]:
+				_vertex(st, b, at + p, t, PETAL)
 
 
 ## A flower of `petals` petals that looks up and outward, or a seed spike.

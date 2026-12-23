@@ -639,11 +639,18 @@ func _sleep_focused() -> bool:
 	return true
 
 
-## Reaches for the focused loose item and puts it into the inventory, never
-## into the hands (Q-298); false when none is focused or it is too heavy.
+## Gathers at the focused spot, or reaches for the focused loose item and puts it into
+## the inventory, never into the hands (Q-298); false when none is focused or it is too heavy.
 func take_focused() -> bool:
 	var it := interactor.focused if interactor else null
-	if it == null or not it.get_parent() is WorldItem or hands.is_reaching():
+	if it == null or hands.is_reaching():
+		return false
+	if it.get_parent() is ResourceSpot:
+		var spot := it.get_parent() as ResourceSpot
+		if hands.reach(spot.middle()):
+			hands.reached.connect(spot.gather, CONNECT_ONE_SHOT)
+		return true
+	if not it.get_parent() is WorldItem:
 		return false
 	if not motor.can_pick_up():
 		message.emit("msg.too_heavy", {})

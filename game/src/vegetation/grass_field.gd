@@ -87,6 +87,7 @@ var _mult := 1.0
 var _fade_band := -1.0
 var _seed := 0
 ## Per terrain layer: density in plants per m² (0: none).
+var _layer_names := PackedStringArray()
 var _density := PackedFloat32Array()
 ## Per terrain layer: cumulative shares and the draw index of each type entry.
 var _share_sum: Array[PackedFloat32Array] = []
@@ -202,6 +203,7 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 	mask_side = world.mask_side() if not mask.is_empty() else 0
 	var layers: Array = terrain.get("layers", [])
 	var index := {}
+	_layer_names = PackedStringArray(layers)
 	for i in layers.size():
 		index[layers[i]] = i
 	draws.clear()
@@ -515,6 +517,19 @@ func _cell_seed(cell: Vector2i) -> int:
 	var h := (cell.x * 73856093) ^ (cell.y * 19349663) ^ (_seed * 83492791)
 	h = (h ^ (h >> 13)) * 0x5bd1e995
 	return h ^ (h >> 15)
+
+
+## The ground layer that shows most at engine `pos`; &"" on a way.
+func main_layer(pos: Vector3) -> StringName:
+	var w := PackedFloat32Array()
+	w.resize(_density.size())
+	if _weights(pos, w).x >= float(_cfg.road_mask_below):
+		return &""
+	var best := 0
+	for i in w.size():
+		if w[i] > w[best]:
+			best = i
+	return StringName(_layer_names[best])
 
 
 ## Fills `w` with the terrain layer weights at engine `pos` and returns the
