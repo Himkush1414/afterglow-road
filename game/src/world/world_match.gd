@@ -15,6 +15,13 @@ static func id(world: WorldData, file_name: String) -> String:
 	return str(world.hashes.get(file_name, ""))
 
 
+## The id of the object file of `region`; "" when the world has none.
+static func region_id(world: WorldData, region: Vector2i) -> String:
+	var files: Dictionary = world.index_of("regions").get("files", {})
+	var entry: Dictionary = files.get("%d_%d.json" % [region.x, region.y], {})
+	return str(entry.get("sha256", ""))
+
+
 ## Engine position for the saved map position `p` ([x, y, z]). `ground` is the HEIGHTS id
 ## it was saved with: when that is another one, the place is put on today's
 ## ground, or it could lie inside a hill or high in the air.

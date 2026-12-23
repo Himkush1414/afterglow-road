@@ -3,7 +3,9 @@ extends Node3D
 ## One 512 m region of the world (03 §10): holds the region's objects while
 ## it is loaded. Loading happens in steps the Streamer spreads over frames;
 ## on load the region applies its saved change set ("delta"), and delta()
-## returns what must be saved. Regions have no content yet (later steps
+## returns what must be saved. A change set names the ground and the object
+## file it belongs to: from another world its things are put on today's
+## ground and its object numbers are left out. Regions have no content yet (later steps
 ## add buildings, props, nodes and items as load steps and delta entries).
 
 enum State { UNLOADED, LOADING, ACTIVE, UNLOADING }
@@ -90,7 +92,38 @@ func delta() -> Dictionary:
 			saved[sid] = (containers[sid] as ItemContainer).to_save()
 	if not saved.is_empty():
 		d["containers"] = saved
+	if _world != null and not d.is_empty():
+		d["ground"] = WorldMatch.id(_world, WorldMatch.HEIGHTS)
+		d["file"] = WorldMatch.region_id(_world, coord)
 	return d
+
+
+## Makes a change set from another world fit this one: loose things and marks
+## go on the ground, the contents of objects with other numbers are dropped.
+func _fit_delta() -> void:
+	if _world == null or _delta.is_empty():
+		return
+	if str(_delta.get("ground", "")) != WorldMatch.id(_world, WorldMatch.HEIGHTS):
+		for e: Variant in _delta.get("items", []):
+			if e is Dictionary and e.get("xform") is Transform3D:
+				var xf: Transform3D = e.xform
+				xf.origin = _on_ground(xf.origin, WorldMatch.LIFT_M)
+				e.xform = xf
+		for e: Variant in _delta.get("burnt", []):
+			if e is Dictionary and e.get("pos") is Vector3:
+				e.pos = _on_ground(e.pos, 0.0)
+	if str(_delta.get("file", "")) != WorldMatch.region_id(_world, coord):
+		var gone: Dictionary = _delta.get("containers", {})
+		if not gone.is_empty():
+			Log.warn("region", "%s: %d containers of another world left out" % [name, gone.size()])
+		_delta.erase("containers")
+
+
+## The map position `p` at `lift` metres over the ground.
+func _on_ground(p: Vector3, lift: float) -> Vector3:
+	var at := _world.map_to_world(p)
+	at.y = _world.height_at(at.x, at.z) + lift
+	return _world.world_to_map(at)
 
 
 ## The container of object `sid` (07 §2.5 rule 4): restored from this
@@ -143,6 +176,7 @@ func add_item(w: WorldItem) -> void:
 
 
 func _apply_delta() -> void:
+	_fit_delta()
 	for e: Variant in item_filter.call(_delta.get("items", [])):
 		if not e is Dictionary:
 			continue
