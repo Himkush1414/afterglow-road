@@ -597,7 +597,7 @@ func load_meshes(root: String, lod: String, texture_set: String) -> Array[Mesh]:
 		var types: Dictionary = _cfg.types
 		var blades: Dictionary = types[d[0]].get("blades", {})
 		if not blades.is_empty():
-			out.append(_blade_mesh(blades, int(d[1]), shader))
+			out.append(_blade_mesh(blades, int(d[1]), shader, 3 if lod == "hi" else 2))
 			continue
 		if atlas == null and not errors.has("%s: missing" % atlas_path):
 			errors.append("%s: missing" % atlas_path)
@@ -638,14 +638,17 @@ func _shader_numbers(mat: ShaderMaterial) -> void:
 			mat.set_shader_parameter(key, float(params[key]))
 
 
-## Variant `variant` of a tuft of real blades, coloured without a texture.
-func _blade_mesh(blades: Dictionary, variant: int, shader: Shader) -> Mesh:
-	var mesh := GrassBlades.mesh(blades, _seed * 31 + variant)
+## Variant `variant` of a plant of real blades, coloured without a texture.
+func _blade_mesh(blades: Dictionary, variant: int, shader: Shader, segments: int) -> Mesh:
+	var mesh := GrassBlades.mesh(blades, _seed * 31 + variant, segments)
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.set_shader_parameter("blades", true)
 	mat.set_shader_parameter("colour", Color.html(blades.colour))
 	mat.set_shader_parameter("colour_dry", Color.html(blades.dry_colour))
+	for key: String in ["head_colour", "centre_colour"]:
+		if blades.has(key):
+			mat.set_shader_parameter(key, Color.html(blades[key]))
 	mat.set_shader_parameter("blade_height_m", float(blades.height_m[1]))
 	_shader_numbers(mat)
 	mesh.surface_set_material(0, mat)

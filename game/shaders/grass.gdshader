@@ -24,6 +24,9 @@ uniform vec3 colour : source_color = vec3(0.32, 0.42, 0.16);
 // Real blades: geometry in two colours, a mix per plant, lit like the ground.
 uniform bool blades = false;
 uniform vec3 colour_dry : source_color = vec3(0.5, 0.45, 0.25);
+// Flowers and seed spikes on them (vertex colour G 1), a flower's centre (0.5).
+uniform vec3 head_colour : source_color = vec3(0.6, 0.52, 0.35);
+uniform vec3 centre_colour : source_color = vec3(0.75, 0.6, 0.15);
 uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
 // Mesh height at scale 1, in metres.
 uniform float blade_height_m = 0.5;
@@ -40,9 +43,11 @@ uniform float bend_push = 0.0;
 varying flat float dry;
 
 void vertex() {
-	dry = fract(INSTANCE_CUSTOM.g * 7.31);
-	dry *= dry;
 	vec3 origin = MODEL_MATRIX[3].xyz;
+	// Lush and dry stretches a few metres wide, and each plant its own way.
+	float broad = textureLod(wind_noise, origin.xz / 41.0, 0.0).r * 0.7
+			+ textureLod(wind_noise, origin.zx / 11.0, 0.0).r * 0.3;
+	dry = smoothstep(0.45, 0.9, broad) * 0.6 + 0.35 * pow(fract(INSTANCE_CUSTOM.g * 7.31), 3.0);
 	vec3 eye = INV_VIEW_MATRIX[3].xyz;
 	float d = distance(origin.xz, eye.xz);
 	float keep = clamp((radius_m - d) / max(fade_band * radius_m, 0.001), 0.0, 1.0);
@@ -76,15 +81,31 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 a = use_texture ? texture(albedo_tex, UV) : vec4(mix(colour, colour_dry, blades ? dry : 0.0), 1.0);
-	if (blades && !FRONT_FACING) {
-		NORMAL = -NORMAL;  // both sides of a blade take the light of the ground
+	vec3 c;
+	float alpha = 1.0;
+	if (blades) {
+		// Each blade its own shade, its tip drier than its foot.
+		c = mix(colour, colour_dry, clamp(dry + (COLOR.b - 0.5) * 0.5 + 0.25 * COLOR.r * COLOR.r, 0.0, 1.0));
+		c *= 0.8 + 0.4 * COLOR.b;
+		if (COLOR.g > 0.75) {
+			c = head_colour * (0.85 + 0.3 * COLOR.b);
+		} else if (COLOR.g > 0.25) {
+			c = centre_colour;
+		}
+		if (!FRONT_FACING) {
+			NORMAL = -NORMAL;  // both sides of a blade take the light of the ground
+		}
+	} else {
+		vec4 a = use_texture ? texture(albedo_tex, UV) : vec4(colour, 1.0);
+		c = a.rgb;
+		alpha = a.a;
 	}
-	vec3 c = plant_colour(a.rgb * tint);
-	ALBEDO = c * (0.6 + 0.4 * COLOR.r);
-	ALPHA = a.a;
+	c = plant_colour(c * tint);
+	// Little light reaches the foot of a tuft.
+	ALBEDO = c * (blades ? mix(0.35, 1.0, smoothstep(0.0, 0.6, COLOR.r)) : 0.6 + 0.4 * COLOR.r);
+	ALPHA = alpha;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ROUGHNESS = 0.9;
-	BACKLIGHT = c * plant_look.z;
+	BACKLIGHT = ALBEDO * plant_look.z * (blades ? 0.5 : 1.0);
 	SPECULAR = plant_look.w;
 }

@@ -3096,6 +3096,39 @@
 						},
 						"dry_colour": {
 							"type": "string"
+						},
+						"leaflets": {
+							"type": "int",
+							"min": 1,
+							"optional": true
+						},
+						"leaflet_m": {
+							"type": "number",
+							"min": 0.001,
+							"optional": true
+						},
+						"heads": {
+							"type": "int",
+							"min": 1,
+							"optional": true
+						},
+						"petals": {
+							"type": "int",
+							"min": 0,
+							"optional": true
+						},
+						"head_m": {
+							"type": "number",
+							"min": 0.001,
+							"optional": true
+						},
+						"head_colour": {
+							"type": "string",
+							"optional": true
+						},
+						"centre_colour": {
+							"type": "string",
+							"optional": true
 						}
 					}
 				}
