@@ -130,6 +130,7 @@ func test_hold_places_the_grip_at_the_pose_offset() -> void:
 
 ## A held item with its grip_r marker 0.1 m up.
 func test_a_cuff_closes_each_wrist() -> void:
+	_cfg.erase("sleeve")
 	_cfg.cuff = {"radius_m": 0.03, "length_m": 0.08, "colour": "#808080"}
 	check(_hands.setup(_skel, _cfg), "set up")
 	for side: String in ["Right", "Left"]:
@@ -142,6 +143,28 @@ func test_a_cuff_closes_each_wrist() -> void:
 	var before := _skel.find_children("Cuff", "", true, false).size()
 	check(bare.setup(_skel, _cfg), "the cuff is optional")
 	check_eq(_skel.find_children("Cuff", "", true, false).size(), before, "and then absent")
+
+
+func test_sleeves_take_the_place_of_the_cuffs() -> void:
+	_cfg.cuff = {"radius_m": 0.03, "length_m": 0.08, "colour": "#808080"}
+	_cfg.sleeve = {
+		"wrist_m": 0.03,
+		"elbow_m": 0.05,
+		"shoulder_m": 0.06,
+		"over_wrist_m": 0.0,
+		"fold_m": 0.004,
+		"colour": "#808080"
+	}
+	check(_hands.setup(_skel, _cfg), "set up")
+	check(_skel.get_node_or_null("RightHandAttachment/Cuff") == null, "no cuff")
+	for bone: String in PlayerHands.RIGHT_ARM.slice(0, 2) + PlayerHands.LEFT_ARM.slice(0, 2):
+		var part := _skel.get_node_or_null(bone + "Sleeve/Sleeve") as MeshInstance3D
+		if not check(part != null, bone):
+			continue
+		var i := _skel.find_bone(bone)
+		var child := _skel.get_bone_children(i)[0]
+		var end := _skel.get_bone_global_rest(i).affine_inverse() * _skel.get_bone_global_rest(child).origin
+		check((part.basis.y).angle_to(end) < 1e-3, "%s: along the bone" % bone)
 
 
 ## Turning the hand about the handle keeps the item's grip where it was put.
