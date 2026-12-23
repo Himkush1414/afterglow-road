@@ -132,9 +132,11 @@ vec4 clouds(vec3 dir, vec3 sun_dir, vec3 sun_colour, vec3 zenith, vec3 horizon, 
 	// The side toward the sun is lit: there the cloud thins out that way.
 	vec2 to_sun = sun_dir.xz / max(sun_dir.y, 0.3) * 0.03;
 	float ahead = texture(cumulus_tex, uv_cu + to_sun).r;
-	float shade = smoothstep(-0.06, 0.1, ahead - base + billow * 0.12);
+	// A wide step, or the shaded parts would be flat plates with a rim.
+	float shade = smoothstep(-0.2, 0.26, ahead - base + billow * 0.34);
 	vec3 under = mix(lit * 0.62, mix(zenith, horizon, 0.6) * 0.8, 0.45) * (1.0 - 0.5 * dark);
-	vec3 cu_col = mix(lit * 1.08, under, max(shade, thick * 0.55) * smoothstep(0.0, 0.25, thick));
+	float deep = 1.0 - (1.0 - shade * 0.8) * (1.0 - thick * 0.45);
+	vec3 cu_col = mix(lit * 1.08, under, deep * smoothstep(0.0, 0.3, thick));
 	cu_col += sun_colour * toward * low_sun * (1.0 - thick) * 1.2;
 
 	// Cumulus over cirrus, premultiplied; returned straight for mix().
