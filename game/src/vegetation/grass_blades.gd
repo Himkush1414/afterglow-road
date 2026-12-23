@@ -1,51 +1,154 @@
 class_name GrassBlades
 extends RefCounted
-## Builds a tuft of real grass: thin tapered blades that bend outward, as
-## triangles instead of a picture on a card. Vertex colour R is the tip
-## weight that grass.gdshader leans by. Numbers: the "blades" object of a
+## Builds small plants as triangles instead of pictures on cards: tufts of
+## tapered blades that arch outward, fern fronds, and stems that carry a
+## flower or a seed spike. Vertex colour, read by grass.gdshader: R how far
+## up the blade (0 root, 1 tip), G what it is (0 green, CENTRE, PETAL),
+## B a random number per blade. Numbers: the "blades" object of a
 ## ground-cover type.
 
-## Triangles per blade: a quad below and a pointed triangle above.
-const BLADE_TRIANGLES := 3
-## Height share of the bend between the two parts of a blade.
-const KNEE := 0.55
+## Vertex colour G of a flower's petals or a seed spike, and of its centre.
+const PETAL := 1.0
+const CENTRE := 0.5
+## Half width of a seed spike as a share of its half length.
+const SPIKE_WIDTH := 0.09
+## Golden angle: spreads blades evenly round the plant.
+const TURN := 2.39996
 
 
-## The tuft for `cfg`: count blades, height_m [low, high], width_m at the
+## The plant for `cfg`: `count` blades, height_m [low, high], width_m at the
 ## root, spread_m radius of the roots and bend (sideways share of the height
-## at the tip). The same `seed_value` gives the same tuft.
-static func mesh(cfg: Dictionary, seed_value: int) -> ArrayMesh:
+## at the tip). Optional: leaflets (pairs along each blade: a fern frond)
+## with leaflet_m, the length of the longest; heads (blades that end in a
+## flower) with petals (0: a seed spike) and head_m, its radius.
+## `segments`: parts a blade is bent in. The same `seed_value` gives the
+## same plant.
+static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var heights: Array = cfg.height_m
+	var heads := int(cfg.get("heads", 0))
+	var leaflets := int(cfg.get("leaflets", 0))
+	var start := rng.randf() * TAU
 	for i in int(cfg.count):
-		var angle := rng.randf() * TAU
-		var root := Vector3(cos(angle), 0.0, sin(angle)) * sqrt(rng.randf()) * float(cfg.spread_m)
+		var angle := start + i * TURN + rng.randf_range(-0.5, 0.5)
+		var from_centre := sqrt(rng.randf())
+		var root := Vector3(cos(angle), 0.0, sin(angle)) * from_centre * float(cfg.spread_m)
 		var height := rng.randf_range(float(heights[0]), float(heights[1]))
-		var out := Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU)
-		var lean := out * height * float(cfg.bend) * rng.randf_range(0.4, 1.0)
-		var side := out.rotated(Vector3.UP, rng.randf_range(0.6, 2.5)) * float(cfg.width_m) * 0.5
-		var knee := root + lean * KNEE * KNEE + Vector3.UP * height * KNEE
-		var tip := root + lean + Vector3.UP * height
-		# Lit like the ground it grows from, a little toward where it leans.
-		var normal := (Vector3.UP + out * 0.35).normalized()
-		var points := [
-			[root - side, 0.0],
-			[root + side, 0.0],
-			[knee + side * 0.8, KNEE],
-			[root - side, 0.0],
-			[knee + side * 0.8, KNEE],
-			[knee - side * 0.8, KNEE],
-			[knee - side * 0.8, KNEE],
-			[knee + side * 0.8, KNEE],
-			[tip, 1.0],
-		]
-		for p: Array in points:
-			st.set_color(Color(p[1], 0.0, 0.0))
-			st.set_normal(normal)
-			st.set_uv(Vector2(0.5, 1.0 - float(p[1])))
-			st.add_vertex(p[0])
+		if i < heads:
+			height = float(heights[1]) * rng.randf_range(0.85, 1.0)
+		# Outer blades lean away from the middle, inner ones any way.
+		var out_angle := angle + rng.randf_range(-1.0, 1.0) * (1.6 - from_centre)
+		var out := Vector3(cos(out_angle), 0.0, sin(out_angle))
+		var lean := height * float(cfg.bend) * rng.randf_range(0.35, 1.0)
+		if i < heads:
+			lean *= 0.4
+		var side := out.cross(Vector3.UP).rotated(Vector3.UP, rng.randf_range(-0.7, 0.7))
+		var blade := Blade.new(root, out * lean, height, side, rng.randf())
+		if leaflets > 0:
+			_frond(st, blade, leaflets, float(cfg.leaflet_m) * height / float(heights[1]))
+		else:
+			_strip(st, blade, float(cfg.width_m), segments)
+		if i < heads:
+			_head(st, blade, int(cfg.get("petals", 0)), float(cfg.head_m))
 	st.index()
 	return st.commit()
+
+
+## One blade: an arch from its root, bent more toward the tip.
+class Blade:
+	var root: Vector3
+	var lean: Vector3
+	var height: float
+	var side: Vector3
+	var shade: float
+
+	func _init(from: Vector3, over: Vector3, up: float, across: Vector3, number: float) -> void:
+		root = from
+		lean = over
+		height = up
+		side = across
+		shade = number
+
+	func at(t: float) -> Vector3:
+		# The tip of a blade that leans far sinks a little.
+		var sink := lean.length() * 0.35 * t * t * t
+		return root + lean * t * t + Vector3.UP * (height * t - sink)
+
+	## Lit like the ground it grows from, a little toward where it leans.
+	func normal() -> Vector3:
+		return (Vector3.UP * height + lean * 0.6).normalized()
+
+
+static func _vertex(st: SurfaceTool, b: Blade, p: Vector3, t: float, kind := 0.0) -> void:
+	st.set_color(Color(t, kind, b.shade))
+	st.set_normal(b.normal())
+	st.set_uv(Vector2(0.5, 1.0 - t))
+	st.add_vertex(p)
+
+
+static func _strip(st: SurfaceTool, b: Blade, width: float, segments: int) -> void:
+	var half := b.side * width * 0.5
+	for k in segments:
+		var t0 := float(k) / segments
+		var t1 := float(k + 1) / segments
+		var w0 := half * (1.0 - t0 * t0 * 0.8)
+		var w1 := half * (1.0 - t1 * t1 * 0.8)
+		_vertex(st, b, b.at(t0) - w0, t0)
+		_vertex(st, b, b.at(t0) + w0, t0)
+		if k == segments - 1:
+			_vertex(st, b, b.at(1.0), 1.0)
+			continue
+		_vertex(st, b, b.at(t1) + w1, t1)
+		_vertex(st, b, b.at(t0) - w0, t0)
+		_vertex(st, b, b.at(t1) + w1, t1)
+		_vertex(st, b, b.at(t1) - w1, t1)
+
+
+## Leaflets in pairs along the blade, longest a third of the way up.
+static func _frond(st: SurfaceTool, b: Blade, pairs: int, longest: float) -> void:
+	_strip(st, b, longest * 0.06, 2)
+	for k in pairs:
+		var t := 0.14 + 0.84 * float(k) / pairs
+		var step := 0.8 / pairs
+		var length := longest * (minf(t / 0.35, 1.0) if t < 0.35 else 1.0 - 0.9 * (t - 0.35) / 0.65)
+		var here := b.at(t)
+		var next := b.at(minf(t + step, 1.0))
+		for s: float in [-1.0, 1.0]:
+			var tip := here + b.side * s * length + (next - here) * 0.9 - Vector3.UP * length * 0.18
+			_vertex(st, b, here, t)
+			_vertex(st, b, next, t)
+			_vertex(st, b, tip, minf(t + 0.1, 1.0))
+
+
+## A flower of `petals` petals that looks up and outward, or a seed spike.
+static func _head(st: SurfaceTool, b: Blade, petals: int, radius: float) -> void:
+	var top := b.at(1.0)
+	if petals == 0:
+		# Two crossed spindles, widest below the middle.
+		var along := (top - b.at(0.8)).normalized()
+		var low := top - along * radius
+		var belly := top - along * radius * 0.3
+		var high := top + along * radius
+		for turn: float in [0.0, PI * 0.5]:
+			var across := b.side.rotated(Vector3.UP, turn) * radius * SPIKE_WIDTH
+			for p: Vector3 in [low, belly + across, high, low, high, belly - across]:
+				_vertex(st, b, p, 1.0, PETAL)
+		return
+	var face := (Vector3.UP + b.lean.normalized() * 0.5).normalized()
+	var u := b.side
+	var v := face.cross(u).normalized()
+	for k in petals:
+		var a0 := TAU * k / petals
+		var a1 := a0 + TAU / petals * 0.85
+		var am := (a0 + a1) * 0.5
+		var droop := face * radius * 0.15
+		_vertex(st, b, top, 1.0, PETAL)
+		_vertex(st, b, top + (u * cos(a0) + v * sin(a0)) * radius - droop, 1.0, PETAL)
+		_vertex(st, b, top + (u * cos(a1) + v * sin(a1)) * radius - droop, 1.0, PETAL)
+		var lift := top + face * radius * 0.12
+		_vertex(st, b, lift, 1.0, CENTRE)
+		_vertex(st, b, lift + (u * cos(a0) + v * sin(a0)) * radius * 0.3, 1.0, CENTRE)
+		_vertex(st, b, lift + (u * cos(am + 0.6) + v * sin(am + 0.6)) * radius * 0.3, 1.0, CENTRE)

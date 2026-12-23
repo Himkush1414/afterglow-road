@@ -249,7 +249,7 @@ func test_a_type_of_real_blades_needs_no_model() -> void:
 		var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var tips: PackedColorArray = a[Mesh.ARRAY_COLOR]
 		var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-		check_eq(index.size(), 9 * GrassBlades.BLADE_TRIANGLES * 3, "three triangles a blade")
+		check_eq(index.size(), 9 * 3 * 3, "three triangles a blade in the low detail")
 		var top := 0.0
 		for i in at.size():
 			top = maxf(top, at[i].y)
