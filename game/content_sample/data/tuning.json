@@ -132,11 +132,6 @@
 		"wet_roughness": 0.4
 	},
 	"water": {
-		"shallow_color": [
-			0.36,
-			0.52,
-			0.48
-		],
 		"deep_color": [
 			0.05,
 			0.16,
@@ -148,7 +143,6 @@
 			0.9
 		],
 		"bank_m": 2.0,
-		"deep_m": 3.0,
 		"foam_m": 0.3,
 		"flow_min_mps": 0.6,
 		"flow_max_mps": 1.5,

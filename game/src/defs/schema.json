@@ -1615,15 +1615,6 @@
 		"tuning_water": {
 			"type": "object",
 			"fields": {
-				"shallow_color": {
-					"type": "list",
-					"of": {
-						"type": "number",
-						"min": 0,
-						"max": 1
-					},
-					"min_len": 3
-				},
 				"deep_color": {
 					"type": "list",
 					"of": {
@@ -1633,6 +1624,35 @@
 					},
 					"min_len": 3
 				},
+				"absorption": {
+					"type": "list",
+					"of": {
+						"type": "number",
+						"min": 0
+					},
+					"min_len": 3,
+					"optional": true
+				},
+				"bank_mirror": {
+					"type": "list",
+					"of": {
+						"type": "number",
+						"min": 0,
+						"max": 1
+					},
+					"min_len": 2,
+					"optional": true
+				},
+				"flow_period_s": {
+					"type": "number",
+					"min": 0.5,
+					"optional": true
+				},
+				"ripple_range_m": {
+					"type": "number",
+					"min": 1,
+					"optional": true
+				},
 				"foam_color": {
 					"type": "list",
 					"of": {
@@ -1641,10 +1661,6 @@
 						"max": 1
 					},
 					"min_len": 3
-				},
-				"deep_m": {
-					"type": "number",
-					"min": 0.01
 				},
 				"foam_m": {
 					"type": "number",
@@ -1685,22 +1701,12 @@
 					"min": 0,
 					"optional": true
 				},
-				"river_deep_m": {
-					"type": "number",
-					"min": 0,
-					"optional": true
-				},
 				"ripple_strength": {
 					"type": "number",
 					"min": 0,
 					"optional": true
 				},
 				"foam_amount": {
-					"type": "number",
-					"min": 0,
-					"optional": true
-				},
-				"shallow_opacity": {
 					"type": "number",
 					"min": 0,
 					"optional": true
