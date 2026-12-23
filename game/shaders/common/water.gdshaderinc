@@ -8,6 +8,9 @@
 // down, where a river mirrors its banks and trees and not the sky, the
 // mirror turns dark (bank_mirror).
 
+// Greatest slope of a ripple.
+const float MAX_TILT = 0.22;
+
 uniform sampler2D ground_tex : filter_nearest, repeat_disable;
 uniform float origin_offset = 0.0;
 uniform float sample_m = 2.0;
@@ -160,6 +163,9 @@ void water_fragment(vec2 uv, float time, float depth, float distance_m, out vec3
 	float strength = (flowing ? ripple_strength : clamp(0.4 + 0.3 * wind_speed, 0.2, 1.5) * 0.6) * near;
 	n.xy *= strength * (1.0 - foam * 0.7);
 	n.xy += rain_ripple(v_world.xz, time) * near;
+	// Water never stands steeper than this; a steeper mirror would show what
+	// is below the horizon.
+	n.xy *= min(1.0, MAX_TILT * n.z / max(length(n.xy), 1e-4));
 	normal_map = normalize(n) * 0.5 + 0.5;
 	rough = mix(roughness_value + 0.12 * (1.0 - near), 0.7, foam);
 }
