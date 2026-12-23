@@ -76,7 +76,7 @@ class ValidateTreesTest(unittest.TestCase):
         with open(os.path.join(d, "assetgen", "trees.json"), "w") as f:
             json.dump({
                 "category": "tree", "budgets": {"mature": BUDGETS, "dead": BUDGETS},
-                "species": {"a": {"clumps": {}}, "bare": {}},
+                "species": {"a": {"crown": {}}, "bare": {}},
                 "models": [{"id": "a_mature", "seed": 1}, {"id": "snag", "seed": 1}],
             }, f)
         with open(os.path.join(d, "data", "trees.json"), "w") as f:
