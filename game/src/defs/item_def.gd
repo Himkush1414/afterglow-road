@@ -30,6 +30,10 @@ var fuel_gmin: float
 var fuel_class: StringName
 ## Sparse effect fields as in the data (read-only); empty when none.
 var effect: Dictionary = {}
+## How it hunts and how it flies, sparse as in the data (read-only); empty
+## when it does not.
+var weapon: Dictionary = {}
+var flight: Dictionary = {}
 ## Build piece the item deploys, or &"".
 var place_piece: StringName
 
@@ -60,6 +64,8 @@ static func from_dict(d: Dictionary) -> ItemDef:
 		it.fuel_class = d.fuel["class"]
 	if d.effect != null:
 		it.effect = d.effect
+	it.weapon = d.get("weapon", {})
+	it.flight = d.get("flight", {})
 	if d.place != null:
 		it.place_piece = d.place.piece
 	return it

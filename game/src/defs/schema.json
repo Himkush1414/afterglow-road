@@ -128,7 +128,10 @@
 						"fish",
 						"light",
 						"ignite",
-						"water"
+						"water",
+						"stab",
+						"bow",
+						"sling"
 					]
 				},
 				"tier": {
@@ -330,6 +333,133 @@
 						"torch",
 						"container"
 					]
+				},
+				"weapon": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"kind": {
+							"type": "string",
+							"enum": [
+								"shoot",
+								"throw"
+							]
+						},
+						"ammo": {
+							"type": "id",
+							"ref": "items",
+							"optional": true
+						},
+						"speed_ms": {
+							"type": "list",
+							"min_len": 2,
+							"of": {
+								"type": "number",
+								"min": 0
+							}
+						},
+						"draw_s": {
+							"type": "number",
+							"min": 0
+						},
+						"least_draw": {
+							"type": "number",
+							"min": 0,
+							"max": 1,
+							"optional": true
+						},
+						"damage": {
+							"type": "number",
+							"min": 0
+						},
+						"spread_deg": {
+							"type": "number",
+							"min": 0,
+							"optional": true
+						},
+						"stamina_s": {
+							"type": "number",
+							"min": 0,
+							"optional": true
+						},
+						"kick_deg": {
+							"type": "number",
+							"optional": true
+						},
+						"look": {
+							"type": "object",
+							"optional": true,
+							"fields": {
+								"tip": {
+									"type": "list",
+									"min_len": 2,
+									"of": {
+										"type": "number"
+									},
+									"optional": true
+								},
+								"pull_m": {
+									"type": "list",
+									"min_len": 2,
+									"of": {
+										"type": "number",
+										"min": 0
+									},
+									"optional": true
+								},
+								"string_r": {
+									"type": "number",
+									"min": 0,
+									"optional": true
+								},
+								"string_colour": {
+									"type": "string",
+									"optional": true
+								},
+								"turn_hz": {
+									"type": "number",
+									"min": 0,
+									"optional": true
+								},
+								"pouch_m": {
+									"type": "number",
+									"min": 0,
+									"optional": true
+								}
+							}
+						}
+					}
+				},
+				"flight": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"drag": {
+							"type": "number",
+							"min": 0,
+							"optional": true
+						},
+						"sticks": {
+							"type": "bool",
+							"optional": true
+						},
+						"point_m": {
+							"type": "number",
+							"min": 0,
+							"optional": true
+						},
+						"depth_m": {
+							"type": "number",
+							"min": 0,
+							"optional": true
+						},
+						"break_chance": {
+							"type": "number",
+							"min": 0,
+							"max": 1,
+							"optional": true
+						}
+					}
 				}
 			}
 		},

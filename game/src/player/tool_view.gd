@@ -22,6 +22,8 @@ const ELBOW := Vector3(0.3, -0.6, 0.0)
 var errors: PackedStringArray = []
 ## The working edge in the grip's frame (edge_of).
 var edge := Vector3.ZERO
+## How far the other hand pulls a string back from the handle, m (0: none).
+var pulled := 0.0
 
 var _contact_max_m := 0.0
 ## Tool class -> {poses, arc, support_m}; "" for classes without their own.
@@ -78,8 +80,10 @@ static func grip_frame(at: Vector3, handle: Vector3, edge_dir: Vector3) -> Trans
 
 
 ## The working edge of `item` in the frame of its grip `grip` (both relative
-## to the item's parent): the mean of the vertices farthest along +X.
-static func edge_of(item: Node3D, grip: Transform3D) -> Vector3:
+## to the item's parent): the mean of the vertices farthest along +X, or
+## along the handle (+Y) for a `pointed` tool.
+static func edge_of(item: Node3D, grip: Transform3D, pointed := false) -> Vector3:
+	var ahead := Vector3.UP if pointed else Vector3.RIGHT
 	var far := -INF
 	var sum := Vector3.ZERO
 	var n := 0
@@ -93,11 +97,11 @@ static func edge_of(item: Node3D, grip: Transform3D) -> Vector3:
 			var vertices: PackedVector3Array = mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
 			for v in vertices:
 				var p := xf * v
-				if p.x > far + EDGE_M:
-					far = p.x
+				if p.dot(ahead) > far + EDGE_M:
+					far = p.dot(ahead)
 					sum = Vector3.ZERO
 					n = 0
-				if p.x >= far - EDGE_M:
+				if p.dot(ahead) >= far - EDGE_M:
 					sum += p
 					n += 1
 	return sum / n if n > 0 else Vector3.ZERO
@@ -121,14 +125,21 @@ func grip(motion: Vector2, contact := Vector3.INF) -> Transform3D:
 	return at
 
 
-## Whether the other hand holds the handle too.
+## Whether the other hand holds the handle too, or a string `pulled` back.
 func has_support() -> bool:
-	return float(_set.get("support_m", 0.0)) > 0.0 or float(_set.get("shaft_m", 0.0)) > 0.0
+	return (
+		pulled > 0.0
+		or float(_set.get("support_m", 0.0)) > 0.0
+		or float(_set.get("shaft_m", 0.0)) > 0.0
+	)
 
 
 ## The other hand's grip for the grip `at`: support_m further down the handle,
-## or, for a tool held by a cross bar, shaft_m along the shaft (its +X).
+## or, for a tool held by a cross bar, shaft_m along the shaft (its +X), or
+## at the string.
 func support(at: Transform3D) -> Transform3D:
+	if pulled > 0.0:
+		return at.translated_local(Vector3(-pulled, 0.0, 0.0))
 	var shaft := float(_set.shaft_m)
 	if shaft > 0.0:
 		var b := at.basis
