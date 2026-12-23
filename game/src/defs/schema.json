@@ -2728,6 +2728,96 @@
 				}
 			}
 		},
+		"tuning_mist": {
+			"type": "object",
+			"fields": {
+				"cell_m": {
+					"type": "number",
+					"min": 10
+				},
+				"radius_m": {
+					"type": "number",
+					"min": 10
+				},
+				"count": {
+					"type": "int",
+					"min": 1,
+					"max": 200
+				},
+				"hollow_m": {
+					"type": "number",
+					"min": 0
+				},
+				"height_m": {
+					"type": "number",
+					"min": 0
+				},
+				"width_m": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"mist_high_m": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"cloud_high_m": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"density": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"near_m": {
+					"type": "number",
+					"min": 0
+				},
+				"drift_m": {
+					"type": "number",
+					"min": 0
+				},
+				"period_s": {
+					"type": "number",
+					"min": 1
+				},
+				"hours": {
+					"type": "list",
+					"of": {
+						"type": "list",
+						"min_len": 3,
+						"of": {
+							"type": "number",
+							"min": 0
+						}
+					}
+				},
+				"fade_h": {
+					"type": "number",
+					"min": 0
+				},
+				"cloud_cover": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				}
+			}
+		},
 		"tuning_birds": {
 			"type": "object",
 			"fields": {
@@ -5057,6 +5147,10 @@
 					},
 					"lightning": {
 						"type": "tuning_lightning"
+					},
+					"mist": {
+						"type": "tuning_mist",
+						"optional": true
 					},
 					"birds": {
 						"type": "tuning_birds",

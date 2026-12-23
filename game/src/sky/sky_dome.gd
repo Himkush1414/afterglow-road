@@ -72,6 +72,8 @@ var cumulus_texture: NoiseTexture2D
 var cirrus_texture: NoiseTexture2D
 ## The birds around the viewer (null: content without them).
 var birds: Birds = null
+## Mist banks and low clouds (null: content without them).
+var mist: MistBanks = null
 ## Parameter updates so far (one per game minute shown).
 var updates := 0
 
@@ -161,6 +163,8 @@ func _process(delta: float) -> void:
 		if birds != null:
 			var sun: Vector3 = _next.sun_dir
 			birds.fly(delta, cam.global_position, sun.y, visibility_m)
+		if mist != null:
+			mist.follow(cam.global_position)
 
 
 func _setup_birds(cfg: Dictionary) -> void:
@@ -175,6 +179,21 @@ func _setup_birds(cfg: Dictionary) -> void:
 	add_child(birds)
 	if not birds.setup(cfg, Rng.save_seed):
 		errors.append_array(birds.errors)
+
+
+## Adds mist banks over the terrain (see MistBanks.setup) from the "mist"
+## tuning `cfg`; none when it is empty.
+func add_mist(cfg: Dictionary, height_at: Callable, depth_at: Callable, amount: float) -> void:
+	if cfg.is_empty():
+		return
+	mist = MistBanks.new()
+	mist.name = "MistBanks"
+	mist.top_level = true
+	add_child(mist)
+	if not mist.setup(cfg, height_at, depth_at, amount, Water.uses_desktop_path()):
+		errors.append_array(mist.errors)
+		mist.free()
+		mist = null
 
 
 ## Hands the shader the values of game minute `gmin`, blending from the
@@ -200,6 +219,8 @@ func show_minute(gmin: int) -> void:
 	material.set_shader_parameter("blend_t0", t0)
 	environment.ambient_light_energy = float(now.ambient_energy)
 	_apply_fog(now, _hours(gmin))
+	if mist != null:
+		mist.light(_hours(gmin), cloud_cover, mist_allowed, now)
 	updates += 1
 	if gmin % MEASURE_EVERY_GMIN == 0:
 		_measure_time.call_deferred()
