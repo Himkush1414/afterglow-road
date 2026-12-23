@@ -21,7 +21,7 @@ var errors: PackedStringArray = []
 ## Ground layer at an engine position (&"" on a way).
 var layer_at := func(_pos: Vector3) -> StringName: return &""
 var depth_of := func(_pos: Vector3) -> float: return 0.0
-var now_gmin := func() -> float: return 0.0
+var minute_now := func() -> float: return 0.0
 ## Whether the condition a drop names holds now.
 var condition_met := func(_name: String) -> bool: return false
 
@@ -211,7 +211,7 @@ func left_of(id: String, k: Dictionary) -> float:
 	if not _touched.has(id):
 		return 1.0
 	var t: Array = _touched[id]
-	if float(t[1]) > 0.0 and float(now_gmin.call()) >= float(t[1]):
+	if float(t[1]) > 0.0 and float(minute_now.call()) >= float(t[1]):
 		_touched.erase(id)
 		return 1.0
 	return clampf(1.0 - float(t[0]) / float(k.hp), 0.0, 1.0)
@@ -238,7 +238,7 @@ func strike(s: ResourceSpot, power: float) -> void:
 	var ready := 0.0
 	if done >= hp:
 		var days := float(k.regrow_gdays)
-		ready = float(now_gmin.call()) + days * DAY_GMIN if days > 0.0 else -1.0
+		ready = float(minute_now.call()) + days * DAY_GMIN if days > 0.0 else -1.0
 	_touched[s.id] = [done, ready]
 	s.show_state(done < hp)
 	if not out.is_empty():
@@ -248,7 +248,7 @@ func strike(s: ResourceSpot, power: float) -> void:
 func _lucky(id: String, i: int, d: Dictionary) -> bool:
 	if String(d.condition) != "" and not condition_met.call(String(d.condition)):
 		return false
-	var day := floori(float(now_gmin.call()) / DAY_GMIN)
+	var day := floori(float(minute_now.call()) / DAY_GMIN)
 	return Rng.for_key(hash([id, i, day])).randf() < float(d.chance)
 
 
@@ -256,7 +256,7 @@ func _stacks(item: StringName, n: int) -> Array[ItemStack]:
 	var out: Array[ItemStack] = []
 	var def := ContentDB.item(item)
 	while def != null and n > 0:
-		var s := ItemStack.of(def, mini(n, maxi(1, def.stack)), now_gmin.call())
+		var s := ItemStack.of(def, mini(n, maxi(1, def.stack)), minute_now.call())
 		n -= s.n
 		out.append(s)
 	return out
@@ -280,7 +280,7 @@ func refresh() -> void:
 
 ## {spot id: [damage done, ready game minute]} without those full again.
 func to_save() -> Dictionary:
-	var now: float = now_gmin.call()
+	var now: float = minute_now.call()
 	var out := {}
 	for id: String in _touched:
 		var t: Array = _touched[id]

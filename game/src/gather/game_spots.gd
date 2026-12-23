@@ -33,7 +33,7 @@ static func add_to(game: Game) -> GameSpots:
 		return null
 	s.layer_at = s._ground.main_layer
 	s.depth_of = game.water.depth_at
-	s.now_gmin = func() -> float: return game.clock.now_gmin
+	s.minute_now = func() -> float: return game.clock.now_gmin
 	s.condition_met = s._holds
 	if not s.setup(game.world, cfg):
 		Log.warn("spots", "; ".join(s.errors))

@@ -28,7 +28,7 @@ func before_each() -> void:
 	_spots = ResourceSpots.new()
 	_spots.layer_at = func(p: Vector3) -> StringName: return &"ground" if p.x < 60.0 else &"other"
 	_spots.depth_of = func(p: Vector3) -> float: return 1.0 if p.z > 30.0 else 0.0
-	_spots.now_gmin = func() -> float: return _now
+	_spots.minute_now = func() -> float: return _now
 	_got.clear()
 	_spots.yielded.connect(func(s: Array[ItemStack], _at: Vector3) -> void: _got.append_array(s))
 	check(_spots.setup(_world, _cfg()), ", ".join(_spots.errors))
