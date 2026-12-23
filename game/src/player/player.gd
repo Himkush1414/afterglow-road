@@ -315,7 +315,7 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 		):
 			_drink_from_water()
 	elif intent == &"interact" and kind == &"hold":
-		if not take_focused() and not fire_use.hold():
+		if not _pack_focused() and not take_focused() and not fire_use.hold():
 			_fill_held()
 	elif intent == &"interact" and kind == &"release":
 		fire_use.release()
@@ -331,7 +331,7 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	elif intent == &"offhand" and kind == &"press":
 		_toggle_offhand()
 	elif placing() and intent == &"primary" and kind == &"press":
-		if not placement.valid and tools.can_swing():
+		if not placement.valid and tools.can_swing() and not placement.done.is_valid():
 			cancel_placement()  # aimed at something to strike, not to place on
 			tools.press()
 		else:
@@ -530,7 +530,11 @@ func confirm_placement() -> WorldItem:
 		message.emit(placement.reason, {})
 		return null
 	var at := placement.pose
+	var done := placement.done
 	cancel_placement()
+	if done.is_valid():  # a piece to set up, not the held item
+		done.call(at)
+		return null
 	var w := _release_to_world()
 	place_item.call(w, at)
 	w.sleeping = true
@@ -640,6 +644,15 @@ func _sleep_focused() -> bool:
 	if it == null or not it.get_parent().has_method(&"sleep_place"):
 		return false
 	sleep_requested.emit(it.get_parent().call(&"sleep_place"))
+	return true
+
+
+## Packs up the focused tent, box or the like; false when none is focused.
+func _pack_focused() -> bool:
+	var it := interactor.focused if interactor else null
+	if it == null or not it.get_parent().has_method(&"pack_up"):
+		return false
+	it.get_parent().call(&"pack_up")
 	return true
 
 

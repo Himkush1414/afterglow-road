@@ -67,6 +67,30 @@ func _aim(target: Vector3) -> void:
 	_place.update(_root.get_world_3d().direct_space_state, EYE, (target - EYE).normalized())
 
 
+func test_a_free_piece_stands_upright_and_reports_its_place() -> void:
+	_box(Vector3(20.0, 1.0, 20.0), Vector3(0.0, -0.5, 0.0), 8.0)
+	var look := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(1.0, 0.5, 1.0)
+	look.mesh = mesh
+	look.position.y = 0.25
+	var got := []
+	var rules := {
+		"size": mesh.size, "slope_deg": 20.0, "upright": true, "reach_m": 4.0, "step_deg": 15.0
+	}
+	_place.start_free(look, rules, func(at: Transform3D) -> void: got.append(at))
+	await _aim(Vector3(0.0, 0.0, -2.5))
+	check(_place.valid, _place.reason)
+	check(_place.pose.basis.y.angle_to(Vector3.UP) < 0.001, "upright on a slope")
+	_place.done.call(_place.pose)
+	check_eq(got.size(), 1)
+	_box(Vector3(0.4, 2.0, 0.4), Vector3(0.0, 1.0, -2.6))
+	await _aim(Vector3(0.0, 0.3, -2.0))
+	check(not _place.valid, "a post is in the way")
+	_place.stop()
+	check(not _place.done.is_valid(), "forgotten when it ends")
+
+
 func test_t_12_6_table_slope_water() -> void:
 	var table := _box(Vector3(1.0, 0.1, 1.0), Vector3(0.0, 0.75, -1.0))
 	await _aim(Vector3(0.0, 0.8, -1.0))

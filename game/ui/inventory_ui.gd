@@ -256,6 +256,7 @@ func close() -> void:
 		split_box.cancel()
 	_hold_slot = -1
 	craft.release()
+	craft.at(&"hand")
 	if UiState.panel == KIND:
 		UiState.set_mode(UiState.Mode.GAME)
 		get_tree().paused = false

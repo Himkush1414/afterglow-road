@@ -8,6 +8,8 @@ extends VBoxContainer
 
 ## `recipe` was made; `left` found no room in the inventory.
 signal made(recipe: RecipeDef, left: Array[ItemStack])
+## `recipe` sets up a piece and can be paid: its place is to be chosen.
+signal place_wanted(recipe: RecipeDef)
 
 const WIDTH := 392
 const HEIGHT := 430
@@ -19,6 +21,7 @@ const SMALL := 12
 const GAP_PX := 6
 const MISSING := Color(0.93, 0.42, 0.36)
 const FAINT := 0.45
+const PIECE_ICONS := "assets/icons/pieces/piece_"
 
 var crafting: Crafting
 var station := &"hand"
@@ -37,6 +40,7 @@ var clock_now: Callable = func() -> float: return 0.0
 
 var _style: StyleBox
 var _on_style: StyleBox
+var _title: Label
 
 
 func _init(style: StyleBox, on_style: StyleBox) -> void:
@@ -49,6 +53,7 @@ func _init(style: StyleBox, on_style: StyleBox) -> void:
 	var title := _label("craft.tab.hand", FONT_SIZE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
+	_title = title
 	for key: String in ["craft.filter.all", "craft.filter.can"]:
 		var b := Button.new()
 		b.text = key
@@ -70,6 +75,16 @@ func _init(style: StyleBox, on_style: StyleBox) -> void:
 ## Lists what `c` knows from now on.
 func follow(c: Crafting) -> void:
 	crafting = c
+	refresh()
+
+
+## Lists what is made at `id` (a build piece, or &"hand").
+func at(id: StringName) -> void:
+	station = id
+	if id == &"hand":
+		_title.text = "craft.tab.hand"
+	else:
+		_title.text = tr("craft.at").format({"station": tr("piece." + String(id))})
 	refresh()
 
 
@@ -102,6 +117,10 @@ func begin(r: RecipeDef) -> void:
 	crafting.looked_at(r.id)
 	held_s = 0.0
 	making = r if crafting.can_make(r) else null
+	if making != null and r.piece != &"":
+		making = null
+		place_wanted.emit(r)
+		return
 	refresh()
 
 
@@ -176,8 +195,8 @@ func _build(r: RecipeDef) -> Dictionary:
 	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.add_child(right)
 	var make := Button.new()
-	make.text = "craft.make"
-	make.tooltip_text = "craft.hold"
+	make.text = "craft.make" if r.piece == &"" else "craft.place"
+	make.tooltip_text = "craft.hold" if r.piece == &"" else ""
 	make.custom_minimum_size = BUTTON
 	make.add_theme_font_size_override(&"font_size", FONT_SIZE)
 	make.button_down.connect(begin.bind(r))
@@ -203,8 +222,8 @@ func _build(r: RecipeDef) -> Dictionary:
 
 func _show(r: RecipeDef, w: Dictionary) -> void:
 	var out: ItemDef = item_of.call(r.output)
-	(w.icon as TextureRect).texture = _picture(out)
-	var title := tr(out.name_key) if out != null else String(r.output)
+	(w.icon as TextureRect).texture = _picture(out) if out != null else _piece_picture(r)
+	var title := tr(out.name_key) if out != null else tr(r.piece_name)
 	(w.name as Label).text = title + (" ×%d" % r.qty if r.qty > 1 else "")
 	(w.dot as Label).visible = crafting.is_new(r.id)
 	var plan := crafting.plan(r)
@@ -251,6 +270,16 @@ static func _picture(def: ItemDef) -> Texture2D:
 	if def == null or def.icon == "" or not ResourceLoader.exists(def.icon):
 		return null
 	return load(def.icon) as Texture2D
+
+
+## A piece shows its own picture, or that of the first thing it costs.
+func _piece_picture(r: RecipeDef) -> Texture2D:
+	var path := "%s/%s%s.png" % [ContentDB.root, PIECE_ICONS, r.piece]
+	if r.piece != &"" and ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	if r.inputs.is_empty():
+		return null
+	return _picture(item_of.call(StringName(str(r.inputs[0][0].item))))
 
 
 static func _icon(px: int) -> TextureRect:
