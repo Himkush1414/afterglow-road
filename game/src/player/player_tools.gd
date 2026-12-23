@@ -86,6 +86,8 @@ func cancel() -> void:
 func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	_space = space
 	swing.tick(delta, _tired())
+	if _held() != null and _held().tool != null:
+		view.choose(_held().tool.tool_class)
 	_p.hands.place_left(_supports())
 	var touched := _aimed() if _p.held_stack != null and can_swing() else {}
 	in_reach = _strikes(touched)

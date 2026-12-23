@@ -2,14 +2,15 @@ class_name ToolView
 extends RefCounted
 ## Where a held swing tool is in the first-person view (Q-285): three key
 ## poses of its grip (rest, drawn back, strike) blended by ToolSwing.motion,
-## and an optional fourth, "follow", that a miss swings on to.
+## and an optional fourth, "follow", that a miss swings on to. "classes" gives
+## a tool class poses, an arc and a support of its own; what it leaves out is
+## as for the others. The grip strikes along an "arc" bulging that far (m).
 ## When the swing will strike something, the strike pose is moved so that the
 ## tool's working edge meets the struck point, so the tool stops on the
 ## surface and never goes into it. Each hand closes around the handle from the
 ## side its forearm comes from (hand_turn). View space: x right, y up, z back, metres.
 ## Numbers: the "tool_view" object of the "hands" tuning.
 
-const POSES: Array[String] = ["rest", "draw", "strike"]
 const KEYS: Array[String] = ["at", "handle", "edge"]
 ## Vertices this near the farthest one count as the working edge (m).
 const EDGE_M := 0.003
@@ -22,32 +23,50 @@ var errors: PackedStringArray = []
 ## The working edge in the grip's frame (edge_of).
 var edge := Vector3.ZERO
 
-var _poses: Array[Transform3D] = []
 var _contact_max_m := 0.0
-var _support_m := 0.0
+## Tool class -> {poses, arc, support_m}; "" for classes without their own.
+var _sets := {}
+var _set := {}
 
 
 ## Uses the "tool_view" tuning `cfg`; false with `errors`.
 func setup(cfg: Dictionary) -> bool:
 	errors.clear()
-	_poses.clear()
-	for name in POSES:
-		var d: Dictionary = cfg.get(name, {})
-		for key in KEYS:
-			if not d.has(key):
-				errors.append("tool_view: %s has no %s" % [name, key])
+	_sets.clear()
+	_set = {}
 	if not cfg.has("contact_max_m"):
 		errors.append("tool_view: missing contact_max_m")
+	_add_set("", cfg)
+	var classes: Dictionary = cfg.get("classes", {})
+	for name: String in classes:
+		_add_set(name, cfg.merged(classes[name], true))
 	if not errors.is_empty():
+		_sets.clear()
 		return false
 	_contact_max_m = float(cfg.contact_max_m)
-	_support_m = float(cfg.get("support_m", 0.0))
-	for name in POSES:
-		var d: Dictionary = cfg[name]
-		_poses.append(grip_frame(_vec(d.at), _vec(d.handle), _vec(d.edge)))
-	var past: Dictionary = cfg.get("follow", cfg.strike)
-	_poses.append(grip_frame(_vec(past.at), _vec(past.handle), _vec(past.edge)))
+	choose(&"")
 	return true
+
+
+## Shows the swings of `tool_class` from now on.
+func choose(tool_class: StringName) -> void:
+	_set = _sets.get(String(tool_class), _sets.get("", {}))
+
+
+func _add_set(name: String, cfg: Dictionary) -> void:
+	var poses: Array[Transform3D] = []
+	var past: Dictionary = cfg.get("follow", cfg.get("strike", {}))
+	for d: Dictionary in [cfg.get("rest", {}), cfg.get("draw", {}), cfg.get("strike", {}), past]:
+		if not d.has_all(KEYS):
+			errors.append("tool_view: %s a pose without at, handle or edge" % name)
+			return
+		poses.append(grip_frame(_vec(d.at), _vec(d.handle), _vec(d.edge)))
+	_sets[name] = {
+		"poses": poses,
+		"arc": _vec(cfg.get("arc", [0, 0, 0])),
+		"support_m": float(cfg.get("support_m", 0.0)),
+		"shaft_m": float(cfg.get("shaft_m", 0.0)),
+	}
 
 
 ## A grip at `at` with the handle's working end toward `handle` (+Y) and the
@@ -88,25 +107,33 @@ static func edge_of(item: Node3D, grip: Transform3D) -> Vector3:
 ## from 1 to 2 on toward the follow pose);
 ## `contact`: the point to strike in the view, or INF when there is none.
 func grip(motion: Vector2, contact := Vector3.INF) -> Transform3D:
-	var strike := _poses[2]
+	var poses: Array[Transform3D] = _set.poses
+	var strike := poses[2]
 	if contact.is_finite():
 		# farther points are met on the same line of sight, so the arm does
 		# not stretch and the edge still covers the point on the screen
 		strike.origin = contact.limit_length(_contact_max_m) - strike.basis * edge
 		strike.origin.z = minf(strike.origin.z, -NEAREST_M)
 	if motion.y > 1.0:
-		return strike.interpolate_with(_poses[3], motion.y - 1.0)
-	return _poses[0].interpolate_with(_poses[1], motion.x).interpolate_with(strike, motion.y)
+		return strike.interpolate_with(poses[3], motion.y - 1.0)
+	var at := poses[0].interpolate_with(poses[1], motion.x).interpolate_with(strike, motion.y)
+	at.origin += (_set.arc as Vector3) * 4.0 * motion.y * (1.0 - motion.y)
+	return at
 
 
 ## Whether the other hand holds the handle too.
 func has_support() -> bool:
-	return _support_m > 0.0
+	return float(_set.get("support_m", 0.0)) > 0.0 or float(_set.get("shaft_m", 0.0)) > 0.0
 
 
-## The other hand's grip for the grip `at`: support_m further down the handle.
+## The other hand's grip for the grip `at`: support_m further down the handle,
+## or, for a tool held by a cross bar, shaft_m along the shaft (its +X).
 func support(at: Transform3D) -> Transform3D:
-	return at.translated_local(Vector3(0.0, -_support_m, 0.0))
+	var shaft := float(_set.shaft_m)
+	if shaft > 0.0:
+		var b := at.basis
+		return Transform3D(Basis(-b.y, b.x, b.z), at * Vector3(shaft, 0.0, 0.0))
+	return at.translated_local(Vector3(0.0, -float(_set.support_m), 0.0))
 
 
 ## How far a hand turns about the handle of the grip `at` (radians) so that its
