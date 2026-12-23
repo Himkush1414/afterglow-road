@@ -3465,6 +3465,54 @@
 				}
 			}
 		},
+		"tuning_view_sway": {
+			"type": "object",
+			"fields": {
+				"rate": {
+					"type": "number",
+					"min": 1
+				},
+				"lag_s": {
+					"type": "number",
+					"min": 0
+				},
+				"lag_m_per_rad": {
+					"type": "number",
+					"min": 0
+				},
+				"bob_m": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number"
+					}
+				},
+				"full_ms": {
+					"type": "number",
+					"min": 0.1
+				},
+				"stride_m": {
+					"type": "number",
+					"min": 0.1
+				},
+				"fall_m_per_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"fall_max_m": {
+					"type": "number",
+					"min": 0
+				},
+				"breath_m": {
+					"type": "number",
+					"min": 0
+				},
+				"breath_s": {
+					"type": "number",
+					"min": 0.1
+				}
+			}
+		},
 		"tuning_sleeve": {
 			"type": "object",
 			"fields": {
@@ -3512,6 +3560,10 @@
 		"tuning_hands": {
 			"type": "object",
 			"fields": {
+				"sway": {
+					"type": "tuning_view_sway",
+					"optional": true
+				},
 				"sleeve": {
 					"type": "tuning_sleeve",
 					"optional": true
