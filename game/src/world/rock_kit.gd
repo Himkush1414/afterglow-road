@@ -17,6 +17,8 @@ const STAND_IN_M := Vector3(8.0, 6.0, 0.6)
 const FACE_LIFT_M := 0.4
 
 static var _shared: RockKit
+## Terrain layer -> its textures (layer_maps).
+static var _maps := {}
 
 var _meshes := {}
 var _shapes := {}
@@ -47,19 +49,27 @@ func material() -> ShaderMaterial:
 		_material.shader = load(SHADER)
 		var slopes: Array = ContentDB.tuning("terrain").get("slope_layers", [])
 		var layer: String = slopes[-1].layer if not slopes.is_empty() else ""
+		var maps := layer_maps(layer)
+		_material.set_shader_parameter("textured", not maps.is_empty())
+		if not maps.is_empty():
+			_material.set_shader_parameter("albedo_height", maps[0])
+			_material.set_shader_parameter("normal_rough_ao", maps[1])
+	return _material
+
+
+## The two textures of a terrain layer [albedo and height; normal, roughness
+## and occlusion], or [] when the content has none.
+static func layer_maps(layer: String) -> Array[ImageTexture]:
+	if not _maps.has(layer):
 		var base := (
 			"%s/%s/%s%s" % [ContentDB.root, Terrain.TEXTURE_DIR, Terrain.TEXTURE_PREFIX, layer]
 		)
-		var textured := (
-			layer != ""
-			and ResourceLoader.exists(base + "_ah.png")
-			and ResourceLoader.exists(base + "_nra.png")
-		)
-		_material.set_shader_parameter("textured", textured)
-		if textured:
-			_material.set_shader_parameter("albedo_height", _mipmapped(base + "_ah.png"))
-			_material.set_shader_parameter("normal_rough_ao", _mipmapped(base + "_nra.png"))
-	return _material
+		var found: Array[ImageTexture] = []
+		if layer != "" and ResourceLoader.exists(base + "_ah.png"):
+			if ResourceLoader.exists(base + "_nra.png"):
+				found = [_mipmapped(base + "_ah.png"), _mipmapped(base + "_nra.png")]
+		_maps[layer] = found
+	return _maps[layer]
 
 
 static func model_path(type_id: String) -> String:

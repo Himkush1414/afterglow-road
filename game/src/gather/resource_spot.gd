@@ -20,11 +20,18 @@ var interactable: Interactable
 var target: ToolTarget
 
 var _shape := CollisionShape3D.new()
+var _middle := Vector3.ZERO
 
 
 ## Builds the body for `spot_id` of `owner_field`: `box` around the middle of
-## what is seen.
-func setup(owner_field: ResourceSpots, spot_id: String, of_kind: Dictionary, box: AABB) -> void:
+## what is seen, or `hull` in its place for solid ones.
+func setup(
+	owner_field: ResourceSpots,
+	spot_id: String,
+	of_kind: Dictionary,
+	box: AABB,
+	hull: Shape3D = null
+) -> void:
 	field = owner_field
 	id = spot_id
 	kind = of_kind
@@ -34,10 +41,17 @@ func setup(owner_field: ResourceSpots, spot_id: String, of_kind: Dictionary, box
 	b.size = box.size.max(Vector3.ONE * 0.16)
 	_shape.shape = b
 	_shape.position = box.get_center()
+	if hull != null:
+		_shape.shape = hull
+		_shape.position = Vector3.ZERO
+	_middle = box.get_center()
 	add_child(_shape)
 	target = ToolTarget.new()
 	target.tool_class = kind.tool_class
 	target.min_tier = kind.min_tier
+	if not kind.by_hand:
+		target.about = func() -> Dictionary:
+			return {"name_key": kind.name_key, "left": field.left_of(id, kind)}
 	target.struck.connect(func(power: float, _from: Vector3) -> void: field.strike(self, power))
 	add_child(target)
 	if kind.by_hand:
@@ -50,7 +64,7 @@ func setup(owner_field: ResourceSpots, spot_id: String, of_kind: Dictionary, box
 
 ## The middle of what is seen, global.
 func middle() -> Vector3:
-	return _shape.global_position
+	return global_transform * _middle
 
 
 ## The player's hand takes what is here (called by the reach at its end).
