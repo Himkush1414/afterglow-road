@@ -1,22 +1,31 @@
-// Water surface shared by the phone and desktop shaders (05 §7): colour by
-// depth over the terrain heights (shallow -> deep over deep_m), flecks of foam
-// below foam_m and on fast water, scrolling normal maps scaled by the wind, still bodies
-// scroll in world space, rivers along their ribbon at their flow speed.
-// Reflections come from the environment (low roughness, fresnel).
+// Water surface shared by the phone and desktop shaders (05 §7). Light is
+// absorbed on its way to the bed and back, red first (absorption, per metre),
+// and what is lost is replaced by the colour of the water itself. Foam laps at
+// the shore and rides on fast water. Normal maps scroll in world space on
+// still water and along the ribbon on rivers, in two phases that take turns,
+// so that a change of speed along the river never stretches the pattern.
+// Ripples flatten with distance. Reflections come from the environment; low
+// down, where a river mirrors its banks and trees and not the sky, the
+// mirror turns dark (bank_mirror).
 
 uniform sampler2D ground_tex : filter_nearest, repeat_disable;
 uniform float origin_offset = 0.0;
 uniform float sample_m = 2.0;
 uniform float height_scale = 0.02;
 uniform float height_offset = 0.0;
-uniform vec3 shallow_color : source_color = vec3(0.4, 0.5, 0.5);
 uniform vec3 deep_color : source_color = vec3(0.05, 0.15, 0.2);
 uniform vec3 foam_color : source_color = vec3(0.9);
-uniform float deep_m = 3.0;
+// Share of the light lost per metre of water: red, green, blue.
+uniform vec3 absorption = vec3(0.45, 0.25, 0.35);
+// Up to this rise of the mirrored ray (0 level, 1 straight up) the mirror
+// shows the banks; 0: open water, always the sky.
+uniform float bank_mirror : hint_range(0.0, 1.0) = 0.0;
+// Seconds after which a flow phase starts anew.
+uniform float flow_period_s = 6.0;
+// Distance at which the ripples are half as strong.
+uniform float ripple_range_m = 35.0;
 uniform float foam_m = 0.3;
 uniform float foam_amount : hint_range(0.0, 1.0) = 0.8;
-// The same as deep_m for rivers and streams, which are shallower.
-uniform float river_deep_m = 1.0;
 uniform float shore_fade_m = 0.05;
 // Metres a river is drawn beyond its width on each side.
 uniform float bank_m = 0.0;
@@ -87,44 +96,70 @@ float water_presence(vec2 uv, float depth) {
 	return shore * (1.0 - smoothstep(v_half - bank_m * 0.5, v_half, abs(uv.x)));
 }
 
-float water_deepness(float depth) {
-	return clamp(depth / (flowing ? river_deep_m : deep_m), 0.0, 1.0);
+// Share of each colour that comes back from the bed under `depth` metres of
+// water, seen along `view` (toward the eye): down at an angle, then up.
+vec3 water_clearness(float depth, vec3 view) {
+	return exp(-absorption * depth * (1.0 + 1.0 / max(view.y, 0.35)));
 }
 
-void water_fragment(vec2 uv, float time, float depth, out vec3 albedo, out vec3 normal_map, out float rough) {
-	vec3 c = mix(shallow_color, deep_color, water_deepness(depth));
-	vec2 ua;
-	vec2 ub;
-	vec2 uc;
+// How much of the sky the mirror shows: none low down between the banks.
+float sky_share(vec3 view, vec3 normal) {
+	if (bank_mirror <= 0.0) {
+		return 1.0;
+	}
+	return smoothstep(bank_mirror * 0.4, bank_mirror, reflect(-view, normal).y);
+}
+
+// Ripple tilts of the three layers at one flow phase.
+void flow_layers(vec2 p, out vec3 na, out vec3 nb, out vec3 nc) {
+	na = texture(normal_a, p / normal_tile_m).rgb * 2.0 - 1.0;
+	nb = texture(normal_b, (p * vec2(0.8, 1.0) + vec2(0.37, 0.0)) / (normal_tile_m * 0.6)).rgb * 2.0 - 1.0;
+	nc = texture(normal_a, (p + vec2(0.19, 0.0)) / (normal_tile_m * 0.27)).rgb * 2.0 - 1.0;
+}
+
+void water_fragment(vec2 uv, float time, float depth, float distance_m, out vec3 albedo, out vec3 normal_map, out float rough, out float foam) {
+	vec3 na;
+	vec3 nb;
+	vec3 nc;
 	if (flowing) {
 		// uv = (metres across, metres along the flow); ripples are longer than
-		// wide and the layers slide at different speeds
+		// wide. Near the banks the water is slower.
 		vec2 p = vec2(uv.x, uv.y * 0.55);
-		float s = v_speed * 0.55 * time;
-		ua = vec2(p.x, p.y - s) / normal_tile_m;
-		ub = vec2(p.x * 0.8 + 0.37, p.y - 0.7 * s) / (normal_tile_m * 0.6);
-		uc = vec2(p.x + 0.19, p.y - 1.25 * s) / (normal_tile_m * 0.27);
+		float speed = v_speed * 0.55 * (0.35 + 0.65 * smoothstep(0.0, 0.6, depth));
+		float phase = time / flow_period_s;
+		float a = fract(phase);
+		float b = fract(phase + 0.5);
+		vec3 a0; vec3 a1; vec3 a2;
+		vec3 b0; vec3 b1; vec3 b2;
+		// Every turn starts at another place, or the loop would be seen.
+		flow_layers(vec2(p.x + floor(phase) * 3.7, p.y - speed * flow_period_s * (a - 0.5)), a0, a1, a2);
+		flow_layers(vec2(p.x + floor(phase + 0.5) * 3.7 + 11.3, p.y - speed * flow_period_s * (b - 0.5)), b0, b1, b2);
+		float mix_b = abs(2.0 * a - 1.0);
+		na = mix(a0, b0, mix_b);
+		nb = mix(a1, b1, mix_b);
+		nc = mix(a2, b2, mix_b);
 	} else {
 		float s = 0.05 * wind_speed;
-		ua = v_world.xz / normal_tile_m + vec2(s, 0.6 * s) * time;
-		ub = v_world.xz / (normal_tile_m * 1.7) + vec2(-0.7 * s, 0.9 * s) * time;
-		uc = v_world.xz / (normal_tile_m * 0.4) + vec2(0.8 * s, -1.1 * s) * time;
+		vec2 xz = v_world.xz;
+		na = texture(normal_a, xz / normal_tile_m + vec2(s, 0.6 * s) * time).rgb * 2.0 - 1.0;
+		nb = texture(normal_b, xz / (normal_tile_m * 1.7) + vec2(-0.7 * s, 0.9 * s) * time).rgb * 2.0 - 1.0;
+		nc = texture(normal_a, xz / (normal_tile_m * 0.4) + vec2(0.8 * s, -1.1 * s) * time).rgb * 2.0 - 1.0;
 	}
-	vec3 na = texture(normal_a, ua).rgb * 2.0 - 1.0;
-	vec3 nb = texture(normal_b, ub).rgb * 2.0 - 1.0;
-	vec3 nc = texture(normal_a, uc).rgb * 2.0 - 1.0;
 	vec3 n = normalize(vec3(na.xy + nb.xy + 0.7 * nc.xy, na.z * nb.z * nc.z));
-	// Foam in flecks: along the shore, and on fast water where ripples meet.
-	float fleck = smoothstep(0.05, 0.45, nb.x + nc.y + 0.5 * na.y);
-	float foam = (1.0 - smoothstep(0.0, max(foam_m, 0.001), depth)) * fleck;
+	// Foam: a thin broken line that laps at the shore, and flecks on fast water.
+	float fleck = smoothstep(0.0, 0.5, nb.x + nc.y + 0.5 * na.y);
+	float lap = foam_m * (0.7 + 0.3 * sin(time * 0.9 + dot(v_world.xz, vec2(0.35, 0.27))));
+	foam = (1.0 - smoothstep(0.3 * lap, lap, depth)) * fleck;
 	if (flowing) {
-		foam = max(foam, smoothstep(0.55, 0.95, na.x + nb.y + nc.x) * smoothstep(0.7, 1.4, v_speed));
+		foam = max(foam, smoothstep(0.6, 1.6, na.x + nb.y + nc.x) * smoothstep(1.0, 1.6, v_speed));
 	}
 	foam *= foam_amount;
-	albedo = mix(c, foam_color, foam);
-	float strength = flowing ? ripple_strength : clamp(0.4 + 0.3 * wind_speed, 0.2, 1.5);
+	albedo = mix(deep_color, foam_color, foam);
+	// Far off, many ripples share a pixel: the mirror blurs instead of glittering.
+	float near = ripple_range_m / (ripple_range_m + distance_m);
+	float strength = (flowing ? ripple_strength : clamp(0.4 + 0.3 * wind_speed, 0.2, 1.5) * 0.6) * near;
 	n.xy *= strength * (1.0 - foam * 0.7);
-	n.xy += rain_ripple(v_world.xz, time);
+	n.xy += rain_ripple(v_world.xz, time) * near;
 	normal_map = normalize(n) * 0.5 + 0.5;
-	rough = mix(roughness_value, 0.6, foam);
+	rough = mix(roughness_value + 0.12 * (1.0 - near), 0.7, foam);
 }

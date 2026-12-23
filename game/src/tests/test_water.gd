@@ -228,6 +228,22 @@ func _ribbon_centre(v: Vector3) -> Vector3:
 	return Vector3(out.x, v.y, out.z)
 
 
+func test_look_numbers_reach_the_shader() -> void:
+	var water := Water.new()
+	var world := WorldData.new()
+	check(world.load_dir(ContentDB.SAMPLE_ROOT + "/world"))
+	check(water.setup(world), str(water.errors))
+	var cfg := {"absorption": [0.7, 0.4, 0.6], "bank_mirror": [0.4, 0.1], "flow_period_s": 5.0}
+	var river := water._material(null, cfg, true)
+	var lake := water._material(null, cfg, false)
+	var lost: Vector3 = river.get_shader_parameter("absorption")
+	check(lost.is_equal_approx(Vector3(0.7, 0.4, 0.6)), "absorption %s" % lost)
+	check_near(river.get_shader_parameter("bank_mirror"), 0.4, 1e-6, "river between banks")
+	check_near(lake.get_shader_parameter("bank_mirror"), 0.1, 1e-6, "open lake")
+	check_near(river.get_shader_parameter("flow_period_s"), 5.0, 1e-6)
+	water.free()
+
+
 func test_the_desktop_path_follows_the_preset() -> void:
 	var saved := Quality.current
 	Quality.current = {"water_refraction": false}

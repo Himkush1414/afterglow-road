@@ -22,7 +22,7 @@ const SEA_FAR_M := 60000.0
 const REGION_M := 512.0
 ## Optional numbers of the "water" tuning that go to the shader as they are.
 const LOOK_KEYS: Array[String] = [
-	"bank_m", "shore_fade_m", "river_deep_m", "ripple_strength", "foam_amount", "shallow_opacity"
+	"bank_m", "shore_fade_m", "ripple_strength", "foam_amount", "flow_period_s", "ripple_range_m"
 ]
 ## Share of the banks that counts as water.
 const BANK_SHARE := 0.75
@@ -247,15 +247,20 @@ func _material(ground: Texture2D, cfg: Dictionary, flowing: bool) -> ShaderMater
 	m.set_shader_parameter("sample_m", _world.sample_m)
 	m.set_shader_parameter("height_scale", _world.height_of_code(1) - _world.height_of_code(0))
 	m.set_shader_parameter("height_offset", -_world.height_of_code(0))
-	for key: String in ["shallow_color", "deep_color", "foam_color"]:
+	for key: String in ["deep_color", "foam_color"]:
 		var c: Array = cfg.get(key, [0.5, 0.5, 0.5])
 		m.set_shader_parameter(key, Color(c[0], c[1], c[2]))
-	for key: String in ["deep_m", "foam_m", "normal_tile_m"]:
+	for key: String in ["foam_m", "normal_tile_m"]:
 		m.set_shader_parameter(key, float(cfg.get(key, 1.0)))
 	m.set_shader_parameter("roughness_value", float(cfg.get("roughness", 0.1)))
 	for key: String in LOOK_KEYS:
 		if cfg.has(key):
 			m.set_shader_parameter(key, float(cfg[key]))
+	if cfg.has("absorption"):
+		var a: Array = cfg.absorption
+		m.set_shader_parameter("absorption", Vector3(a[0], a[1], a[2]))
+	var mirror: Array = cfg.get("bank_mirror", [0.0, 0.0])
+	m.set_shader_parameter("bank_mirror", float(mirror[0 if flowing else 1]))
 	m.set_shader_parameter("flowing", flowing)
 	m.set_shader_parameter("wave_amplitude_m", float(cfg.get("wave_amplitude_m", 0.0)))
 	m.set_shader_parameter("wave_range_m", float(cfg.get("wave_range_m", 0.0)))
