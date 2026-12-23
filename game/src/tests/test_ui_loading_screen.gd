@@ -30,10 +30,15 @@ func test_each_condition_withheld_keeps_the_screen_up() -> void:
 		check_eq(_ls.pending(), PackedStringArray([withheld]), "only %s pending" % withheld)
 		_ls.hold_back(withheld, false)
 		probe_ready[0] = true
-		var t0 := Time.get_ticks_msec()
+		# The fade runs on frame time: after a slow frame that is ahead of the
+		# wall clock, so the frames are added up.
+		var passed := [0.0]
+		var count := func() -> void: passed[0] += tree.root.get_process_delta_time()
+		tree.process_frame.connect(count)
 		await _ls.finished
+		tree.process_frame.disconnect(count)
 		check(not _ls.visible, "%s released: gone" % withheld)
-		check(Time.get_ticks_msec() - t0 >= LoadingScreen.FADE_S * 900, "faded, not cut")
+		check(passed[0] >= LoadingScreen.FADE_S * 0.9, "faded, not cut (%.3f s)" % passed[0])
 
 
 func test_pipelines_must_be_quiet_for_the_stable_frames() -> void:
