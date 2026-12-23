@@ -11,7 +11,7 @@ extends RefCounted
 const PETAL := 1.0
 const CENTRE := 0.5
 ## Half width of a seed spike as a share of its half length.
-const SPIKE_WIDTH := 0.09
+const SPIKE_WIDTH := 0.055
 ## Golden angle: spreads blades evenly round the plant.
 const TURN := 2.39996
 
