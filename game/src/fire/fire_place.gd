@@ -10,6 +10,8 @@ extends StaticBody3D
 
 ## Asked to be taken apart (only a fire the player built: can_pack).
 signal packed
+## The hands go to work at it (smithing at a hot furnace).
+signal station_used
 
 ## Text key of the fire's name (the build piece's name).
 @export var name_key := ""
@@ -78,6 +80,8 @@ func _process(delta: float) -> void:
 		return
 	var now := float(clock_now.call())
 	var w: Array = weather_at.call(global_position)
+	if fire.enclosed:  # walls and a roof of its own
+		w = [w[0], 0.0, 0.0]
 	fire.advance_to(now, float(w[1]), float(w[2]))
 	fire.tick_real(delta, now)
 	visual.set_weather(w[0], float(w[1]), float(w[2]))

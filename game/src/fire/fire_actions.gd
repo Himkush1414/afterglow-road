@@ -2,7 +2,8 @@ class_name FireActions
 extends RefCounted
 ## Quick actions on a fire (09 §5) by what the hand holds. A tap of
 ## Interact does the first that fits:
-## - empty hands: take a cooked piece or charcoal off the grill, then a
+## - what the fire works on (ore in a furnace): put it in;
+## - empty hands: take what the fire made, a cooked piece or charcoal off the grill, then a
 ##   boiled pot, then the fire's charcoal;
 ## - a fuel piece the fire takes: add it;
 ## - grill food: put it on a free grill slot once the fire is hot enough;
@@ -19,6 +20,8 @@ static func tap(f: FireSource, held: ItemStack, now: float, item_of: Callable) -
 	if held == null:
 		return _take(f, now, item_of)
 	var cooking := f.cooking
+	if f.work != null and f.work.wants(held.def, f) and f.work.put(held) > 0:
+		return _result("", true)
 	if held.def.fuel_gmin > 0.0 and held.def.fuel_class != &"":
 		var key := f.add(held.def)
 		if key == FireSource.OK:
@@ -46,6 +49,8 @@ static func tap(f: FireSource, held: ItemStack, now: float, item_of: Callable) -
 static func tap_prompt(f: FireSource, held: ItemStack) -> String:
 	var cooking := f.cooking
 	if held == null:
+		if f.work != null and f.work.output != null:
+			return "prompt.take_food"
 		if cooking != null:
 			for slot in cooking.grill:
 				if not slot.is_empty() and _is_done(cooking, slot):
@@ -54,6 +59,8 @@ static func tap_prompt(f: FireSource, held: ItemStack) -> String:
 				if not pot.is_empty() and (pot.stack as ItemStack).clean:
 					return "prompt.take_pot"
 		return "prompt.take_charcoal" if f.charcoal > 0 else ""
+	if f.work != null and f.work.wants(held.def, f):
+		return "prompt.put_in"
 	if held.def.fuel_gmin > 0.0 and f.classes.has(String(held.def.fuel_class)):
 		var tinder := held.def.fuel_class == FireSource.TINDER
 		return "prompt.add_tinder" if tinder else "prompt.add_fuel"
@@ -98,6 +105,8 @@ static func light(
 
 
 static func _take(f: FireSource, now: float, item_of: Callable) -> Dictionary:
+	if f.work != null and f.work.output != null:
+		return _result("", true, f.work.take_output())
 	var cooking := f.cooking
 	if cooking != null:
 		for i in cooking.grill.size():

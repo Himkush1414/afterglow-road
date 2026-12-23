@@ -58,10 +58,12 @@ func _meet(event: String, tell: bool) -> void:
 				learned.emit(r)
 
 
-## The known recipes made at `station`, in the order of the data.
+## The known recipes the hands make at `station`, in the order of the data
+## (those in game minutes are the fire's own work).
 func listed(station := &"hand") -> Array[RecipeDef]:
 	return _recipes.filter(
-		func(r: RecipeDef) -> bool: return r.station == station and known.has(r.id)
+		func(r: RecipeDef) -> bool:
+			return r.station == station and r.time_unit != &"gmin" and known.has(r.id)
 	)
 
 

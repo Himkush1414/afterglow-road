@@ -50,6 +50,11 @@ var pot_label: Label
 var light_button: Button
 var smother_button: Button
 var pack_button: Button
+var work_rows := FireWorkRows.new()
+var grill_label: Label
+var pot_title: Label
+## Whether something is made by hand at a fire of this type.
+var by_hand: Callable = _made_by_hand
 ## The Smother hold so far, 0..1.
 var smother_bar: ProgressBar
 var bag_belt: HBoxContainer
@@ -101,9 +106,12 @@ func _init() -> void:
 	var lay := _row(rows)
 	tinder_button = _slot(lay)
 	kindling_row = _row(lay)
-	_label(rows, "fire.grill")
+	rows.add_child(work_rows)
+	work_rows.taken.connect(take_work)
+	work_rows.station_wanted.connect(_work_by_hand)
+	grill_label = _label(rows, "fire.grill")
 	grill_row = _row(rows)
-	_label(rows, "fire.pot")
+	pot_title = _label(rows, "fire.pot")
 	var pot := _row(rows)
 	pot_button = _slot(pot)
 	pot_button.pressed.connect(take_pot)
@@ -213,6 +221,29 @@ func _light() -> void:
 	refresh()
 
 
+## Work slot `i` tapped (-1: what was made): its stack into the bag.
+func take_work(i: int) -> void:
+	var work := place.fire.work
+	var s: ItemStack = work.output if i < 0 else work.inputs[i]
+	if s != null and _fits(s):
+		inventory.take(work.take_output() if i < 0 else work.take_input(i), false)
+	refresh()
+
+
+static func _made_by_hand(kind: StringName) -> bool:
+	return ContentDB.ids("recipes").any(
+		func(id: String) -> bool:
+			var r := ContentDB.recipe(StringName(id))
+			return r.station == kind and r.time_unit != &"gmin"
+	)
+
+
+func _work_by_hand() -> void:
+	var p := place
+	close()
+	p.station_used.emit()
+
+
 ## Ends the fire place itself: only cold and with nothing on it.
 func _take_apart() -> void:
 	var p := place
@@ -270,6 +301,12 @@ func refresh() -> void:
 	smother_button.disabled = f.state != FireSource.State.BURNING
 	pack_button.visible = place.can_pack
 	pack_button.disabled = f.is_lit() or not cooking.is_clear()
+	work_rows.visible = f.work != null
+	if f.work != null:
+		pack_button.disabled = pack_button.disabled or not f.work.is_clear()
+		work_rows.refresh(f, _show_stack, by_hand.call(StringName(f.kind)))
+	grill_label.visible = not cooking.grill.is_empty()
+	pot_title.visible = not cooking.pots.is_empty()
 	var held: ItemStack = held_of.call()
 	var igniter := ignition.igniter_of(held, clock_now.call()) if ignition else ""
 	var laid := f.state == FireSource.State.LAID
@@ -318,6 +355,8 @@ func _build() -> void:
 		grill_buttons.append(_slot(col))
 		grill_buttons[i].pressed.connect(take_grill.bind(i))
 		grill_bars.append(_bar(col))
+	if place.fire.work != null:
+		work_rows.build(place.fire.work, _slot)
 	_build_bag()
 
 
