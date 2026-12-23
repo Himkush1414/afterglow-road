@@ -107,7 +107,7 @@ func test_the_motion_draws_back_and_strikes_at_the_hit() -> void:
 		_swing.start(_pick, tired)
 		_swing.holding = false
 		check_eq(_swing.motion(), Vector2.ZERO, "starts from the hold")
-		var drawn := 0.5 * mult * ToolSwing.DRAW_SHARE
+		var drawn := 0.5 * mult * float(ToolSwing.SHAPE.draw_share)
 		check_near(_swing.motion(drawn).x, 1.0, 1e-4, "drawn back")
 		check_near(_swing.motion(drawn).y, 0.0, 1e-4, "not yet striking")
 		check_near(_swing.motion(0.5 * mult).y, 1.0, 1e-4, "strikes at the hit time")
@@ -117,3 +117,28 @@ func test_the_motion_draws_back_and_strikes_at_the_hit() -> void:
 		check_near(_swing.motion().y, 1.0, 1e-4, "follows the ticks")
 		_swing.cancel()
 		check_eq(_swing.motion(), Vector2.ZERO, "no half swing after a cancel")
+
+
+func test_a_strike_stops_on_the_target_and_a_miss_swings_on() -> void:
+	var cfg := {
+		"hit_s": {"mine": 0.5},
+		"hands": {"swing_s": 1.0, "hit_s": 0.4, "stamina": 2, "power": 6},
+		"reach_m": 2.5,
+		"hit_radius_m": 0.15,
+		"tired_cycle_mult": 2.0,
+		"swing": {"draw_share": 0.7, "stop_s": 0.08, "follow": 1.0, "follow_s": 0.2}
+	}
+	check(_swing.setup(cfg), ", ".join(_swing.errors))
+	_swing.start(_pick, false)
+	_swing.stopped = true
+	check_near(_swing.motion(0.35).x, 1.0, 1e-4, "the draw's share is taken from the data")
+	check_near(_swing.motion(0.57).y, 1.0, 1e-4, "rests on what it struck")
+	check(_swing.motion(0.75).y < 0.95, "then comes back")
+	_swing.stopped = false
+	check_near(_swing.motion(0.7).y, 2.0, 1e-3, "a miss goes on past the strike")
+	var last := _swing.motion(0.49).y
+	for i in range(50, 121):
+		var y := _swing.motion(i * 0.01).y
+		check(absf(y - last) < 0.14, "no jump at %.2f s" % (i * 0.01))
+		last = y
+	check_near(last, 0.0, 1e-4, "back in the hold at the end")

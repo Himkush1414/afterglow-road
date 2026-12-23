@@ -37,6 +37,8 @@ const KEYS: Array[String] = [
 	"swing_draw",
 	"swing_strike"
 ]
+## How far bare hands follow a swing on past its strike (1: the strike).
+const FIST_FOLLOW := 1.25
 const SKIN_PREFIX := "skin_"
 const EYES_MESH := "eyes"
 const HEAD_MESH := "skin_head"
@@ -471,7 +473,7 @@ func update_body() -> void:
 	spine.head_turn = -turn_offset
 	hold_arm.amount = animator.hold_amount * (1.0 - arm_retract)
 	var swing: Vector2 = swing_motion.call() if swing_motion.is_valid() else Vector2.ZERO
-	var move := _swing_draw * swing.x + _swing_strike * swing.y
+	var move := _swing_draw * swing.x + _swing_strike * minf(swing.y, FIST_FOLLOW)
 	hold_arm.pitch = view.pitch * (1.0 - spine.share) + move.w
 	hold_arm.target = _view_to_skeleton(_hold_point + Vector3(move.x, move.y, move.z))
 	_place_hand(hold_arm, hand_view)

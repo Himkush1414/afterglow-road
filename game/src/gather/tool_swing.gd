@@ -5,21 +5,32 @@ extends RefCounted
 ## hit_s, and it costs the tool's stamina whether it hits or not. While
 ## `holding`, the next swing starts when one ends. With stamina empty
 ## (`tired` at the start of a swing) both times are tired_cycle_mult
-## longer. Numbers: the "gathering" tuning (Q-253).
+## longer. The hand draws back, speeds up into the hit, and then either
+## stops on what it struck (`stopped`) or swings on past it, before it comes
+## back. Numbers: the "gathering" tuning (Q-253), the shape in its optional
+## "swing" object.
 
 ## A swing started; the holder pays `stamina`.
 signal began(stamina: float)
 ## The swing reached its hit moment (once per swing).
 signal hit
 
-## Share of the time to the hit spent drawing back.
-const DRAW_SHARE := 0.6
+## Shape of a swing without the "swing" object: the share of the time to the
+## hit spent drawing back, the stop on what was struck (s), how far past the
+## strike a miss swings on (0..1) and how long that takes (s).
+const SHAPE := {"draw_share": 0.6, "stop_s": 0.0, "follow": 0.0, "follow_s": 0.0}
+## The stop or the swing on never takes more than this share of the time after
+## the hit, so that the hand is back in time.
+const AFTER_SHARE := 0.45
 
+## Whether the swing strikes something solid and stops there.
+var stopped := false
 ## Whether the swing action is held (the next swing follows).
 var holding := false
 var errors: PackedStringArray = []
 
 var _cfg := {}
+var _shape := SHAPE
 var _tool: ItemDef = null
 var _t := -1.0
 var _cycle_s := 0.0
@@ -33,6 +44,7 @@ func setup(cfg: Dictionary) -> bool:
 	var ok := rules.setup(cfg)
 	errors = rules.errors
 	_cfg = cfg if ok else {}
+	_shape = SHAPE.merged(cfg.get("swing", {}), true)
 	return ok
 
 
@@ -52,18 +64,31 @@ func busy() -> bool:
 
 
 ## How the hand moves, `ahead_s` after the last tick: x how far it is drawn
-## back, y how far it is in the strike (each 0..1; y is 1 at the hit).
+## back (0..1), y how far it is in the strike (1 at the hit, more while a miss
+## swings on, at most 2).
 func motion(ahead_s := 0.0) -> Vector2:
 	if not busy():
 		return Vector2.ZERO
 	var t := minf(_t + ahead_s, _cycle_s)
-	var draw := _hit_s * DRAW_SHARE
+	var draw := _hit_s * float(_shape.draw_share)
 	if t < draw:
-		return Vector2(smoothstep(0.0, draw, t), 0.0)
+		# quick at first, then it hangs at the top
+		var d := 1.0 - t / draw
+		return Vector2(smoothstep(0.0, 1.0, 1.0 - d * d), 0.0)
 	if t < _hit_s:
 		var u := inverse_lerp(draw, _hit_s, t)
 		return Vector2(1.0 - u * u, u * u)  # speeds up into the hit
-	return Vector2(0.0, 1.0 - smoothstep(_hit_s, _cycle_s, t) if _cycle_s > _hit_s else 0.0)
+	var after := _cycle_s - _hit_s
+	if after <= 0.0:
+		return Vector2.ZERO
+	var wait := minf(float(_shape.stop_s if stopped else _shape.follow_s), after * AFTER_SHARE)
+	var far := 1.0 if stopped else 1.0 + float(_shape.follow)
+	if t < _hit_s + wait:
+		var on := (t - _hit_s) / wait
+		return Vector2(0.0, lerpf(1.0, far, 1.0 - (1.0 - on) * (1.0 - on)))
+	if wait <= 0.0:
+		far = 1.0
+	return Vector2(0.0, far * (1.0 - smoothstep(_hit_s + wait, _cycle_s, t)))
 
 
 ## Starts swinging `tool` (null: bare hands) and holds; false while a

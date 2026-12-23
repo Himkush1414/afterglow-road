@@ -1946,6 +1946,32 @@
 					"type": "number",
 					"min": 1
 				},
+				"swing": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"draw_share": {
+							"type": "number",
+							"min": 0.05,
+							"max": 0.95
+						},
+						"stop_s": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						},
+						"follow": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						},
+						"follow_s": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						}
+					}
+				},
 				"chips": {
 					"type": "tuning_hit_chips",
 					"optional": true
@@ -3464,6 +3490,10 @@
 				},
 				"strike": {
 					"type": "tuning_tool_pose"
+				},
+				"follow": {
+					"type": "tuning_tool_pose",
+					"optional": true
 				},
 				"support_m": {
 					"type": "number",
