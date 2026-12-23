@@ -221,6 +221,7 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	if not _attach_hands():
 		return false
 	body.rig_changed.connect(_attach_hands)
+	body.sway.setup(ContentDB.tuning("hands").get("sway", {}))
 	body.swing_motion = tools.motion
 	body.hand_view = tools.hand_in_view
 	body.support_view = tools.support_in_view

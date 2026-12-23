@@ -66,6 +66,8 @@ var animator: PlayerAnimator
 var spine: SpinePitch
 var hold_arm: HoldArm
 var support_arm: HoldArm
+## How held things move against the view.
+var sway := ViewSway.new()
 ## Returns the swing under way as ToolSwing.motion does; unset: no swings.
 var swing_motion := Callable()
 ## Returns the right hand's place in the view while it holds a swing tool, or
@@ -87,6 +89,7 @@ var _cast_query: PhysicsShapeQueryParameters3D
 var _cast_m := 0.0
 var _hold_point := Vector3.ZERO  # the holding hand in the view
 # How a swing moves it: x, y, z in the view (m), w the turn up (radians).
+var _swayed := Transform3D.IDENTITY
 var _swing_draw := Vector4.ZERO
 var _swing_strike := Vector4.ZERO
 ## Body meshes and their body-shader materials (one per surface).
@@ -475,7 +478,13 @@ func update_body() -> void:
 	var swing: Vector2 = swing_motion.call() if swing_motion.is_valid() else Vector2.ZERO
 	var move := _swing_draw * swing.x + _swing_strike * minf(swing.y, FIST_FOLLOW)
 	hold_arm.pitch = view.pitch * (1.0 - spine.share) + move.w
-	hold_arm.target = _view_to_skeleton(_hold_point + Vector3(move.x, move.y, move.z))
+	var on_ground := motor.state != PlayerMotor.State.AIRBORNE
+	_swayed = sway.advance(
+		get_process_delta_time(), view.yaw, view.pitch, motor.velocity, on_ground
+	)
+	hold_arm.target = _view_to_skeleton(
+		_hold_point + Vector3(move.x, move.y, move.z) + _swayed.origin
+	)
 	_place_hand(hold_arm, hand_view)
 	support_arm.amount = 0.0
 	_place_hand(support_arm, support_view)
@@ -495,7 +504,7 @@ func _place_hand(arm: HoldArm, place_in_view: Callable) -> void:
 	arm.turn_set = placed is Transform3D
 	if not arm.turn_set:
 		return
-	var hand := placed as Transform3D
+	var hand := _swayed * (placed as Transform3D)
 	arm.amount = animator.hold_amount
 	arm.target = _view_to_skeleton(hand.origin)
 	var rig_turn := (_turn() * local_transform(skeleton).basis).orthonormalized()
