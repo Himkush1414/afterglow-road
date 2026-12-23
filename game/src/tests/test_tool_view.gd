@@ -59,6 +59,35 @@ func test_a_miss_swings_on_to_the_follow_pose() -> void:
 	check(past.distance_to(Vector3(0.0, -0.4, -0.5)) < 1e-5, "ends there")
 
 
+func test_a_class_has_its_own_swing() -> void:
+	var v := ToolView.new()
+	var cfg := CFG.duplicate()
+	cfg.support_m = 0.13
+	var up := {"at": [0.1, 0.1, -0.4], "handle": [0, 1, 0], "edge": [0, 0, -1]}
+	cfg.classes = {"cut": {"draw": up, "support_m": 0.0, "arc": [0.0, 0.1, 0.0]}}
+	check(v.setup(cfg), ", ".join(v.errors))
+	var rest := v.grip(Vector2.ZERO)
+	var half := v.grip(Vector2(0.0, 0.5)).origin
+	check(v.has_support(), "both hands")
+	v.choose(&"cut")
+	check(not v.has_support(), "one hand")
+	check(v.grip(Vector2.ZERO).is_equal_approx(rest), "what it leaves out is as for the others")
+	check(v.grip(Vector2(1.0, 0.0)).origin.distance_to(Vector3(0.1, 0.1, -0.4)) < 1e-5, "its draw")
+	check_near(v.grip(Vector2(0.0, 0.5)).origin.y - half.y, 0.1, 1e-5, "over its arc")
+	v.choose(&"mine")
+	check(v.has_support(), "a class without its own")
+	cfg.classes = {"dig": {"shaft_m": 0.6}}
+	check(v.setup(cfg), ", ".join(v.errors))
+	v.choose(&"dig")
+	var bar := v.grip(Vector2.ZERO)
+	var shaft := v.support(bar)
+	check(shaft.origin.distance_to(bar * Vector3(0.6, 0.0, 0.0)) < 1e-5, "on the shaft")
+	check(shaft.basis.y.is_equal_approx(bar.basis.x), "closed around it")
+	check_near(shaft.basis.determinant(), 1.0, 1e-4, "not mirrored")
+	cfg.classes = {"cut": {"draw": {"at": [0, 0, 0]}}}
+	check(not ToolView.new().setup(cfg), "half a pose is refused")
+
+
 func test_the_working_edge_is_the_far_side_of_the_head() -> void:
 	var item := Node3D.new()
 	var head := MeshInstance3D.new()

@@ -3475,6 +3475,45 @@
 				}
 			}
 		},
+		"tuning_tool_class_view": {
+			"type": "object",
+			"fields": {
+				"rest": {
+					"type": "tuning_tool_pose",
+					"optional": true
+				},
+				"draw": {
+					"type": "tuning_tool_pose",
+					"optional": true
+				},
+				"strike": {
+					"type": "tuning_tool_pose",
+					"optional": true
+				},
+				"follow": {
+					"type": "tuning_tool_pose",
+					"optional": true
+				},
+				"arc": {
+					"type": "list",
+					"min_len": 3,
+					"optional": true,
+					"of": {
+						"type": "number"
+					}
+				},
+				"shaft_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"support_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				}
+			}
+		},
 		"tuning_tool_view": {
 			"type": "object",
 			"fields": {
@@ -3494,6 +3533,21 @@
 				"follow": {
 					"type": "tuning_tool_pose",
 					"optional": true
+				},
+				"arc": {
+					"type": "list",
+					"min_len": 3,
+					"optional": true,
+					"of": {
+						"type": "number"
+					}
+				},
+				"classes": {
+					"type": "map",
+					"optional": true,
+					"values": {
+						"type": "tuning_tool_class_view"
+					}
 				},
 				"support_m": {
 					"type": "number",
