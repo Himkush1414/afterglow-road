@@ -27,6 +27,8 @@ uniform vec3 colour_dry : source_color = vec3(0.5, 0.45, 0.25);
 // Flowers and seed spikes on them (vertex colour G 1), a flower's centre (0.5).
 uniform vec3 head_colour : source_color = vec3(0.6, 0.52, 0.35);
 uniform vec3 centre_colour : source_color = vec3(0.75, 0.6, 0.15);
+// Stones and twigs: no light shines through them.
+uniform bool solid = false;
 uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
 // Mesh height at scale 1, in metres.
 uniform float blade_height_m = 0.5;
@@ -100,12 +102,20 @@ void fragment() {
 		c = a.rgb;
 		alpha = a.a;
 	}
-	c = plant_colour(c * tint);
+	if (solid) {
+		// weathered: lighter and darker spots a few centimetres wide
+		vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		float spots = texture(wind_noise, at.xz * 0.9 + at.y * 0.7).r * 0.6;
+		spots += texture(wind_noise, at.zx * 3.1 - at.y).r * 0.4;
+		c *= tint * (0.45 + 1.1 * spots);
+	} else {
+		c = plant_colour(c * tint);
+	}
 	// Little light reaches the foot of a tuft.
 	ALBEDO = c * (blades ? mix(0.35, 1.0, smoothstep(0.0, 0.6, COLOR.r)) : 0.6 + 0.4 * COLOR.r);
 	ALPHA = alpha;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ROUGHNESS = 0.9;
-	BACKLIGHT = ALBEDO * plant_look.z * (blades ? 0.5 : 1.0);
+	BACKLIGHT = solid ? vec3(0.0) : ALBEDO * plant_look.z * (blades ? 0.5 : 1.0);
 	SPECULAR = plant_look.w;
 }
