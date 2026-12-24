@@ -116,6 +116,14 @@ func load_save(data: Variant) -> bool:
 	return true
 
 
+## The bodies of all buildings, for queries that leave them out.
+func bodies() -> Array[RID]:
+	var out: Array[RID] = []
+	for s in structures:
+		out.append((_shown[s].body as StaticBody3D).get_rid())
+	return out
+
+
 ## Circles (x, z, radius) of the ground the foundations cover.
 func holes() -> PackedVector3Array:
 	var out := PackedVector3Array()

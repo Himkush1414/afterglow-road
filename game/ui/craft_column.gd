@@ -29,6 +29,8 @@ var only_possible := false
 ## Recipe id -> {"row", "name", "dot", "inputs" (box), "tool", "make", "bar"}.
 var rows := {}
 var filter_buttons: Array[Button] = []
+## Goes to the pieces of buildings and back.
+var build_button := Button.new()
 var list := VBoxContainer.new()
 ## The recipe being made (its button is held), or null, and for how long.
 var making: RecipeDef = null
@@ -54,6 +56,12 @@ func _init(style: StyleBox, on_style: StyleBox) -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	_title = title
+	build_button.text = "build.title"
+	build_button.add_theme_font_size_override(&"font_size", SMALL)
+	build_button.pressed.connect(
+		func() -> void: at(&"hand" if station == RecipeDef.BUILDING else RecipeDef.BUILDING)
+	)
+	top.add_child(build_button)
 	for key: String in ["craft.filter.all", "craft.filter.can"]:
 		var b := Button.new()
 		b.text = key
@@ -83,6 +91,8 @@ func at(id: StringName) -> void:
 	station = id
 	if id == &"hand":
 		_title.text = "craft.tab.hand"
+	elif id == RecipeDef.BUILDING:
+		_title.text = "build.title"
 	else:
 		_title.text = tr("craft.at").format({"station": tr("piece." + String(id))})
 	refresh()
@@ -100,6 +110,11 @@ func show_only_possible(on: bool) -> void:
 func refresh() -> void:
 	if crafting == null:
 		return
+	var building := station == RecipeDef.BUILDING
+	_paint(build_button, _on_style if building else _style)
+	build_button.visible = (
+		building or (station == &"hand" and not crafting.listed(RecipeDef.BUILDING).is_empty())
+	)
 	var known := crafting.listed(station)
 	var ids := known.map(func(r: RecipeDef) -> StringName: return r.id)
 	for id: StringName in rows.keys():

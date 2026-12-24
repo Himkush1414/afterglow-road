@@ -106,3 +106,23 @@ func test_the_bag_shows_it_beside_or_behind_a_tab() -> void:
 	check(bag.craft.visible and not bag.grid.visible and not bag.gear.visible)
 	check(bag.belt_row.visible, "the belt stays")
 	bag.free()
+
+
+func test_buildings_have_a_list_of_their_own() -> void:
+	check(not _ui.build_button.visible, "nothing to build yet")
+	var def := PieceDef.new()
+	def.id = &"wall"
+	def.slot = &"edge"
+	def.cost = [[{"item": "log", "qty": 1}]]
+	var wall := RecipeDef.for_piece(def)
+	def.slot = &"free"
+	check_eq([wall.station, RecipeDef.for_piece(def).station], [RecipeDef.BUILDING, &"hand"])
+	_craft.setup([wall, RULES._recipe("r_rope", ["rope", 1], [], ["start"])], _inv)
+	_give("log", 1)
+	_ui.refresh()
+	check(_ui.build_button.visible, "known now")
+	check_eq(_ui.rows.keys(), [&"r_rope"], "not among what hands make")
+	_ui.build_button.pressed.emit()
+	check_eq(_ui.rows.keys(), [&"piece_wall"])
+	_ui.build_button.pressed.emit()
+	check_eq([_ui.station, _ui.rows.keys()], [&"hand", [&"r_rope"]], "and back")

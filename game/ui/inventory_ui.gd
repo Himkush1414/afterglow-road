@@ -570,7 +570,10 @@ func _on_intent(name: StringName, kind: StringName) -> void:
 		return
 	if name == &"inventory" and UiState.playing():
 		open()
+	elif name == &"build" and UiState.playing():
+		open()
+		craft.at(RecipeDef.BUILDING)
 	elif name == &"back" and split_box.visible:
 		split_box.cancel()
-	elif name in [&"inventory", &"back"] and visible and UiState.panel == KIND:
+	elif name in [&"inventory", &"build", &"back"] and visible and UiState.panel == KIND:
 		close()

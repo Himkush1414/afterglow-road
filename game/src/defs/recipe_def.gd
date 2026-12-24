@@ -2,6 +2,9 @@ class_name RecipeDef
 extends RefCounted
 ## One entry of recipes.json (04 §1.2), built from checked data.
 
+## Where the pieces of buildings are listed, apart from what hands make.
+const BUILDING := &"build"
+
 var id: StringName
 var output: StringName
 var qty: int
@@ -30,7 +33,7 @@ static func for_piece(p: PieceDef) -> RecipeDef:
 	r.piece = p.id
 	r.piece_name = p.name_key
 	r.qty = 1
-	r.station = &"hand"
+	r.station = BUILDING if Structure.PLACES.has(p.slot) else &"hand"
 	if p.tool_class != &"":
 		r.tool_classes.append(p.tool_class)
 	r.inputs = p.cost

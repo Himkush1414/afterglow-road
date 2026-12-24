@@ -30,6 +30,11 @@ var exclude: Array[RID] = []
 var water: Object = null
 ## For a free piece: called with its place when it is put down.
 var done := Callable()
+## For a piece of a building: Callable(origin, end, hit, turns) -> [place,
+## reason], or [] where nothing can go; it finds the place itself.
+var snap := Callable()
+## How often the ghost was turned (snapped pieces).
+var turns := 0
 
 var _material := ShaderMaterial.new()
 var _bounds := AABB()
@@ -67,6 +72,15 @@ func start_free(look: Node3D, rules: Dictionary, when_done: Callable) -> void:
 	_bounds.position.y = 0.0  # what lies below its zero goes into the ground
 
 
+## Shows the ghost of a piece `look` that goes where `find` says (see snap).
+func start_snapped(look: Node3D, reach_m: float, find: Callable, when_done: Callable) -> void:
+	stop()
+	_reach_m = reach_m
+	snap = find
+	done = when_done
+	_show(look)
+
+
 func _show(look: Node3D) -> void:
 	_material.shader = GHOST_SHADER
 	ghost = look
@@ -91,12 +105,15 @@ func stop() -> void:
 	ghost = null
 	valid = false
 	done = Callable()
+	snap = Callable()
+	turns = 0
 	_upright = false
 	_lift_m = LIFT_M
 
 
 ## Turns the ghost by `steps` rotate steps.
 func rotate_steps(steps: int) -> void:
+	turns += steps
 	yaw = wrapf(yaw + deg_to_rad(_step_deg) * steps, -PI, PI)
 
 
@@ -108,6 +125,17 @@ func update(space: PhysicsDirectSpaceState3D, origin: Vector3, dir: Vector3) -> 
 	var ray := PhysicsRayQueryParameters3D.create(origin, origin + dir * _reach_m)
 	ray.exclude = exclude
 	var hit := space.intersect_ray(ray)
+	if snap.is_valid():
+		var end: Vector3 = hit.get("position", ray.to)
+		var found: Array = snap.call(origin, end, not hit.is_empty(), turns)
+		ghost.visible = not found.is_empty()
+		if found.is_empty():
+			_mark(false, "ghost.needs_foundation")
+			return
+		pose = found[0]
+		ghost.global_transform = pose
+		_mark(found[1] == "", found[1])
+		return
 	if hit.is_empty():
 		_mark(false, "ghost.reach")
 		ghost.visible = false

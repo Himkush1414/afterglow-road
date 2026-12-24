@@ -45,6 +45,8 @@ func to_save() -> Dictionary:
 func _on_learned(recipe: RecipeDef) -> void:
 	var def := ContentDB.item(recipe.output)
 	var key := recipe.piece_name if def == null else def.name_key
+	if recipe.station == RecipeDef.BUILDING:
+		key = "build.title"  # one idea, not one for every wall
 	if key == "" or _toasts == null:
 		return
 	var text := tr("msg.new_idea").format({"item": tr(key)})
