@@ -35,6 +35,7 @@ static func globals(cfg: Dictionary, tiers_m: Array) -> Dictionary:
 			float(look.saturation), float(look.gain), float(look.through), float(look.mirror)
 		)
 		out["plant_crown_depth"] = float(look.get("crown_depth", 0.0))
+		out["crown_gaps"] = _vec2(look.get("gaps", [0.0, 0.0]))
 	if cfg.has("foot"):
 		out["trunk_soil"] = _colour_to(cfg.foot, "soil")
 		out["trunk_moss"] = _colour_to(cfg.foot, "moss")

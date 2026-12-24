@@ -10,6 +10,7 @@ render_mode cull_disabled;
 #include "res://shaders/common/tree_fade.gdshaderinc"
 #include "res://shaders/common/plant_look.gdshaderinc"
 #include "res://shaders/common/trunk_foot.gdshaderinc"
+#include "res://shaders/common/crown_gaps.gdshaderinc"
 
 uniform int tier : hint_range(0, 2) = 0;
 uniform sampler2D bark_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -28,6 +29,8 @@ varying float leaf;
 varying float shade;
 varying vec3 foot_pos;
 varying float foot_up;
+varying vec2 across_light;
+varying flat float tree_id;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -37,6 +40,9 @@ void vertex() {
 	vec3 offset = tree_wind_offset(VERTEX, NORMAL, COLOR, INSTANCE_CUSTOM.r, origin, height_m, flex, wind_time);
 	offset += tree_shake_offset(VERTEX.y, origin, height_m);
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * offset;
+	// in the shadow pass the view looks along the light
+	across_light = (mat3(VIEW_MATRIX) * (mat3(MODEL_MATRIX) * VERTEX)).xy;
+	tree_id = INSTANCE_CUSTOM.r;
 	vis = tier_fade ? tree_tier_visibility(tier, origin) : vec2(1.0);
 	tint = INSTANCE_CUSTOM.g;
 	leaf = COLOR.g > 0.25 ? 1.0 : 0.0;
@@ -55,6 +61,9 @@ void fragment() {
 	vec2 dy = dFdy(UV);
 	vec4 a = vec4(1.0);
 	if (is_leaf) {
+		if (IN_SHADOW_PASS && in_crown_gap(across_light, tree_id)) {
+			discard;
+		}
 		a = textureGrad(leaf_albedo, UV, dx, dy);
 		if (a.a < alpha_cut) {
 			discard;
