@@ -60,6 +60,8 @@ var errors: PackedStringArray = []
 var cell_m := 32.0
 ## [type name, variant] per draw index; build_cell returns one array each.
 var draws: Array = []
+## The ground's colour from afar over the whole map, for the plants' feet.
+var ground_texture: Texture2D
 ## Hole circles (engine x, engine z, radius): no plant stands inside one.
 var holes := PackedVector3Array()
 ## Mask bytes (RGBA8 per 4 m cell, as WorldData.mask()) and their side in
@@ -153,7 +155,9 @@ func _init() -> void:
 ## The field of tuning group `key` ("grass": plants, "turf": the short grass
 ## close by) with the quality preset's <key>_radius_m and <key>_density; one
 ## without a group stays empty. Errors go to the log.
-static func create(key: String, world: WorldData, depth: Callable) -> GrassField:
+static func create(
+	key: String, world: WorldData, depth: Callable, ground: Texture2D = null
+) -> GrassField:
 	var f := GrassField.new()
 	f.name = "%sField" % key.capitalize()
 	var cfg := ContentDB.tuning(key)
@@ -167,6 +171,7 @@ static func create(key: String, world: WorldData, depth: Callable) -> GrassField
 	var mult := float(density) if density != null else 1.0
 	if f.configure(world, cfg, ContentDB.tuning("terrain"), mult):
 		f.depth_of = depth
+		f.ground_texture = ground
 		var lod := "lo" if Quality.preset_id.begins_with("phone") else "hi"
 		var set_name := String(texture_set) if texture_set != null else "hi"
 		f.start(f.load_meshes(ContentDB.root, lod, set_name))
@@ -682,6 +687,11 @@ func _shader_numbers(mat: ShaderMaterial) -> void:
 	for key: String in SHADER_KEYS:
 		if params.has(key):
 			mat.set_shader_parameter(key, float(params[key]))
+	if ground_texture != null and params.has("ground_share"):
+		var share: Array = params.ground_share
+		mat.set_shader_parameter("ground_tex", ground_texture)
+		mat.set_shader_parameter("ground_map", Vector2(_world.origin_offset_m, _world.size_m))
+		mat.set_shader_parameter("ground_share", Vector3(share[0], share[1], share[2]))
 
 
 ## Variant `variant` of a plant of real blades, coloured without a texture.

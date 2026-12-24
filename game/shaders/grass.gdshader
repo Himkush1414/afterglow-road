@@ -42,7 +42,16 @@ uniform float fade_band = 0.3;
 uniform vec4 benders[4];
 uniform float bend_push = 0.0;
 
+// The colour of the ground seen from afar, the map offset and size in metres
+// (size 0: unused), and its share at a plant's foot, at its tip and in all of
+// it at the end of the radius: plants grow out of the ground, not on it.
+uniform sampler2D ground_tex : source_color, filter_linear, repeat_disable;
+uniform vec2 ground_map = vec2(0.0);
+uniform vec3 ground_share = vec3(0.0);
+
 varying flat float dry;
+varying flat vec3 ground;
+varying flat float away_share;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -52,6 +61,12 @@ void vertex() {
 	dry = smoothstep(0.45, 0.9, broad) * 0.6 + 0.35 * pow(fract(INSTANCE_CUSTOM.g * 7.31), 3.0);
 	vec3 eye = INV_VIEW_MATRIX[3].xyz;
 	float d = distance(origin.xz, eye.xz);
+	ground = vec3(0.0);
+	away_share = 0.0;
+	if (ground_map.y > 0.0) {
+		ground = textureLod(ground_tex, (origin.xz + ground_map.x) / ground_map.y, 0.0).rgb;
+		away_share = smoothstep(0.3, 1.0, d / radius_m) * ground_share.z;
+	}
 	float keep = clamp((radius_m - d) / max(fade_band * radius_m, 0.001), 0.0, 1.0);
 	if (INSTANCE_CUSTOM.r >= keep) {
 		VERTEX = vec3(0.0);  // collapsed: no fragments
@@ -110,6 +125,10 @@ void fragment() {
 		c *= tint * (0.45 + 1.1 * spots);
 	} else {
 		c = plant_colour(c * tint);
+	}
+	if (ground_map.y > 0.0 && COLOR.g < 0.25) {
+		float share = mix(ground_share.x, ground_share.y, smoothstep(0.0, 0.7, COLOR.r));
+		c = mix(c, ground, max(share, away_share));
 	}
 	// Little light reaches the foot of a tuft.
 	ALBEDO = c * (blades ? mix(0.35, 1.0, smoothstep(0.0, 0.6, COLOR.r)) : 0.6 + 0.4 * COLOR.r);
