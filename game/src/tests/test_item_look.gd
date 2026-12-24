@@ -50,7 +50,7 @@ func test_an_unknown_surface_and_a_plain_mesh() -> void:
 
 
 func test_wood_shows_its_grain() -> void:
-	var there := ResourceLoader.exists("%s/%s" % [ContentDB.root, ItemLook.GRAIN])
+	var there := ResourceLoader.exists("%s/%s" % [ContentDB.root, ItemLook.TEXTURES.wood[0]])
 	for case: Array in [["wood", true, there], ["wood", false, false], ["stone", true, false]]:
 		var root := _model(case[0], true, case[1])
 		ItemLook.apply(root)

@@ -8,6 +8,7 @@ extends RefCounted
 ## surface name -> [roughness, metallic]; others keep DEFAULT.
 const SURFACES := {
 	"wood": [0.85, 0.0],
+	"bark": [0.95, 0.0],
 	"stone": [0.9, 0.0],
 	"metal": [0.42, 0.85],
 	"cloth": [0.95, 0.0],
@@ -18,11 +19,12 @@ const SURFACES := {
 	"plastic": [0.4, 0.0],
 }
 const DEFAULT := [0.8, 0.0]
-## The surface whose parts carry the run of their grain as UV, the texture
-## for it (it only darkens) and the light that makes up for that.
-const GRAINED := "wood"
-const GRAIN := "assets/textures/wood/wood_grain.png"
-const GRAIN_LIFT := 1.12
+## surface name -> [texture for models with UV, the light that makes up for
+## what it takes away]: the grain only darkens; bark is that of a tree.
+const TEXTURES := {
+	"wood": ["assets/textures/wood/wood_grain.png", 1.12],
+	"bark": ["assets/textures/trees/tree_oak_bark_ah.png", 1.1],
+}
 ## Held items and hands are drawn this much nearer in depth (their size and
 ## place on the screen stay), so solid things close by do not cut them.
 const VIEW_DEPTH := 0.3
@@ -44,16 +46,19 @@ static func apply(root: Node3D) -> Node3D:
 			mat.roughness = look[0]
 			mat.metallic = look[1]
 			if mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_TEX_UV != 0:
-				_add_grain(mat)
+				_add_texture(mat)
 	return root
 
 
-static func _add_grain(mat: StandardMaterial3D) -> void:
-	var path := "%s/%s" % [ContentDB.root, GRAIN]
-	if mat.resource_name != GRAINED or not ResourceLoader.exists(path):
+static func _add_texture(mat: StandardMaterial3D) -> void:
+	var its: Array = TEXTURES.get(mat.resource_name, [])
+	if its.is_empty():
+		return
+	var path := "%s/%s" % [ContentDB.root, its[0]]
+	if not ResourceLoader.exists(path):
 		return
 	mat.albedo_texture = load(path)
-	mat.albedo_color = Color(GRAIN_LIFT, GRAIN_LIFT, GRAIN_LIFT)
+	mat.albedo_color = Color(its[1], its[1], its[1])
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 

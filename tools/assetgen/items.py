@@ -16,7 +16,8 @@ name, "colour": palette name or "#rrggbb", "pos": [x, y, z] m (default 0),
   blade "sections", "rows": a tool head that ends in a sharp, curved edge
         (blade.py);
   branch  a crooked, tapered piece of wood with bark ridges and side twigs
-        (branch.py); "cut" is the colour of its cut ends.
+        (branch.py); "cut" is the colour of its cut ends, "skin": "bark" gives
+        all but the ends the surface "bark".
 Marker: {"pos": [x, y, z], "rot": [x, y, z]}: the grasp point, local +Y along
 the handle toward the working end, +Z out of the palm.
 
@@ -45,7 +46,9 @@ from tools.assetgen import grain  # noqa: E402
 from tools.assetgen.glb import sort_triangles  # noqa: E402  (Blender runs this file as a script)
 
 SHARP_DEG = 40.0
-GRAINED = "wood"  # parts with this surface get texture coordinates (grain.py)
+GRAINED = "wood"  # parts with these surfaces get texture coordinates (grain.py)
+BARK = "bark"
+BARE = "#ffffff"  # the bark's texture has its own colour
 # game frame (x, y, z) -> Blender frame (x, -z, y)
 TO_BLENDER = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 
@@ -135,10 +138,15 @@ def add_part(bm, part, uv=None, number=0):
     verts = list(dict.fromkeys(v for f in faces for v in f.verts))
     if uv is not None:
         axis, start = grain.grain_axis(part), grain.offset(number)
-        for f in faces:
+        cuts = [t is None for t in branch(part)[2]] if shape == "branch" else [False] * len(faces)
+        for f, cut in zip(faces, cuts):
             f.normal_update()
+            centre = f.calc_center_median()
             for loop in f.loops:
-                loop[uv].uv = grain.coords(loop.vert.co, f.normal, axis, start)
+                if shape == "branch" and not cut and BARK in (part["surface"], part.get("skin")):
+                    loop[uv].uv = grain.bark_coords(loop.vert.co, centre, f.normal, (part["r"] + part["r2"]) / 2, start)
+                else:
+                    loop[uv].uv = grain.coords(loop.vert.co, f.normal, axis, start)
     bmesh.ops.transform(bm, matrix=placement(part), verts=verts)
     return faces
 
@@ -147,20 +155,25 @@ def build(item, palette):
     """bmesh of the item (Blender frame) and its surface names."""
     bm = bmesh.new()
     colour = bm.verts.layers.float_color.new("Color")
-    grained = any(part["surface"] == GRAINED for part in item["parts"])
+    grained = any(part["surface"] in (GRAINED, BARK) for part in item["parts"])
     uv = bm.loops.layers.uv.new("UVMap") if grained else None
     surfaces = []
     for number, part in enumerate(item["parts"]):
         if part["surface"] not in surfaces:
             surfaces.append(part["surface"])
-        rgba = linear(palette.get(part["colour"], part["colour"]))
-        faces = add_part(bm, part, uv if part["surface"] == GRAINED else None, number)
+        skin = part.get("skin", part["surface"])
+        if skin not in surfaces:
+            surfaces.append(skin)
+        rgba = linear(BARE if skin == BARK else palette.get(part["colour"], part["colour"]))
+        faces = add_part(bm, part, uv if part["surface"] in (GRAINED, BARK) else None, number)
         colours = [rgba] * len(faces)
+        ends = set()
         if part["shape"] == "branch":
             cut = linear(palette.get(part["cut"], part["cut"]))
             colours = [cut if t is None else tuple(min(1.0, c * t) for c in rgba[:3]) + (1.0,) for t in branch(part)[2]]
+            ends = {f for f, t in zip(faces, branch(part)[2]) if t is None}
         for f, tint in zip(faces, colours):
-            f.material_index = surfaces.index(part["surface"])
+            f.material_index = surfaces.index(part["surface"] if f in ends else skin)
             f.smooth = part["shape"] != "box"
             for v in f.verts:
                 v[colour] = tint

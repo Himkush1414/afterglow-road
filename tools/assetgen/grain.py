@@ -9,6 +9,7 @@ knots, and short pores. The colour of the wood comes from the model. Without
 a call to a random source of the system, a seed always gives the same file.
 """
 import argparse
+import math
 import sys
 
 SIZE = 512
@@ -20,6 +21,8 @@ DARK = (0.60, 0.49, 0.40)
 # On a sawn end the fibres are seen from their tips: dots, not lines.
 END_SCALE = 6.0
 END = 0.8
+# Metres of bark across its texture on a thick log; it always fits round.
+BARK_M = 0.55
 
 
 def grain_axis(part):
@@ -39,6 +42,17 @@ def coords(point, normal, axis, offset):
     side, across = (a, b) if abs(normal[a]) > abs(normal[b]) else (b, a)
     turn = 0.37 * side + (0.19 if normal[side] < 0 else 0.0)
     return (point[axis] / LONG_M + offset[0], point[across] / WIDE_M + offset[1] + turn)
+
+
+def bark_coords(point, centre, normal, radius, start):
+    """Texture coordinates on the bark of a round part along Y: `point` is a
+    corner of a face with `centre` and `normal`. The bark closes round the part
+    and keeps its proportions, finer on thin wood."""
+    times = max(1, round(2.0 * math.pi * radius / BARK_M))
+    metres = 2.0 * math.pi * radius / times
+    turn = math.atan2(normal[2], normal[0])
+    aside = (point[2] - centre[2]) * math.cos(turn) - (point[0] - centre[0]) * math.sin(turn)
+    return (turn / (2.0 * math.pi) * times + aside / metres + start[0], point[1] / metres + start[1])
 
 
 def offset(seed):
