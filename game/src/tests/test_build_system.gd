@@ -229,3 +229,16 @@ func test_t_16_9_taking_down_gives_back_what_was_paid() -> void:
 	check_eq(got, [[{"item": "timber_block", "qty": 4}, {"item": "peg", "qty": 4}]])
 	check_eq(_b.structures[0].all().size(), 1, "the wall is gone")
 	work.free()
+
+
+func test_no_plants_root_under_or_against_a_floor() -> void:
+	_put("base", Vector4i(0, 0, 0, T.TILE))
+	_put("base", Vector4i(1, 0, 0, T.TILE))
+	var holes := _b.holes()
+	check_eq(holes.size(), 2, "one for each foundation")
+	for x in 17:
+		for z in 9:
+			var at := _b.structures[0].xform * Vector3(x * 0.25, 0.0, z * 0.25)
+			check(GrassField._in_hole(holes, at.x, at.z), "bare at %d %d" % [x, z])
+	var off := _b.structures[0].xform * Vector3(1.0, 0.0, 4.0)
+	check(not GrassField._in_hole(holes, off.x, off.z), "but not two metres off")
