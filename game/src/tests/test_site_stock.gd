@@ -86,3 +86,38 @@ func test_what_is_carried_pays_and_teaches() -> void:
 	check(c.can_make(recipe), "known by carrying one")
 	c.make(recipe, func(_id: StringName) -> ItemDef: return null)
 	check(_p.held_stack == null, "the hands are empty")
+
+
+func _trough_at(x: float, units: int, dries: float) -> CampTrough:
+	var r := RecipeDef.new()
+	r.output = &"block"
+	r.qty = 4
+	var t := CampTrough.new()
+	t.mix.setup(r, preload("res://src/tests/test_trough_mix.gd").CFG)
+	t.mix.units = units
+	t.mix.expires_gmin = dries
+	_root.add_child(t)
+	t.setup(Vector3.ONE)
+	t.position = _site.at + Vector3(x, 0, 0)
+	t.add_to_group(SiteStock.TROUGHS)
+	return t
+
+
+func test_troughs_pay_with_what_is_wet() -> void:
+	var far := _trough_at(11.5, 4, 100.0)
+	var near := _trough_at(2.0, 3, 100.0)
+	var hard := _trough_at(1.0, 8, -1.0)
+	_trough_at(12.5, 8, 100.0)
+	check_eq(_site.count_of(&"block"), 7, "two of them are near and wet")
+	check_eq(_site.count_of(&"other"), 0)
+	check_eq(_site.take_out(&"block", 5), 5)
+	check_eq([near.mix.units, far.mix.units, hard.mix.units], [0, 2, 8], "the nearest first")
+	check(not near._surface.visible, "and one sees it")
+
+
+func test_what_is_only_mixed_teaches_too() -> void:
+	var c := Crafting.new()
+	c.setup([RULES._recipe("wall", ["", 1], [], ["item:mud"])], _inv)
+	check(not c.known.has(&"wall"))
+	c.has_made(&"mud")
+	check(c.known.has(&"wall"))

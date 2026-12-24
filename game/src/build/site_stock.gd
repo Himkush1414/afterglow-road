@@ -2,11 +2,15 @@ class_name SiteStock
 extends RefCounted
 ## What lies ready near a building site besides the bag (16 §5): what is
 ## carried in the hands, then the player's boxes, then loose things on the
-## ground, each nearest first and within NEAR_M of the site.
+## ground, each nearest first and within NEAR_M of the site. What is mixed in
+## a trough stays there until it is built with: it pays within TROUGH_M.
 
 const NEAR_M := 10.0
+const TROUGH_M := 12.0
 ## The group of the boxes that may pay (with item_container()).
 const BOXES := &"camp_boxes"
+## The group of the mixing troughs (CampTrough).
+const TROUGHS := &"camp_troughs"
 
 ## Where is built; not finite: where the player stands.
 var at := Vector3.INF
@@ -33,6 +37,8 @@ func count_of(id: StringName) -> int:
 		n += (box.call(&"item_container") as ItemContainer).items.count_of(id)
 	for w: WorldItem in _loose(id):
 		n += w.stack.n
+	for t in _troughs(id):
+		n += t.mix.ready(t.clock_now.call())
 	return n
 
 
@@ -58,6 +64,9 @@ func take_out(id: StringName, n: int) -> int:
 		elif part > 0:
 			w.stack.n -= part
 			w.refresh()
+	for t in _troughs(id):
+		left -= t.mix.draw(left, t.clock_now.call())
+		t.refresh()
 	return n - left
 
 
@@ -79,11 +88,22 @@ func _loose(id: StringName) -> Array[Node3D]:
 	return _near(out)
 
 
-## Those of `nodes` near the site, the nearest first.
-func _near(nodes: Array[Node3D]) -> Array[Node3D]:
+## The troughs near the site in which `id` is mixed.
+func _troughs(id: StringName) -> Array[CampTrough]:
+	var all: Array[Node3D] = []
+	all.assign(_player.get_tree().get_nodes_in_group(TROUGHS))
+	var out: Array[CampTrough] = []
+	for t: CampTrough in _near(all, TROUGH_M):
+		if t.mix.output() == id and not t.is_queued_for_deletion():
+			out.append(t)
+	return out
+
+
+## Those of `nodes` within `most_m` of the site, the nearest first.
+func _near(nodes: Array[Node3D], most_m := NEAR_M) -> Array[Node3D]:
 	var from := at if at.is_finite() else _player.motor.global_position
 	var out := nodes.filter(
-		func(n: Node3D) -> bool: return n.global_position.distance_to(from) <= NEAR_M
+		func(n: Node3D) -> bool: return n.global_position.distance_to(from) <= most_m
 	)
 	out.sort_custom(
 		func(a: Node3D, b: Node3D) -> bool:

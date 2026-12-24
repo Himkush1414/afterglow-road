@@ -51,6 +51,11 @@ func used_station(id: StringName) -> void:
 	_meet("station:" + String(id), true)
 
 
+## Learns from `item`, which the player has made but cannot carry.
+func has_made(item: StringName) -> void:
+	_meet("item:" + String(item), true)
+
+
 func _meet(event: String, tell: bool) -> void:
 	if _met.has(event):
 		return

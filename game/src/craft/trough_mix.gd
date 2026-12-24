@@ -52,6 +52,11 @@ func needs() -> Dictionary:
 	return _need
 
 
+## The item id of what is mixed.
+func output() -> StringName:
+	return _recipe.output
+
+
 ## Seconds of work one batch takes.
 func batch_s() -> float:
 	return _recipe.time

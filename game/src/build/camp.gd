@@ -522,6 +522,7 @@ func _trough(piece: PieceDef, saved: Variant) -> CampTrough:
 	t.add_child(_block(piece.size_m))
 	t.setup(piece.size_m)
 	t.used.connect(_use_trough.bind(t))
+	t.add_to_group(SiteStock.TROUGHS)
 	return t
 
 
@@ -543,11 +544,16 @@ func _use_trough(t: CampTrough) -> void:
 		_trough_panel.clock_now = func() -> float: return _game.clock.now_gmin
 		_trough_panel.speed_of = _mix_speed
 		_trough_panel.message.connect(_game.toasts.show_key)
-		_trough_panel.mixed.connect(func() -> void: _open_trough.refresh())
+		_trough_panel.mixed.connect(_on_mixed)
 		_trough_panel.packed.connect(func() -> void: _open_trough.pack_up())
 	_open_trough = t
 	_game.crafting.rules.used_station(&"mixing_trough")
 	_trough_panel.open_for(t.mix, _game.player.inventory)
+
+
+func _on_mixed() -> void:
+	_open_trough.refresh()
+	_game.crafting.rules.has_made(_open_trough.mix.output())
 
 
 ## A tool to dig with makes mixing faster.
