@@ -20,6 +20,8 @@ const WAVE_S := 0.5
 ## Plants root no nearer to the middle of a foundation: past its corners
 ## (1.41 m), so that no fern leans in through a floor or a wall.
 const BARE_M := 1.75
+## What stands on a floor may lie this much under its top (m).
+const STEP_M := 0.5
 
 var structures: Array[Structure] = []
 ## Structure -> support by key (Support.values).
@@ -89,6 +91,32 @@ func piece_of(body: Object, shape: int) -> Array:
 ## The body of the door or shutter `p` of `s`, or null.
 func leaf_of(s: Structure, p: Structure.Piece) -> BuildLeaf:
 	return _shown[s].leaves.get(p) as BuildLeaf
+
+
+## [structure, storey] of the floor `pos` is over, or [] outside.
+func room_at(pos: Vector3) -> Array:
+	for s in structures:
+		var cell := (s.xform.affine_inverse() * (pos + Vector3.UP * STEP_M)) / Structure.CELL
+		var c := Vector3i(cell.floor())
+		if s.at(Vector4i(c.x, c.z, c.y, Structure.Place.TILE)) != null:
+			return [s, c.y]
+	return []
+
+
+## Whether every door and window of this storey is closed by a leaf.
+func is_shut(s: Structure, storey: int) -> bool:
+	for p in s.all():
+		if p.key.z != storey or p.def.slot != &"edge" or p.def.opening == &"":
+			continue
+		var hangs := p.key
+		hangs.w = Structure.Place.HANGS_NORTH
+		if p.key.w == Structure.Place.WEST:
+			hangs.w = Structure.Place.HANGS_WEST
+		var hung := s.at(hangs)
+		var leaf := leaf_of(s, hung) if hung != null else null
+		if leaf == null or leaf.is_open():
+			return false
+	return true
 
 
 ## [{"uid", "at": [map x, metres over the ground, map z], "yaw", "pieces"}].

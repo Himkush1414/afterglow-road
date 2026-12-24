@@ -49,6 +49,7 @@ var buildings: BuildSystem
 
 var _builder := Builder.new()
 var _work: BuildWork
+var _smoke := SmokyRooms.new()
 
 var _game: Game
 var _look_s := 0.0
@@ -100,6 +101,9 @@ func _add_buildings() -> void:
 	_work = BuildWork.new()
 	_work.setup(_game, buildings)
 	add_child(_work)
+	_smoke.name = "SmokyRooms"
+	_smoke.setup(ContentDB.tuning("fire"), buildings, _shelter.look)
+	add_child(_smoke)
 	_work.taken.connect(_give_back)
 	buildings.changed.connect(func(_s: Structure) -> void: _clear_ground())
 	buildings.fell.connect(_leave_ruins)
@@ -175,7 +179,23 @@ func snares() -> Array[Snare]:
 	return out
 
 
+## Lets the player feel the smoke of an open fire in a closed room.
+func _feel_smoke(delta: float) -> void:
+	var p := _game.player
+	if p == null or not _smoke.advance(delta, p.motor.global_position):
+		return
+	if _game.screen_fx != null:
+		_game.screen_fx.haze_to = _smoke.thickness
+	if _smoke.thickness < 1.0:
+		return
+	var now := _game.clock.now_gmin
+	if not p.effects.is_active(SmokyRooms.EFFECT, now):
+		p.message.emit("hint.smoke", {})
+	p.effects.start(SmokyRooms.EFFECT, now, p.vitals.gmin_real_s)
+
+
 func _process(delta: float) -> void:
+	_feel_smoke(delta)
 	_look_s -= delta
 	if _look_s > 0.0:
 		return
@@ -368,6 +388,7 @@ func _add_flue(place: FirePlace, piece: PieceDef, model: String) -> void:
 	flue.setup(piece.size_m.y, ItemLook.meshes(look)[0], place.visual.smoke)
 	look.free()
 	place.add_child(flue)
+	place.vented = true
 	if buildings != null:
 		buildings.changed.connect(flue.look_up.unbind(1))  # ends with the flue
 

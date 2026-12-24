@@ -5497,6 +5497,16 @@
 					"type": "int",
 					"min": 0
 				},
+				"smoke_fill_s": {
+					"type": "number",
+					"min": 1,
+					"optional": true
+				},
+				"smoke_clear_s": {
+					"type": "number",
+					"min": 1,
+					"optional": true
+				},
 				"smother_hold_s": {
 					"type": "number",
 					"min": 0
