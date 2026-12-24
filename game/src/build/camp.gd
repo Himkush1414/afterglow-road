@@ -43,6 +43,8 @@ var pieces := {}
 
 var _game: Game
 var _look_s := 0.0
+## What protects a place: tents here, else roofs and walls.
+var _shelter := Shelter.new()
 
 
 ## Adds the camp to `game` and follows its crafting list.
@@ -52,8 +54,24 @@ static func add_to(game: Game) -> Camp:
 	c._game = game
 	game.add_child(c)
 	game.crafting.place_wanted.connect(c.begin)
+	c._shelter.setup(ContentDB.tuning("shelter"), game.get_world_3d())
+	c._shelter.inside_of = c._tent_at
 	SaveGame.register_section(SECTION, c.to_save, c.load_save)
 	return c
+
+
+## [kind, enclosure 0..1] of the shelter at `pos` (Player.shelter_at).
+func shelter_at(pos: Vector3) -> Array:
+	return _shelter.at(pos)
+
+
+## The tent around `pos` as shelter_at gives it; [] outside of tents.
+func _tent_at(pos: Vector3) -> Array:
+	for uid: int in pieces:
+		var bed := pieces[uid].node as CampBed
+		if bed != null and bed.covers(pos):
+			return [bed.kind, bed.enclosure]
+	return []
 
 
 func _exit_tree() -> void:
@@ -244,6 +262,7 @@ func _bed(piece: PieceDef, uid: int) -> CampBed:
 	b.add_child(look_of(piece))
 	if piece.size_m.y > 1.0:
 		b.enclosure = TENT_ENCLOSURE
+		b.room = Vector3(piece.size_m.z, piece.size_m.y, piece.size_m.x)
 		b.collision_layer = PIECE | WIND
 		for s in canvas_shapes(Vector3(piece.size_m.z, piece.size_m.y, piece.size_m.x)):
 			b.add_child(s)

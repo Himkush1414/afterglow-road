@@ -6502,6 +6502,39 @@
 				}
 			}
 		},
+		"tuning_shelter": {
+			"type": "object",
+			"fields": {
+				"roof_m": {
+					"type": "number",
+					"min": 0
+				},
+				"wall_m": {
+					"type": "number",
+					"min": 0
+				},
+				"rays": {
+					"type": "int",
+					"min": 4
+				},
+				"open_share": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"layers": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "int",
+						"min": 1
+					}
+				},
+				"kind": {
+					"type": "string"
+				}
+			}
+		},
 		"tuning_snares": {
 			"type": "object",
 			"fields": {
@@ -7052,6 +7085,10 @@
 					},
 					"fishing": {
 						"type": "tuning_fishing",
+						"optional": true
+					},
+					"shelter": {
+						"type": "tuning_shelter",
 						"optional": true
 					},
 					"snares": {
