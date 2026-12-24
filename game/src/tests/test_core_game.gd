@@ -58,6 +58,53 @@ func _mid_rules() -> Dictionary:
 	return out
 
 
+## The first piece of the content for which `fits` is true, or null.
+func _piece(fits: Callable) -> PieceDef:
+	for id: String in ContentDB.ids("pieces"):
+		if fits.call(ContentDB.piece(StringName(id))):
+			return ContentDB.piece(StringName(id))
+	return null
+
+
+func test_a_house_comes_back_with_its_open_door() -> void:
+	var base := _piece(
+		func(d: PieceDef) -> bool: return d.slot == &"cell_floor" and d.support_base > 0.0
+	)
+	var wall := _piece(func(d: PieceDef) -> bool: return d.slot == &"edge" and d.opening == &"door")
+	var door := _piece(func(d: PieceDef) -> bool: return d.slot == &"door")
+	await App.start_game("slot_1", true)
+	var camp := Game.current.get_node_or_null("Camp") as Camp
+	if base == null or wall == null or door == null or camp == null or Game.current.player == null:
+		check(true, "no pieces of buildings in this content")
+		return
+	var at := Game.current.player.motor.global_position + Vector3(6.0, 1.0, 0.0)
+	var spot := BuildSnap.Spot.new()
+	spot.xform = Transform3D(Basis(Vector3.UP, 0.4), at)
+	for step: Array in [[base, 0], [wall, 1], [door, 6]]:
+		spot.key = Vector4i(0, 0, 0, step[1])
+		check(camp.buildings.put(spot, step[0], [{"item": "x", "qty": 3}]) != null, step[0].slot)
+		spot.structure = camp.buildings.structures[0]
+	var hung := spot.structure.at(Vector4i(0, 0, 0, 6))
+	camp.buildings.leaf_of(spot.structure, hung).gather()
+	check_eq(SaveGame.save_slot("slot_1"), OK)
+	await App.show_title()
+	check_eq(await App.start_game("slot_1", false), OK)
+	var back := (Game.current.get_node("Camp") as Camp).buildings
+	check_eq(back.structures.size(), 1, "one house")
+	if back.structures.size() != 1:
+		return
+	var s := back.structures[0]
+	check(s.xform.is_equal_approx(spot.xform) or s.xform.origin.distance_to(at) < 0.01, "there")
+	check_near(s.xform.basis.get_euler().y, 0.4, 1e-3, "turned as before")
+	check_eq(s.all().size(), 3)
+	var p := s.at(Vector4i(0, 0, 0, 6))
+	check(p != null and back.leaf_of(s, p).is_open(), "its door is still open")
+	check_eq(p.paid, [{"item": "x", "qty": 3}], "what it cost is known")
+	for i in 40:
+		await tree.physics_frame
+	check_eq(s.all().size(), 3, "and it stands")
+
+
 func test_continue_restores_the_saved_state() -> void:
 	await App.start_game("slot_2", true)
 	Game.clock_of().set_now(5000.0)
