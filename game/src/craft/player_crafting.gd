@@ -41,11 +41,15 @@ func to_save() -> Dictionary:
 	return rules.to_save()
 
 
+## Two ways to make one thing are learned together: that is one idea to tell.
 func _on_learned(recipe: RecipeDef) -> void:
 	var def := ContentDB.item(recipe.output)
 	var key := recipe.piece_name if def == null else def.name_key
-	if key != "" and _toasts != null:
-		_toasts.show_key("msg.new_idea", {"item": _toasts.tr(key)})
+	if key == "" or _toasts == null:
+		return
+	var text := tr("msg.new_idea").format({"item": tr(key)})
+	if not _toasts.texts().has(text):
+		_toasts.show_text(text)
 
 
 func _on_made(_recipe: RecipeDef, left: Array[ItemStack]) -> void:
