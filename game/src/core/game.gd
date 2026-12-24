@@ -435,7 +435,7 @@ func spawn_player() -> void:
 	inventory_ui.register_action(&"eat", consume)
 	inventory_ui.register_action(&"use", consume)
 	inventory_ui.register_action(&"unequip", func(slot: StringName) -> void: player.unequip(slot))
-	inventory_ui.follow(player.inventory, player.equipment)
+	inventory_ui.follow(player.inventory, player.equipment, player.vitals)
 	crafting.attach(player, inventory_ui, toasts, _saved_player.get("crafting"))
 	if $UI.get_node_or_null("BookUi") == null:
 		var book := BookUi.new()
