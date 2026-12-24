@@ -86,6 +86,31 @@ func test_the_body_stands_on_its_feet() -> void:
 	check_eq(m.mesh.get_surface_count(), 1, "one draw")
 
 
+func test_its_skin_faces_outward() -> void:
+	var loft := AnimalBody.Loft.new()
+	var way: Array[Vector3] = [Vector3(0, 1, 1), Vector3(0, 1, 0), Vector3(0, 0, 0)]
+	var wide: Array[Vector2] = [Vector2(0.1, 0.1), Vector2(0.1, 0.1), Vector2(0.1, 0.1)]
+	var held := [{0: 1.0}, {0: 1.0}, {0: 1.0}]
+	loft.tube(way, wide, held, 8, func(_up: float, _t: float) -> Color: return Color.WHITE)
+	var a := loft.st.commit_to_arrays()
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var wrong := 0
+	for i in range(0, index.size(), 3):
+		var p := at[index[i]]
+		var middle := (p + at[index[i + 1]] + at[index[i + 2]]) / 3.0
+		# clockwise triangles face the viewer
+		var face := (at[index[i + 2]] - p).cross(at[index[i + 1]] - p)
+		var near := way[0]
+		for c: Vector3 in [
+			way[0], way[1], way[2], (way[0] + way[1]) * 0.5, (way[1] + way[2]) * 0.5
+		]:
+			near = c if middle.distance_to(c) < middle.distance_to(near) else near
+		if middle.distance_to(near) > 0.02:
+			wrong += int(face.dot(middle - near) < 0.0)
+	check_eq(wrong, 0, "triangles inside out of %d" % (index.size() / 3))
+
+
 func test_feet_keep_pace_with_the_ground() -> void:
 	var b := AnimalBody.new()
 	b.setup(LOOK)
