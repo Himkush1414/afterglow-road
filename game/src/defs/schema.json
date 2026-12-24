@@ -6407,6 +6407,92 @@
 				}
 			}
 		},
+		"tuning_fishing": {
+			"type": "object",
+			"fields": {
+				"class": {
+					"type": "string"
+				},
+				"min_m": {
+					"type": "number",
+					"min": 0
+				},
+				"max_m": {
+					"type": "number",
+					"min": 0
+				},
+				"depth_m": {
+					"type": "number",
+					"min": 0
+				},
+				"low_sun_mult": {
+					"type": "number",
+					"min": 0
+				},
+				"rain_from": {
+					"type": "number",
+					"min": 0
+				},
+				"rain_mult": {
+					"type": "number",
+					"min": 0
+				},
+				"noon_mult": {
+					"type": "number",
+					"min": 0
+				},
+				"react_s": {
+					"type": "number",
+					"min": 0
+				},
+				"reel_s": {
+					"type": "number",
+					"min": 0
+				},
+				"leave_m": {
+					"type": "number",
+					"min": 0
+				},
+				"cast_s": {
+					"type": "number",
+					"min": 0
+				},
+				"bite_s": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"noon_h": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"low_sun_h": {
+					"type": "list",
+					"of": {
+						"type": "list",
+						"min_len": 2,
+						"of": {
+							"type": "number",
+							"min": 0
+						}
+					}
+				},
+				"kinds": {
+					"type": "map",
+					"values": {
+						"type": "id",
+						"ref": "animals"
+					}
+				}
+			}
+		},
 		"tuning_snares": {
 			"type": "object",
 			"fields": {
@@ -6953,6 +7039,10 @@
 					},
 					"animals": {
 						"type": "tuning_animals",
+						"optional": true
+					},
+					"fishing": {
+						"type": "tuning_fishing",
 						"optional": true
 					},
 					"snares": {

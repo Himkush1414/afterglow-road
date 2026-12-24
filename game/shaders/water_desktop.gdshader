@@ -4,6 +4,7 @@ render_mode cull_disabled;
 // the surface (screen texture, so the water is drawn after opaque objects)
 // and vertex waves on still water near the camera.
 #include "res://shaders/common/water.gdshaderinc"
+#include "res://shaders/common/still_waves.gdshaderinc"
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
@@ -17,11 +18,10 @@ void vertex() {
 	v_half = UV2.y;
 	if (!flowing) {
 		vec3 cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-		float fade = 1.0 - clamp(distance(v_world.xz, cam.xz) / max(wave_range_m, 0.001), 0.0, 1.0);
-		float w = sin(dot(v_world.xz, vec2(0.11, 0.07)) + TIME * 1.1) * 0.6
-			+ sin(dot(v_world.xz, vec2(-0.05, 0.13)) + TIME * 0.8) * 0.4;
-		VERTEX.y += w * wave_amplitude_m * fade * clamp(wind_speed, 0.0, 2.0) * 0.5;
-		v_world.y += w * wave_amplitude_m * fade * clamp(wind_speed, 0.0, 2.0) * 0.5;
+		float up = still_wave(v_world.xz, cam.xz, wave_range_m, TIME) * wave_amplitude_m
+			* clamp(wind_speed, 0.0, 2.0) * 0.5;
+		VERTEX.y += up;
+		v_world.y += up;
 	}
 }
 

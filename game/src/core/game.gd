@@ -384,6 +384,7 @@ func spawn_player() -> void:
 	if camp != null:
 		player.place_piece = camp.begin_held
 	player.clock_now = func() -> float: return clock.now_gmin
+	GameFishing.join(self)
 	player.vitals.gmin_real_s = clock.gmin_real_s()
 	sleep.wake()  # a new player body ends any sleep of the old one
 	if not sleep.setup(ContentDB.tuning("sleep")):

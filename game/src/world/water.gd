@@ -12,6 +12,8 @@ const LAKE := &"lake"
 ## Size of the lookup cells for river segments, metres.
 const CELL_M := 64.0
 const SHADER := "res://shaders/water.gdshader"
+## Share of the wave amplitude at the shader's wind of 1.
+const WAVE_SHARE := 0.5
 const SHADER_DESKTOP := "res://shaders/water_desktop.gdshader"
 ## Sea near grid (05 §7): QUADS x QUADS over GRID_M, snapped to the camera,
 ## and a ring around it out to FAR_M.
@@ -195,6 +197,14 @@ func depth_at(pos: Vector3) -> float:
 ## &"stream"), or &"" when dry.
 func kind_at(pos: Vector3) -> StringName:
 	return _query(pos)[1]
+
+
+## How far the drawn surface goes up and down at `pos` (m, half the height of
+## its waves): still water has slow waves on desktops. For what floats on it.
+func wave_m(pos: Vector3) -> float:
+	if not uses_desktop_path() or not kind_at(pos) in [LAKE, SEA]:
+		return 0.0
+	return float(ContentDB.tuning("water").get("wave_amplitude_m", 0.0)) * WAVE_SHARE
 
 
 ## [surface, kind]: rivers first (their ribbon), then lakes, then the sea.
