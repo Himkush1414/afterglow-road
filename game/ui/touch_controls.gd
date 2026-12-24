@@ -1,13 +1,14 @@
 class_name TouchControls
 extends Control
 ## The controls on a touch screen (18 §3.4), shown while touch is the active
-## device: a stick that appears where the left thumb lands, TouchButtons, and
+## device: a stick that appears where the left thumb lands, TouchButtons, the
+## belt (BeltRow; a long press on a torch takes it in the other hand), and
 ## dragging elsewhere to look. Each finger keeps the part it began with, so several
 ## work at once. Nothing is held on while a panel is open or the game is
 ## paused.
 
 ## What a finger does.
-enum Part { STICK, LOOK, BUTTON }
+enum Part { STICK, LOOK, BUTTON, TORCH }
 
 ## Shares of the safe area: where the thumb may start the stick.
 const STICK_ZONE := Rect2(0.0, 0.35, 0.4, 0.65)
@@ -32,10 +33,29 @@ var stick_at := Vector2.ZERO
 var tilt := Vector2.ZERO
 
 var buttons := TouchButtons.new()
+var belt: BeltRow
 
 ## Finger index -> the intent of the button it is on.
 var _on := {}
 var _full_s := 0.0
+## The belt slot of the torch a finger is on, and for how long; below 0 once
+## that did something.
+var _torch := -1
+var _torch_s := -1.0
+
+
+## The controls among the children of `ui`, made when there are none yet, and
+## the belt, for `player`.
+static func add_to(ui: Node, player: Player) -> TouchControls:
+	var out := ui.get_node_or_null("TouchControls") as TouchControls
+	if out == null:
+		out = TouchControls.new()
+		out.name = "TouchControls"
+		ui.add_child(out)
+		ui.move_child(out, 0)  # under the panels
+	out.buttons.player = player
+	out.belt = BeltRow.add_to(ui, player)
+	return out
 
 
 func _init() -> void:
@@ -99,6 +119,10 @@ func down(finger: int, at: Vector2) -> void:
 			_on[finger] = button
 			buttons.hold(button, true)
 		return
+	var slot := belt.slot_at(at) if belt != null else -1
+	if slot >= 0:
+		_touch_belt(finger, slot)
+		return
 	var zone := Rect2(safe.position + safe.size * STICK_ZONE.position, safe.size * STICK_ZONE.size)
 	if zone.has_point(at) and not Part.STICK in fingers.values():
 		fingers[finger] = Part.STICK
@@ -106,6 +130,19 @@ func down(finger: int, at: Vector2) -> void:
 		_push(at)
 	else:
 		fingers[finger] = Part.LOOK
+
+
+func _touch_belt(finger: int, slot: int) -> void:
+	var s: ItemStack = belt.player.inventory.slots[slot]
+	if s == null or not belt.player.torch_rules.is_torch(s.def):
+		var intent := StringName("belt_%d" % (slot + 1))
+		fingers[finger] = Part.BUTTON
+		_on[finger] = intent
+		buttons.hold(intent, true)
+	elif not Part.TORCH in fingers.values():
+		fingers[finger] = Part.TORCH
+		_torch = slot
+		_torch_s = 0.0
 
 
 func drag(finger: int, at: Vector2, relative: Vector2) -> void:
@@ -122,6 +159,10 @@ func drag(finger: int, at: Vector2, relative: Vector2) -> void:
 func up(finger: int) -> void:
 	if fingers.get(finger, -1) == Part.STICK:
 		_rest()
+	if fingers.get(finger, -1) == Part.TORCH:
+		if _torch_s >= 0.0:
+			InputRouter.press(StringName("belt_%d" % (_torch + 1)))
+		_torch_s = -1.0
 	if _on.has(finger):
 		buttons.hold(_on[finger], false)
 		_on.erase(finger)
@@ -130,6 +171,7 @@ func up(finger: int) -> void:
 
 ## Takes all fingers off.
 func let_go() -> void:
+	_torch_s = -1.0
 	for finger: int in fingers.keys():
 		up(finger)
 	_rest()
@@ -150,6 +192,11 @@ func advance(delta: float) -> void:
 	if not InputRouter.looking():
 		let_go()
 		return
+	if _torch_s >= 0.0:
+		_torch_s += delta
+		if _torch_s >= InputRouter.HOLD_SECONDS:
+			_torch_s = -1.0
+			InputRouter.press(&"offhand")
 	_full_s = _full_s + delta if tilt.length() >= SPRINT_TILT else 0.0
 	if _full_s >= SPRINT_S:
 		InputRouter.act(&"sprint", true)
