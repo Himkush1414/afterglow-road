@@ -17,7 +17,8 @@ extends Node3D
 ## others. With "patches" in the tuning the density swings between lush and
 ## bare stretches (noise "size_m" wide, never below the share "least"); the
 ## mean stays the same. A type's own "water_depth_max_m" lets it stand in
-## deeper water than the rest. All numbers come from the "grass" tuning.
+## deeper water than the rest, and its "slope_max_deg" keeps it off steeper
+## ground away from water. All numbers come from the "grass" tuning.
 ##
 ## Streaming (06 §B2, §B5): every cell reaching within `radius_m` of the eye
 ## is built on a worker thread (EMPTY -> BUILDING), at most MAX_BUILDS at a
@@ -105,6 +106,8 @@ var _share_type: Array[PackedInt32Array] = []
 var _type_draw := PackedInt32Array()
 var _type_variants := PackedInt32Array()
 var _type_depth := PackedFloat32Array()
+## Steepest ground of a type: rise in metres per metre, squared.
+var _type_rise2 := PackedFloat32Array()
 var _type_scale_lo := PackedFloat32Array()
 var _type_scale_hi := PackedFloat32Array()
 ## Lush and bare stretches (null: even growth) and the least share of the
@@ -224,6 +227,7 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 	_type_scale_lo.clear()
 	_type_scale_hi.clear()
 	_type_depth.clear()
+	_type_rise2.clear()
 	var type_index := {}
 	var types: Dictionary = cfg.types
 	for name: String in types:
@@ -235,6 +239,8 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 		_type_scale_lo.append(float(scale[0]))
 		_type_depth.append(float(t.get("water_depth_max_m", cfg.water_depth_max_m)))
 		_type_scale_hi.append(float(scale[1]))
+		var steepest := deg_to_rad(clampf(float(t.get("slope_max_deg", 89.0)), 0.0, 89.0))
+		_type_rise2.append(pow(tan(steepest), 2.0))
 		for v in int(t.variants):
 			draws.append([name, v])
 	_density = PackedFloat32Array()
@@ -386,6 +392,7 @@ func _build_cell(
 			if n == 0:
 				continue
 			var water := _water_near(origin + Vector3(x0, 0.0, z0), mw.y)
+			var shore := -1  # whether water stands here, once it is asked for
 			var base := (rng.randi() % PATTERNS) * _cap
 			for k in mini(n, _cap):
 				var q := base + k
@@ -435,6 +442,12 @@ func _build_cell(
 					rise_x = h11 - hs[o + side]
 					rise_z = h11 - hs[o + 1]
 					y = h11 - rise_x * (1.0 - tx) - rise_z * (1.0 - tz)
+				var rise2 := (rise_x * rise_x + rise_z * rise_z) * inv_step * inv_step
+				if rise2 > _type_rise2[ti]:
+					if shore < 0:
+						shore = int(water and _water_at(origin + Vector3(x0, 0.0, z0)))
+					if shore == 0:
+						continue
 				var sc := _type_scale_lo[ti] + (_type_scale_hi[ti] - _type_scale_lo[ti]) * size
 				var c := _p_cos[q] * sc
 				var sn := _p_sin[q] * sc
@@ -603,12 +616,15 @@ func _slope_deg_at(pos: Vector3) -> float:
 
 ## Whether the plants of the sub-cell at engine corner `at` need a depth
 ## check: the mask marks it wet (near a river, lake or marsh), or water
-## stands on one of nine points 2 m apart.
+## stands on it.
 func _water_near(at: Vector3, wet: float) -> bool:
 	if not depth_of.is_valid():
 		return false
-	if wet > 0.0:
-		return true
+	return wet > 0.0 or _water_at(at)
+
+
+## Whether water stands on one of nine points of the sub-cell at `at`.
+func _water_at(at: Vector3) -> bool:
 	for k in 9:
 		var p := Vector3(k % 3, 0.0, floori(k / 3.0)) * (SUB_M * 0.5)
 		if float(depth_of.call(at + p)) > 0.0:

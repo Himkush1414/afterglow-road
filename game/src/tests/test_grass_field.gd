@@ -229,6 +229,39 @@ func test_a_type_may_stand_in_deeper_water() -> void:
 	check_eq(arrays[3].size(), 0, "the others do not")
 
 
+## Rise of the ground per metre under every instance of draw `d`.
+func _rises(f: GrassField, arrays: Array[PackedFloat32Array], d: int) -> Array:
+	var only: Array[PackedFloat32Array] = [arrays[d]]
+	return _points(f, CELL, only).map(
+		func(p: Vector2) -> float:
+			var x := _world.height_at(p.x + 0.01, p.y) - _world.height_at(p.x - 0.01, p.y)
+			var z := _world.height_at(p.x, p.y + 0.01) - _world.height_at(p.x, p.y - 0.01)
+			return Vector2(x, z).length() / 0.02
+	)
+
+
+func test_a_type_may_keep_off_steep_ground() -> void:
+	var f := _field()
+	var all := f.build_cell(CELL)
+	var rises := _rises(f, all, 0)
+	rises.sort()
+	var limit := float(rises[rises.size() / 2])
+	check(float(rises[-1]) > limit * 1.05, "the cell has steeper and flatter ground")
+	var cfg := CFG.duplicate(true)
+	cfg.types.tuft.slope_max_deg = rad_to_deg(atan(limit))
+	var g := _field(1.0, cfg)
+	var kept := g.build_cell(CELL)
+	var steepest := float(_rises(g, kept, 0).max())
+	check(steepest < limit * 1.03, "none on steeper ground: %.3f of %.3f" % [steepest, limit])
+	var share := float(kept[0].size()) / all[0].size()
+	check(share > 0.35 and share < 0.65, "the flatter half is still there: %.2f" % share)
+	check_eq([kept[3], kept[4]], [all[3], all[4]], "the other type is not touched")
+	g.depth_of = func(_at: Vector3) -> float: return 0.1
+	check_eq(g.build_cell(CELL)[0].size(), all[0].size(), "all of them where water stands")
+	g.depth_of = func(_at: Vector3) -> float: return 0.0
+	check_eq(g.build_cell(CELL)[0].size(), kept[0].size(), "no water: as before")
+
+
 func test_unknown_layer_or_type_is_an_error() -> void:
 	var cfg := CFG.duplicate(true)
 	cfg.layers["lava"] = {"density": 1.0, "types": {"tuft": 1.0}}
