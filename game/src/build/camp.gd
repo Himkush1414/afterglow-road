@@ -2,7 +2,8 @@ class_name Camp
 extends Node3D
 ## What the player set up in the open (16 §2, free pieces): fires, a tent, a
 ## bedroll, boxes, a block to chop on, a furnace and a kiln. A piece is chosen in the crafting
-## list, shown as a ghost and paid for when it is put down; packing it up
+## list, or placed from the hand (a snare), shown as a ghost and paid for when
+## it is put down; packing it up
 ## gives back what was paid. All of it is saved, by place in the world and
 ## height over the ground.
 
@@ -12,6 +13,7 @@ const FIRE := &"fire"
 const BED := &"bed"
 const BOX := &"box"
 const STATION := &"station"
+const SNARE := &"snare"
 const KINDS := {
 	&"campfire": FIRE,
 	&"furnace": FIRE,
@@ -20,6 +22,7 @@ const KINDS := {
 	&"bedroll": BED,
 	&"storage_box": BOX,
 	&"chopping_block": STATION,
+	&"snare": SNARE,
 }
 ## Layers: 2 world (stops walkers), 3 player pieces (keeps rain off), 9 wind.
 const SOLID := 1 << 1
@@ -32,11 +35,14 @@ const REACH_M := 4.5
 const BED_SLOPE_DEG := 15.0
 const SLOPE_DEG := 20.0
 const CANVAS_M := 0.03
+## Real seconds between looks at the snares.
+const SNARE_LOOK_S := 1.0
 
 ## uid -> {"id", "node", "paid": [{"item", "qty"}]}.
 var pieces := {}
 
 var _game: Game
+var _look_s := 0.0
 
 
 ## Adds the camp to `game` and follows its crafting list.
@@ -59,9 +65,57 @@ static func known() -> Array[PieceDef]:
 	var out: Array[PieceDef] = []
 	for id: StringName in KINDS:
 		var p := ContentDB.piece(id)
-		if p != null:
+		if p != null and KINDS[id] != SNARE:
 			out.append(p)
 	return out
+
+
+## Shows the ghost of piece `id` that the held item stands for; false when it
+## is none that can be set up.
+func begin_held(id: StringName) -> bool:
+	var piece := ContentDB.piece(id)
+	if piece == null or not KINDS.has(id):
+		return false
+	if KINDS[id] == SNARE:
+		var cfg := ContentDB.tuning("snares")
+		if cfg.is_empty():
+			return false
+		if snares().size() >= int(cfg.most):
+			_game.player.message.emit("msg.snares_most", {"n": int(cfg.most)})
+			return true
+	begin(RecipeDef.for_piece(piece))
+	return true
+
+
+func snares() -> Array[Snare]:
+	var out: Array[Snare] = []
+	for uid: int in pieces:
+		if pieces[uid].node is Snare:
+			out.append(pieces[uid].node)
+	return out
+
+
+func _process(delta: float) -> void:
+	_look_s -= delta
+	if _look_s > 0.0:
+		return
+	_look_s = SNARE_LOOK_S
+	var all := snares()
+	if all.is_empty():
+		return
+	var chance := float(ContentDB.tuning("gathering").snare_chance)
+	var cfg := ContentDB.tuning("snares")
+	for s in all:
+		var mult := near_mult(s, all, float(cfg.near_m), float(cfg.near_mult))
+		s.look_in(_game.clock.now_gmin, chance * mult)
+
+
+## `mult` when another one of `all` is within `near_m` of `s`, else 1.
+static func near_mult(s: Snare, all: Array[Snare], near_m: float, mult: float) -> float:
+	for other in all:
+		if other != s and other.global_position.distance_to(s.global_position) < near_m:
+			return mult
+	return 1.0
 
 
 ## Shows the ghost of the piece `recipe` stands for; putting it down pays.
@@ -90,6 +144,9 @@ func begin(recipe: RecipeDef) -> void:
 
 
 func _pay_and_put(recipe: RecipeDef, piece: PieceDef, at: Transform3D) -> void:
+	if KINDS[piece.id] == SNARE:
+		_put_snare(piece, at)
+		return
 	var rules := _game.crafting.rules
 	var paid: Array = rules.plan(recipe)[0]
 	if rules.make(recipe, ContentDB.item, _game.clock.now_gmin) == null:
@@ -120,6 +177,8 @@ func put(id: StringName, at: Transform3D, paid: Array, uid := 0, extra: Variant 
 			node = _box(piece, uid, extra)
 		STATION:
 			node = _station(piece)
+		SNARE:
+			node = _snare(piece, uid, extra)
 	if node == null:
 		return null
 	node.connect(&"packed", pack.bind(uid))
@@ -210,6 +269,65 @@ func _box(piece: PieceDef, uid: int, saved: Variant) -> CampBox:
 	return b
 
 
+## Puts down a snare from the bag; it is a thing of its own, not a recipe.
+func _put_snare(piece: PieceDef, at: Transform3D) -> void:
+	var player := _game.player
+	if not _is_run(at.origin):
+		player.message.emit("msg.snare_ground", {})
+		return
+	var cost: Dictionary = piece.cost[0][0]
+	if player.inventory.take_out(StringName(str(cost.item)), int(cost.qty)) < int(cost.qty):
+		player.message.emit("msg.missing_parts", {})
+		return
+	put(piece.id, at, [cost])
+
+
+## Whether small animals run over the ground at `at`.
+func _is_run(at: Vector3) -> bool:
+	if _game.grass_field == null:
+		return true
+	var layer := String(_game.grass_field.main_layer(at))
+	return layer in (ContentDB.tuning("snares").layers as Array)
+
+
+func _snare(piece: PieceDef, uid: int, saved: Variant) -> Snare:
+	var cfg := ContentDB.tuning("snares")
+	var animal: AnimalDef = null
+	if not cfg.is_empty():
+		animal = ContentDB.animal(StringName(str(cfg.animal)))
+	if animal == null:
+		return null
+	var kinds: Dictionary = ContentDB.tuning("animals").get("kinds", {})
+	var s := Snare.new()
+	s.uid = uid
+	s.name_key = piece.name_key
+	s.collision_layer = 1 << (ResourceSpot.SOFT_LAYER - 1)
+	s.collision_mask = 0
+	s.setup(
+		animal,
+		(kinds.get(String(animal.id), {}) as Dictionary).get("look", {}),
+		int(cfg.uses),
+		_game.clock.now_gmin
+	)
+	if saved is Dictionary:
+		s.load_save(saved)
+	s.add_child(_block(piece.size_m))
+	s.emptied.connect(_take_catch.bind(s))
+	return s
+
+
+## Gives the catch of `s` and sets it again; a worn out one is gone.
+func _take_catch(s: Snare) -> void:
+	var animal := ContentDB.animal(StringName(str(ContentDB.tuning("snares").animal)))
+	GameAnimals.give(_game, animal, s.middle(), s.caught_gmin)
+	if s.reset(_game.clock.now_gmin):
+		return
+	pieces.erase(s.uid)
+	_clear_ground()
+	s.queue_free()
+	_game.player.message.emit("msg.snare_worn", {})
+
+
 func _station(piece: PieceDef) -> CampStation:
 	var s := CampStation.new()
 	s.name_key = piece.name_key
@@ -238,6 +356,10 @@ func pack(uid: int) -> bool:
 		_game.player.message.emit("msg.box_not_empty", {})
 		return false
 	var node: Node3D = p.node
+	if node is Snare and (node as Snare).caught_gmin >= 0.0:
+		_take_catch(node as Snare)
+		if not pieces.has(uid):
+			return true
 	var back: Array[ItemStack] = []
 	for o in returned(p.paid, node as FirePlace):
 		var def := ContentDB.item(StringName(str(o.item)))
@@ -271,6 +393,8 @@ static func returned(paid: Array, fire: FirePlace) -> Array[Dictionary]:
 
 ## The model of a piece, or a plain round of its size when it has none.
 static func look_of(piece: PieceDef) -> Node3D:
+	if KINDS.get(piece.id) == SNARE:
+		return Snare.model(true)
 	if piece.scene != "" and ResourceLoader.exists(piece.scene):
 		return ItemLook.apply((load(piece.scene) as PackedScene).instantiate() as Node3D)
 	var mesh := CylinderMesh.new()
@@ -335,6 +459,8 @@ func to_save() -> Array:
 			extra = (node as FirePlace).fire.to_save()
 		elif node is CampBox:
 			extra = (node as CampBox).item_container().to_save()
+		elif node is Snare:
+			extra = (node as Snare).to_save()
 		(
 			out
 			. append(

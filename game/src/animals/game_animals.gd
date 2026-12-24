@@ -49,23 +49,29 @@ func _on_shot(shot: Projectile) -> void:
 	shot.ended.connect(func(at: Vector3, _t: Node, _d: float) -> void: shot_landed(at))
 
 
-## Gives what the animal has; its hide only to someone with a cutting tool.
 func _on_skinned(a: Animal) -> void:
-	var p := _game.player
+	give(_game, a.def, a.global_position + Vector3.UP * 0.3, _game.clock.now_gmin)
+
+
+## Gives the player what a `def` that died in game minute `gmin` has; its hide
+## only to someone with a cutting tool. What has no room lies at `at`.
+static func give(game: Game, def: AnimalDef, at: Vector3, gmin: float) -> void:
+	var p := game.player
 	var knife := has_cutter(p.inventory.slots)
+	var hide_item := StringName(str(ContentDB.tuning("animals").get("hide_item", "")))
 	var out: Array[ItemStack] = []
-	for d: Dictionary in a.def.drops:
+	for d: Dictionary in def.drops:
 		var item := ContentDB.item(StringName(d.item))
-		if item == null or (item.id == StringName(_cfg.hide_item) and not knife):
+		if item == null or (item.id == hide_item and not knife):
 			continue
 		var n := int(d.qty)
 		while n > 0:
-			var s := ItemStack.of(item, mini(n, item.stack), _game.clock.now_gmin)
+			var s := ItemStack.of(item, mini(n, item.stack), gmin)
 			n -= s.n
 			out.append(s)
-	GameSpots.hand_over(_game, out, a.global_position + Vector3.UP * 0.3)
+	GameSpots.hand_over(game, out, at)
 	if not knife:
-		p.message.emit("msg.wrong_tool", {"tool": tr("tool.cut")})
+		p.message.emit("msg.wrong_tool", {"tool": p.tr("tool.cut")})
 
 
 ## Whether one of `slots` (ItemStack or null) cuts.

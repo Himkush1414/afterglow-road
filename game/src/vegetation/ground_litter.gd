@@ -204,20 +204,23 @@ static func _twig(
 		along = along.rotated(Vector3.UP, rng.randf_range(-0.4, 0.4))
 		var rise := Vector3.UP * rng.randf_range(-0.2, 0.9) * width
 		line.append(line[k] + along * length / TWIG_PARTS + rise)
-	_tube(st, line, width * 0.5, shade)
+	tube(st, line, width * 0.5, shade)
 	var side := along.rotated(Vector3.UP, 0.9 if rng.randf() < 0.5 else -0.9)
 	var fork := line[TWIG_PARTS - 1]
-	_tube(st, [fork, fork + side * length * 0.28 + Vector3.UP * width], width * 0.3, shade)
+	tube(st, [fork, fork + side * length * 0.28 + Vector3.UP * width], width * 0.3, shade)
 
 
-## A tube along `line` that ends in a point.
-static func _tube(st: SurfaceTool, line: Array[Vector3], radius: float, shade: float) -> void:
+## A tube along `line` that gets thinner by `taper` (0..1) towards its end.
+static func tube(
+	st: SurfaceTool, line: Array[Vector3], radius: float, shade: float, taper := 0.75
+) -> void:
 	var last := line.size() - 1
 	for k in last:
 		var dir := (line[k + 1] - line[k]).normalized()
-		var u := dir.cross(Vector3.UP).normalized()
-		var r0 := radius * (1.0 - 0.75 * k / last)
-		var r1 := radius * (1.0 - 0.75 * (k + 1) / last)
+		var side := Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT
+		var u := dir.cross(side).normalized()
+		var r0 := radius * (1.0 - taper * k / last)
+		var r1 := radius * (1.0 - taper * (k + 1) / last)
 		for s in TWIG_SIDES:
 			var a := u.rotated(dir, TAU * s / TWIG_SIDES)
 			var b := u.rotated(dir, TAU * (s + 1) / TWIG_SIDES)

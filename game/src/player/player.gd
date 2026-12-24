@@ -79,6 +79,9 @@ var since_damage_s := 1e9
 ## Real seconds since the last Unstuck (10 §9 cooldown).
 var since_unstuck_s := 1e9
 
+## Sets up the piece a held item stands for (its id); false when it is none,
+## then the item itself is placed. The Game sets it to the camp's.
+var place_piece: Callable = func(_id: StringName) -> bool: return false
 ## Places a new loose item (WorldItem, transform) in the world; the Game
 ## routes it into its region, by default it joins this node's parent.
 var place_item: Callable = func(w: WorldItem, at: Transform3D) -> void:
@@ -508,6 +511,8 @@ func toggle_placement() -> void:
 	if placing():
 		cancel_placement()
 	elif held_stack != null:
+		if held_stack.def.place_piece != &"" and place_piece.call(held_stack.def.place_piece):
+			return
 		placement.water = motor.water
 		placement.start(held_stack.def, ContentDB.tuning("handling"), interactor.reach_m)
 		interactor.blocked = true
@@ -663,10 +668,11 @@ func take_focused() -> bool:
 	if it == null or hands.is_reaching():
 		return false
 	var place := it.get_parent()
-	if place.has_method(&"gather"):  # a resource spot or a carcass
-		if hands.reach(place.call(&"middle")):
+	if place.has_method(&"gather"):  # a resource spot, a carcass or a snare
+		var full := it.primary_key != ""  # an empty snare has nothing to take
+		if full and hands.reach(place.call(&"middle")):
 			hands.reached.connect(Callable(place, &"gather"), CONNECT_ONE_SHOT)
-		return true
+		return full
 	if not it.get_parent() is WorldItem:
 		return false
 	if not motor.can_pick_up():

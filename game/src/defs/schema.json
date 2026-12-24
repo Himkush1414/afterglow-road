@@ -6407,6 +6407,39 @@
 				}
 			}
 		},
+		"tuning_snares": {
+			"type": "object",
+			"fields": {
+				"animal": {
+					"type": "id",
+					"ref": "animals"
+				},
+				"uses": {
+					"type": "int",
+					"min": 1
+				},
+				"most": {
+					"type": "int",
+					"min": 1
+				},
+				"near_m": {
+					"type": "number",
+					"min": 0
+				},
+				"near_mult": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"layers": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "string"
+					}
+				}
+			}
+		},
 		"tuning_animals": {
 			"type": "object",
 			"fields": {
@@ -6920,6 +6953,10 @@
 					},
 					"animals": {
 						"type": "tuning_animals",
+						"optional": true
+					},
+					"snares": {
+						"type": "tuning_snares",
 						"optional": true
 					}
 				}
