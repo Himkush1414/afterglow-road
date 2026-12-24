@@ -18,6 +18,11 @@ const SURFACES := {
 	"plastic": [0.4, 0.0],
 }
 const DEFAULT := [0.8, 0.0]
+## The surface whose parts carry the run of their grain as UV, the texture
+## for it (it only darkens) and the light that makes up for that.
+const GRAINED := "wood"
+const GRAIN := "assets/textures/wood/wood_grain.png"
+const GRAIN_LIFT := 1.12
 ## Held items and hands are drawn this much nearer in depth (their size and
 ## place on the screen stay), so solid things close by do not cut them.
 const VIEW_DEPTH := 0.3
@@ -38,7 +43,18 @@ static func apply(root: Node3D) -> Node3D:
 			mat.albedo_color = Color.WHITE
 			mat.roughness = look[0]
 			mat.metallic = look[1]
+			if mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_TEX_UV != 0:
+				_add_grain(mat)
 	return root
+
+
+static func _add_grain(mat: StandardMaterial3D) -> void:
+	var path := "%s/%s" % [ContentDB.root, GRAIN]
+	if mat.resource_name != GRAINED or not ResourceLoader.exists(path):
+		return
+	mat.albedo_texture = load(path)
+	mat.albedo_color = Color(GRAIN_LIFT, GRAIN_LIFT, GRAIN_LIFT)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
 ## Draws `item` in front of solid things near it, for as long as it exists:
