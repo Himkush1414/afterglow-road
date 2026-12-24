@@ -28,6 +28,11 @@ func test_globals_from_the_tuning_group() -> void:
 	with_look.look.crown_depth = 0.4
 	check_eq(TreeShading.globals(with_look, []).plant_crown_depth, 0.4, "darker inside")
 	check(not TreeShading.globals(CFG, []).has("plant_look"), "no look: the project's default")
+	check(not TreeShading.globals(CFG, []).has("trunk_moss"), "no foot: plain bark")
+	with_look.foot = {"soil": "#000000", "soil_m": 0.3, "moss": "#ff0000", "moss_m": 1.2}
+	var feet := TreeShading.globals(with_look, [])
+	check(feet.trunk_moss.is_equal_approx(Vector4(1, 0, 0, 1.2)), "moss colour and height")
+	check(feet.trunk_soil.is_equal_approx(Vector4(0, 0, 0, 0.3)), "soil colour and height")
 	check(not TreeShading.push({}, []), "and pushes nothing")
 	var g := TreeShading.globals(CFG, [40, 120, 450, 2400])
 	check_eq(g.size(), 13)
