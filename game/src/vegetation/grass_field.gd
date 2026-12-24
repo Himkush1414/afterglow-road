@@ -52,7 +52,14 @@ const CATEGORY := "ground_cover"
 const SHADER := "res://shaders/grass.gdshader"
 ## Shader parameters taken from the "shader" object of the "grass" tuning.
 const SHADER_KEYS := [
-	"lean_base", "lean_per_ms", "flutter_m", "flutter_hz", "fade_band", "bend_push", "alpha_cut"
+	"lean_base",
+	"lean_per_ms",
+	"flutter_m",
+	"flutter_hz",
+	"fade_band",
+	"bend_push",
+	"alpha_cut",
+	"widen_per_m"
 ]
 
 var errors: PackedStringArray = []
