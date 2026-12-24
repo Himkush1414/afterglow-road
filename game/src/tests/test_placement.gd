@@ -153,3 +153,25 @@ func test_the_ghost_look_is_on_every_mesh_of_any_scene() -> void:
 	_root.add_child(alone)
 	Placement.cover(alone, look)
 	check(alone.material_override == look, "the root itself")
+
+
+func test_a_snapped_ghost_goes_where_it_is_told() -> void:
+	var at := Transform3D(Basis.IDENTITY, Vector3(3, 0, -2))
+	var answer := [at, ""]
+	var asked := []
+	var find := func(_eye: Vector3, _end: Vector3, hit: bool, turns: int) -> Array:
+		asked.append([hit, turns])
+		return answer
+	_place.start_snapped(Node3D.new(), 5.0, find, Callable())
+	_place.rotate_steps(2)
+	_place.update(_root.get_world_3d().direct_space_state, EYE, Vector3.FORWARD)
+	check_eq(asked, [[false, 2]], "nothing hit, turned twice")
+	check(_place.valid and _place.pose == at, "there")
+	answer[1] = "ghost.no_support"
+	_place.update(_root.get_world_3d().direct_space_state, EYE, Vector3.FORWARD)
+	check(not _place.valid and _place.reason == "ghost.no_support")
+	answer.clear()
+	_place.update(_root.get_world_3d().direct_space_state, EYE, Vector3.FORWARD)
+	check_eq([_place.valid, _place.ghost.visible], [false, false], "nowhere")
+	_place.stop()
+	check_eq(_place.turns, 0)

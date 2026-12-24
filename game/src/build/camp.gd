@@ -32,6 +32,7 @@ const BOX_SLOTS := 24
 ## How well a tent keeps weather out (16 §6).
 const TENT_ENCLOSURE := 0.9
 const REACH_M := 4.5
+const BUILD_REACH_M := 6.0
 const BED_SLOPE_DEG := 15.0
 const SLOPE_DEG := 20.0
 const CANVAS_M := 0.03
@@ -44,6 +45,8 @@ const SNARE_LOOK_S := 1.0
 var pieces := {}
 ## What the player builds piece by piece (null outside a game).
 var buildings: BuildSystem
+
+var _builder := Builder.new()
 
 var _game: Game
 var _look_s := 0.0
@@ -84,6 +87,7 @@ func _add_buildings() -> void:
 	buildings.name = "Buildings"
 	buildings.setup(_game.world)
 	add_child(buildings)
+	_builder.setup(_game, buildings)
 	buildings.changed.connect(func(_s: Structure) -> void: _clear_ground())
 	buildings.fell.connect(_leave_ruins)
 	SaveGame.register_section(BuildSystem.SECTION, buildings.to_save, buildings.load_save)
@@ -114,6 +118,10 @@ static func known() -> Array[PieceDef]:
 	for id: StringName in KINDS:
 		var p := ContentDB.piece(id)
 		if p != null and KINDS[id] != SNARE:
+			out.append(p)
+	for id: String in ContentDB.ids("pieces"):
+		var p := ContentDB.piece(StringName(id))
+		if Structure.PLACES.has(p.slot) and p.scene != "":
 			out.append(p)
 	return out
 
@@ -174,6 +182,9 @@ func begin(recipe: RecipeDef) -> void:
 		return
 	_game.inventory_ui.close()
 	player.cancel_placement()
+	if Structure.PLACES.has(piece.slot):
+		_begin_building(recipe, piece)
+		return
 	var bed: bool = KINDS[piece.id] == BED
 	player.placement.water = player.motor.water
 	player.placement.start_free(
@@ -189,6 +200,35 @@ func begin(recipe: RecipeDef) -> void:
 	)
 	player.interactor.blocked = true
 	InputRouter.placing = true
+
+
+## Like begin, for a piece that takes its place in a building; the next one
+## follows until there is nothing left to pay with or the player stops.
+func _begin_building(recipe: RecipeDef, piece: PieceDef, turns := 0) -> void:
+	var player := _game.player
+	player.placement.start_snapped(
+		look_of(piece),
+		BUILD_REACH_M,
+		_builder.place_for.bind(piece),
+		func(_at: Transform3D) -> void: _pay_and_build(recipe, piece)
+	)
+	player.placement.turns = turns
+	player.interactor.blocked = true
+	InputRouter.placing = true
+
+
+func _pay_and_build(recipe: RecipeDef, piece: PieceDef) -> void:
+	var rules := _game.crafting.rules
+	if not rules.can_make(recipe):
+		_game.player.message.emit("msg.missing_parts", {})
+		return
+	var spot := _builder.spot
+	if spot == null or buildings.put(spot, piece, rules.plan(recipe)[0]) == null:
+		return  # refused: nothing is paid
+	rules.make(recipe, ContentDB.item, _game.clock.now_gmin)
+	Audio.play(&"hammer_wood", spot.pose.origin)
+	if rules.can_make(recipe):
+		_begin_building(recipe, piece, _builder.turns)
 
 
 func _pay_and_put(recipe: RecipeDef, piece: PieceDef, at: Transform3D) -> void:
