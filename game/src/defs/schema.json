@@ -6535,6 +6535,66 @@
 				}
 			}
 		},
+		"tuning_audio": {
+			"type": "object",
+			"fields": {
+				"voices": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "int",
+						"min": 1
+					}
+				},
+				"events": {
+					"type": "map",
+					"values": {
+						"type": "audio_event"
+					}
+				}
+			}
+		},
+		"audio_event": {
+			"type": "object",
+			"fields": {
+				"n": {
+					"type": "int",
+					"min": 1
+				},
+				"bus": {
+					"type": "string",
+					"enum": [
+						"Music",
+						"Ambience",
+						"SFX",
+						"UI"
+					]
+				},
+				"db": {
+					"type": "number"
+				},
+				"pitch": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"near_m": {
+					"type": "number",
+					"min": 0
+				},
+				"far_m": {
+					"type": "number",
+					"min": 0
+				},
+				"rank": {
+					"type": "int",
+					"min": 0
+				}
+			}
+		},
 		"tuning_snares": {
 			"type": "object",
 			"fields": {
@@ -7089,6 +7149,10 @@
 					},
 					"shelter": {
 						"type": "tuning_shelter",
+						"optional": true
+					},
+					"audio": {
+						"type": "tuning_audio",
 						"optional": true
 					},
 					"snares": {
