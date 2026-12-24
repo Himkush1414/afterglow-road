@@ -93,8 +93,7 @@ var clock_now: Callable = func() -> float: return 0.0
 ## with hours, weather_offset_c, height_m, wind_eff_ms and rain_on (rain
 ## intensity × exposure). Unset: warmth and wetness do not change.
 var climate_at := Callable()
-## [shelter kind, enclosure 0..1] at an engine position (Q-170: none until
-## shelters exist).
+## [shelter kind, enclosure 0..1] at an engine position (the Game sets it).
 var shelter_at: Callable = func(_pos: Vector3) -> Array: return ["", 0.0]
 ## What fires give at an engine position with the enclosure there:
 ## [warmth bonus °C, drying time in game minutes (0: none), burn HP per real

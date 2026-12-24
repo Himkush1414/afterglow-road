@@ -233,6 +233,7 @@ func _build_cliffs() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Cliffs"
 	body.collision_layer = CLIFF_LAYERS
+	body.set_meta(Shelter.KIND_META, "rock")
 	body.collision_mask = 0
 	add_child(body)
 	for type_id: String in cliffs:
