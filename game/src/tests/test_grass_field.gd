@@ -290,6 +290,40 @@ func test_a_type_of_real_blades_needs_no_model() -> void:
 	)
 
 
+func test_plants_take_the_ground_colour_only_when_asked() -> void:
+	var cfg := CFG.duplicate(true)
+	cfg.types = {
+		"turf":
+		{
+			"variants": 1,
+			"blades":
+			{
+				"count": 3,
+				"height_m": [0.1, 0.3],
+				"width_m": 0.01,
+				"spread_m": 0.2,
+				"bend": 0.5,
+				"colour": "#4F6B2C",
+				"dry_colour": "#8A7B45"
+			}
+		}
+	}
+	cfg.layers.ground.types = {"turf": 1.0}
+	for asked: bool in [false, true]:
+		cfg.shader = {"fade_band": 0.3}
+		if asked:
+			cfg.shader.ground_share = [0.7, 0.1, 0.5]
+		var f := _field(1.0, cfg)
+		f.ground_texture = PlaceholderTexture2D.new()
+		var mat: ShaderMaterial = f.load_meshes("res://none", "lo", "lo")[0].surface_get_material(0)
+		var map: Variant = mat.get_shader_parameter("ground_map")
+		if asked:
+			check_eq(map, Vector2(_world.origin_offset_m, _world.size_m), "map offset and size")
+			check_eq(mat.get_shader_parameter("ground_share"), Vector3(0.7, 0.1, 0.5))
+		else:
+			check(map == null, "no ground colour without its shares")
+
+
 func test_draws_ordered_by_fade_bucket() -> void:
 	var ends: Array = []
 	var arrays := _field().build_cell(CELL, ends)

@@ -32,6 +32,8 @@ var collision: TerrainCollision
 var errors: PackedStringArray = []
 ## Linear mean albedo per layer (empty without layer textures).
 var layer_means: Array[Color] = []
+## The ground's colour from afar over the whole map; null without one.
+var macro_texture: Texture2D
 ## Selections run so far and the instance count of the last one.
 var selections := 0
 var instances := 0
@@ -171,7 +173,8 @@ func _setup_surface(world: WorldData) -> bool:
 	if use_macro:
 		var macro := (load(macro_path) as Texture2D).get_image()
 		macro.generate_mipmaps()
-		_material.set_shader_parameter("macro_tex", ImageTexture.create_from_image(macro))
+		macro_texture = ImageTexture.create_from_image(macro)
+		_material.set_shader_parameter("macro_tex", macro_texture)
 	var layers: Array = cfg.get("layers", [])
 	var index := {}
 	for i in layers.size():
