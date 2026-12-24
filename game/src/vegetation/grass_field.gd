@@ -11,7 +11,7 @@ extends Node3D
 ## weight x density x area x the preset's density multiplier. Each plant
 ## picks its layer by weight x density, its type by the layer's shares and a
 ## variant at random. Nothing grows where the mask's way value reaches
-## `road_mask_below`, where the water is deeper than `water_depth_max_m`,
+## `road_mask_below` (above 1: ways too), where the water is deeper than `water_depth_max_m`,
 ## or inside a hole circle (T-06-9). The random numbers are drawn before
 ## any of those checks, so a hole only removes plants and never moves the
 ## others. With "patches" in the tuning the density swings between lush and
@@ -637,6 +637,10 @@ func load_meshes(root: String, lod: String, texture_set: String) -> Array[Mesh]:
 	var shader: Shader = load(SHADER)
 	for d: Array in draws:
 		var types: Dictionary = _cfg.types
+		var litter: Dictionary = types[d[0]].get("litter", {})
+		if not litter.is_empty():
+			out.append(_litter_mesh(litter, int(d[1]), shader))
+			continue
 		var blades: Dictionary = types[d[0]].get("blades", {})
 		if not blades.is_empty():
 			out.append(_blade_mesh(blades, int(d[1]), shader, 3 if lod == "hi" else 2))
@@ -683,11 +687,7 @@ func _shader_numbers(mat: ShaderMaterial) -> void:
 ## Variant `variant` of a plant of real blades, coloured without a texture.
 func _blade_mesh(blades: Dictionary, variant: int, shader: Shader, segments: int) -> Mesh:
 	var mesh := GrassBlades.mesh(blades, _seed * 31 + variant, segments)
-	var mat := ShaderMaterial.new()
-	mat.shader = shader
-	mat.set_shader_parameter("blades", true)
-	mat.set_shader_parameter("colour", Color.html(blades.colour))
-	mat.set_shader_parameter("colour_dry", Color.html(blades.dry_colour))
+	var mat := _plain_material(blades, shader)
 	for key: String in ["head_colour", "centre_colour"]:
 		if blades.has(key):
 			mat.set_shader_parameter(key, Color.html(blades[key]))
@@ -695,6 +695,27 @@ func _blade_mesh(blades: Dictionary, variant: int, shader: Shader, segments: int
 	_shader_numbers(mat)
 	mesh.surface_set_material(0, mat)
 	return mesh
+
+
+## Variant `variant` of a patch of stones, twigs or leaves.
+func _litter_mesh(litter: Dictionary, variant: int, shader: Shader) -> Mesh:
+	var mesh := GroundLitter.mesh(litter, _seed * 31 + variant)
+	var mat := _plain_material(litter, shader)
+	mat.set_shader_parameter("solid", String(litter.kind) != "leaves")
+	mat.set_shader_parameter("blade_height_m", float(litter.size_m[1]))
+	_shader_numbers(mat)
+	mesh.surface_set_material(0, mat)
+	return mesh
+
+
+## A material without a texture that mixes the two colours of `cfg`.
+static func _plain_material(cfg: Dictionary, shader: Shader) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("blades", true)
+	mat.set_shader_parameter("colour", Color.html(cfg.colour))
+	mat.set_shader_parameter("colour_dry", Color.html(cfg.dry_colour))
+	return mat
 
 
 ## Bender spheres (engine x, y, z, radius), at most 4; the rest are unused.

@@ -1005,7 +1005,17 @@
 					"min": 0,
 					"optional": true
 				},
+				"litter_radius_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
 				"turf_density": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"litter_density": {
 					"type": "number",
 					"min": 0,
 					"optional": true
@@ -4052,6 +4062,42 @@
 					},
 					"optional": true
 				},
+				"litter": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"kind": {
+							"type": "string",
+							"enum": ["stones", "sticks", "leaves"]
+						},
+						"count": {
+							"type": "int",
+							"min": 1
+						},
+						"size_m": {
+							"type": "list",
+							"min_len": 2,
+							"of": {
+								"type": "number",
+								"min": 0.005
+							}
+						},
+						"thick": {
+							"type": "number",
+							"min": 0.005
+						},
+						"spread_m": {
+							"type": "number",
+							"min": 0
+						},
+						"colour": {
+							"type": "string"
+						},
+						"dry_colour": {
+							"type": "string"
+						}
+					}
+				},
 				"blades": {
 					"type": "object",
 					"optional": true,
@@ -4188,7 +4234,7 @@
 				"road_mask_below": {
 					"type": "number",
 					"min": 0,
-					"max": 1
+					"max": 2
 				},
 				"water_depth_max_m": {
 					"type": "number",
@@ -6746,6 +6792,10 @@
 						"optional": true
 					},
 					"turf": {
+						"type": "tuning_grass",
+						"optional": true
+					},
+					"litter": {
 						"type": "tuning_grass",
 						"optional": true
 					},
