@@ -55,11 +55,41 @@ func test_the_sample_region_reads_its_file_and_builds_its_cliff() -> void:
 	# the shape uses the instance's transform (the headless renderer keeps no instance data)
 	var xf := (body.get_child(0) as CollisionShape3D).transform
 	check_near(xf.basis.z.angle_to(_expected_normal(row)), 0.0, 1e-4, "face normal = slope normal")
-	var centre := xf.origin + xf.basis.y * 3.0 - xf.basis.z * RockKit.FACE_LIFT_M
-	check(
-		centre.distance_to(_world.map_to_world(Vector3(row[1], row[2], row[3]))) < 1e-3,
-		"centre on the point"
-	)
+	var off := xf * Vector3(0.0, RockKit.STAND_IN_M.y * 0.5, 0.0)
+	off -= _world.map_to_world(Vector3(row[1], row[2], row[3]))
+	var normal := xf.basis.z.normalized()
+	check(off.cross(normal).length() < 1e-3, "centre straight over the point")
+	check_near(off.dot(normal), RockKit.FACE_LIFT_M, Region.FACE_DEPTH_M + 1e-3, "at its depth")
+	await _check_solid_where_drawn(region, xf)
+
+
+## A ray meets the scaled and turned body where it meets the mesh as drawn.
+func _check_solid_where_drawn(region: Region, xf: Transform3D) -> void:
+	await tree.physics_frame
+	await tree.physics_frame
+	var mesh := region.cliff_draws()[0].multimesh.mesh.generate_triangle_mesh()
+	var place := region.global_transform * xf
+	for at: Vector2 in [Vector2(0.0, 3.0), Vector2(2.6, 4.4), Vector2(-3.1, 1.2)]:
+		var from := Vector3(at.x, at.y, 4.0)
+		var to := Vector3(at.x, at.y, -4.0)
+		var drawn := mesh.intersect_segment(from, to)
+		var hit := _body.get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(place * from, place * to, 1 << 1)
+		)
+		if check(not drawn.is_empty() and not hit.is_empty(), "both hit at %s" % at):
+			var gap := (place * (drawn.position as Vector3)).distance_to(hit.position)
+			check(gap < 0.01, "%.3f m apart at %s" % [gap, at])
+
+
+func test_every_cliff_face_differs_but_stays_itself() -> void:
+	var up := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.0))
+	var a := Region.loosened(up, [1, 100.0, 5.0, 40.0, 0, 90])
+	check_eq(a, Region.loosened(up, [1, 100.0, 5.0, 40.0, 0, 90]), "the same every time")
+	check(not a.is_equal_approx(Region.loosened(up, [2, 108.0, 5.0, 40.0, 0, 90])), "its own")
+	var size := a.basis.get_scale()
+	check_near(size.x, size.z, 1e-5, "the same scale all ways")
+	check(size.x >= Region.FACE_SCALE.x and size.x <= Region.FACE_SCALE.y, "in the range")
+	check(a.basis.z.normalized().is_equal_approx(Vector3.BACK), "it still faces outward")
 
 
 func test_cliff_transform_math() -> void:
