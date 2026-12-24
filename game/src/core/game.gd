@@ -123,6 +123,7 @@ func _ready() -> void:
 			Log.error("water", "; ".join(water.errors))
 		elif terrain.is_ready():
 			water.build(terrain.height_texture())
+			terrain.set_water_levels(water.levels_image(), water.sea_level)
 		streamer.setup(world)
 		streamer.item_filter = _filter_items
 		var trees: Array = ContentDB.ids("trees").map(

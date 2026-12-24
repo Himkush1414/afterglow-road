@@ -82,6 +82,15 @@ uniform float shore_wet : hint_range(0.0, 1.0) = 0.0;
 // Share of flat ground under puddles when it is fully wet.
 uniform float puddle_cover : hint_range(0.0, 1.0) = 0.0;
 
+// Water level beside lakes and rivers (RG8 height codes, 0 = none near) and of
+// the sea. The ground is wet by its height above that: a film of water up to
+// x metres, dark and soaked up to y, dry from z on; w how far the noise moves
+// the line up and down. z = 0: off.
+uniform sampler2D water_levels : filter_nearest, repeat_disable;
+uniform float sea_level = 0.0;
+uniform vec4 wet_band = vec4(0.0);
+uniform float wet_band_albedo : hint_range(0.0, 1.0) = 1.0;
+
 varying vec3 v_pos;
 
 const float MESH_QUADS = 32.0;
@@ -123,6 +132,31 @@ void vertex() {
 	v_pos = VERTEX;
 	vec2 n = textureLod(normal_tex, idx * sample_m / size_m, 0.0).rg * 2.0 - 1.0;
 	NORMAL = normalize(vec3(n.x, sqrt(max(1.0 - dot(n, n), 0.0)), n.y));
+}
+
+// Height of the ground at v_pos above the water beside it; 1000 when there is
+// none near.
+float above_water(vec2 map) {
+	vec2 idx = map / size_m * vec2(textureSize(water_levels, 0)) - 0.5;
+	ivec2 i = ivec2(floor(idx));
+	vec2 f = idx - vec2(i);
+	float sum = 0.0;
+	float share = 0.0;
+	for (int k = 0; k < 4; k++) {
+		ivec2 o = ivec2(k & 1, k >> 1);
+		vec2 rg = texelFetch(water_levels, max(i + o, ivec2(0)), 0).rg;
+		float code = rg.r * 255.0 + rg.g * 255.0 * 256.0;
+		if (code < 0.5) {
+			continue;
+		}
+		float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y) + 1e-5;
+		sum += code * w;
+		share += w;
+	}
+	if (share <= 0.0) {
+		return v_pos.y < sea_level + 3.0 ? v_pos.y - sea_level : 1000.0;
+	}
+	return v_pos.y - (sum / share * height_scale - height_offset);
 }
 
 // Moves `amount` of every weight onto `layer`.
@@ -293,8 +327,21 @@ void fragment() {
 	}
 	nw = normalize(mix(nw, n, far));
 	puddle *= 1.0 - far;
-	ALBEDO = albedo * mix(1.0, wet_albedo, soaked) * (1.0 - 0.45 * puddle);
+	float dark = mix(1.0, wet_albedo, soaked);
+	float film = 0.0;
+	if (wet_band.z > 0.0) {
+		float up = above_water(map);
+		if (up < wet_band.z + wet_band.w) {
+			up += (texture(ground_noise, map / 2.7).r + texture(ground_noise, map / 0.9).g - 1.0) * wet_band.w;
+			float band = 1.0 - smoothstep(wet_band.y, wet_band.z, up);
+			film = 1.0 - smoothstep(wet_band.x * 0.5, wet_band.x, up);
+			dark = min(dark, mix(1.0, wet_band_albedo, band));
+			soaked = max(soaked, band);
+		}
+	}
+	ALBEDO = albedo * dark * (1.0 - 0.45 * puddle);
 	ROUGHNESS = mix(mix(rough, wet_roughness, soaked), 0.08, puddle);
+	ROUGHNESS = mix(ROUGHNESS, 0.52, film);  // smoother would glitter
 	// the sky map knows no trees: a puddle under them must not shine white
 	// dry earth is rough inside its pores: next to no shine, even at a low angle
 	SPECULAR = mix(mix(0.08, 0.2, soaked), 0.28, puddle);

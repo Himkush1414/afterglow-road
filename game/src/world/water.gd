@@ -144,6 +144,19 @@ static func bank_rise(polygon: PackedVector2Array) -> float:
 	return BANK_TREES_M / maxf(minf(box.size.x, box.size.y) * 0.5, BANK_TREES_M)
 
 
+## The water level around lakes and rivers for the ground shader (WaterLevels).
+func levels_image() -> Image:
+	var low := _world.height_of_code(0)
+	var step := _world.height_of_code(1) - low
+	return WaterLevels.bake(
+		int(round(_world.size_m / WaterLevels.CELL_M)),
+		_lakes,
+		_rivers,
+		float(ContentDB.tuning("water").get("bank_m", 0.0)),
+		func(level: float) -> int: return clampi(roundi((level - low) / step), 0, 65535)
+	)
+
+
 ## Keeps the sea grid under the camera, snapped to its quads.
 func follow(cam_pos: Vector3) -> void:
 	if sea == null:
