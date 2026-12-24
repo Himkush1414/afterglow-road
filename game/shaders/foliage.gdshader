@@ -25,7 +25,12 @@ uniform bool tier_fade = true;
 
 varying flat vec2 vis;
 varying flat float tint;
+// How far the bark of side branches takes the brown of young twigs (birch
+// bark is white on the trunk only), soon after they leave the trunk.
+uniform float twig_dark : hint_range(0.0, 1.0) = 0.0;
+const vec3 TWIG = vec3(0.22, 0.15, 0.12);
 varying float leaf;
+varying float twig;
 varying float shade;
 varying vec3 foot_pos;
 varying float foot_up;
@@ -46,6 +51,7 @@ void vertex() {
 	vis = tier_fade ? tree_tier_visibility(tier, origin) : vec2(1.0);
 	tint = INSTANCE_CUSTOM.g;
 	leaf = COLOR.g > 0.25 ? 1.0 : 0.0;
+	twig = COLOR.b;
 	shade = crown_shade(COLOR.a);
 }
 
@@ -76,6 +82,7 @@ void fragment() {
 		} else {
 			a = textureGrad(bark_albedo, UV, dx, dy);
 			n = textureGrad(bark_nra, UV, dx, dy);
+			a.rgb *= mix(vec3(1.0), TWIG, twig_dark * smoothstep(0.0, 0.35, twig));
 		}
 		vec3 c = tree_tinted(a.rgb, tint);
 		if (!is_leaf && tier_fade && foot_up < 3.0) {

@@ -109,6 +109,8 @@ func _load_model(root: String, stem: String, e: Dictionary, d: Dictionary) -> in
 	var shadow: Mesh = (meshes[T2] as Mesh).duplicate()
 	var shadow_t0: Mesh = (meshes[T1] as Mesh).duplicate()
 	var bark: String = e.get("bark_set")
+	var look: Dictionary = ContentDB.tuning("trees").get("look", {})
+	var twigs := float((look.get("twigs", {}) as Dictionary).get(bark, 0.0))
 	var leaf: Variant = e.get("leaf_set")
 	var targets: Array[Mesh] = [meshes[T0], meshes[T1], meshes[T2], shadow, shadow_t0]
 	for tier in targets.size():
@@ -117,6 +119,7 @@ func _load_model(root: String, stem: String, e: Dictionary, d: Dictionary) -> in
 		m.set_shader_parameter("tier", [T0, T1, T2, T1, T0][tier])
 		m.set_shader_parameter("height_m", float(d.height_m))
 		m.set_shader_parameter("flex", flex)
+		m.set_shader_parameter("twig_dark", twigs)
 		m.set_shader_parameter("bark_albedo", _texture(dir, "tree_%s_bark_ah.png" % bark))
 		m.set_shader_parameter("bark_nra", _texture(dir, "tree_%s_bark_nra.png" % bark))
 		if leaf is String:
