@@ -10,7 +10,6 @@ signal caught(fish: StringName, at: Vector3)
 
 enum Step { IDLE, CAST, WAIT, BITE, REEL }
 
-const VIBRATE_MS := 80
 ## Shares of the cast: drawn back until the first, flicked by the second.
 const DRAWN := 0.45
 const FLICKED := 0.65
@@ -97,8 +96,6 @@ func tick(delta: float) -> void:
 			if t >= bite_s:
 				_go(Step.BITE)
 				_p.message.emit("msg.fish_bites", {})
-				if bool(Settings.get_value("controls", "haptics")):
-					Input.vibrate_handheld(VIBRATE_MS)
 		Step.BITE:
 			if t > float(_cfg.react_s):
 				_lose()

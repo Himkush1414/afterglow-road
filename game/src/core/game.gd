@@ -386,6 +386,7 @@ func spawn_player() -> void:
 	player.clock_now = func() -> float: return clock.now_gmin
 	GameFishing.join(self)
 	GameSounds.join(self)
+	Haptics.follow(player)
 	player.vitals.gmin_real_s = clock.gmin_real_s()
 	sleep.wake()  # a new player body ends any sleep of the old one
 	if not sleep.setup(ContentDB.tuning("sleep")):

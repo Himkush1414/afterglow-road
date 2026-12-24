@@ -28,6 +28,8 @@ signal fire_panel_requested(place: FirePlace)
 ## A drink (12 §6): thirst gained and the chance of stomach illness (Q-165);
 ## the player's vitals take the thirst.
 signal drank(thirst: float, illness_chance: float)
+## Something was put down or set up where the ghost stood (confirm_placement).
+signal put_down
 
 ## Before the motor's own physics tick.
 const PHYSICS_PRIORITY := -10
@@ -553,9 +555,11 @@ func confirm_placement() -> WorldItem:
 	cancel_placement()
 	if done.is_valid():  # a piece to set up, not the held item
 		done.call(at)
+		put_down.emit()
 		return null
 	var w := _release_to_world()
 	place_item.call(w, at)
+	put_down.emit()
 	w.sleeping = true
 	return w
 
