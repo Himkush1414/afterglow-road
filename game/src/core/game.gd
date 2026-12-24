@@ -380,6 +380,9 @@ func spawn_player() -> void:
 		player.offhand.hold_slot(off, player.held_stack, player.held_slot)
 	player.motor.water = water
 	player.place_item = streamer.place_item
+	var camp := get_node_or_null("Camp") as Camp
+	if camp != null:
+		player.place_piece = camp.begin_held
 	player.clock_now = func() -> float: return clock.now_gmin
 	player.vitals.gmin_real_s = clock.gmin_real_s()
 	sleep.wake()  # a new player body ends any sleep of the old one
