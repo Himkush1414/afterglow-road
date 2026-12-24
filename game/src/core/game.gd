@@ -27,7 +27,7 @@ var toasts: Toasts
 var inventory_ui: InventoryUi
 ## What the local player can make.
 var crafting := PlayerCrafting.new()
-var bag_button: BagButton
+var touch_controls: TouchControls
 var container_ui: ContainerUi
 var fire_panel: FirePanel
 ## The fire panel's words (09 §7); null when the tuning is missing.
@@ -417,11 +417,11 @@ func spawn_player() -> void:
 		$UI.add_child(toasts)
 		$UI.move_child(toasts, 0)
 	player.message.connect(toasts.show_key)
-	if bag_button == null:
-		bag_button = BagButton.new()
-		bag_button.name = "BagButton"
-		$UI.add_child(bag_button)
-		$UI.move_child(bag_button, 0)  # under the panels
+	if touch_controls == null:
+		touch_controls = TouchControls.new()
+		touch_controls.name = "TouchControls"
+		$UI.add_child(touch_controls)
+		$UI.move_child(touch_controls, 0)  # under the panels
 	if inventory_ui == null:
 		inventory_ui = InventoryUi.new()
 		inventory_ui.name = "InventoryUi"

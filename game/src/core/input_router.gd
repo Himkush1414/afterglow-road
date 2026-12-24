@@ -37,6 +37,8 @@ var defaults := _make_defaults()
 ## Set by the placement code: the mouse wheel rotates instead of changing slot.
 var placing := false
 var device := Device.KEYBOARD_MOUSE
+## Where the touch stick is pushed (as move_vector); zero while it is not used.
+var touch_move := Vector2.ZERO
 var _bindings := {}  # intent -> [keyboard/mouse ids, gamepad ids], current
 var _held := {}  # tap/hold intent -> seconds held, or -1 once reported as hold
 var _look_delta := Vector2.ZERO
@@ -80,6 +82,27 @@ func go_back() -> void:
 func press(name: StringName) -> void:
 	intent.emit(name, &"press")
 	intent.emit(name, &"release")
+
+
+## Holds intent `name` down (`on`) or lets it go, for a control on the screen:
+## the same as its key would do.
+func act(name: StringName, on: bool) -> void:
+	if on == Input.is_action_pressed(name):
+		return
+	if on:
+		Input.action_press(name)
+	else:
+		Input.action_release(name)
+	var e := InputEventAction.new()
+	e.action = name
+	e.pressed = on
+	handle_event(e)
+
+
+## Turns the view by a finger's way `relative` over the screen.
+func add_look(relative: Vector2) -> void:
+	if looking():
+		_look_delta += relative * _look_scale()
 
 
 func _process(delta: float) -> void:
@@ -149,6 +172,8 @@ func reset_bindings() -> void:
 func handle_event(event: InputEvent) -> void:
 	_consumed = false
 	_detect_device(event)
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return  # the shadow of a finger: it works menus, but is no swing
 	if event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
 		if looking():
 			_look_delta += (event as InputEventMouseMotion).relative * _look_scale()
@@ -203,6 +228,8 @@ func advance(delta: float) -> void:
 
 
 func move_vector() -> Vector2:
+	if touch_move != Vector2.ZERO:
+		return touch_move
 	return Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 
 

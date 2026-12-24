@@ -1,0 +1,130 @@
+extends TestCase
+## The controls on a touch screen (18 §3.4): the stick, looking, several
+## fingers at once, and nothing held on behind a panel.
+
+var _ui: TouchControls
+var _screen: Vector2
+
+
+func before_each() -> void:
+	if Game.current != null:
+		await App.show_title()
+	UiState.set_mode(UiState.Mode.GAME)
+	InputRouter.device = InputRouter.Device.TOUCH
+	_ui = TouchControls.new()
+	_ui.set_process(false)
+	tree.root.add_child(_ui)
+	_screen = _ui.get_viewport_rect().size
+	InputRouter.consume_look_delta()
+
+
+func after_each() -> void:
+	_ui.free()
+	InputRouter.device = InputRouter.Device.KEYBOARD_MOUSE
+	UiState.reset()
+
+
+## A point at shares `x`, `y` of the screen.
+func _at(x: float, y: float) -> Vector2:
+	return _screen * Vector2(x, y)
+
+
+## The way that pushes the stick by `share`.
+func _far(share: float) -> Vector2:
+	return Vector2(0.0, -_screen.y * TouchControls.STICK_RADIUS * share)
+
+
+func test_it_is_there_only_for_touch() -> void:
+	check(_ui.visible)
+	InputRouter.device_changed.emit(InputRouter.Device.GAMEPAD)
+	check(not _ui.visible)
+
+
+func test_the_first_touch_counts() -> void:
+	InputRouter.device_changed.emit(InputRouter.Device.KEYBOARD_MOUSE)
+	check(not _ui.visible, "played with keys until now")
+	var e := InputEventScreenTouch.new()
+	e.position = _at(0.2, 0.7)
+	e.pressed = true
+	_ui._input(e)
+	check_eq(_ui.fingers.values(), [TouchControls.Part.STICK])
+
+
+func test_the_stick_walks_jogs_and_sprints() -> void:
+	var from := _at(0.2, 0.7)
+	_ui.down(0, from)
+	check_eq(InputRouter.move_vector(), Vector2.ZERO, "it starts where the thumb lands")
+	_ui.drag(0, from + _far(0.05), Vector2.ZERO)
+	check_eq(InputRouter.move_vector(), Vector2.ZERO, "a thumb is never quite still")
+	_ui.drag(0, from + _far(0.4), Vector2.ZERO)
+	var slow := InputRouter.move_vector()
+	check(slow.y < -0.4 and slow.y > -1.0 and absf(slow.x) < 0.01, "forward: %s" % slow)
+	check(Input.is_action_pressed(&"walk"), "walking")
+	_ui.drag(0, from + _far(0.7), Vector2.ZERO)
+	check_near(InputRouter.move_vector().y, -1.0, 0.001)
+	check(not Input.is_action_pressed(&"walk"), "jogging")
+	_ui.advance(1.0)
+	check(not Input.is_action_pressed(&"sprint"), "not pushed all the way")
+	_ui.drag(0, from + _far(3.0), Vector2.ZERO)
+	_ui.advance(0.2)
+	check(not Input.is_action_pressed(&"sprint"), "not long enough")
+	_ui.advance(0.2)
+	check(Input.is_action_pressed(&"sprint"), "sprinting")
+	_ui.drag(0, from + _far(0.7), Vector2.ZERO)
+	_ui.advance(0.1)
+	check(Input.is_action_pressed(&"sprint"), "until the thumb lets go")
+	_ui.up(0)
+	check(not Input.is_action_pressed(&"sprint"))
+	check_eq(InputRouter.move_vector(), Vector2.ZERO, "and stands")
+
+
+func test_one_finger_moves_and_another_looks() -> void:
+	_ui.down(0, _at(0.2, 0.7))
+	_ui.down(1, _at(0.7, 0.4))
+	_ui.drag(0, _at(0.2, 0.7) + _far(0.7), Vector2(0, -90))
+	check_eq(InputRouter.consume_look_delta(), Vector2.ZERO, "the stick does not turn the view")
+	_ui.drag(1, _at(0.75, 0.4), Vector2(50, 0))
+	check(InputRouter.consume_look_delta().x > 0.0, "the other finger does")
+	_ui.up(1)
+	check_near(InputRouter.move_vector().y, -1.0, 0.001, "still going")
+	_ui.down(2, _at(0.3, 0.6))
+	_ui.drag(2, _at(0.3, 0.5), Vector2(0, -80))
+	check(InputRouter.consume_look_delta().y != 0.0, "there is only one stick")
+
+
+func test_a_panel_lets_everything_go() -> void:
+	_ui.down(0, _at(0.2, 0.7))
+	_ui.drag(0, _at(0.2, 0.7) + _far(1.0), Vector2.ZERO)
+	_ui.advance(0.5)
+	UiState.set_mode(UiState.Mode.PANEL, &"bag")
+	_ui.advance(0.01)
+	check_eq(InputRouter.move_vector(), Vector2.ZERO)
+	check(not Input.is_action_pressed(&"sprint") and _ui.fingers.is_empty(), "nothing is held on")
+	_ui.down(0, _at(0.2, 0.7))
+	check(_ui.fingers.is_empty(), "nor taken up behind the panel")
+
+
+func test_a_pause_lets_go_too() -> void:
+	_ui.down(0, _at(0.2, 0.7))
+	_ui.drag(0, _at(0.2, 0.7) + _far(1.0), Vector2.ZERO)
+	_ui.set_process(true)
+	tree.paused = true
+	await tree.process_frame
+	await tree.process_frame
+	tree.paused = false
+	check_eq(InputRouter.move_vector(), Vector2.ZERO)
+
+
+func test_the_shadow_of_a_finger_is_no_swing() -> void:
+	var sent := []
+	var record := func(name: StringName, _kind: StringName) -> void: sent.append(name)
+	InputRouter.intent.connect(record)
+	for emulated: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = true
+		if emulated:
+			e.device = InputEvent.DEVICE_ID_EMULATION
+		InputRouter.handle_event(e)
+	InputRouter.intent.disconnect(record)
+	check_eq(sent, [&"primary"], "only that of a real mouse")

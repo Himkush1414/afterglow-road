@@ -1,0 +1,166 @@
+class_name TouchControls
+extends Control
+## The controls on a touch screen (18 §3.4), shown while touch is the active
+## device: a stick that appears where the left thumb lands, and dragging
+## elsewhere to look. Each finger keeps the part it began with, so several
+## work at once. Nothing is held on while a panel is open or the game is
+## paused.
+
+## What a finger does.
+enum Part { STICK, LOOK }
+
+## Shares of the safe area: where the thumb may start the stick.
+const STICK_ZONE := Rect2(0.0, 0.35, 0.4, 0.65)
+## Shares of the screen's height.
+const STICK_RADIUS := 0.12
+const KNOB_RADIUS := 0.05
+## How far the stick is pushed (0..1): nothing, walking below, sprinting
+## after SPRINT_S beyond.
+const DEAD := 0.12
+const WALK_TILT := 0.55
+const SPRINT_TILT := 0.9
+const SPRINT_S := 0.3
+## A finger's way turns the view this much more than that of a mouse.
+const LOOK := 1.4
+const FAINT := Color(1.0, 1.0, 1.0, 0.16)
+const CLEAR := Color(1.0, 1.0, 1.0, 0.34)
+
+## Finger index -> Part.
+var fingers := {}
+## The middle of the stick and how far it is pushed, up to 1.
+var stick_at := Vector2.ZERO
+var tilt := Vector2.ZERO
+
+var bag_button := BagButton.new()
+
+var _full_s := 0.0
+
+
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # to let go when the game is paused
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bag_button)
+
+
+func _ready() -> void:
+	InputRouter.device_changed.connect(_on_device_changed)
+	_on_device_changed(InputRouter.device)
+
+
+func _exit_tree() -> void:
+	if InputRouter.device_changed.is_connected(_on_device_changed):
+		InputRouter.device_changed.disconnect(_on_device_changed)
+	let_go()
+
+
+func _on_device_changed(device: int) -> void:
+	visible = device == InputRouter.Device.TOUCH
+	if not visible:
+		let_go()
+
+
+## The part of the screen without notches and round corners.
+func safe_area() -> Rect2:
+	var all := Rect2(Vector2.ZERO, get_viewport_rect().size)
+	var screen := Vector2(DisplayServer.screen_get_size())
+	var free := Rect2(DisplayServer.get_display_safe_area())
+	if not OS.has_feature("mobile") or screen.x <= 0.0 or screen.y <= 0.0 or not free.has_area():
+		return all
+	var scale_by := all.size / screen
+	return Rect2(free.position * scale_by, free.size * scale_by).intersection(all)
+
+
+## The first touch comes here before the router makes touch the device, so it
+## counts although nothing is shown yet.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		if t.pressed and not t.canceled:
+			down(t.index, t.position)
+		else:
+			up(t.index)
+	elif event is InputEventScreenDrag:
+		var d := event as InputEventScreenDrag
+		drag(d.index, d.position, d.relative)
+
+
+func down(finger: int, at: Vector2) -> void:
+	if not InputRouter.looking():
+		return
+	var safe := safe_area()
+	var zone := Rect2(safe.position + safe.size * STICK_ZONE.position, safe.size * STICK_ZONE.size)
+	if zone.has_point(at) and not Part.STICK in fingers.values():
+		fingers[finger] = Part.STICK
+		stick_at = at
+		_push(at)
+	else:
+		fingers[finger] = Part.LOOK
+
+
+func drag(finger: int, at: Vector2, relative: Vector2) -> void:
+	match fingers.get(finger, -1):
+		Part.STICK:
+			_push(at)
+		Part.LOOK:
+			InputRouter.add_look(relative * LOOK)
+
+
+func up(finger: int) -> void:
+	if fingers.get(finger, -1) == Part.STICK:
+		_rest()
+	fingers.erase(finger)
+
+
+## Takes all fingers off.
+func let_go() -> void:
+	fingers.clear()
+	_rest()
+
+
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+## Counts how long the stick is pushed all the way.
+func advance(delta: float) -> void:
+	if fingers.is_empty():
+		return
+	if not InputRouter.looking():
+		let_go()
+		return
+	_full_s = _full_s + delta if tilt.length() >= SPRINT_TILT else 0.0
+	if _full_s >= SPRINT_S:
+		InputRouter.act(&"sprint", true)
+
+
+func _push(at: Vector2) -> void:
+	tilt = ((at - stick_at) / (get_viewport_rect().size.y * STICK_RADIUS)).limit_length(1.0)
+	var far := tilt.length()
+	var speed := 0.0
+	if far >= WALK_TILT:
+		speed = 1.0
+	elif far > DEAD:
+		speed = remap(far, DEAD, WALK_TILT, 0.4, 1.0)
+	InputRouter.touch_move = tilt.normalized() * speed
+	InputRouter.act(&"walk", far < WALK_TILT)
+	queue_redraw()
+
+
+func _rest() -> void:
+	tilt = Vector2.ZERO
+	_full_s = 0.0
+	InputRouter.touch_move = Vector2.ZERO
+	InputRouter.act(&"walk", false)
+	InputRouter.act(&"sprint", false)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if not Part.STICK in fingers.values():
+		return
+	var high := get_viewport_rect().size.y
+	var radius := high * STICK_RADIUS
+	draw_arc(stick_at, radius, 0.0, TAU, 48, CLEAR, high * 0.003, true)
+	draw_circle(stick_at, radius, FAINT * Color(1, 1, 1, 0.5))
+	draw_circle(stick_at + tilt * radius, high * KNOB_RADIUS, CLEAR)
