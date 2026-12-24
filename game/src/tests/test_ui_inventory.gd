@@ -331,7 +331,7 @@ func test_in_game_escape_closes_only_the_panel() -> void:
 		check(ui.craft.visible, "beside the bag")
 		check(ui.handlers.has(&"unequip"), "the game handles Take off")
 		check(ui.equipment == Game.current.player.equipment, "shows what the player wears")
-		var bag: BagButton = Game.current.bag_button
+		var bag: BagButton = Game.current.touch_controls.bag_button
 		check(bag.get_index() < ui.get_index(), "the bag button is under the panel")
 		bag.pressed.emit()
 		check(ui.visible, "the bag button opens the panel")
@@ -372,7 +372,7 @@ func test_t_18_2_every_device_alone() -> void:
 		while App.loading.visible and frames < 120:  # the fading loading screen takes touches
 			await tree.process_frame
 			frames += 1
-		var bag: BagButton = Game.current.bag_button
+		var bag: BagButton = Game.current.touch_controls.bag_button
 		var at := tree.root.get_final_transform() * bag.get_global_rect().get_center()
 		for down: bool in [true, false]:
 			var t := InputEventScreenTouch.new()
