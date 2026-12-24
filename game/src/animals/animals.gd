@@ -3,7 +3,8 @@ extends Node3D
 ## The animals around the player (14 §8): kinds that are about at this hour
 ## appear on their ground, out of sight, up to a number of each, and are gone
 ## when far away. They notice the player by distance, less when crouched and
-## more when sprinting, and shots that land near them. Nothing is saved.
+## more when sprinting, by its smell when the wind blows from it to them, and
+## shots that land near them. Nothing is saved.
 ## Numbers: the "animals" tuning.
 
 const KEYS: Array[String] = [
@@ -24,6 +25,8 @@ var layer_at := func(_pos: Vector3) -> StringName: return &""
 var depth_at := func(_pos: Vector3) -> float: return 0.0
 var ground_at := func(_x: float, _z: float) -> float: return 0.0
 var minute_now := func() -> float: return 0.0
+## The wind (m/s) at an engine position.
+var wind_at := func(_pos: Vector3) -> Vector3: return Vector3.ZERO
 
 var _cfg := {}
 var _wait_s := 0.0
@@ -77,13 +80,33 @@ func step(delta: float, eye: Vector3, look: Vector3, pace: float) -> void:
 				a.queue_free()
 		elif d > gone:
 			a.queue_free()
-		elif d < a.def.sense_m * pace:
-			a.notice(eye, 1.0 - d / (a.def.sense_m * pace))
+		else:
+			var far := a.def.sense_m * pace
+			if _cfg.has("scent"):
+				far = maxf(
+					far, scent_m(a.def, a.global_position - eye, wind_at.call(eye), _cfg.scent)
+				)
+			if d < far:
+				a.notice(eye, 1.0 - d / far)
 	_wait_s -= delta
 	if _wait_s <= 0.0:
 		_wait_s = float(_cfg.tries_s)
 		for id: String in _cfg.kinds:
 			_try(ContentDB.animal(StringName(id)), _cfg.kinds[id], eye, look)
+
+
+## How far off a `def` standing `way` from the player smells it in `wind`: 0
+## outside the cone the wind carries the smell in, or in still air. Being
+## quiet does not help. `cfg`: the "scent" numbers.
+static func scent_m(def: AnimalDef, way: Vector3, wind: Vector3, cfg: Dictionary) -> float:
+	var over := Vector2(way.x, way.z)
+	var air := Vector2(wind.x, wind.z)
+	if (
+		air.length() < float(cfg.from_ms)
+		or absf(over.angle_to(air)) > deg_to_rad(float(cfg.cone_deg))
+	):
+		return 0.0
+	return def.sense_m * float(cfg.range_mult)
 
 
 ## Animals within shot_scare_m of `at` run.

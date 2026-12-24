@@ -6438,6 +6438,25 @@
 					"type": "number",
 					"min": 0
 				},
+				"scent": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"range_mult": {
+							"type": "number",
+							"min": 0
+						},
+						"cone_deg": {
+							"type": "number",
+							"min": 0,
+							"max": 180
+						},
+						"from_ms": {
+							"type": "number",
+							"min": 0
+						}
+					}
+				},
 				"carcass_gmin": {
 					"type": "number",
 					"min": 0
