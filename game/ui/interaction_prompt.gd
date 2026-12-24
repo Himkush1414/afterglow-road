@@ -122,10 +122,10 @@ func _row(glyph: Label, text: Label) -> HBoxContainer:
 
 
 func _update_glyphs() -> void:
-	var g := InputRouter.glyph_text(&"interact")
+	action_glyph.text = InputRouter.glyph_text(&"interact")
+	hold_glyph.text = InputRouter.glyph_text(focused.hold_intent)
 	for l: Label in [action_glyph, hold_glyph]:
-		l.text = g
-		l.visible = g != ""
+		l.visible = l.text != ""
 
 
 func _on_focus_changed(_old: Interactable, new: Interactable) -> void:

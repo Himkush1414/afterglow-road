@@ -382,8 +382,7 @@ func spawn_player() -> void:
 	player.place_item = streamer.place_item
 	var camp := get_node_or_null("Camp") as Camp
 	if camp != null:
-		player.place_piece = camp.begin_held
-		player.shelter_at = camp.shelter_at
+		camp.serve(player)
 	player.clock_now = func() -> float: return clock.now_gmin
 	GameFishing.join(self)
 	GameSounds.join(self)
