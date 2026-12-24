@@ -27,6 +27,7 @@ static func join(game: Game) -> void:
 	s._hear_work(cfg.get("work", {}))
 	s._hear_weather(cfg.get("ambience", {}))
 	s._hear_fires(cfg.get("fire", {}))
+	s._hear_water(cfg.get("water", {}))
 
 
 func _process(delta: float) -> void:
@@ -100,3 +101,12 @@ func _hear_fires(cfg: Dictionary) -> void:
 	for n in get_tree().get_nodes_in_group(FireSource.GROUP):
 		f.meet(n)
 	get_tree().node_added.connect(f.meet)
+
+
+func _hear_water(cfg: Dictionary) -> void:
+	var w := WaterSounds.new()
+	w.name = "WaterSounds"
+	add_child(w)
+	if w.setup(cfg):
+		w.kind_at = _game.water.kind_at
+		w.ear = func() -> Vector3: return _game.player.motor.global_position

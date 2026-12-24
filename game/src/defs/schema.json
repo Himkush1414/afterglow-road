@@ -6543,6 +6543,26 @@
 		"tuning_audio": {
 			"type": "object",
 			"fields": {
+				"water": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"by_kind": {
+							"type": "map",
+							"values": {
+								"type": "string"
+							}
+						},
+						"rings_m": {
+							"type": "list",
+							"min_len": 1,
+							"of": {
+								"type": "number",
+								"min": 0
+							}
+						}
+					}
+				},
 				"fire": {
 					"type": "object",
 					"optional": true,
