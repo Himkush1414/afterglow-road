@@ -20,6 +20,7 @@ SaveGame="*res://src/core/save_game.gd"
 Net="*res://src/core/net.gd"
 InputRouter="*res://src/core/input_router.gd"
 App="*res://src/core/app.gd"
+Audio="*res://src/audio/sound_player.gd"
 
 [debug]
 
