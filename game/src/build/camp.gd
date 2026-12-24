@@ -219,7 +219,7 @@ func begin(recipe: RecipeDef) -> void:
 			"reach_m": REACH_M,
 			"step_deg": float(ContentDB.tuning("handling").get("place_step_deg", 15.0)),
 		},
-		func(at: Transform3D) -> void: _pay_and_put(recipe, piece, at)
+		func(at: Transform3D) -> void: _pay_at(at, _pay_and_put.bind(recipe, piece, at))
 	)
 	player.interactor.blocked = true
 	InputRouter.placing = true
@@ -233,11 +233,19 @@ func _begin_building(recipe: RecipeDef, piece: PieceDef, turns := 0) -> void:
 		look_of(piece),
 		BUILD_REACH_M,
 		_builder.place_for.bind(piece),
-		func(_at: Transform3D) -> void: _pay_and_build(recipe, piece)
+		func(at: Transform3D) -> void: _pay_at(at, _pay_and_build.bind(recipe, piece))
 	)
 	player.placement.turns = turns
 	player.interactor.blocked = true
 	InputRouter.placing = true
+
+
+## Calls `pay` with what lies ready around `at`, not around the player.
+func _pay_at(at: Transform3D, pay: Callable) -> void:
+	var site := _game.crafting.rules.site
+	site.at = at.origin
+	pay.call()
+	site.at = Vector3.INF
 
 
 func _pay_and_build(recipe: RecipeDef, piece: PieceDef) -> void:
@@ -369,6 +377,7 @@ func _bed(piece: PieceDef, uid: int) -> CampBed:
 
 func _box(piece: PieceDef, uid: int, saved: Variant) -> CampBox:
 	var b := CampBox.new()
+	b.add_to_group(SiteStock.BOXES)
 	b.sid = uid
 	b.capacity = BOX_SLOTS
 	b.name_key = piece.name_key

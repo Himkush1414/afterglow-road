@@ -29,6 +29,7 @@ func attach(player: Player, bag: InventoryUi, toasts: Toasts, saved: Variant) ->
 		if not gone.is_empty():
 			Log.warn("crafting", "saved recipes not in the content: %s" % ", ".join(gone))
 	rules.learned.connect(_on_learned)
+	rules.site = SiteStock.new(player)
 	bag.craft.clock_now = player.clock_now
 	if not bag.craft.made.is_connected(_on_made):
 		bag.craft.made.connect(_on_made)
