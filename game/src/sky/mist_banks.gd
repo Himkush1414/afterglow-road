@@ -3,13 +3,15 @@ extends MultiMeshInstance3D
 ## Banks of mist in hollows and over water, and low clouds on high ground.
 ## The places are found in the terrain: a grid of cells around the viewer,
 ## each cell a hollow, a height or neither. Mist lies in the hollows at the
-## hours of the tuning; clouds hang on the heights when the sky is covered.
+## hours of the tuning; clouds hang on the heights when the sky is covered,
+## and at "height_hours" where the tuning has them.
 ## One MultiMesh, one draw call, no shadows. Numbers: the "mist" tuning.
 
 enum { NOTHING, HOLLOW, HEIGHT }
 
 const SHADER := "res://shaders/mist.gdshader"
 const SHADER_SOFT := "res://shaders/mist_soft.gdshader"
+const SHADER_FAR := "res://shaders/mist_far.gdshader"
 const KEYS: Array[String] = [
 	"cell_m",
 	"radius_m",
@@ -31,6 +33,8 @@ const KEYS: Array[String] = [
 ## height, metres.
 const HOLLOW_REACH_M := 45.0
 const HEIGHT_REACH_M := 220.0
+## Metres over which a bank fades where it meets the ground.
+const SOFT_M := 9.0
 
 var errors: PackedStringArray = []
 ## Strength of the mist in hollows and of the clouds on heights, 0..1.
@@ -74,9 +78,13 @@ func setup(
 	mm.visible_instance_count = 0
 	multimesh = mm
 	var m := ShaderMaterial.new()
-	m.shader = load(SHADER_SOFT if soft else SHADER)
+	if cfg.has("lit"):
+		m.shader = load(SHADER_FAR)
+	else:
+		m.shader = load(SHADER_SOFT if soft else SHADER)
 	for key: String in ["density", "near_m", "drift_m", "period_s"]:
 		m.set_shader_parameter(key, float(cfg[key]))
+	m.set_shader_parameter("soft_m", float(cfg.get("soft_m", SOFT_M)))
 	material_override = m
 	visible = false
 	return true
@@ -102,10 +110,14 @@ func light(hours: float, cover: float, misty: bool, now: Dictionary) -> void:
 	hollow_strength = hour_strength(hours, _cfg.hours, float(_cfg.fade_h)) if misty else 0.0
 	var covered: Array = _cfg.cloud_cover
 	height_strength = smoothstep(float(covered[0]), float(covered[1]), cover)
+	var mornings: Array = _cfg.get("height_hours", [])
+	height_strength = maxf(height_strength, hour_strength(hours, mornings, float(_cfg.fade_h)))
 	var m := material_override as ShaderMaterial
 	var sky: Color = now.horizon
-	m.set_shader_parameter("colour", sky)
-	var up := smoothstep(-0.05, 0.15, (now.sun_dir as Vector3).y) * (1.0 - cover * 0.8)
+	var day := smoothstep(-0.05, 0.15, (now.sun_dir as Vector3).y)
+	var sunny: Color = (now.sun_colour as Color) * (0.75 * day) + sky * 0.4
+	m.set_shader_parameter("colour", sky.lerp(sunny, float(_cfg.get("lit", 0.0))))
+	var up := day * (1.0 - cover * 0.8)
 	m.set_shader_parameter("sun_colour", (now.sun_colour as Color) * up)
 	m.set_shader_parameter("sun_dir", now.sun_dir)
 	visible = hollow_strength > 0.0 or height_strength > 0.0
@@ -155,7 +167,8 @@ func _look_at(c: Vector2i) -> Array:
 		return [HOLLOW, at, phase]
 	if _around(x, z, HOLLOW_REACH_M) - y > float(_cfg.hollow_m):
 		return [HOLLOW, at, phase]
-	if y - _around(x, z, HEIGHT_REACH_M) > float(_cfg.height_m):
+	var reach := float(_cfg.get("height_reach_m", HEIGHT_REACH_M))
+	if y - _around(x, z, reach) > float(_cfg.height_m):
 		return [HEIGHT, at, phase]
 	return [NOTHING, at, phase]
 
@@ -184,7 +197,7 @@ func _fill() -> void:
 		var high := lerpf(float(highs[0]), float(highs[1]), phase)
 		var width := lerpf(float(wide[0]), float(wide[1]), fmod(phase * 7.0, 1.0))
 		var at: Vector3 = place[1]
-		at.y += high * (0.25 if hollow else 0.7)
+		at.y += high * (0.25 if hollow else float(_cfg.get("lift", 0.7)))
 		mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(width, high, width)), at))
 		mm.set_instance_custom_data(n, Color(phase, strength, 0.0, 0.0))
 		n += 1
