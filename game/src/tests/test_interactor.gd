@@ -181,3 +181,17 @@ func test_focus_overlay_on_every_mesh_and_restored() -> void:
 	it.set_focused(true)
 	it.free()
 	check(b.material_overlay == own, "restored when the component goes")
+
+
+func test_a_part_that_goes_away_leaves_no_highlight_behind() -> void:
+	var body := _box(Vector3(0.0, 0.0, -2.0), Vector3.ONE, 1)
+	var gone := MeshInstance3D.new()
+	var stays := MeshInstance3D.new()
+	body.add_child(gone)
+	body.add_child(stays)
+	var it := Interactable.of(body)
+	it.set_focused(true)
+	check(stays.material_overlay != null, "highlighted")
+	gone.free()
+	it.set_focused(false)
+	check(stays.material_overlay == null, "the other part is as before")

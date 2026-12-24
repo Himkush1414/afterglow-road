@@ -83,13 +83,14 @@ static func highlight_material() -> ShaderMaterial:
 
 
 func _restore() -> void:
-	for m: MeshInstance3D in _saved:
-		if not is_instance_valid(m):
+	for key: Variant in _saved:
+		if not is_instance_valid(key):  # a part that went away meanwhile
 			continue
+		var m: MeshInstance3D = key
 		if m.has_meta(OWN_LOOK):
-			m.material_override = _saved[m]
+			m.material_override = _saved[key]
 		else:
-			m.material_overlay = _saved[m]
+			m.material_overlay = _saved[key]
 	_saved.clear()
 
 
