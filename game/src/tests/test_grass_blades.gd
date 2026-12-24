@@ -61,3 +61,37 @@ func test_heads_only_on_the_asked_blades() -> void:
 	var spike := GrassBlades.mesh(_with({"heads": 2, "petals": 0, "head_m": 0.05}), 5)
 	check_eq(_triangles(spike), 8 * 5 + 2 * 4, "a spike is two crossed spindles")
 	check_eq(_count_kind(spike, GrassBlades.CENTRE), 0, "no centre")
+
+
+func test_a_club_is_round_and_faces_outward() -> void:
+	var cfg := _with(
+		{"count": 1, "bend": 0.0, "heads": 1, "petals": 0, "head_m": 0.1, "head_width": 0.024}
+	)
+	var plain := _triangles(GrassBlades.mesh(_with({"count": 1, "bend": 0.0}), 5))
+	var mesh := GrassBlades.mesh(cfg, 5)
+	check_eq(
+		_triangles(mesh) - plain,
+		GrassBlades.CLUB_SIDES * 5 + 5,
+		"two bands, a tip, a second stem strip"
+	)
+	var arrays := mesh.surface_get_arrays(0)
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var axis := Vector3.ZERO
+	var n := 0
+	for i in at.size():
+		if colours[i].g > 0.9:
+			axis += at[i]
+			n += 1
+	axis /= n
+	for i in range(0, index.size(), 3):
+		if colours[index[i]].g < 0.9:
+			continue
+		var a := at[index[i]]
+		# The engine's front faces are wound clockwise.
+		var face := (at[index[i + 2]] - a).cross(at[index[i + 1]] - a)
+		check(face.dot(normals[index[i]]) > 0.0, "front side outward")
+		var aside := Vector2(a.x - axis.x, a.z - axis.z).length()
+		check(aside < 0.02, "no thicker than asked: %.3f" % aside)

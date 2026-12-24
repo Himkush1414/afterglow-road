@@ -12,6 +12,10 @@ const PETAL := 1.0
 const CENTRE := 0.5
 ## Half width of a seed spike as a share of its half length.
 const SPIKE_WIDTH := 0.055
+## A club: its sides, and the rings along it as (share of its length from the
+## foot, share of its thickness).
+const CLUB_SIDES := 5
+const CLUB_RINGS: Array[Vector2] = [Vector2(0.0, 0.3), Vector2(0.06, 1.0), Vector2(0.92, 0.9)]
 ## Golden angle: spreads blades evenly round the plant.
 const TURN := 2.39996
 
@@ -22,7 +26,8 @@ const TURN := 2.39996
 ## with leaflet_m, the length of the longest, and leaf_width (its share of
 ## the length: broad leaves on a twig instead, with `berries` of radius
 ## berry_m on each); heads (blades that end in a
-## flower) with petals (0: a seed spike) and head_m, its radius.
+## flower) with petals (0: a seed spike) and head_m, its radius; a spike with
+## a head_width is a round club of that thickness with a thin tip on top.
 ## `segments`: parts a blade is bent in. The same `seed_value` gives the
 ## same plant.
 static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3) -> ArrayMesh:
@@ -60,7 +65,13 @@ static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3) -> ArrayMe
 		else:
 			_strip(st, blade, float(cfg.width_m), segments)
 		if i < heads:
-			_head(st, blade, int(cfg.get("petals", 0)), float(cfg.head_m))
+			if cfg.has("head_width"):
+				# A stem seen edge on would leave its club in the air.
+				blade.side = blade.side.rotated(Vector3.UP, PI * 0.5)
+				_strip(st, blade, float(cfg.width_m), segments)
+				_club(st, blade, float(cfg.head_m), float(cfg.head_width) * 0.5)
+			else:
+				_head(st, blade, int(cfg.get("petals", 0)), float(cfg.head_m))
 	st.index()
 	return st.commit()
 
@@ -166,6 +177,38 @@ static func _berry(
 		for end: Vector3 in [Vector3.UP * radius, Vector3.DOWN * radius]:
 			for p: Vector3 in [end, u, v]:
 				_vertex(st, b, at + p, t, PETAL)
+
+
+## A round seed club, 2 x `half` long, that sits on the end of its stem and
+## closes in a thin tip.
+static func _club(st: SurfaceTool, b: Blade, half: float, radius: float) -> void:
+	var along := (b.at(1.0) - b.at(0.8)).normalized()
+	var foot := b.at(1.0) - along * half
+	var u := b.side.slide(along).normalized()
+	var tip := foot + along * half * 2.6
+	for k in CLUB_SIDES:
+		var a := u.rotated(along, TAU * k / CLUB_SIDES)
+		var c := u.rotated(along, TAU * (k + 1) / CLUB_SIDES)
+		for r in CLUB_RINGS.size():
+			var here := foot + along * CLUB_RINGS[r].x * half * 2.0
+			var wide := CLUB_RINGS[r].y * radius
+			if r == CLUB_RINGS.size() - 1:
+				_club_triangle(st, b, [here + a * wide, tip, here + c * wide], [a, along, c])
+				continue
+			var next := foot + along * CLUB_RINGS[r + 1].x * half * 2.0
+			var wide_next := CLUB_RINGS[r + 1].y * radius
+			var low := [here + a * wide, here + c * wide]
+			var high := [next + a * wide_next, next + c * wide_next]
+			_club_triangle(st, b, [low[0], high[0], high[1]], [a, a, c])
+			_club_triangle(st, b, [low[0], high[1], low[1]], [a, c, c])
+
+
+static func _club_triangle(st: SurfaceTool, b: Blade, points: Array, normals: Array) -> void:
+	for i in 3:
+		st.set_color(Color(1.0, PETAL, b.shade))
+		st.set_normal(normals[i])
+		st.set_uv(Vector2(0.5, 0.0))
+		st.add_vertex(points[i])
 
 
 ## A flower of `petals` petals that looks up and outward, or a seed spike.
