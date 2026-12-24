@@ -10,8 +10,8 @@ const VARIANTS := 3
 const BLADE_SHADER := "res://shaders/grass.gdshader"
 const STONE_SHADER := "res://shaders/node_rock.gdshader"
 const CAP_SIDES := 9
-const HEAP_SIDES := 20
-const HEAP_RINGS := 8
+const HEAP_SIDES := 32
+const HEAP_RINGS := 14
 ## How far the edge of a heap goes under the ground it lies on.
 const HEAP_EDGE_M := 0.28
 ## How much brighter a plant is while it is looked at.
@@ -170,6 +170,7 @@ static func heap(cfg: Dictionary, variant: int) -> Mesh:
 	var noise := FastNoiseLite.new()
 	noise.seed = 4243 + variant
 	noise.frequency = 0.9
+	noise.fractal_octaves = 3
 	var radius := float(cfg.radius_m)
 	var height := float(cfg.height_m)
 	var st := SurfaceTool.new()
@@ -179,13 +180,14 @@ static func heap(cfg: Dictionary, variant: int) -> Mesh:
 		for i in HEAP_SIDES:
 			var a := TAU * i / HEAP_SIDES
 			var way := Vector2(cos(a), sin(a))
-			var wide := radius * (1.0 + 0.35 * noise.get_noise_2dv(way * 1.3))
+			var wide := radius * (1.0 + 0.55 * noise.get_noise_2dv(way * 1.3))
 			var p := way * wide * t
-			var rise := height * pow(cos(t * PI * 0.5), 1.3)
+			# runs out flat, as earth does; a steep rim looks like a loaf
+			var rise := height * pow(1.0 - t * t, 1.7)
 			if height < 0.0:
 				rise = -height * 0.7 * sin(t * PI) + height * 0.4 * (1.0 - t)
-			var lump := noise.get_noise_3d(p.x * 2.2, 7.0, p.y * 2.2) * absf(height) * 0.45
-			var y := rise + lump * (1.0 - t * t) - HEAP_EDGE_M * smoothstep(0.7, 1.0, t)
+			var lump := noise.get_noise_3d(p.x * 1.6, 7.0, p.y * 1.6) * absf(height) * 0.7
+			var y := rise + lump * (1.0 - t * t) - HEAP_EDGE_M * smoothstep(0.82, 1.0, t)
 			st.add_vertex(Vector3(p.x, y, p.y))
 	for ring in HEAP_RINGS:
 		for i in HEAP_SIDES:

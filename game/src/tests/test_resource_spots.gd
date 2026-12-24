@@ -211,6 +211,10 @@ func test_stone_looks_have_a_hull_and_a_hollow() -> void:
 	check(box.end.y > 0.2 and box.position.y < -0.1, "a heap, its edge in the ground: %s" % box)
 	var up: PackedVector3Array = SpotLook.heap(cfg, 0).surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
 	check(up[0].y > 0.5, "it faces up: %s" % up[0])
+	var at: PackedVector3Array = SpotLook.heap(cfg, 0).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var outer := ceili(SpotLook.HEAP_RINGS * 0.78)
+	for i in range(outer * SpotLook.HEAP_SIDES, at.size()):
+		check(at[i].y < 0.14, "it runs out low, without a wall: %s" % at[i])
 	cfg.height_m = -0.3
 	check(SpotLook.heap(cfg, 0).get_aabb().end.y < box.end.y, "dug out it is lower")
 	var k := {"look": {"rock": {"models": ["boulder_1"]}, "scale": [2, 2]}, "solid": true}
