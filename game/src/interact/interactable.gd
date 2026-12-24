@@ -32,6 +32,8 @@ static var _materials := {}
 @export var primary_key := ""
 ## Text key of the hold action; empty when there is none.
 @export var hold_key := ""
+## The action that is held for it.
+@export var hold_intent := &"interact"
 @export var priority := PRIORITY_SURFACE
 @export var enabled := true
 

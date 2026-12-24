@@ -82,6 +82,8 @@ var since_unstuck_s := 1e9
 ## Sets up the piece a held item stands for (its id); false when it is none,
 ## then the item itself is placed. The Game sets it to the camp's.
 var place_piece: Callable = func(_id: StringName) -> bool: return false
+## Secondary went down or up: Callable(bool) -> whether it is for a building.
+var work_on_building: Callable = func(_on: bool) -> bool: return false
 ## Places a new loose item (WorldItem, transform) in the world; the Game
 ## routes it into its region, by default it joins this node's parent.
 var place_item: Callable = func(w: WorldItem, at: Transform3D) -> void:
@@ -343,8 +345,9 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	elif intent == &"drop" and kind == &"release" and _charge_s >= 0.0:
 		throw_held(_charge_s)
 		_charge_s = -1.0
-	elif intent == &"secondary" and kind == &"press":
-		toggle_placement()
+	elif intent == &"secondary":
+		if not work_on_building.call(kind == &"press") and kind == &"press":
+			toggle_placement()
 	elif intent == &"offhand" and kind == &"press":
 		_toggle_offhand()
 	elif placing() and intent == &"primary" and kind == &"press":

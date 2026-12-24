@@ -201,3 +201,31 @@ func test_a_house_is_a_shelter() -> void:
 	await tree.physics_frame
 	await tree.physics_frame
 	check_eq(s.look(feet)[0], "", "no roof")
+
+
+func test_t_16_9_taking_down_gives_back_what_was_paid() -> void:
+	_put("base", Vector4i(0, 0, 0, T.TILE))
+	var wall := _put("wall", Vector4i(0, 0, 0, T.NORTH))
+	wall.paid = [{"item": "timber_block", "qty": 4}, {"item": "peg", "qty": 4}]
+	var work := BuildWork.new()
+	work.buildings = _b
+	var got := []
+	work.taken.connect(func(p: Structure.Piece, _at: Transform3D) -> void: got.append(p.paid))
+	check(not work.press(true), "nothing in view")
+	var there := [_b.structures[0], wall]
+	work.advance(0.1, there)
+	check(work.press(true))
+	work.advance(1.0, there)
+	work.press(false)
+	work.advance(1.0, there)
+	check_eq(got, [], "let go too early")
+	work.press(true)
+	work.advance(1.0, there)
+	work.advance(0.1, [])
+	work.advance(1.0, there)
+	check_eq(got, [], "looked away")
+	work.press(true)
+	work.advance(1.6, there)
+	check_eq(got, [[{"item": "timber_block", "qty": 4}, {"item": "peg", "qty": 4}]])
+	check_eq(_b.structures[0].all().size(), 1, "the wall is gone")
+	work.free()

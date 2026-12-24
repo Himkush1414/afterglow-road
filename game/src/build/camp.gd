@@ -47,6 +47,7 @@ var pieces := {}
 var buildings: BuildSystem
 
 var _builder := Builder.new()
+var _work: BuildWork
 
 var _game: Game
 var _look_s := 0.0
@@ -66,6 +67,13 @@ static func add_to(game: Game) -> Camp:
 	c._shelter.inside_of = c._tent_at
 	SaveGame.register_section(SECTION, c.to_save, c.load_save)
 	return c
+
+
+## What `player` asks the camp for.
+func serve(player: Player) -> void:
+	player.place_piece = begin_held
+	player.shelter_at = shelter_at
+	player.work_on_building = _work.press
 
 
 ## [kind, enclosure 0..1] of the shelter at `pos` (Player.shelter_at).
@@ -88,20 +96,35 @@ func _add_buildings() -> void:
 	buildings.setup(_game.world)
 	add_child(buildings)
 	_builder.setup(_game, buildings)
+	_work = BuildWork.new()
+	_work.setup(_game, buildings)
+	add_child(_work)
+	_work.taken.connect(_give_back)
 	buildings.changed.connect(func(_s: Structure) -> void: _clear_ground())
 	buildings.fell.connect(_leave_ruins)
 	SaveGame.register_section(BuildSystem.SECTION, buildings.to_save, buildings.load_save)
 
 
+## All that was paid for a piece one takes down comes back (16 §2.6).
+func _give_back(piece: Structure.Piece, place: Transform3D) -> void:
+	var back := _stacks_of(piece.paid, 1.0)
+	GameSpots.hand_over(_game, back, place.translated_local(Vector3.UP * 0.5).origin)
+
+
+## `share` of what `paid` lists.
+func _stacks_of(paid: Array, share: float) -> Array[ItemStack]:
+	var out: Array[ItemStack] = []
+	for o: Dictionary in paid:
+		var def := ContentDB.item(StringName(str(o.item)))
+		var n := int(float(o.qty) * share)
+		if def != null and n > 0:
+			out.append(ItemStack.of(def, n, _game.clock.now_gmin))
+	return out
+
+
 ## Half of what a fallen piece cost lies where it was (16 §4).
 func _leave_ruins(piece: Structure.Piece, place: Transform3D) -> void:
-	var left: Array[ItemStack] = []
-	for o: Dictionary in piece.paid:
-		var def := ContentDB.item(StringName(str(o.item)))
-		var n := int(float(o.qty) * RUINS)
-		if def != null and n > 0:
-			left.append(ItemStack.of(def, n, _game.clock.now_gmin))
-	for s in left:
+	for s in _stacks_of(piece.paid, RUINS):
 		var w := WorldItem.new()
 		w.setup(s)
 		_game.player.place_item.call(w, place.translated_local(Vector3.UP * 0.5))
