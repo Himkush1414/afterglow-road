@@ -91,3 +91,9 @@ func test_empty_hands_drink_from_the_water() -> void:
 	_water.kind = &"sea"
 	InputRouter.intent.emit(&"interact", &"tap")
 	check_eq(_drinks.size(), 1, "not the sea")
+
+
+func test_the_word_for_the_touch_button() -> void:
+	check_eq(WaterRules.word(null), "prompt.drink")
+	check_eq(WaterRules.word(ItemStack.of(_bottle)), "prompt.fill")
+	check_eq(WaterRules.word(ItemStack.of(EQ._worn("cap", "clothing", "head", 0.1))), "")

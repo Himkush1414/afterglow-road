@@ -1,13 +1,13 @@
 class_name TouchControls
 extends Control
 ## The controls on a touch screen (18 §3.4), shown while touch is the active
-## device: a stick that appears where the left thumb lands, and dragging
-## elsewhere to look. Each finger keeps the part it began with, so several
+## device: a stick that appears where the left thumb lands, TouchButtons, and
+## dragging elsewhere to look. Each finger keeps the part it began with, so several
 ## work at once. Nothing is held on while a panel is open or the game is
 ## paused.
 
 ## What a finger does.
-enum Part { STICK, LOOK }
+enum Part { STICK, LOOK, BUTTON }
 
 ## Shares of the safe area: where the thumb may start the stick.
 const STICK_ZONE := Rect2(0.0, 0.35, 0.4, 0.65)
@@ -31,8 +31,10 @@ var fingers := {}
 var stick_at := Vector2.ZERO
 var tilt := Vector2.ZERO
 
-var bag_button := BagButton.new()
+var buttons := TouchButtons.new()
 
+## Finger index -> the intent of the button it is on.
+var _on := {}
 var _full_s := 0.0
 
 
@@ -40,7 +42,7 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # to let go when the game is paused
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bag_button)
+	add_child(buttons)
 
 
 func _ready() -> void:
@@ -89,6 +91,14 @@ func down(finger: int, at: Vector2) -> void:
 	if not InputRouter.looking():
 		return
 	var safe := safe_area()
+	buttons.refresh(safe)
+	var button := buttons.button_at(at)
+	if button != &"":
+		if not button in buttons.held:
+			fingers[finger] = Part.BUTTON
+			_on[finger] = button
+			buttons.hold(button, true)
+		return
 	var zone := Rect2(safe.position + safe.size * STICK_ZONE.position, safe.size * STICK_ZONE.size)
 	if zone.has_point(at) and not Part.STICK in fingers.values():
 		fingers[finger] = Part.STICK
@@ -104,17 +114,24 @@ func drag(finger: int, at: Vector2, relative: Vector2) -> void:
 			_push(at)
 		Part.LOOK:
 			InputRouter.add_look(relative * LOOK)
+		Part.BUTTON:
+			if _on[finger] == &"primary":  # aiming while working
+				InputRouter.add_look(relative * LOOK)
 
 
 func up(finger: int) -> void:
 	if fingers.get(finger, -1) == Part.STICK:
 		_rest()
+	if _on.has(finger):
+		buttons.hold(_on[finger], false)
+		_on.erase(finger)
 	fingers.erase(finger)
 
 
 ## Takes all fingers off.
 func let_go() -> void:
-	fingers.clear()
+	for finger: int in fingers.keys():
+		up(finger)
 	_rest()
 
 
@@ -122,8 +139,12 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
-## Counts how long the stick is pushed all the way.
+## Keeps the buttons up to date and counts how long the stick is pushed all
+## the way.
 func advance(delta: float) -> void:
+	buttons.visible = InputRouter.looking()
+	if visible and buttons.visible:
+		buttons.refresh(safe_area())
 	if fingers.is_empty():
 		return
 	if not InputRouter.looking():

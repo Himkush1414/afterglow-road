@@ -29,9 +29,6 @@ signal fire_panel_requested(place: FirePlace)
 ## the player's vitals take the thirst.
 signal drank(thirst: float, illness_chance: float)
 
-## Steps of the view ray when looking for water within reach, metres.
-const WATER_STEP_M := 0.1
-
 ## Before the motor's own physics tick.
 const PHYSICS_PRIORITY := -10
 
@@ -579,19 +576,9 @@ func _check_held() -> void:
 ## The first point of fresh water (not the sea) on the view ray within
 ## reach, or null (Q-165).
 func _fresh_water_ahead() -> Variant:
-	var w: Object = motor.water if motor else null
-	if w == null or interactor == null:
+	if motor == null or interactor == null:
 		return null
-	var from := cam.global_position
-	var dir := -cam.global_basis.z
-	var t := 0.0
-	while t <= interactor.reach_m:
-		var p := from + dir * t
-		var kind: StringName = w.call(&"kind_at", p)
-		if kind != &"" and kind != &"sea" and p.y <= float(w.call(&"surface_y", p)):
-			return p
-		t += WATER_STEP_M
-	return null
+	return WaterRules.fresh_ahead(motor.water, cam.global_transform, interactor.reach_m)
 
 
 ## Starts eating or healing with the held item (13 §9: hold Primary for

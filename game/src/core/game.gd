@@ -422,6 +422,7 @@ func spawn_player() -> void:
 		touch_controls.name = "TouchControls"
 		$UI.add_child(touch_controls)
 		$UI.move_child(touch_controls, 0)  # under the panels
+	touch_controls.buttons.player = player
 	if inventory_ui == null:
 		inventory_ui = InventoryUi.new()
 		inventory_ui.name = "InventoryUi"
