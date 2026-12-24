@@ -35,6 +35,7 @@ func setup(p: Structure.Piece, at: Transform3D, mesh: Mesh, layers: int) -> void
 	_shape.transform = part[1]
 	add_child(_shape)
 	interactable.name_key = p.def.name_key
+	set_meta(Shelter.KIND_META, String(p.def.category))
 	add_child(interactable)
 	_turned = 1.0 if is_open() else 0.0
 	_show()
@@ -67,6 +68,7 @@ func _show() -> void:
 	var turn := Basis(Vector3.UP, OPEN_ANGLE * smoothstep(0.0, 1.0, _turned))
 	transform = _shut * Transform3D(turn, _hinge - turn * _hinge)
 	_shape.disabled = _turned != goal
+	set_meta(Shelter.AJAR_META, is_open())
 	interactable.primary_key = "prompt.close" if is_open() else "prompt.open"
 	set_physics_process(_turned != goal)
 
