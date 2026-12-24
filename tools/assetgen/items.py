@@ -24,7 +24,8 @@ Everything is authored in the game frame (Y-up, metres) and converted for
 Blender so the Y-up export gives it back unchanged. Writes
 <out>/<category>_<id>_<n>.glb: one mesh named after the item with one material
 per surface (in the order first used), sharp edges above 40 degrees, the
-part colours as vertex colour (COLOR_0, linear RGBA) and the markers as empty
+part colours as vertex colour (COLOR_0, linear RGBA), the run of the grain of
+wooden parts as TEXCOORD_0 (grain.py) and the markers as empty
 child nodes. Deterministic for a preset (triangles are sorted after the
 export).
 """
@@ -40,9 +41,11 @@ from mathutils import Euler, Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from tools.assetgen.blade import blade  # noqa: E402
 from tools.assetgen.branch import branch  # noqa: E402
+from tools.assetgen import grain  # noqa: E402
 from tools.assetgen.glb import sort_triangles  # noqa: E402  (Blender runs this file as a script)
 
 SHARP_DEG = 40.0
+GRAINED = "wood"  # parts with this surface get texture coordinates (grain.py)
 # game frame (x, y, z) -> Blender frame (x, -z, y)
 TO_BLENDER = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 
@@ -100,8 +103,9 @@ def ellipsoid(bm, radii, segs, rings):
         bm.faces.new((bottom, bands[-1][k], bands[-1][k2]))
 
 
-def add_part(bm, part):
-    """Adds one part in the game frame; returns its new faces."""
+def add_part(bm, part, uv=None, number=0):
+    """Adds one part in the game frame; returns its new faces. With the layer
+    `uv` its grain runs along it, each part `number` with its own."""
     before = set(bm.faces)
     shape = part["shape"]
     if shape == "box":
@@ -129,6 +133,12 @@ def add_part(bm, part):
         raise ValueError(f"unknown part shape '{shape}'")
     faces = [f for f in bm.faces if f.is_valid and f not in before]
     verts = list(dict.fromkeys(v for f in faces for v in f.verts))
+    if uv is not None:
+        axis, start = grain.grain_axis(part), grain.offset(number)
+        for f in faces:
+            f.normal_update()
+            for loop in f.loops:
+                loop[uv].uv = grain.coords(loop.vert.co, f.normal, axis, start)
     bmesh.ops.transform(bm, matrix=placement(part), verts=verts)
     return faces
 
@@ -137,12 +147,14 @@ def build(item, palette):
     """bmesh of the item (Blender frame) and its surface names."""
     bm = bmesh.new()
     colour = bm.verts.layers.float_color.new("Color")
+    grained = any(part["surface"] == GRAINED for part in item["parts"])
+    uv = bm.loops.layers.uv.new("UVMap") if grained else None
     surfaces = []
-    for part in item["parts"]:
+    for number, part in enumerate(item["parts"]):
         if part["surface"] not in surfaces:
             surfaces.append(part["surface"])
         rgba = linear(palette.get(part["colour"], part["colour"]))
-        faces = add_part(bm, part)
+        faces = add_part(bm, part, uv if part["surface"] == GRAINED else None, number)
         colours = [rgba] * len(faces)
         if part["shape"] == "branch":
             cut = linear(palette.get(part["cut"], part["cut"]))

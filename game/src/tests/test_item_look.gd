@@ -2,12 +2,14 @@ extends TestCase
 ## ItemLook: item surfaces show their vertex colours and surface feel.
 
 
-func _model(surface: String, coloured: bool) -> Node3D:
+func _model(surface: String, coloured: bool, grained := false) -> Node3D:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
 	if coloured:
 		a[Mesh.ARRAY_COLOR] = PackedColorArray([Color.RED, Color.RED, Color.RED])
+	if grained:
+		a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.UP])
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	var mat := StandardMaterial3D.new()
@@ -45,6 +47,18 @@ func test_an_unknown_surface_and_a_plain_mesh() -> void:
 	ItemLook.apply(plain)
 	check(not _material(plain).vertex_color_use_as_albedo, "a mesh without colours is left alone")
 	plain.free()
+
+
+func test_wood_shows_its_grain() -> void:
+	var there := ResourceLoader.exists("%s/%s" % [ContentDB.root, ItemLook.GRAIN])
+	for case: Array in [["wood", true, there], ["wood", false, false], ["stone", true, false]]:
+		var root := _model(case[0], true, case[1])
+		ItemLook.apply(root)
+		ItemLook.apply(root)
+		var mat := _material(root)
+		check_eq(mat.albedo_texture != null, case[2], str(case))
+		check(mat.vertex_color_use_as_albedo, "with its colour")
+		root.free()
 
 
 func test_every_item_scene_shows_its_colours() -> void:
