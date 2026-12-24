@@ -216,9 +216,16 @@ func test_shadows_on_desktop_and_phone() -> void:
 	looks[2].light.show_level(0)
 	FireVisual.pick_shadows(looks, Vector3.ZERO, false)
 	check(
-		looks[0].light.shadow_enabled and looks[1].light.shadow_enabled, "desktop: every lit fire"
+		looks[0].light.shadow_enabled and looks[1].light.shadow_enabled, "desktop: both lit fires"
 	)
 	check(not looks[2].light.shadow_enabled, "an unlit fire casts none")
+	looks[2].light.show_level(3)
+	for v: FireVisual in looks:
+		FireVisual.pick_shadows(looks, v.global_position, false)
+		var on := looks.filter(func(o: FireVisual) -> bool: return o.light.shadow_enabled)
+		check_eq(on.size(), FireVisual.DESKTOP_SHADOWS, "desktop: no more than these")
+		check(v in on, "and the nearest is one of them")
+	looks[2].light.show_level(0)
 	FireVisual.pick_shadows(looks, Vector3.ZERO, true)
 	check(looks[1].light.shadow_enabled, "phone: the nearest lit fire")
 	check(not looks[0].light.shadow_enabled, "phone: the farther one casts none")
