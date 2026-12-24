@@ -8,6 +8,8 @@ extends Node3D
 
 ## A structure has got or lost a piece.
 signal changed(structure: Structure)
+## `piece` was put up at `place`.
+signal placed(piece: Structure.Piece, place: Transform3D)
 ## `piece` fell down at `place`; the owner decides what is left of it.
 signal fell(piece: Structure.Piece, place: Transform3D)
 
@@ -56,6 +58,7 @@ func put(spot: BuildSnap.Spot, def: PieceDef, paid: Array) -> Structure.Piece:
 		_show(s)
 	_add_shapes(s, p)
 	_refresh(s, [def.id])
+	placed.emit(p, s.world_place(p.key, p.dir))
 	return p
 
 

@@ -50,6 +50,11 @@ func _hear_work(cfg: Dictionary) -> void:
 		work.meet(n)
 	for n in _game.find_children("*", "RigidBody3D", true, false):
 		work.meet(n)
+	var buildings := _game.get_node_or_null("Camp/Buildings")
+	if buildings != null:
+		work.meet(buildings)
+		for n in buildings.find_children("*", "StaticBody3D", true, false):
+			work.meet(n)
 	get_tree().node_added.connect(work.meet)
 
 

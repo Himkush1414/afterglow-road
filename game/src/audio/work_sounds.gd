@@ -1,9 +1,9 @@
 class_name WorkSounds
 extends RefCounted
 ## The sounds of what the player does and what comes of it (19 §2.3): swings
-## and hits, shots, things that fall, trees that go down, taking, wearing,
-## eating and buttons. Event names: the "work" object of the "audio" tuning; a
-## name that is missing there is silent.
+## and hits, shots, things that fall, trees that go down, buildings and
+## their doors, taking, wearing, eating and buttons. Event names: the "work"
+## object of the "audio" tuning; a name that is missing there is silent.
 
 ## Quieter than the event by how soft a thing lands (HandlingRules.Sound).
 const IMPACT_DB := {
@@ -37,6 +37,13 @@ func meet(n: Node) -> void:
 	elif n is FallingTree:
 		if _first(n):
 			_on_tree(n as FallingTree)
+	elif n is BuildLeaf:
+		if _first(n):
+			(n as BuildLeaf).moved.connect(_on_leaf.bind(n))
+	elif n is BuildSystem:
+		if _first(n):
+			(n as BuildSystem).placed.connect(_on_piece.bind("piece_put"))
+			(n as BuildSystem).fell.connect(_on_piece.bind("piece_fall"))
 	elif n is BaseButton and _first(n):
 		(n as BaseButton).pressed.connect(func() -> void: _play("button"))
 
@@ -60,11 +67,15 @@ func on_hit(touched: Dictionary, target: ToolTarget, outcome: StringName) -> voi
 		return
 	var at: Vector3 = touched.get("point", Audio.NOWHERE)
 	if target == null:
-		_play("blunt", at)
+		_play("blunt_wood" if _is_timber(touched.get("collider")) else "blunt", at)
 		return
 	_sound(hit_event(target.tool_class, outcome), at)
 	if outcome == ToolUse.BROKE:
 		_play("broke", at)
+
+
+static func _is_timber(body: Variant) -> bool:
+	return body is Object and (body as Object).get_meta(Shelter.KIND_META, "") == "timber"
 
 
 func on_shot(shot: Projectile) -> void:
@@ -85,6 +96,14 @@ func _on_swing(_stamina: float, tree: SceneTree) -> void:
 func _on_impact(_j: float, _damage: float, sound: int, _target: Node, w: WorldItem) -> void:
 	if IMPACT_DB.has(sound) and w.stack != null:
 		_sound(impact_event(w.stack.def.material), w.global_position, IMPACT_DB[sound])
+
+
+func _on_leaf(opens: bool, leaf: BuildLeaf) -> void:
+	_play("door_open" if opens else "door_shut", leaf.middle())
+
+
+func _on_piece(_piece: Structure.Piece, place: Transform3D, key: String) -> void:
+	_play(key, place.origin)
 
 
 ## Cracks at the cut, a rush on the way down, the crash where the crown lands.

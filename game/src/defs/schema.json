@@ -6656,6 +6656,26 @@
 							"type": "string",
 							"optional": true
 						},
+						"blunt_wood": {
+							"type": "string",
+							"optional": true
+						},
+						"piece_put": {
+							"type": "string",
+							"optional": true
+						},
+						"piece_fall": {
+							"type": "string",
+							"optional": true
+						},
+						"door_open": {
+							"type": "string",
+							"optional": true
+						},
+						"door_shut": {
+							"type": "string",
+							"optional": true
+						},
 						"broke": {
 							"type": "string",
 							"optional": true

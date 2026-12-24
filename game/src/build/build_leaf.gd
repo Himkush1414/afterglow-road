@@ -4,6 +4,9 @@ extends StaticBody3D
 ## when the hand is on it. While it turns nothing bumps into it, and it does
 ## not close on someone who stands in the way.
 
+## It starts to open or to shut.
+signal moved(opens: bool)
+
 ## Layers of the player and the animals.
 const LIVING := 1 << 5 | 1 << 6
 const TURN_S := 0.55
@@ -60,6 +63,7 @@ func gather() -> void:
 	if is_open() and _someone_in_the_way():
 		return
 	piece.state["open"] = not is_open()
+	moved.emit(is_open())
 	_show()
 
 
