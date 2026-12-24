@@ -5,6 +5,7 @@ extends TestCase
 const CFG := {
 	"wrong": "wrong_tool",
 	"hit": {"chop": "chop_fresh"},
+	"strike": {"match": "match_strike"},
 	"impact": {"": "impact_soft", "stone": "impact_stone"}
 }
 
@@ -20,6 +21,12 @@ func test_hits() -> void:
 	check_eq(w.hit_event(&"chop", ToolUse.HIT), "chop_fresh")
 	check_eq(w.hit_event(&"chop", ToolUse.WRONG), "wrong_tool")
 	check_eq(w.hit_event(&"mine", ToolUse.HIT), "", "no name, no sound")
+
+
+func test_igniters() -> void:
+	check_eq(_work().strike_event("match"), "match_strike")
+	check_eq(_work().strike_event("drill"), "", "no name, no sound")
+	check_eq(_work({}).strike_event("match"), "")
 
 
 func test_landings() -> void:

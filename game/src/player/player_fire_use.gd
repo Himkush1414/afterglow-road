@@ -12,6 +12,9 @@ extends RefCounted
 ## the panel (Player.fire_panel_requested), whose Light makes the same
 ## attempt.
 
+## The igniter of this id begins to be used at a place (engine position).
+signal striking(igniter: String, at: Vector3)
+
 var _p: Player
 ## A lighting hold under way: {"place": FirePlace, "left_s": seconds}.
 var _lighting := {}
@@ -84,6 +87,7 @@ func hold() -> bool:
 		_p.fire_panel_requested.emit(place)
 		return true
 	var w: Array = place.weather_at.call(place.global_position)
+	striking.emit(igniter, place.global_position)
 	_start_hold(place, _p.ignition.hold_s(igniter, float(w[1])), false)
 	return true
 
@@ -120,7 +124,7 @@ func _finish() -> void:
 	if flame:
 		_take_flame(place)
 	else:
-		attempt(place)
+		_try(place)
 
 
 ## Whether held stack `s` can take a flame from `fire` at `now`: the unlit
@@ -159,10 +163,18 @@ func _take_flame(place: FirePlace) -> void:
 		_give(held)
 
 
-## One lighting attempt on `place` with the held igniter (the end of the
-## hold, or the panel's Light): the igniter and its stamina are paid, the
-## result shown. Nothing happens without an igniter or on an unlaid fire.
+## The panel's Light: one attempt at once.
 func attempt(place: FirePlace) -> void:
+	var igniter := _p.ignition.igniter_of(_p.held_stack, _p.clock_now.call())
+	if igniter != "":
+		striking.emit(igniter, place.global_position)
+	_try(place)
+
+
+## One lighting attempt on `place` with the held igniter (the end of the
+## hold, or the panel): the igniter and its stamina are paid, the
+## result shown. Nothing happens without an igniter or on an unlaid fire.
+func _try(place: FirePlace) -> void:
 	var held := _p.held_stack
 	if held == null:
 		return
