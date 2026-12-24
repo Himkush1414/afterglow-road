@@ -4074,6 +4074,12 @@
 					"min": 0,
 					"optional": true
 				},
+				"slope_max_deg": {
+					"type": "number",
+					"min": 0,
+					"max": 90,
+					"optional": true
+				},
 				"scale": {
 					"type": "list",
 					"min_len": 2,
