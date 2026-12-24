@@ -21,6 +21,8 @@ var flammable: bool
 var stages: int
 var blocks_wind: bool
 var blocks_rain: bool
+## What a wall leaves open for what hangs in it: a slot, &"" for nothing.
+var opening: StringName
 var scene: String
 var ghost_scene: String
 
@@ -43,6 +45,7 @@ static func from_dict(d: Dictionary) -> PieceDef:
 	p.stages = int(d.stages)
 	p.blocks_wind = d.blocks_wind
 	p.blocks_rain = d.blocks_rain
+	p.opening = StringName(str(d.get("opening", "")))
 	p.scene = d.scene
 	p.ghost_scene = d.ghost_scene
 	return p

@@ -593,6 +593,14 @@
 				"blocks_rain": {
 					"type": "bool"
 				},
+				"opening": {
+					"type": "string",
+					"enum": [
+						"door",
+						"window"
+					],
+					"optional": true
+				},
 				"scene": {
 					"type": "string"
 				},
