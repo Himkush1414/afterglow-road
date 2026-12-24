@@ -12,6 +12,8 @@ const LAKE := &"lake"
 ## Size of the lookup cells for river segments, metres.
 const CELL_M := 64.0
 const SHADER := "res://shaders/water.gdshader"
+## A lake this wide has slow waves as high as the sea's.
+const FULL_WAVES_M := 1500.0
 ## Share of the wave amplitude at the shader's wind of 1.
 const WAVE_SHARE := 0.5
 const SHADER_DESKTOP := "res://shaders/water_desktop.gdshader"
@@ -123,6 +125,7 @@ func build(ground: Texture2D) -> void:
 		var m := still.duplicate() as ShaderMaterial
 		var most: float = still.get_shader_parameter("bank_mirror")
 		m.set_shader_parameter("bank_mirror", minf(most, bank_rise(lake.polygon)))
+		m.set_shader_parameter("wave_amplitude_m", _wave_amplitude() * wave_share(lake.polygon))
 		var node := _mesh_node(_lake_mesh(lake), m)
 		add_child(node)
 		lake_meshes.append(node)
@@ -136,14 +139,27 @@ func build(ground: Texture2D) -> void:
 			river_meshes.append(node)
 
 
+## Slow waves need room to grow: their share of the full height on a lake.
+static func wave_share(polygon: PackedVector2Array) -> float:
+	return clampf(_narrowest(polygon) / FULL_WAVES_M, 0.0, 1.0)
+
+
+static func _wave_amplitude() -> float:
+	return float(ContentDB.tuning("water").get("wave_amplitude_m", 0.0))
+
+
 ## Rise of the ray from the middle of a lake to the tops of the trees on its
 ## nearest shores: lower down the water mirrors the banks. The wider the
 ## lake, the less of it does.
 static func bank_rise(polygon: PackedVector2Array) -> float:
+	return BANK_TREES_M / maxf(_narrowest(polygon) * 0.5, BANK_TREES_M)
+
+
+static func _narrowest(polygon: PackedVector2Array) -> float:
 	var box := Rect2(polygon[0], Vector2.ZERO)
 	for p in polygon:
 		box = box.expand(p)
-	return BANK_TREES_M / maxf(minf(box.size.x, box.size.y) * 0.5, BANK_TREES_M)
+	return minf(box.size.x, box.size.y)
 
 
 ## The water level around lakes and rivers for the ground shader (WaterLevels).
@@ -202,9 +218,17 @@ func kind_at(pos: Vector3) -> StringName:
 ## How far the drawn surface goes up and down at `pos` (m, half the height of
 ## its waves): still water has slow waves on desktops. For what floats on it.
 func wave_m(pos: Vector3) -> float:
-	if not uses_desktop_path() or not kind_at(pos) in [LAKE, SEA]:
+	var kind := kind_at(pos)
+	if not uses_desktop_path() or not kind in [LAKE, SEA]:
 		return 0.0
-	return float(ContentDB.tuning("water").get("wave_amplitude_m", 0.0)) * WAVE_SHARE
+	var share := WAVE_SHARE
+	if kind == LAKE:
+		var m := _world.world_to_map(pos)
+		for lake in _lakes:
+			if Geometry2D.is_point_in_polygon(Vector2(m.x, m.z), lake.polygon):
+				share *= wave_share(lake.polygon)
+				break
+	return _wave_amplitude() * share
 
 
 ## [surface, kind]: rivers first (their ribbon), then lakes, then the sea.

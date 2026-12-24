@@ -4,9 +4,12 @@
 // the shore and rides on fast water. Normal maps scroll in world space on
 // still water and along the ribbon on rivers, in two phases that take turns,
 // so that a change of speed along the river never stretches the pattern.
-// Ripples flatten with distance. Reflections come from the environment; low
+// The wind raises the ripples: gusts darken the water in patches that move
+// (wind.gdshaderinc). Ripples flatten with distance. Reflections come from the environment; low
 // down, where a river mirrors its banks and trees and not the sky, the
 // mirror turns dark (bank_mirror).
+
+#include "res://shaders/common/wind.gdshaderinc"
 
 // Greatest slope of a ripple.
 const float MAX_TILT = 0.22;
@@ -35,7 +38,11 @@ uniform float bank_m = 0.0;
 uniform float ripple_strength = 0.5;
 uniform float normal_tile_m = 8.0;
 uniform float roughness_value = 0.05;
+// Scales the wind over the water (0: none).
 uniform float wind_speed = 1.0;
+// Ripples of still water without wind, and what each m/s of wind adds.
+uniform float calm_ripple = 0.06;
+uniform float wind_ripple = 0.05;
 uniform bool flowing = false;
 uniform sampler2D normal_a : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_b : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -160,7 +167,7 @@ void water_fragment(vec2 uv, float time, float depth, float distance_m, out vec3
 	albedo = mix(deep_color, foam_color, foam);
 	// Far off, many ripples share a pixel: the mirror blurs instead of glittering.
 	float near = ripple_range_m / (ripple_range_m + distance_m);
-	float strength = (flowing ? ripple_strength : clamp(0.4 + 0.3 * wind_speed, 0.2, 1.5) * 0.6) * near;
+	float strength = (flowing ? ripple_strength : min(calm_ripple + wind_ripple * wind_speed * wind_speed_at(v_world), 0.6)) * near;
 	n.xy *= strength * (1.0 - foam * 0.7);
 	n.xy += rain_ripple(v_world.xz, time) * near;
 	// Water never stands steeper than this; a steeper mirror would show what

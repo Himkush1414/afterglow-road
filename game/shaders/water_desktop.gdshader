@@ -1,8 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 // Water, desktop path: the phone shading plus refraction of the scene behind
-// the surface (screen texture, so the water is drawn after opaque objects)
-// and vertex waves on still water near the camera.
+// the surface (screen texture, so the water is drawn after opaque objects),
+// vertex waves on still water near the camera, and a mirror of what stands on
+// the shores: a few steps along the mirrored ray through the depth texture.
 #include "res://shaders/common/water.gdshaderinc"
 #include "res://shaders/common/still_waves.gdshaderinc"
 
@@ -11,6 +12,61 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 uniform float wave_amplitude_m = 0.25;
 uniform float wave_range_m = 200.0;
 uniform float refraction_strength = 0.04;
+// Steps of the mirrored ray (0: only the sky is mirrored); the first is this
+// long, every next one MIRROR_GROWTH times the one before.
+uniform int mirror_steps = 9;
+const float MIRROR_FIRST_M = 1.5;
+const float MIRROR_GROWTH = 1.8;
+const int MIRROR_REFINE = 4;
+// Ripples bend the mirrored ray by this share of their slope.
+const float MIRROR_BEND = 0.5;
+
+// Metres ahead of the camera of what is drawn at `uv`.
+float seen_m(vec2 uv, mat4 inv_projection) {
+	vec4 p = inv_projection * vec4(uv * 2.0 - 1.0, textureLod(depth_tex, uv, 0.0).r, 1.0);
+	return -p.z / max(p.w, 1e-9);
+}
+
+// What the ray from `from` along `dir` (view space) meets on the screen:
+// colour, and how sure that is.
+vec4 mirrored(vec3 from, vec3 dir, mat4 projection, mat4 inv_projection) {
+	float gone = 0.0;
+	float last = 0.0;
+	float next = MIRROR_FIRST_M;
+	for (int i = 0; i < mirror_steps; i++) {
+		last = gone;
+		gone += next;
+		next *= MIRROR_GROWTH;
+		vec3 p = from + dir * gone;
+		vec4 c = projection * vec4(p, 1.0);
+		vec2 uv = c.xy / c.w * 0.5 + 0.5;
+		if (c.w <= 0.0 || uv.y < 0.0 || uv.y > 1.0) {
+			return vec4(0.0);
+		}
+		uv.x = clamp(uv.x, 0.001, 0.999);  // beside the picture: what is at its edge
+		if (seen_m(uv, inv_projection) < -p.z) {
+			for (int k = 0; k < MIRROR_REFINE; k++) {
+				float mid = 0.5 * (last + gone);
+				vec3 q = from + dir * mid;
+				vec4 cq = projection * vec4(q, 1.0);
+				vec2 uq = cq.xy / cq.w * 0.5 + 0.5;
+				uq.x = clamp(uq.x, 0.001, 0.999);
+				if (seen_m(uq, inv_projection) < -q.z) {
+					gone = mid;
+					uv = uq;
+				} else {
+					last = mid;
+				}
+			}
+			// Something in front of the water is not what the ray meets.
+			if (seen_m(uv, inv_projection) < -from.z) {
+				return vec4(0.0);
+			}
+			return vec4(textureLod(screen_tex, uv, 1.0).rgb, smoothstep(0.0, 0.08, min(uv.y, 1.0 - uv.y)));
+		}
+	}
+	return vec4(0.0);
+}
 
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -41,9 +97,15 @@ void fragment() {
 	vec3 clear = water_clearness(depth, view) * (1.0 - foam);
 	float mirror = 0.02 + 0.98 * pow(1.0 - clamp(view.y, 0.0, 1.0), 5.0);
 	ALBEDO = albedo * (vec3(1.0) - clear);
-	EMISSION = textureLod(screen_tex, bent, 0.0).rgb * clear * (1.0 - mirror);
+	vec2 lean = (nm.xy * 2.0 - 1.0) * MIRROR_BEND;
+	vec3 up = normalize((VIEW_MATRIX * vec4(lean.x, 1.0, lean.y, 0.0)).xyz);
+	vec4 shore = mirror_steps > 0 && FRONT_FACING
+		? mirrored(VERTEX, reflect(normalize(VERTEX), up), PROJECTION_MATRIX, INV_PROJECTION_MATRIX)
+		: vec4(0.0);
+	shore.a *= 1.0 - foam;
+	EMISSION = textureLod(screen_tex, bent, 0.0).rgb * clear * (1.0 - mirror) + shore.rgb * shore.a * mirror;
 	NORMAL_MAP = nm;
 	ROUGHNESS = rough;
-	SPECULAR = 0.5 * mix(0.35, 1.0, sky_share(view, vec3(0.0, 1.0, 0.0)));
+	SPECULAR = 0.5 * mix(0.35, 1.0, sky_share(view, vec3(0.0, 1.0, 0.0))) * (1.0 - shore.a);
 	ALPHA = water_presence(UV, depth);
 }
