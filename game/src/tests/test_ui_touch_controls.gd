@@ -128,3 +128,75 @@ func test_the_shadow_of_a_finger_is_no_swing() -> void:
 		InputRouter.handle_event(e)
 	InputRouter.intent.disconnect(record)
 	check_eq(sent, [&"primary"], "only that of a real mouse")
+
+
+## The middle of a button, there or not.
+func _button(intent: StringName) -> Vector2:
+	_ui.buttons.refresh(_ui.safe_area())
+	return _ui.buttons.middle(intent)
+
+
+func test_buttons_send_what_their_keys_send() -> void:
+	var sent := []
+	var record := func(name: StringName, kind: StringName) -> void: sent.append([name, kind])
+	InputRouter.intent.connect(record)
+	_ui.down(0, _button(&"primary"))
+	check(Input.is_action_pressed(&"primary"), "held down")
+	_ui.drag(0, _button(&"primary"), Vector2(40, 0))
+	check(InputRouter.consume_look_delta().x > 0.0, "one can aim while working")
+	_ui.down(1, _button(&"jump"))
+	_ui.drag(1, _button(&"jump"), Vector2(40, 0))
+	check_eq(InputRouter.consume_look_delta(), Vector2.ZERO, "but not with the other buttons")
+	_ui.up(1)
+	_ui.up(0)
+	_ui.down(0, _button(&"journal"))
+	_ui.up(0)
+	InputRouter.intent.disconnect(record)
+	check_eq(
+		sent,
+		[
+			[&"primary", &"press"],
+			[&"jump", &"press"],
+			[&"jump", &"release"],
+			[&"primary", &"release"],
+			[&"journal", &"tap"],
+		]
+	)
+
+
+func test_a_panel_lets_the_buttons_go() -> void:
+	_ui.down(0, _button(&"primary"))
+	UiState.set_mode(UiState.Mode.PANEL, &"bag")
+	_ui.advance(0.01)
+	check(not Input.is_action_pressed(&"primary") and _ui.buttons.held.is_empty())
+	check(not _ui.buttons.visible, "and they are not there")
+
+
+func test_some_buttons_are_there_only_when_they_do_something() -> void:
+	_ui.buttons.refresh(_ui.safe_area())
+	for intent: StringName in [&"interact", &"drop", &"secondary", &"rotate_cw"]:
+		check(not _ui.buttons.shown.has(intent), "%s has nothing to do" % intent)
+		check(_ui.buttons.button_at(_ui.buttons.middle(intent)) != intent, "nor is it hit")
+
+
+## T-18-3: no button overlaps another or leaves the screen, nor lies where the
+## stick may start.
+func test_t_18_3_buttons_do_not_overlap() -> void:
+	for screen: Vector2 in [
+		Vector2(1280, 720), Vector2(1920, 1080), Vector2(2400, 1080), Vector2(2048, 1536)
+	]:
+		var all := TouchButtons.LAYOUT.keys()
+		var stick := Rect2(
+			screen * TouchControls.STICK_ZONE.position, screen * TouchControls.STICK_ZONE.size
+		)
+		for i in all.size():
+			var a: Vector3 = TouchButtons.LAYOUT[all[i]]
+			var at := screen * Vector2(a.x, a.y)
+			var r := a.z * screen.y * 0.5
+			var inside := Rect2(Vector2.ZERO, screen).grow(-r + 0.5)
+			check(inside.has_point(at), "%s is on the screen at %s" % [all[i], screen])
+			check(not stick.grow(r).has_point(at), "%s is clear of the stick" % all[i])
+			for k in range(i + 1, all.size()):
+				var b: Vector3 = TouchButtons.LAYOUT[all[k]]
+				var gap := at.distance_to(screen * Vector2(b.x, b.y)) - r - b.z * screen.y * 0.5
+				check(gap > 0.0, "%s and %s at %s" % [all[i], all[k], screen])
