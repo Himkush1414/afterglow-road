@@ -29,6 +29,8 @@ var view := ToolView.new()
 
 ## Bow, sling and spear.
 var arms: PlayerWeapons
+## Fishing rod.
+var rod: PlayerFishing
 
 var _p: Player
 var _hinted := false
@@ -42,6 +44,7 @@ var _space: PhysicsDirectSpaceState3D = null
 func _init(player: Player) -> void:
 	_p = player
 	arms = PlayerWeapons.new(player)
+	rod = PlayerFishing.new(player)
 	swing.began.connect(_on_began)
 	swing.hit.connect(_on_hit)
 
@@ -51,6 +54,7 @@ func setup(cfg: Dictionary) -> bool:
 	var ok := use.setup(cfg) and swing.setup(cfg)
 	errors = use.errors
 	hit.setup(cfg)
+	rod.setup(ContentDB.tuning("fishing"))
 	_shown = view.setup(ContentDB.tuning("hands").get("tool_view", {}))
 	return ok
 
@@ -58,7 +62,7 @@ func setup(cfg: Dictionary) -> bool:
 ## Primary pressed: starts swinging what the right hand holds; false when
 ## it does not swing or a swing is under way.
 func press() -> bool:
-	return arms.press() or swing.start(_held(), _tired())
+	return rod.press() or arms.press() or swing.start(_held(), _tired())
 
 
 ## Whether what the right hand holds swings.
@@ -80,18 +84,21 @@ func target_info() -> Dictionary:
 func release() -> void:
 	swing.holding = false
 	arms.release()
+	rod.release()
 
 
 ## The held item changed: no more swings.
 func cancel() -> void:
 	swing.cancel()
 	arms.cancel()
+	rod.cancel()
 
 
 ## Advances the swings by `delta` (a physics tick) in `space`.
 func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	_space = space
 	swing.tick(delta, _tired())
+	rod.tick(delta)
 	if _held() != null and _held().tool != null:
 		view.choose(_held().tool.tool_class)
 	var bent := is_instance_valid(arms.look) and arms.drawing
@@ -138,6 +145,8 @@ func broke(s: ItemStack) -> void:
 
 ## The swing's motion for this rendered frame (between physics ticks).
 func motion() -> Vector2:
+	if rod.holds_rod():
+		return rod.motion()
 	if arms.armed():
 		return arms.motion()
 	var tick_s := 1.0 / Engine.physics_ticks_per_second
@@ -173,7 +182,7 @@ func _in_view() -> bool:
 		_shown
 		and _p.held_stack != null
 		and _p.hands.held != null
-		and (can_swing() or arms.shoots())
+		and (can_swing() or arms.shoots() or rod.holds_rod())
 	)
 
 
