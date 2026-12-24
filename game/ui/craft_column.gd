@@ -110,6 +110,7 @@ func show_only_possible(on: bool) -> void:
 func refresh() -> void:
 	if crafting == null:
 		return
+	crafting.look_through()  # what is carried teaches too
 	var building := station == RecipeDef.BUILDING
 	_paint(build_button, _on_style if building else _style)
 	build_button.visible = (
@@ -245,7 +246,7 @@ func _show(r: RecipeDef, w: Dictionary) -> void:
 	var used := {}
 	for i in r.inputs.size():
 		var o: Dictionary = (plan[0] as Array)[i]
-		var have := maxi(0, crafting.inventory.count_of(o.item) - int(used.get(o.item, 0)))
+		var have := maxi(0, crafting.count_for(r, o.item) - int(used.get(o.item, 0)))
 		used[o.item] = int(used.get(o.item, 0)) + int(o.qty)
 		var def: ItemDef = item_of.call(StringName(o.item))
 		var b := (w.inputs as Control).get_child(i) as Button

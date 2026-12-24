@@ -13,6 +13,8 @@ signal learned(recipe: RecipeDef)
 const START := "start"
 
 var inventory: Inventory
+## What else can pay for the pieces one sets up (null: only the inventory).
+var site: SiteStock
 ## Known recipe id -> true while it has not been looked at yet.
 var known := {}
 
@@ -40,6 +42,8 @@ func setup(recipes: Array[RecipeDef], inv: Inventory) -> void:
 func look_through() -> void:
 	for s in _stacks():
 		_meet("item:" + String(s.def.id), true)
+	if site != null and site.carried() != &"":
+		_meet("item:" + String(site.carried()), true)
 
 
 ## Learns from using the station `id`.
@@ -90,7 +94,7 @@ func plan(r: RecipeDef) -> Array:
 	for i in r.inputs.size():
 		var pick: Dictionary = r.inputs[i][_order(r, i)[0]]
 		for k in _order(r, i):
-			if _have(r.inputs[i][k], used):
+			if _have(r, r.inputs[i][k], used):
 				pick = r.inputs[i][k]
 				used[pick.item] = int(used.get(pick.item, 0)) + int(pick.qty)
 				break
@@ -105,7 +109,7 @@ func _fill(r: RecipeDef, i: int, used: Dictionary, out: Array[Dictionary]) -> bo
 		return true
 	for k in _order(r, i):
 		var o: Dictionary = r.inputs[i][k]
-		if not _have(o, used):
+		if not _have(r, o, used):
 			continue
 		var before := int(used.get(o.item, 0))
 		used[o.item] = before + int(o.qty)
@@ -117,9 +121,15 @@ func _fill(r: RecipeDef, i: int, used: Dictionary, out: Array[Dictionary]) -> bo
 	return false
 
 
-func _have(option: Dictionary, used: Dictionary) -> bool:
-	var have := inventory.count_of(StringName(option.item)) - int(used.get(option.item, 0))
+func _have(r: RecipeDef, option: Dictionary, used: Dictionary) -> bool:
+	var have := count_for(r, StringName(option.item)) - int(used.get(option.item, 0))
 	return have >= int(option.qty)
+
+
+## How many of `item` there are to make `r` from.
+func count_for(r: RecipeDef, item: StringName) -> int:
+	var n := inventory.count_of(item)
+	return n + site.count_of(item) if site != null and r.piece != &"" else n
 
 
 ## The options of input slot `i`: the player's choice, then as in the data.
@@ -161,7 +171,9 @@ func make(r: RecipeDef, item_of: Callable, now_gmin := 0.0) -> Variant:
 	if not can_make(r):
 		return null
 	for o: Dictionary in plan(r)[0]:
-		inventory.take_out(StringName(o.item), int(o.qty))
+		var got := inventory.take_out(StringName(o.item), int(o.qty))
+		if got < int(o.qty) and site != null:
+			site.take_out(StringName(o.item), int(o.qty) - got)
 	var left: Array[ItemStack] = []
 	var made: Array[Dictionary] = [{"item": r.output, "qty": r.qty}]
 	for b: Dictionary in r.byproducts:

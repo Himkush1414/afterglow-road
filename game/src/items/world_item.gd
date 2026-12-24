@@ -16,6 +16,8 @@ extends RigidBody3D
 signal impacted(energy_j: float, damage: float, sound: int, target: Node)
 
 ## Stand-in box edge for items without a world scene, metres.
+## All loose things in the world.
+const GROUP := &"loose_items"
 const STAND_IN_M := 0.12
 const PILE_MIN := 2
 const PILE_MAX := 5
@@ -44,6 +46,7 @@ var _handling := {}
 
 ## Builds the body for `item_stack` (uid from Ids when 0).
 func setup(item_stack: ItemStack, item_uid := 0) -> void:
+	add_to_group(GROUP)
 	stack = item_stack
 	uid = item_uid if item_uid != 0 else Ids.next()
 	mass = maxf(0.01, stack.weight_kg())
