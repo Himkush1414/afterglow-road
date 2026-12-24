@@ -5,8 +5,8 @@ import numpy as np
 
 from tools.worldgen import stages
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import STAGES, run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.pipeline import STAGES
+from tools.worldgen.tests.sample import run, sketch
 
 
 def ctx(sk, grid, noise=True, seed=None):

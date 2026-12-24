@@ -11,8 +11,7 @@ import numpy as np
 
 from tools.worldgen import geometry, objects, placement, reach, water
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.tests.sample import run, sketch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 

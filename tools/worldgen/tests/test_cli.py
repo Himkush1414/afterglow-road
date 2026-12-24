@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -69,10 +70,6 @@ class CheckPoisTest(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class RoadsCommandTest(unittest.TestCase):
     def test_writes_and_passes(self):
         with tempfile.TemporaryDirectory() as d:
@@ -114,9 +111,10 @@ class GenerateCommandTest(unittest.TestCase):
             with open(p, "w", encoding="utf-8") as f:
                 f.write("id,x,z,y,contents\nvillage,500,500,0,cabin; shed\nfarm,1700,1200,0,farmhouse; barn\n")
             metas = []
-            for run_dir in ("a", "b"):
-                out = os.path.join(d, run_dir)
-                r = cli("generate", "--sketch", s, "--pois", p, "--out", out)
+            outs = [os.path.join(d, run_dir) for run_dir in ("a", "b")]
+            with ThreadPoolExecutor() as both:
+                runs = list(both.map(lambda out: cli("generate", "--sketch", s, "--pois", p, "--out", out), outs))
+            for out, r in zip(outs, runs):
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 with open(os.path.join(out, "meta.json"), encoding="utf-8") as f:
                     metas.append(json.load(f))
@@ -138,3 +136,7 @@ class GenerateCommandTest(unittest.TestCase):
                 raw = files.decompress(f.read())
             n = sketch()["size_m"] // sketch()["sample_m"] + 1
             self.assertEqual(len(raw), n * n * 2, "4097-style square of u16 for this map")
+
+
+if __name__ == "__main__":
+    unittest.main()

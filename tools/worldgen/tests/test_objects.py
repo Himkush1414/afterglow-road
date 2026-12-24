@@ -8,8 +8,7 @@ import numpy as np
 
 from tools.worldgen import objects, placement
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.tests.sample import run, sketch
 from tools.worldgen.tests.test_placement import TABLE
 
 

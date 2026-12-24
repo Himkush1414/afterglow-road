@@ -6,8 +6,8 @@ import numpy as np
 
 from tools.worldgen import biome, derive
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import Context, run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.pipeline import Context
+from tools.worldgen.tests.sample import run, sketch
 
 
 def ctx_with(height, sk):

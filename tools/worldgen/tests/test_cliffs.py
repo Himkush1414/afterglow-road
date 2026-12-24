@@ -7,8 +7,7 @@ import numpy as np
 
 from tools.worldgen import cliffs, nodes, placement
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.tests.sample import run, sketch
 
 
 class CliffTest(unittest.TestCase):

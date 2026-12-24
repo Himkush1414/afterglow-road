@@ -6,8 +6,7 @@ import numpy as np
 
 from tools.worldgen import placement, roads
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.tests.sample import run, sketch
 
 
 def _row(i, sp, size, canopy, trunk):

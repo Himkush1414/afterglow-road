@@ -7,8 +7,7 @@ import numpy as np
 
 from tools.worldgen import layout, lots, roads, settle
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.tests.sample import run, sketch
 
 
 def _cross(u, v):
