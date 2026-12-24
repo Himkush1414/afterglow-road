@@ -1207,6 +1207,33 @@
 						}
 					}
 				},
+				"wet_band": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"film_m": {
+							"type": "number",
+							"min": 0
+						},
+						"full_m": {
+							"type": "number",
+							"min": 0
+						},
+						"gone_m": {
+							"type": "number",
+							"min": 0
+						},
+						"ragged_m": {
+							"type": "number",
+							"min": 0
+						},
+						"albedo": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						}
+					}
+				},
 				"puddle_cover": {
 					"type": "number",
 					"min": 0,

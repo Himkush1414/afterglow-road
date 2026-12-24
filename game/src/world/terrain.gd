@@ -126,6 +126,21 @@ func set_wetness(value: float) -> void:
 	_material.set_shader_parameter("wetness", clampf(value, 0.0, 1.0))
 
 
+## Wets the ground beside water by its height above it: `levels` from
+## Water.levels_image. Nothing without a "wet_band" in the tuning.
+func set_water_levels(levels: Image, sea_level: float) -> void:
+	var band: Dictionary = ContentDB.tuning("terrain").get("wet_band", {})
+	if band.is_empty():
+		return
+	_material.set_shader_parameter("water_levels", ImageTexture.create_from_image(levels))
+	_material.set_shader_parameter("sea_level", sea_level)
+	_material.set_shader_parameter(
+		"wet_band",
+		Vector4(float(band.film_m), float(band.full_m), float(band.gone_m), float(band.ragged_m))
+	)
+	_material.set_shader_parameter("wet_band_albedo", float(band.albedo))
+
+
 ## Number of ground layers drawn (0 when the layer textures are missing).
 func layer_count() -> int:
 	return int(_material.get_shader_parameter("layer_count"))
