@@ -44,3 +44,16 @@ func test_the_harness_finds_hard_coded_text() -> void:
 	tree.root.add_child(box)
 	check_eq(PseudoLocale.raw_texts(box), PackedStringArray(["Raw: Hello"]))
 	box.free()
+
+
+func test_every_key_of_the_interface_table_is_there_once() -> void:
+	var seen := {}
+	var twice: PackedStringArray = []
+	var csv := FileAccess.open(PseudoLocale.UI_TABLE, FileAccess.READ)
+	while not csv.eof_reached():
+		var key := csv.get_csv_line()[0]
+		if key != "" and seen.has(key):
+			twice.append(key)
+		seen[key] = true
+	check(seen.size() > 100, "the table is read")
+	check_eq(Array(twice), [], "keys that are there twice")

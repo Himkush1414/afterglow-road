@@ -44,8 +44,12 @@ static func pour(from: ItemStack, to: ItemStack) -> float:
 		return 0.0
 	to.clean = to.clean and from.clean if to.liters > 0.0 else from.clean
 	to.liters += moved
-	from.liters -= moved
-	if from.liters <= 0.0:
-		from.liters = 0.0
-		from.clean = false
+	drain(from, moved)
 	return moved
+
+
+## Lets `liters` run out of `s`.
+static func drain(s: ItemStack, liters: float) -> void:
+	s.liters = maxf(s.liters - liters, 0.0)
+	if s.liters <= 0.0:
+		s.clean = false
