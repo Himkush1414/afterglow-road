@@ -26,6 +26,7 @@ static func join(game: Game) -> void:
 	s._hear_steps(cfg.get("steps", {}))
 	s._hear_work(cfg.get("work", {}))
 	s._hear_weather(cfg.get("ambience", {}))
+	s._hear_fires(cfg.get("fire", {}))
 
 
 func _process(delta: float) -> void:
@@ -87,3 +88,15 @@ func _cover(pos: Vector3) -> float:
 	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		sum += _game.world.tree_cover_at(pos.x + way.x * COVER_M, pos.z + way.y * COVER_M)
 	return sum / 5.0
+
+
+func _hear_fires(cfg: Dictionary) -> void:
+	var f := FireSounds.new()
+	f.name = "FireSounds"
+	add_child(f)
+	if not f.setup(cfg):
+		return
+	f.ear = func() -> Vector3: return _game.player.motor.global_position
+	for n in get_tree().get_nodes_in_group(FireSource.GROUP):
+		f.meet(n)
+	get_tree().node_added.connect(f.meet)

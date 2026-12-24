@@ -6543,6 +6543,25 @@
 		"tuning_audio": {
 			"type": "object",
 			"fields": {
+				"fire": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"by_heat": {
+							"type": "list",
+							"min_len": 1,
+							"of": {
+								"type": "string"
+							}
+						},
+						"catch": {
+							"type": "string"
+						},
+						"add": {
+							"type": "string"
+						}
+					}
+				},
 				"ambience": {
 					"type": "object",
 					"optional": true,
