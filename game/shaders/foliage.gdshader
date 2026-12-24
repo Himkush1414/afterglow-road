@@ -9,6 +9,7 @@ render_mode cull_disabled;
 #include "res://shaders/common/tree_wind.gdshaderinc"
 #include "res://shaders/common/tree_fade.gdshaderinc"
 #include "res://shaders/common/plant_look.gdshaderinc"
+#include "res://shaders/common/trunk_foot.gdshaderinc"
 
 uniform int tier : hint_range(0, 2) = 0;
 uniform sampler2D bark_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -25,9 +26,14 @@ varying flat vec2 vis;
 varying flat float tint;
 varying float leaf;
 varying float shade;
+varying vec3 foot_pos;
+varying float foot_up;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
+	vec3 still = mat3(MODEL_MATRIX) * VERTEX;
+	foot_up = still.y;
+	foot_pos = still + origin;
 	vec3 offset = tree_wind_offset(VERTEX, NORMAL, COLOR, INSTANCE_CUSTOM.r, origin, height_m, flex, wind_time);
 	offset += tree_shake_offset(VERTEX.y, origin, height_m);
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * offset;
@@ -63,6 +69,9 @@ void fragment() {
 			n = textureGrad(bark_nra, UV, dx, dy);
 		}
 		vec3 c = tree_tinted(a.rgb, tint);
+		if (!is_leaf && tier_fade && foot_up < 3.0) {
+			c = trunk_foot(c, foot_pos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, foot_up, a.a);
+		}
 		ALBEDO = is_leaf ? plant_colour(c) * shade : c;
 		BACKLIGHT = is_leaf ? ALBEDO * plant_look.z : vec3(0.0);
 		SPECULAR = is_leaf ? plant_look.w : 0.3;

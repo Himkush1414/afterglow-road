@@ -3888,6 +3888,29 @@
 				"look": {
 					"type": "plant_look",
 					"optional": true
+				},
+				"foot": {
+					"type": "trunk_foot",
+					"optional": true
+				}
+			}
+		},
+		"trunk_foot": {
+			"type": "object",
+			"fields": {
+				"soil": {
+					"type": "string"
+				},
+				"soil_m": {
+					"type": "number",
+					"min": 0
+				},
+				"moss": {
+					"type": "string"
+				},
+				"moss_m": {
+					"type": "number",
+					"min": 0
 				}
 			}
 		},

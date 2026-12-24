@@ -35,6 +35,9 @@ static func globals(cfg: Dictionary, tiers_m: Array) -> Dictionary:
 			float(look.saturation), float(look.gain), float(look.through), float(look.mirror)
 		)
 		out["plant_crown_depth"] = float(look.get("crown_depth", 0.0))
+	if cfg.has("foot"):
+		out["trunk_soil"] = _colour_to(cfg.foot, "soil")
+		out["trunk_moss"] = _colour_to(cfg.foot, "moss")
 	if tiers_m.size() == 4:
 		out["tree_tiers_m"] = Vector4(
 			float(tiers_m[0]), float(tiers_m[1]), float(tiers_m[2]), float(tiers_m[3])
@@ -71,6 +74,15 @@ static func visibility(k: int, d: float, tiers_m: Array, band_m: float) -> Vecto
 
 static func set_camera(pos: Vector3) -> void:
 	RenderingServer.global_shader_parameter_set("tree_camera_pos", pos)
+
+
+## Colour `name` of the trunk foot (linear) and how many metres up it goes;
+## 0 metres without it.
+static func _colour_to(foot: Dictionary, name: String) -> Vector4:
+	if not foot.has(name):
+		return Vector4.ZERO
+	var c := Color(str(foot[name])).srgb_to_linear()
+	return Vector4(c.r, c.g, c.b, float(foot[name + "_m"]))
 
 
 static func _vec2(pair: Array) -> Vector2:
