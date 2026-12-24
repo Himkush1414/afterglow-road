@@ -257,7 +257,6 @@ func _pay_and_build(recipe: RecipeDef, piece: PieceDef) -> void:
 	if spot == null or buildings.put(spot, piece, rules.plan(recipe)[0]) == null:
 		return  # refused: nothing is paid
 	rules.make(recipe, ContentDB.item, _game.clock.now_gmin)
-	Audio.play(&"hammer_wood", spot.pose.origin)
 	if rules.can_make(recipe):
 		_begin_building(recipe, piece, _builder.turns)
 

@@ -38,6 +38,23 @@ func test_a_node_is_heard_once() -> void:
 	b.free()
 
 
+func test_buildings_and_doors_are_heard() -> void:
+	var w := _work()
+	var b := BuildSystem.new()
+	var leaf := BuildLeaf.new()
+	for i in 2:
+		w.meet(b)
+		w.meet(leaf)
+	check_eq(b.placed.get_connections().size(), 1)
+	check_eq(b.fell.get_connections().size(), 1)
+	check_eq(leaf.moved.get_connections().size(), 1)
+	check(not WorkSounds._is_timber(leaf), "made of nothing known")
+	leaf.set_meta(Shelter.KIND_META, "timber")
+	check(WorkSounds._is_timber(leaf), "wood sounds like wood")
+	leaf.free()
+	b.free()
+
+
 func test_a_swing_at_nothing_is_no_hit() -> void:
 	_work().on_hit({}, null, ToolUse.MISS)
 
