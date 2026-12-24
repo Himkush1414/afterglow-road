@@ -15,6 +15,7 @@ func before_each() -> void:
 		"base": _def("cell_floor", Vector3(2, 0.5, 2), 100.0),
 		"wall": _def("edge", Vector3(2, 3, 0.2)),
 		"door_wall": _def("edge", Vector3(2, 3, 0.2), -1.0, "door"),
+		"window_wall": _def("edge", Vector3(2, 3, 0.2), -1.0, "window"),
 		"tile": _def("cell_floor", Vector3(2, 0.2, 2)),
 		"door": _def("door", Vector3(1, 2.1, 0.06)),
 		"roof": _def("cell_roof", Vector3(2, 2, 2)),
@@ -36,6 +37,7 @@ func _def(slot: String, size: Vector3, base := -1.0, opening := "") -> PieceDef:
 	d.support_h = 30.0
 	d.stages = 1
 	d.opening = StringName(opening)
+	d.category = &"timber"
 	return d
 
 
@@ -165,3 +167,37 @@ func test_a_door_opens_and_shuts() -> void:
 	await tree.physics_frame
 	await tree.physics_frame
 	check((await _ray(from, to)).is_empty(), "gone")
+
+
+func test_a_house_is_a_shelter() -> void:
+	for i in 2:
+		for j in 2:
+			_put("base", Vector4i(i, j, 0, T.TILE))
+	for n in 2:
+		_put("window_wall" if n == 1 else "door_wall", Vector4i(n, 2, 0, T.NORTH))
+		_put("wall", Vector4i(n, 0, 0, T.NORTH))
+		_put("wall", Vector4i(0, n, 0, T.WEST))
+		_put("wall", Vector4i(2, n, 0, T.WEST))
+	var door := _put("door", Vector4i(0, 2, 0, T.HANGS_NORTH))
+	for i in 2:
+		for j in 2:
+			_put("tile", Vector4i(i, j, 1, T.TILE))
+	var s := Shelter.new()
+	s.setup(ContentDB.tuning("shelter"), _b.get_world_3d())
+	var feet: Vector3 = _b.structures[0].xform * Vector3(2.0, 0.0, 2.0)
+	await tree.physics_frame
+	await tree.physics_frame
+	var shut := s.look(feet)
+	check_eq(shut[0], "timber", "what it is made of")
+	check(shut[1] >= 0.8 and shut[1] < 1.0, "only the window is open: %s" % shut[1])
+	_b.leaf_of(_b.structures[0], door).gather()
+	for i in 50:
+		await tree.physics_frame
+	var open := s.look(feet)
+	check(open[1] < shut[1], "an open door lets the wind in: %s" % open[1])
+	for i in 2:
+		for j in 2:
+			_b.remove(_b.structures[0], _b.structures[0].at(Vector4i(i, j, 1, T.TILE)))
+	await tree.physics_frame
+	await tree.physics_frame
+	check_eq(s.look(feet)[0], "", "no roof")

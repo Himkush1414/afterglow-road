@@ -80,6 +80,11 @@ func piece_of(body: Object, shape: int) -> Array:
 	return []
 
 
+## The body of the door or shutter `p` of `s`, or null.
+func leaf_of(s: Structure, p: Structure.Piece) -> BuildLeaf:
+	return _shown[s].leaves.get(p) as BuildLeaf
+
+
 ## [{"uid", "at": [map x, metres over the ground, map z], "yaw", "pieces"}].
 func to_save() -> Array:
 	var out := []
@@ -204,11 +209,23 @@ func _drop_piece(s: Structure, p: Structure.Piece) -> void:
 ## Works out what holds `s` now and draws the kinds of pieces in `ids` anew.
 func _refresh(s: Structure, ids: Array) -> void:
 	support[s] = Support.values(s)
+	(_shown[s].body as Node).set_meta(Shelter.KIND_META, _made_of(s))
 	for id: StringName in ids:
 		_draw(s, id)
 	changed.emit(s)
 	if s.pieces.is_empty():
 		_hide(s)
+
+
+## What most pieces of `s` are made of ("timber", "cement").
+static func _made_of(s: Structure) -> String:
+	var n := {}
+	var most := &""
+	for p in s.all():
+		n[p.def.category] = int(n.get(p.def.category, 0)) + 1
+		if most == &"" or n[p.def.category] > n[most]:
+			most = p.def.category
+	return String(most)
 
 
 ## Whether a piece opens and shuts.

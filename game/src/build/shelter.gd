@@ -7,11 +7,14 @@ extends RefCounted
 const KEYS: Array[String] = ["roof_m", "wall_m", "rays", "open_share", "layers", "kind"]
 ## The body or piece hit says what it is made of with this metadata.
 const KIND_META := &"shelter_kind"
+## A body with this metadata set to true (an open door) shelters nothing.
+const AJAR_META := &"shelter_ajar"
 ## Real seconds an answer holds, unless the place moved on by MOVED_M.
 const HOLD_S := 0.5
 const MOVED_M := 0.5
-## Height of a chest over the feet, where the rays start (m).
-const CHEST_M := 1.0
+## Height of a chest over the feet, where the rays start (m): over the sill
+## of a window, so that an open one lets the wind in.
+const CHEST_M := 1.25
 
 ## Tents and the like: Callable(pos) -> [kind, enclosure], or [] outside.
 var inside_of: Callable = func(_pos: Vector3) -> Array: return []
@@ -67,6 +70,9 @@ func _hit(from: Vector3, way: Vector3, kinds: Dictionary) -> bool:
 		mask |= 1 << (int(layer) - 1)
 	var q := PhysicsRayQueryParameters3D.create(from, from + way, mask)
 	var hit := _world.direct_space_state.intersect_ray(q)
+	while not hit.is_empty() and (hit.collider as Object).get_meta(AJAR_META, false):
+		q.exclude = q.exclude + [hit.rid]
+		hit = _world.direct_space_state.intersect_ray(q)
 	if hit.is_empty():
 		return false
 	var kind := String((hit.collider as Object).get_meta(KIND_META, _cfg.kind))
