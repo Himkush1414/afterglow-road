@@ -336,6 +336,11 @@ trough.mixed,Mixed,
 trough.sets_in,Sets in {min} min,
 trough.hardened,Set hard. Break it out with a hammer.,
 trough.needs_water,Needs water,
+trough.empty,Empty,"mixing trough"
+trough.wet,Wet mix,
+trough.full,The trough is full,
+trough.missing,Something is missing,
+trough.mix,Mix,"button, held down"
 build.title,Build,
 build.cat.camp,Camp,
 build.cat.stations,Stations,

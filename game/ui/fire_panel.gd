@@ -69,78 +69,44 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var dim := ColorRect.new()
-	dim.color = InventoryUi.DIM
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = InventoryUi.PANEL_BG
-	style.set_corner_radius_all(InventoryUi.CORNER_PX)
-	style.set_content_margin_all(InventoryUi.PAD_PX)
-	panel.add_theme_stylebox_override(&"panel", style)
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	add_child(panel)
-	var panes := _row(panel)
+	var panes := PanelParts.row(PanelParts.box(self))
 	panes.add_theme_constant_override(&"separation", InventoryUi.PAD_PX)
-	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override(&"separation", InventoryUi.GAP_PX)
-	panes.add_child(rows)
-	var bag := VBoxContainer.new()
-	bag.add_theme_constant_override(&"separation", InventoryUi.GAP_PX)
-	panes.add_child(bag)
-	bag_belt = _row(bag)
-	bag_grid = GridContainer.new()
-	bag_grid.columns = InventoryUi.COLUMNS
-	bag_grid.add_theme_constant_override(&"h_separation", InventoryUi.GAP_PX)
-	bag_grid.add_theme_constant_override(&"v_separation", InventoryUi.GAP_PX)
-	bag.add_child(bag_grid)
-	var top := _row(rows)
-	state_label = _label(top, "")
-	warnings = _row(top)
-	fuel_bar = _bar(rows)
-	_label(rows, "fire.tinder")
-	var lay := _row(rows)
-	tinder_button = _slot(lay)
-	kindling_row = _row(lay)
+	var rows := PanelParts.column(panes)
+	var bag := PanelParts.column(panes)
+	bag_belt = PanelParts.row(bag)
+	bag_grid = PanelParts.bag_grid(bag)
+	var top := PanelParts.row(rows)
+	state_label = PanelParts.label(top, "")
+	warnings = PanelParts.row(top)
+	fuel_bar = PanelParts.bar(rows)
+	PanelParts.label(rows, "fire.tinder")
+	var lay := PanelParts.row(rows)
+	tinder_button = PanelParts.slot(lay)
+	kindling_row = PanelParts.row(lay)
 	rows.add_child(work_rows)
 	work_rows.taken.connect(take_work)
 	work_rows.station_wanted.connect(_work_by_hand)
-	grill_label = _label(rows, "fire.grill")
-	grill_row = _row(rows)
-	pot_title = _label(rows, "fire.pot")
-	var pot := _row(rows)
-	pot_button = _slot(pot)
+	grill_label = PanelParts.label(rows, "fire.grill")
+	grill_row = PanelParts.row(rows)
+	pot_title = PanelParts.label(rows, "fire.pot")
+	var pot := PanelParts.row(rows)
+	pot_button = PanelParts.slot(pot)
 	pot_button.pressed.connect(take_pot)
 	var pot_info := VBoxContainer.new()
 	pot.add_child(pot_info)
-	pot_bar = _bar(pot_info)
-	pot_label = _label(pot_info, "")
-	var actions := _row(rows)
-	light_button = Button.new()
-	light_button.add_theme_font_size_override(&"font_size", InventoryUi.FONT_SIZE)
+	pot_bar = PanelParts.bar(pot_info)
+	pot_label = PanelParts.label(pot_info, "")
+	var actions := PanelParts.row(rows)
+	light_button = PanelParts.action(actions, "", ACTION_PX)
 	light_button.pressed.connect(_light)
-	actions.add_child(light_button)
 	var smother := VBoxContainer.new()
 	actions.add_child(smother)
-	smother_button = Button.new()
-	smother_button.text = "fire.smother"
-	smother_button.add_theme_font_size_override(&"font_size", InventoryUi.FONT_SIZE)
+	smother_button = PanelParts.action(smother, "fire.smother", ACTION_PX)
 	smother_button.button_down.connect(func() -> void: _smother_s = 0.0)
 	smother_button.button_up.connect(_stop_smother)
-	smother.add_child(smother_button)
-	smother_bar = _bar(smother)
-	pack_button = Button.new()
-	pack_button.text = "prompt.take_apart"
-	pack_button.add_theme_font_size_override(&"font_size", InventoryUi.FONT_SIZE)
+	smother_bar = PanelParts.bar(smother)
+	pack_button = PanelParts.action(actions, "prompt.take_apart", ACTION_PX)
 	pack_button.pressed.connect(_take_apart)
-	actions.add_child(pack_button)
-	for b: Button in [light_button, smother_button, pack_button]:
-		InventoryUi.paint_slot(b)
-		b.custom_minimum_size = Vector2(ACTION_PX, InventoryUi.SLOT_PX * 0.6)
 	hide()
 
 
@@ -286,7 +252,7 @@ func refresh() -> void:
 		warnings.remove_child(c)
 		c.queue_free()
 	for key in view.warning_keys(f, float(w[1]), float(w[2])):
-		_label(warnings, key)
+		PanelParts.label(warnings, key)
 	fuel_bar.value = FireView.fuel_share(f)
 	_show_piece(tinder_button, f.tinder)
 	for i in kindling_buttons.size():
@@ -294,7 +260,7 @@ func refresh() -> void:
 	var cooking := f.cooking
 	for i in grill_buttons.size():
 		var slot: Dictionary = cooking.grill[i]
-		_show_stack(grill_buttons[i], slot.get("stack"))
+		PanelParts.show_stack(grill_buttons[i], slot.get("stack"))
 		var r: RecipeDef = slot.get("recipe")
 		grill_bars[i].value = clampf(float(slot.gmin) / r.time, 0.0, 1.0) if r != null else 0.0
 	_show_pot(cooking.pots[0] if not cooking.pots.is_empty() else {}, f)
@@ -304,7 +270,7 @@ func refresh() -> void:
 	work_rows.visible = f.work != null
 	if f.work != null:
 		pack_button.disabled = pack_button.disabled or not f.work.is_clear()
-		work_rows.refresh(f, _show_stack, by_hand.call(StringName(f.kind)))
+		work_rows.refresh(f, PanelParts.show_stack, by_hand.call(StringName(f.kind)))
 	grill_label.visible = not cooking.grill.is_empty()
 	pot_title.visible = not cooking.pots.is_empty()
 	var held: ItemStack = held_of.call()
@@ -318,7 +284,7 @@ func refresh() -> void:
 	if bag_buttons.size() != inventory.slots.size():
 		_build_bag()
 	for i in bag_buttons.size():
-		_show_stack(bag_buttons[i], inventory.slots[i])
+		PanelParts.show_stack(bag_buttons[i], inventory.slots[i])
 
 
 func _show_pot(pot: Dictionary, f: FireSource) -> void:
@@ -326,7 +292,7 @@ func _show_pot(pot: Dictionary, f: FireSource) -> void:
 	pot_bar.visible = pot_button.visible
 	pot_label.visible = pot_button.visible
 	var s: ItemStack = pot.get("stack")
-	_show_stack(pot_button, s)
+	PanelParts.show_stack(pot_button, s)
 	var cap := WaterRules.capacity(s) if s != null else 0.0
 	pot_bar.value = clampf(s.liters / cap, 0.0, 1.0) if cap > 0.0 else 0.0
 	pot_label.text = ""
@@ -348,15 +314,15 @@ func _build() -> void:
 	grill_buttons.clear()
 	grill_bars.clear()
 	for i in view.kindling_slots():
-		kindling_buttons.append(_slot(kindling_row))
+		kindling_buttons.append(PanelParts.slot(kindling_row))
 	for i in place.fire.cooking.grill.size():
 		var col := VBoxContainer.new()
 		grill_row.add_child(col)
-		grill_buttons.append(_slot(col))
+		grill_buttons.append(PanelParts.slot(col))
 		grill_buttons[i].pressed.connect(take_grill.bind(i))
-		grill_bars.append(_bar(col))
+		grill_bars.append(PanelParts.bar(col))
 	if place.fire.work != null:
-		work_rows.build(place.fire.work, _slot)
+		work_rows.build(place.fire.work, PanelParts.slot)
 	_build_bag()
 
 
@@ -366,7 +332,7 @@ func _build_bag() -> void:
 		b.queue_free()
 	bag_buttons.clear()
 	for i in inventory.slots.size():
-		var b := _slot(bag_belt if i < inventory.belt_slots else bag_grid)
+		var b := PanelParts.slot(bag_belt if i < inventory.belt_slots else bag_grid)
 		b.pressed.connect(add_from_bag.bind(i))
 		bag_buttons.append(b)
 
@@ -374,51 +340,7 @@ func _build_bag() -> void:
 ## Shows a lay piece [id, minutes left] (or an empty Array) on `b`.
 func _show_piece(b: Button, piece: Array) -> void:
 	var def: ItemDef = item_of.call(piece[0]) if not piece.is_empty() else null
-	_show_stack(b, ItemStack.of(def) if def != null else null)
-
-
-func _show_stack(b: Button, s: ItemStack) -> void:
-	if s == null:
-		b.icon = null
-		b.text = ""
-	else:
-		InventoryUi.show_stack(b, s)
-
-
-func _row(parent: Node) -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override(&"separation", InventoryUi.GAP_PX)
-	parent.add_child(r)
-	return r
-
-
-func _label(parent: Node, key: String) -> Label:
-	var l := Label.new()
-	l.text = key
-	l.add_theme_font_size_override(&"font_size", InventoryUi.FONT_SIZE)
-	parent.add_child(l)
-	return l
-
-
-func _bar(parent: Node) -> ProgressBar:
-	var b := ProgressBar.new()
-	b.max_value = 1.0
-	b.step = 0.0
-	b.show_percentage = false
-	b.custom_minimum_size = Vector2(InventoryUi.SLOT_PX, InventoryUi.GAP_PX)
-	parent.add_child(b)
-	return b
-
-
-func _slot(parent: Node) -> Button:
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(InventoryUi.SLOT_PX, InventoryUi.SLOT_PX)
-	b.clip_text = true
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.add_theme_font_size_override(&"font_size", InventoryUi.FONT_SIZE)
-	InventoryUi.paint_slot(b)
-	parent.add_child(b)
-	return b
+	PanelParts.show_stack(b, ItemStack.of(def) if def != null else null)
 
 
 func _on_intent(name: StringName, kind: StringName) -> void:

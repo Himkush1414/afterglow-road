@@ -57,6 +57,7 @@ func test_a_batch_uses_its_materials() -> void:
 	check_eq(_t.refusal(0.0), TroughMix.MISSING)
 	_fill(1)
 	_t.water_l = 1.5
+	check_eq(_t.refusal(0.0), TroughMix.DRY)
 	check(not _t.mix(0.0), "too little water")
 	check_eq([_t.stores[&"lime"], _t.units], [1, 0], "nothing used")
 	_t.pour(0.5)

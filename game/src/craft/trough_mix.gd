@@ -8,9 +8,10 @@ extends RefCounted
 
 const KEYS: Array[String] = ["water", "most_units", "most_water_l", "wet_gmin", "clear_hits"]
 ## Why nothing can be mixed.
-const HARD := "trough.hard"
+const HARD := "trough.hardened"
 const FULL := "trough.full"
 const MISSING := "trough.missing"
+const DRY := "trough.needs_water"
 
 ## Item id -> pieces lying ready.
 var stores := {}
@@ -51,6 +52,27 @@ func needs() -> Dictionary:
 	return _need
 
 
+## Seconds of work one batch takes.
+func batch_s() -> float:
+	return _recipe.time
+
+
+## How full it is with the mix, 0..1.
+func fill_share() -> float:
+	return clampf(float(units) / float(_cfg.most_units), 0.0, 1.0)
+
+
+func water_share() -> float:
+	return clampf(water_l / float(_cfg.most_water_l), 0.0, 1.0)
+
+
+## The share of its time the mix can still be used at `now`, 0..1.
+func time_share(now: float) -> float:
+	if ready(now) == 0:
+		return 0.0
+	return clampf((expires_gmin - now) / float(_cfg.wet_gmin), 0.0, 1.0)
+
+
 ## Puts as much of `stack` in as there is room for (its n falls; the caller
 ## drops a stack left at 0); how many went in.
 func put(stack: ItemStack) -> int:
@@ -89,7 +111,7 @@ func refusal(now: float) -> String:
 	for id: StringName in _need:
 		if int(stores.get(id, 0)) < int(_need[id]):
 			return MISSING
-	return "" if water_l >= _need_l - 1e-6 else MISSING
+	return "" if water_l >= _need_l - 1e-6 else DRY
 
 
 ## Mixes one batch; false when that cannot be done.
