@@ -67,3 +67,21 @@ func test_reduced_motion_leaves_only_the_breath() -> void:
 		far = maxf(far, at.origin.length())
 	Settings.set_value("access", "reduce_motion", before)
 	check(far <= 0.002 + 1e-5, "%.4f" % far)
+
+
+func test_a_foot_comes_down_twice_a_stride() -> void:
+	var cfg := CFG.duplicate(true)
+	cfg.stride_m = 1.0
+	cfg.stride_per_ms = 0.5
+	var s := _sway(cfg)
+	var feet: Array[float] = []
+	s.foot_down.connect(func(speed: float) -> void: feet.append(speed))
+	for i in 600:  # ten seconds at 2 m/s: 20 m in strides of 2 m
+		s.advance(1.0 / 60.0, 0.0, 0.0, Vector3(0, 0, -2), true)
+	check(absi(feet.size() - 20) <= 1, "%d steps in 20 m" % feet.size())
+	check_near(feet[0], 2.0, 1e-4)
+	feet.clear()
+	for i in 120:
+		s.advance(1.0 / 60.0, 0.0, 0.0, Vector3(0, 0, -2), false)
+		s.advance(1.0 / 60.0, 0.0, 0.0, Vector3.ZERO, true)
+	check(feet.is_empty(), "none in the air or standing")
