@@ -7,6 +7,7 @@ extends GPUParticles3D
 ## × smoke_phone on the phone path) and a damp lay adds up to smoke_wet of it
 ## (× (1 + smoke_wet · wetness)). The system is sized for the largest count;
 ## changes only set the shown share (amount_ratio), so it never restarts.
+## Under a ceiling the puffs live just until they reach it.
 ## The draw mesh is shared by all fires. Numbers: the "fire_fx" tuning group.
 
 const KEYS: Array[String] = [
@@ -19,6 +20,9 @@ const KEYS: Array[String] = [
 	"smoke_wind",
 	"smoke_colour",
 ]
+
+## The shortest life of a puff, however low the ceiling (s).
+const LEAST_LIFE_S := 0.5
 
 static var _draw: QuadMesh
 
@@ -61,7 +65,23 @@ func show_level(lv: int, wet := 0.0) -> void:
 	wetness = clampf(wet, 0.0, 1.0)
 	var base := float(table[clampi(lv, 0, table.size() - 1)])
 	count = roundi(base * (1.0 + float(_cfg.smoke_wet) * wetness) * _factor)
-	amount_ratio = clampf(float(count) / amount, 0.0, 1.0)
+	_show_count()
+
+
+## Ends the smoke at a ceiling `height_m` above the fire; INF: open sky.
+func set_ceiling(height_m: float) -> void:
+	var life := height_m / float(_cfg.smoke_rise_ms)
+	life = clampf(life, LEAST_LIFE_S, float(_cfg.smoke_life_s))
+	if not is_equal_approx(life, lifetime):
+		lifetime = life
+		_show_count()
+
+
+## As many puffs as fit the level: fewer when they live shorter, so that the
+## smoke is as dense as in the open.
+func _show_count() -> void:
+	var share := lifetime / float(_cfg.smoke_life_s)
+	amount_ratio = clampf(float(count) / amount * share, 0.0, 1.0)
 	emitting = count > 0
 
 

@@ -18,6 +18,11 @@ signal station_used
 const GROUP := &"fire_places"
 ## Seconds between two picks of the lights that cast shadows.
 const SHADOWS_S := 0.25
+## Seconds between two looks for a roof overhead, how far up (m) and the
+## layer it is on: player pieces.
+const ROOF_S := 1.0
+const ROOF_M := 7.0
+const ROOFS := 1 << 2
 
 ## Text key of the fire's name (the build piece's name).
 @export var name_key := ""
@@ -39,6 +44,7 @@ var errors: PackedStringArray = []
 
 var _phone := false
 var _shadows_in_s := 0.0
+var _roof_in_s := 0.0
 
 
 ## Builds a fire of type `kind` from the "fire" tuning `cfg` and the
@@ -99,6 +105,21 @@ func _process(delta: float) -> void:
 	fire.tick_real(delta, now)
 	visual.set_weather(w[0], float(w[1]), float(w[2]))
 	_pick_shadows(delta)
+	_look_for_roof(delta)
+
+
+## Lets the smoke end at the roof over the fire; that of a flue has none.
+func _look_for_roof(delta: float) -> void:
+	_roof_in_s -= delta
+	if _roof_in_s > 0.0 or vented or not fire.is_lit():
+		return
+	_roof_in_s = ROOF_S
+	var from := global_position + Vector3.UP * 0.5
+	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * ROOF_M, ROOFS)
+	ray.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	var roof := (hit.position as Vector3).y - global_position.y if not hit.is_empty() else INF
+	visual.smoke.set_ceiling(roof)
 
 
 func _pick_shadows(delta: float) -> void:
