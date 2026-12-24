@@ -54,7 +54,7 @@ func test_twigs_lie_on_the_ground() -> void:
 
 func test_leaves_look_up() -> void:
 	var mesh := GroundLitter.mesh(_with({"kind": "leaves", "count": 6}), 7)
-	check_eq(_triangles(mesh), 6 * 2)
+	check_eq(_triangles(mesh), 6 * 6)
 	_check_faces_outward(mesh, "leaves")
 	for n in mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL] as PackedVector3Array:
 		check(n.y > 0.0, "a leaf shows its upper side")

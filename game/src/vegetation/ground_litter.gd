@@ -234,7 +234,8 @@ static func tube(
 				)
 
 
-## A dead leaf, folded along its middle, its tip curled up.
+## A dead leaf: broadest before its middle, pointed, folded along the midrib,
+## its tip and its edges curled up, each a little lopsided.
 static func _leaf(
 	st: SurfaceTool,
 	at: Vector3,
@@ -246,12 +247,23 @@ static func _leaf(
 	var shade := rng.randf()
 	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, rng.randf_range(-0.35, 0.35))
 	var curl := length * rng.randf_range(0.05, 0.3)
-	var low := Vector3.UP * width * 0.25
-	var stem := at + low + turn * Vector3(-length * 0.5, 0.0, 0.0)
-	var tip := at + low + turn * Vector3(length * 0.5, curl, 0.0)
+	var from := at + Vector3.UP * width * 0.25
+	var bend := width * rng.randf_range(-0.2, 0.2)
+	var stem := from + turn * Vector3(-length * 0.5, 0.0, 0.0)
+	var rib := from + turn * Vector3(0.0, 0.0, bend)
+	var tip := from + turn * Vector3(length * 0.5, curl, bend * 0.5)
 	for s: float in [-1.0, 1.0]:
-		var edge := at + low + turn * Vector3(0.0, width * 0.3, s * width * 0.5)
-		var face := [stem, tip, edge] if s > 0.0 else [stem, edge, tip]
-		var normal: Vector3 = (face[2] - face[0]).cross(face[1] - face[0]).normalized()
-		for p: Vector3 in face:
-			_vertex(st, p, normal, 0.6 if p == stem else 1.0, shade)
+		var half := s * width * rng.randf_range(0.42, 0.55)
+		var lift := width * rng.randf_range(0.1, 0.4)
+		var near := from + turn * Vector3(-length * 0.27, lift, half * 0.92)
+		var far := from + turn * Vector3(length * 0.16, lift + curl * 0.35, half * 0.8 + bend)
+		for face: Array[Vector3] in [
+			[stem, rib, near] as Array[Vector3],
+			[near, rib, far] as Array[Vector3],
+			[far, rib, tip] as Array[Vector3]
+		]:
+			if s < 0.0:
+				face.reverse()
+			var normal := (face[2] - face[0]).cross(face[1] - face[0]).normalized()
+			for p in face:
+				_vertex(st, p, normal, 0.6 if p == stem or p == rib else 1.0, shade)
