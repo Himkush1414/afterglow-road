@@ -6909,6 +6909,20 @@
 				"tool_speed": {
 					"type": "number",
 					"min": 1
+				},
+				"rubble": {
+					"type": "object",
+					"fields": {
+						"item": {
+							"type": "id",
+							"ref": "items"
+						},
+						"share": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						}
+					}
 				}
 			}
 		},

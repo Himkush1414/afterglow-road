@@ -242,3 +242,41 @@ func test_no_plants_root_under_or_against_a_floor() -> void:
 			check(GrassField._in_hole(holes, at.x, at.z), "bare at %d %d" % [x, z])
 	var off := _b.structures[0].xform * Vector3(1.0, 0.0, 4.0)
 	check(not GrassField._in_hole(holes, off.x, off.z), "but not two metres off")
+
+
+func test_t_16_6_what_is_poured_holds_only_when_cured() -> void:
+	var now := [100.0]
+	_b.clock_now = func() -> float: return now[0]
+	_defs.poured = _def("edge", Vector3(2, 3, 0.2))
+	var def: PieceDef = _defs.poured
+	def.id = &"poured"
+	def.stages = 2
+	def.hp = 800.0
+	_put("base", Vector4i(0, 0, 0, T.TILE))
+	var p := _put("poured", Vector4i(0, 0, 0, T.NORTH))
+	var s := _b.structures[0]
+	check_eq([p.stage, p.hp, p.ready_gmin], [1, BuildSystem.WET_HP, 820.0], "wet for 720 minutes")
+	check_eq(Support._gives(s, _b.support[s], p.key), 0.0, "holds nothing yet")
+	var draw: Dictionary = _b._shown[s].draw
+	check(draw.has(&"poured_wet") and not draw.has(&"poured"), "drawn as wet")
+	var done := [0]
+	_b.cured.connect(func(_p: Structure.Piece, _at: Transform3D) -> void: done[0] += 1)
+	_b.cure(819.0)
+	check_eq([p.stage, done[0]], [1, 0], "a minute too early")
+	var saved: Array = s.to_save()
+	_b.cure(820.0)
+	check_eq([p.stage, p.hp, done[0]], [2, 800.0, 1], "cured")
+	check(Support._gives(s, _b.support[s], p.key) > 0.0, "and holds")
+	check(draw.has(&"poured") and not draw.has(&"poured_wet"), "drawn as cured")
+	var back := Structure.new()
+	back.load_save(
+		JSON.parse_string(JSON.stringify(saved)),
+		func(id: StringName) -> PieceDef: return _defs.get(String(id))
+	)
+	var q := back.at(p.key)
+	check_eq([q.stage, q.hp, q.ready_gmin], [1, BuildSystem.WET_HP, 820.0], "saved while wet")
+
+
+func test_a_piece_of_one_stage_is_done_at_once() -> void:
+	var p := _put("base", Vector4i(0, 0, 0, T.TILE))
+	check(not BuildSystem.is_wet(p) and p.ready_gmin == 0.0)

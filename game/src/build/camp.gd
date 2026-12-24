@@ -101,6 +101,7 @@ func _add_buildings() -> void:
 	buildings = BuildSystem.new()
 	buildings.name = "Buildings"
 	buildings.setup(_game.world)
+	buildings.clock_now = func() -> float: return _game.clock.now_gmin
 	add_child(buildings)
 	_builder.setup(_game, buildings)
 	_work = BuildWork.new()
@@ -121,14 +122,33 @@ func _give_back(piece: Structure.Piece, place: Transform3D) -> void:
 	GameSpots.hand_over(_game, back, place.translated_local(Vector3.UP * 0.5).origin)
 
 
-## `share` of what `paid` lists.
+## `share` of what `paid` lists, as things.
 func _stacks_of(paid: Array, share: float) -> Array[ItemStack]:
 	var out: Array[ItemStack] = []
+	var mixed := _recipe_at(&"mixing_trough")
+	var rubble: Dictionary = ContentDB.tuning("trough").get("rubble", {})
+	for o in left_of(paid, share, mixed.output if mixed != null else &"", rubble):
+		var def := ContentDB.item(o.item)
+		if def != null:
+			out.append(ItemStack.of(def, int(o.qty), _game.clock.now_gmin))
+	return out
+
+
+## What is left of `paid`: `share` of it, but of what was mixed (`mixed`) only
+## `rubble` ({"item", "share"}), however the piece came down.
+static func left_of(
+	paid: Array, share: float, mixed: StringName, rubble: Dictionary
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	for o: Dictionary in paid:
-		var def := ContentDB.item(StringName(str(o.item)))
-		var n := int(float(o.qty) * share)
-		if def != null and n > 0:
-			out.append(ItemStack.of(def, n, _game.clock.now_gmin))
+		var id := StringName(str(o.item))
+		var part := share
+		if id == mixed and not rubble.is_empty():
+			id = StringName(str(rubble.item))
+			part = float(rubble.share)
+		var n := int(float(o.qty) * part)
+		if n > 0:
+			out.append({"item": id, "qty": n})
 	return out
 
 
