@@ -7,8 +7,11 @@ cd "${root}"
 # The pinned tools environment (tools/setup_toolchain.sh) when it exists, else the PATH python.
 export PY=python3
 [[ -x _local/tools/venv/bin/python ]] && PY=_local/tools/venv/bin/python
-jobs=$(($(nproc) / 4))
+jobs=$(($(nproc) / 2))
 ((jobs < 1)) && jobs=1
+# One math thread per process: numpy's own thread pools in every module would
+# compete for the same cores. Set after nproc, which obeys OMP_NUM_THREADS.
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 # Each module's output is printed whole when it ends, so modules do not mix.
 printf '%s\n' tools/worldgen/tests/test_*.py | xargs -P "${jobs}" -I{} bash -c '
 	module="${1%.py}"
