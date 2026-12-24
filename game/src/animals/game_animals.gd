@@ -17,6 +17,7 @@ static func add_to(game: Game, spots: GameSpots) -> GameAnimals:
 	a.layer_at = spots.layer_at
 	a.depth_at = game.water.depth_at
 	a.ground_at = game.world.height_at
+	a.wind_at = game.wind.vector_at
 	a.minute_now = func() -> float: return game.clock.now_gmin
 	if not a.setup(cfg):
 		Log.warn("animals", "; ".join(a.errors))

@@ -96,6 +96,33 @@ func test_feet_keep_pace_with_the_ground() -> void:
 	check(absf(b._phase - 1.0) < 0.02 or b._phase < 0.02, "a metre is one stride: %s" % b._phase)
 
 
+func test_the_wind_carries_the_smell() -> void:
+	var d := _def()
+	var cfg := {"range_mult": 2.0, "cone_deg": 30.0, "from_ms": 1.0}
+	var south := Vector3(0, 0, 3)
+	check_eq(Animals.scent_m(d, Vector3(0, 0, 40), south, cfg), 60.0, "downwind")
+	check_eq(Animals.scent_m(d, Vector3(10, 5, 40), south, cfg), 60.0, "nearly downwind, uphill")
+	check_eq(Animals.scent_m(d, Vector3(0, 0, -40), south, cfg), 0.0, "upwind")
+	check_eq(Animals.scent_m(d, Vector3(40, 0, 0), south, cfg), 0.0, "aside")
+	check_eq(Animals.scent_m(d, Vector3(0, 0, 40), south * 0.2, cfg), 0.0, "still air")
+
+
+func test_a_quiet_player_is_smelled_downwind_only() -> void:
+	for z: float in [20.0, -20.0]:
+		var herd := Animals.new()
+		_made.append(herd)
+		tree.root.add_child(herd)
+		var scent := {"range_mult": 1.6, "cone_deg": 35.0, "from_ms": 0.8}
+		herd._cfg = {"gone_m": 100.0, "tries_s": 10.0, "kinds": {}, "scent": scent}
+		herd.wind_at = func(_pos: Vector3) -> Vector3: return Vector3(0, 0, 4)
+		var a := herd.add(_def(), LOOK, Vector3(0, 0, z))
+		herd.step(0.1, Vector3.ZERO, Vector3.FORWARD, 0.5)
+		if z > 0.0:
+			check_eq(a.state, Animal.State.FLEE, "it smelled the player")
+		else:
+			check_eq(a.state, Animal.State.GRAZE, "against the wind it did not")
+
+
 func test_a_near_noise_scares_a_far_one_alerts() -> void:
 	var a := _animal()
 	a.notice(Vector3(0, 0, 25), 0.2)
