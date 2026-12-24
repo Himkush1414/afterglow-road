@@ -6684,6 +6684,14 @@
 							"type": "string",
 							"optional": true
 						},
+						"piece_pour": {
+							"type": "string",
+							"optional": true
+						},
+						"stir": {
+							"type": "string",
+							"optional": true
+						},
 						"door_open": {
 							"type": "string",
 							"optional": true

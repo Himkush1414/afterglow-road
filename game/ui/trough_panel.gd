@@ -11,11 +11,15 @@ extends Control
 signal message(key: String, args: Dictionary)
 ## A batch was mixed.
 signal mixed
+## One turn of the mix while Mix is held.
+signal stirred
 ## The trough is to be taken apart.
 signal packed
 
 const KIND := &"trough"
 const ACTION_PX := 110
+## Seconds of work between two turns of the mix.
+const STIR_S := 1.2
 
 var mix: TroughMix
 var inventory: Inventory
@@ -162,7 +166,10 @@ func _stop() -> void:
 func _process(delta: float) -> void:
 	if _held_s < 0.0 or not visible:
 		return
+	var before := _held_s
 	_held_s += delta * float(speed_of.call())
+	if before == 0.0 or floorf(_held_s / STIR_S) > floorf(before / STIR_S):
+		stirred.emit()
 	mix_bar.value = clampf(_held_s / maxf(mix.batch_s(), 0.001), 0.0, 1.0)
 	if _held_s < mix.batch_s():
 		return
