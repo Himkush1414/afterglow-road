@@ -1,9 +1,9 @@
 class_name Camp
 extends Node3D
 ## What the player set up in the open (16 §2, free pieces): fires, a tent, a
-## bedroll, boxes, a block to chop on, a furnace and a kiln. A piece is chosen in the crafting
-## list, or placed from the hand (a snare), shown as a ghost and paid for when
-## it is put down; packing it up
+## bedroll, boxes, a block to chop on, a trough to mix in, a furnace and a
+## kiln. A piece is chosen in the crafting list, or placed from the hand (a
+## snare), shown as a ghost and paid for when it is put down; packing it up
 ## gives back what was paid. All of it is saved, by place in the world and
 ## height over the ground.
 
@@ -13,6 +13,7 @@ const FIRE := &"fire"
 const BED := &"bed"
 const BOX := &"box"
 const STATION := &"station"
+const TROUGH := &"trough"
 const SNARE := &"snare"
 const KINDS := {
 	&"campfire": FIRE,
@@ -23,6 +24,7 @@ const KINDS := {
 	&"bedroll": BED,
 	&"storage_box": BOX,
 	&"chopping_block": STATION,
+	&"mixing_trough": TROUGH,
 	&"snare": SNARE,
 }
 ## Layers: 2 world (stops walkers), 3 player pieces (keeps rain off), 9 wind.
@@ -53,6 +55,9 @@ var _smoke := SmokyRooms.new()
 
 var _game: Game
 var _look_s := 0.0
+var _trough_panel: TroughPanel
+## The trough the panel is open on.
+var _open_trough: CampTrough
 ## What protects a place: tents here, else roofs and walls.
 var _shelter := Shelter.new()
 
@@ -316,6 +321,8 @@ func put(id: StringName, at: Transform3D, paid: Array, uid := 0, extra: Variant 
 			node = _box(piece, uid, extra)
 		STATION:
 			node = _station(piece)
+		TROUGH:
+			node = _trough(piece, extra)
 		SNARE:
 			node = _snare(piece, uid, extra)
 	if node == null:
@@ -500,6 +507,58 @@ func _station(piece: PieceDef) -> CampStation:
 	return s
 
 
+func _trough(piece: PieceDef, saved: Variant) -> CampTrough:
+	var t := CampTrough.new()
+	if not t.mix.setup(_recipe_at(piece.id), ContentDB.tuning("trough")):
+		t.free()
+		return null
+	if saved is Dictionary:
+		t.mix.load_save(saved)
+	t.clock_now = func() -> float: return _game.clock.now_gmin
+	t.name_key = piece.name_key
+	t.collision_layer = SOLID
+	t.collision_mask = 0
+	t.add_child(look_of(piece))
+	t.add_child(_block(piece.size_m))
+	t.setup(piece.size_m)
+	t.used.connect(_use_trough.bind(t))
+	return t
+
+
+## What is made by hand at the station `id`, or null.
+static func _recipe_at(id: StringName) -> RecipeDef:
+	for r: String in ContentDB.ids("recipes"):
+		if ContentDB.recipe(StringName(r)).station == id:
+			return ContentDB.recipe(StringName(r))
+	return null
+
+
+func _use_trough(t: CampTrough) -> void:
+	if _trough_panel == null:
+		_trough_panel = TroughPanel.new()
+		_trough_panel.name = "TroughPanel"
+		var ui := _game.get_node("UI")
+		ui.add_child(_trough_panel)
+		ui.move_child(_trough_panel, ui.get_node("PauseMenu").get_index())  # under the pause menu
+		_trough_panel.clock_now = func() -> float: return _game.clock.now_gmin
+		_trough_panel.speed_of = _mix_speed
+		_trough_panel.message.connect(_game.toasts.show_key)
+		_trough_panel.mixed.connect(func() -> void: _open_trough.refresh())
+		_trough_panel.packed.connect(func() -> void: _open_trough.pack_up())
+	_open_trough = t
+	_game.crafting.rules.used_station(&"mixing_trough")
+	_trough_panel.open_for(t.mix, _game.player.inventory)
+
+
+## A tool to dig with makes mixing faster.
+func _mix_speed() -> float:
+	var cfg := ContentDB.tuning("trough")
+	for s: ItemStack in _game.player.inventory.slots:
+		if s != null and s.def.tool != null and s.def.tool.tool_class == StringName(cfg.tool):
+			return float(cfg.tool_speed)
+	return 1.0
+
+
 func _open_station(id: StringName) -> void:
 	_game.crafting.rules.used_station(id)
 	_game.inventory_ui.open()
@@ -521,7 +580,10 @@ func pack(uid: int) -> bool:
 		if not pieces.has(uid):
 			return true
 	var back: Array[ItemStack] = []
-	for o in returned(p.paid, node as FirePlace):
+	var parts := returned(p.paid, node as FirePlace)
+	if node is CampTrough:
+		parts.append_array((node as CampTrough).contents())
+	for o in parts:
 		var def := ContentDB.item(StringName(str(o.item)))
 		if def != null:
 			back.append(ItemStack.of(def, int(o.qty), _game.clock.now_gmin))
@@ -621,6 +683,8 @@ func to_save() -> Array:
 			extra = (node as CampBox).item_container().to_save()
 		elif node is Snare:
 			extra = (node as Snare).to_save()
+		elif node is CampTrough:
+			extra = (node as CampTrough).mix.to_save()
 		(
 			out
 			. append(

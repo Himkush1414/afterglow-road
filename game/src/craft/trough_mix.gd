@@ -73,6 +73,11 @@ func time_share(now: float) -> float:
 	return clampf((expires_gmin - now) / float(_cfg.wet_gmin), 0.0, 1.0)
 
 
+## What is left to knock out of the hard rest, 0..1.
+func hard_share() -> float:
+	return 1.0 - float(hits) / float(_cfg.clear_hits) if hardened else 0.0
+
+
 ## Puts as much of `stack` in as there is room for (its n falls; the caller
 ## drops a stack left at 0); how many went in.
 func put(stack: ItemStack) -> int:

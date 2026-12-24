@@ -6877,6 +6877,41 @@
 				}
 			}
 		},
+		"tuning_trough": {
+			"type": "object",
+			"fields": {
+				"water": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "string"
+					}
+				},
+				"most_units": {
+					"type": "int",
+					"min": 1
+				},
+				"most_water_l": {
+					"type": "number",
+					"min": 0
+				},
+				"wet_gmin": {
+					"type": "number",
+					"min": 1
+				},
+				"clear_hits": {
+					"type": "int",
+					"min": 1
+				},
+				"tool": {
+					"type": "string"
+				},
+				"tool_speed": {
+					"type": "number",
+					"min": 1
+				}
+			}
+		},
 		"tuning_snares": {
 			"type": "object",
 			"fields": {
@@ -7439,6 +7474,10 @@
 					},
 					"snares": {
 						"type": "tuning_snares",
+						"optional": true
+					},
+					"trough": {
+						"type": "tuning_trough",
 						"optional": true
 					}
 				}
