@@ -16,6 +16,7 @@ func before_each() -> void:
 		"wall": _def("edge", Vector3(2, 3, 0.2)),
 		"door_wall": _def("edge", Vector3(2, 3, 0.2), -1.0, "door"),
 		"tile": _def("cell_floor", Vector3(2, 0.2, 2)),
+		"door": _def("door", Vector3(1, 2.1, 0.06)),
 		"roof": _def("cell_roof", Vector3(2, 2, 2)),
 	}
 	for id: String in _defs:
@@ -122,3 +123,45 @@ func test_putting_a_piece_is_quick_in_a_large_building() -> void:
 	var ms := (Time.get_ticks_usec() - from) / 1000.0
 	print("a piece more on 432: %.2f ms" % ms)
 	check(ms < 20.0, "%.2f ms" % ms)
+
+
+func test_a_door_opens_and_shuts() -> void:
+	_put("base", Vector4i(0, 0, 0, T.TILE))
+	_put("door_wall", Vector4i(0, 0, 0, T.NORTH))
+	var door := _put("door", Vector4i(0, 0, 0, T.HANGS_NORTH))
+	var from := Vector3(1.0, 1.0, 1.0)
+	var to := Vector3(1.0, 1.0, -1.0)
+	await tree.physics_frame
+	await tree.physics_frame
+	var hit: Dictionary = await _ray(from, to)
+	check(not hit.is_empty(), "shut")
+	check_eq(_b.piece_of(hit.collider, hit.shape), [_b.structures[0], door])
+	var leaf := hit.collider as BuildLeaf
+	check_eq(leaf.interactable.primary_key, "prompt.open")
+	leaf.gather()
+	for i in 50:
+		await tree.physics_frame
+	check((await _ray(from, to)).is_empty(), "open")
+	check_eq([door.state, leaf.interactable.primary_key], [{"open": true}, "prompt.close"])
+	check_eq(_b.structures[0].to_save().size(), 3, "still a piece of the building")
+	var body := StaticBody3D.new()  # stands in the doorway
+	body.collision_layer = 1 << 5
+	var ball := CollisionShape3D.new()
+	ball.shape = SphereShape3D.new()
+	body.add_child(ball)
+	_b.add_child(body)
+	body.global_position = _b.structures[0].xform * Vector3(1.0, 1.0, 0.0)
+	await tree.physics_frame
+	await tree.physics_frame
+	leaf.gather()
+	check(leaf.is_open(), "does not close on anyone")
+	body.free()
+	await tree.physics_frame
+	leaf.gather()
+	for i in 50:
+		await tree.physics_frame
+	check(not (await _ray(from, to)).is_empty(), "shut again")
+	_b.remove(_b.structures[0], door)
+	await tree.physics_frame
+	await tree.physics_frame
+	check((await _ray(from, to)).is_empty(), "gone")

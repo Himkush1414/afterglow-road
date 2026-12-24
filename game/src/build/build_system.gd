@@ -2,8 +2,9 @@ class_name BuildSystem
 extends Node3D
 ## The player's buildings in the world (16 §3, §4, §13): it puts pieces into
 ## structures and takes them out, draws each kind of piece of a structure
-## with one MultiMesh, gives a structure one body to bump into, lets what
-## loses its hold fall in waves, and saves it all.
+## with one MultiMesh (doors and shutters move: each is a BuildLeaf), gives
+## a structure one body to bump into, lets what loses its hold fall in
+## waves, and saves it all.
 
 ## A structure has got or lost a piece.
 signal changed(structure: Structure)
@@ -21,7 +22,7 @@ var support := {}
 
 var _world: WorldData
 ## Structure -> {"body": StaticBody3D, "draw": {def id: MultiMeshInstance3D},
-## "owners": {Piece: shape owner id}}.
+## "owners": {Piece: shape owner id}, "leaves": {Piece: BuildLeaf}}.
 var _shown := {}
 ## Structures something may fall from -> seconds to the next wave.
 var _shaken := {}
@@ -67,6 +68,9 @@ func remove(s: Structure, p: Structure.Piece) -> void:
 func piece_of(body: Object, shape: int) -> Array:
 	for s in structures:
 		var shown: Dictionary = _shown[s]
+		for p: Structure.Piece in shown.leaves:
+			if shown.leaves[p] == body:
+				return [s, p]
 		if shown.body != body:
 			continue
 		var owner_id: int = (body as StaticBody3D).shape_find_owner(shape)
@@ -121,6 +125,8 @@ func bodies() -> Array[RID]:
 	var out: Array[RID] = []
 	for s in structures:
 		out.append((_shown[s].body as StaticBody3D).get_rid())
+		for leaf: BuildLeaf in _shown[s].leaves.values():
+			out.append(leaf.get_rid())
 	return out
 
 
@@ -143,7 +149,7 @@ func _show(s: Structure) -> void:
 	body.collision_mask = 0
 	add_child(body)
 	body.global_transform = s.xform
-	_shown[s] = {"body": body, "draw": {}, "owners": {}}
+	_shown[s] = {"body": body, "draw": {}, "owners": {}, "leaves": {}}
 
 
 func _hide(s: Structure) -> void:
@@ -156,6 +162,12 @@ func _hide(s: Structure) -> void:
 
 func _add_shapes(s: Structure, p: Structure.Piece) -> void:
 	var body: StaticBody3D = _shown[s].body
+	if _moves(p.def):
+		var leaf := BuildLeaf.new()
+		leaf.setup(p, Structure.place(p.key, p.dir), mesh_of(p.def), LAYERS)
+		_shown[s].leaves[p] = leaf
+		body.add_child(leaf)
+		return
 	var id := body.create_shape_owner(self)
 	_shown[s].owners[p] = id
 	var place := Structure.place(p.key, p.dir)
@@ -181,6 +193,10 @@ func _add_shapes(s: Structure, p: Structure.Piece) -> void:
 func _drop_piece(s: Structure, p: Structure.Piece) -> void:
 	s.remove(p)
 	var shown: Dictionary = _shown[s]
+	if shown.leaves.has(p):
+		(shown.leaves[p] as Node).queue_free()
+		shown.leaves.erase(p)
+		return
 	(shown.body as StaticBody3D).remove_shape_owner(shown.owners[p])
 	shown.owners.erase(p)
 
@@ -195,11 +211,16 @@ func _refresh(s: Structure, ids: Array) -> void:
 		_hide(s)
 
 
+## Whether a piece opens and shuts.
+static func _moves(def: PieceDef) -> bool:
+	return def.slot in [&"door", &"window"]
+
+
 func _draw(s: Structure, id: StringName) -> void:
 	var places: Array[Transform3D] = []
 	var def: PieceDef = null
 	for p in s.all():
-		if p.def.id == id:
+		if p.def.id == id and not _moves(p.def):
 			def = p.def
 			places.append(Structure.place(p.key, p.dir))
 	var draw: Dictionary = _shown[s].draw
