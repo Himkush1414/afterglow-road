@@ -6543,6 +6543,47 @@
 		"tuning_audio": {
 			"type": "object",
 			"fields": {
+				"ambience": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"fade_s": {
+							"type": "number",
+							"min": 0.05
+						},
+						"indoor_from": {
+							"type": "number",
+							"min": 0
+						},
+						"indoor_share": {
+							"type": "number",
+							"min": 0
+						},
+						"indoor_hz": {
+							"type": "number",
+							"min": 0
+						},
+						"needle_biomes": {
+							"type": "list",
+							"of": {
+								"type": "int",
+								"min": 0
+							}
+						},
+						"gust_ms": {
+							"type": "number",
+							"min": 0
+						},
+						"gust_gap_s": {
+							"type": "number",
+							"min": 0
+						},
+						"thunder_far_m": {
+							"type": "number",
+							"min": 1
+						}
+					}
+				},
 				"work": {
 					"type": "object",
 					"optional": true,

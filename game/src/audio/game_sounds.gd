@@ -2,6 +2,8 @@ class_name GameSounds
 extends Node
 ## Gives the running game's events their sounds (19 §2.3, §2.5).
 
+const COVER_M := 10.0
+
 var steps := StepSounds.new()
 var work := WorkSounds.new()
 
@@ -23,6 +25,7 @@ static func join(game: Game) -> void:
 	game.add_child(s)
 	s._hear_steps(cfg.get("steps", {}))
 	s._hear_work(cfg.get("work", {}))
+	s._hear_weather(cfg.get("ambience", {}))
 
 
 func _process(delta: float) -> void:
@@ -46,3 +49,41 @@ func _hear_work(cfg: Dictionary) -> void:
 	for n in _game.find_children("*", "RigidBody3D", true, false):
 		work.meet(n)
 	get_tree().node_added.connect(work.meet)
+
+
+func _hear_weather(cfg: Dictionary) -> void:
+	var a := Ambience.new()
+	a.name = "Ambience"
+	add_child(a)
+	if not a.setup(cfg):
+		return
+	a.scene_now = _scene.bind(cfg.needle_biomes)
+	_game.lightning.thunder.connect(a.thunder)
+
+
+## What the ambience depends on, at the player.
+func _scene(needle_biomes: Array) -> Ambience.Scene:
+	var p := _game.player
+	var pos := p.motor.global_position
+	var s := Ambience.Scene.new()
+	if _game.wind.is_configured():
+		s.wind_ms = _game.wind.speed_at(pos)
+		s.exposure = _game.wind.exposure_at(pos)
+	s.rain = _game.rain.intensity
+	s.time_h = fposmod(_game.clock.now_gmin / 60.0, 24.0)
+	var shelter: Array = p.shelter_at.call(pos)
+	s.roof = shelter[0]
+	s.enclosure = shelter[1]
+	if _game.world.is_loaded():
+		s.cover = _cover(pos)
+		s.needles = float(_game.world.biome_at(pos.x, pos.z)) in needle_biomes
+	s.grass = 1.0 if steps.layer_at.call(pos) == &"grass_meadow" else 0.3
+	return s
+
+
+## Tree cover around `pos`: here and at four points COVER_M away.
+func _cover(pos: Vector3) -> float:
+	var sum := _game.world.tree_cover_at(pos.x, pos.z)
+	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		sum += _game.world.tree_cover_at(pos.x + way.x * COVER_M, pos.z + way.y * COVER_M)
+	return sum / 5.0
