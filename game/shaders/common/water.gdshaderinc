@@ -53,6 +53,9 @@ global uniform float rain_ripple_cell_m;
 global uniform float rain_ripple_period_s;
 global uniform float rain_ripple_strength;
 
+// Water mirrors 2 % of what is straight above it (the engine: 0.16 x this^2).
+const float WATER_SPECULAR = 0.354;
+
 // Set in each shader's vertex(): world position, flow speed (UV2.x)
 // and half the drawn width of a river (UV2.y).
 varying vec3 v_world;

@@ -22,5 +22,5 @@ void fragment() {
 	ALPHA = water_presence(UV, depth) * max(1.0 - water_clearness(depth, view).g * 0.9, foam);
 	NORMAL_MAP = nm;
 	ROUGHNESS = rough;
-	SPECULAR = 0.5 * mix(0.35, 1.0, sky_share(view, vec3(0.0, 1.0, 0.0)));
+	SPECULAR = WATER_SPECULAR * mix(0.35, 1.0, sky_share(view, vec3(0.0, 1.0, 0.0)));
 }
