@@ -3970,6 +3970,15 @@
 					"type": "number",
 					"min": 0
 				},
+				"gaps": {
+					"type": "list",
+					"min_len": 2,
+					"optional": true,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
 				"crown_depth": {
 					"type": "number",
 					"min": 0,

@@ -195,6 +195,10 @@ plant_crown_depth={
 "type": "float",
 "value": 0.0
 }
+crown_gaps={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 trunk_soil={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
