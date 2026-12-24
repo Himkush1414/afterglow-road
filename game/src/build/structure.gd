@@ -92,7 +92,8 @@ func at(key: Vector4i) -> Piece:
 func refusal(def: PieceDef, key: Vector4i, dir := 0) -> String:
 	if pieces.size() >= MAX_PIECES:
 		return "full"
-	if not fits(def, key):
+	# Foundations lie on the ground, every other tile above it.
+	if not fits(def, key) or (key.w == Place.TILE and (key.z == 0) != (def.support_base > 0.0)):
 		return "slot"
 	for k in covered(key, dir):
 		if pieces.has(k):

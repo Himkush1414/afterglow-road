@@ -17,6 +17,7 @@ func _def(slot: String, id := "") -> PieceDef:
 	d.slot = StringName(slot)
 	d.hp = 200
 	d.stages = 1
+	d.support_base = 100.0 if id == "foundation" else -1.0
 	return d
 
 
@@ -77,8 +78,15 @@ func test_stairs_fill_two_cells_and_need_their_opening() -> void:
 func test_no_more_than_the_limit() -> void:
 	var tile := _def("cell_floor")
 	for i in Structure.MAX_PIECES:
-		_s.put(tile, Vector4i(i, 0, 0, T.TILE))
-	check_eq(_s.refusal(tile, Vector4i(-1, 0, 0, T.TILE)), "full")
+		_s.put(tile, Vector4i(i, 0, 1, T.TILE))
+	check_eq(_s.refusal(tile, Vector4i(-1, 0, 1, T.TILE)), "full")
+
+
+func test_foundations_lie_on_the_ground_and_floors_above() -> void:
+	var base := _def("cell_floor", "foundation")
+	check_eq(_s.refusal(base, Vector4i(0, 0, 0, T.TILE)), "")
+	check_eq(_s.refusal(base, Vector4i(0, 0, 1, T.TILE)), "slot")
+	check_eq(_s.refusal(_def("cell_floor"), Vector4i(0, 0, 0, T.TILE)), "slot")
 
 
 func test_save_round_trip() -> void:
