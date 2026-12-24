@@ -1,7 +1,7 @@
 class_name WorkSounds
 extends RefCounted
 ## The sounds of what the player does and what comes of it (19 §2.3): swings
-## and hits, shots, things that fall, trees that go down, buildings and
+## and hits, shots, igniters, things that fall, trees that go down, buildings and
 ## their doors, taking, wearing, eating and buttons. Event names: the "work"
 ## object of the "audio" tuning; a name that is missing there is silent.
 
@@ -27,6 +27,9 @@ func follow(p: Player) -> void:
 	p.message.connect(_on_message)
 	p.equipment.changed.connect(func() -> void: _play("wear"))
 	p.consumer.used.connect(_play)
+	p.fire_use.striking.connect(
+		func(igniter: String, at: Vector3) -> void: _sound(strike_event(igniter), at)
+	)
 
 
 ## Listens to a node that came into the game: things, falling trees, buttons.
@@ -53,6 +56,11 @@ func hit_event(tool_class: StringName, outcome: StringName) -> String:
 	if outcome == ToolUse.WRONG:
 		return str(_cfg.get("wrong", ""))
 	return str((_cfg.get("hit", {}) as Dictionary).get(String(tool_class), ""))
+
+
+## The event for an igniter that is used; "" for none.
+func strike_event(igniter: String) -> String:
+	return str((_cfg.get("strike", {}) as Dictionary).get(igniter, ""))
 
 
 ## The event for something of `material` that lands.

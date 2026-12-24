@@ -133,6 +133,8 @@ func test_a_hold_with_an_igniter_lights_after_its_time() -> void:
 	spark.dur = 2
 	_hold_in_hands(spark)
 	var stamina := _player.stamina.value
+	var struck: Array[String] = []
+	_player.fire_use.striking.connect(func(id: String, _at: Vector3) -> void: struck.append(id))
 	_player.fire_use.hold()
 	await tree.physics_frame
 	check_eq(_place.fire.state, FireSource.State.LAID, "not before the hold time")
@@ -141,6 +143,7 @@ func test_a_hold_with_an_igniter_lights_after_its_time() -> void:
 	check_eq(_place.fire.state, FireSource.State.IGNITING, "lit after 0.5 s in all")
 	check_eq(_messages, ["fire.caught"] as Array[String], "told")
 	check_eq(spark.dur, 1, "the igniter paid")
+	check_eq(struck, ["spark"] as Array[String], "struck once")
 	check(_player.stamina.value < stamina, "stamina paid")
 
 
