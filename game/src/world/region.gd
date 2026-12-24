@@ -10,6 +10,13 @@ extends Node3D
 
 enum State { UNLOADED, LOADING, ACTIVE, UNLOADING }
 
+## A cliff face leaves its place on the grid by up to this turn (radians),
+## these sizes and this depth (m); one with something to mine within CARRY_M
+## of its middle stays.
+const FACE_TURN := 0.6
+const FACE_SCALE := Vector2(1.25, 2.1)
+const FACE_DEPTH_M := 0.35
+const CARRY_M := 5.0
 ## Cliff faces are drawn in cells of this size (map metres).
 const CELL_M := 64.0
 ## Physics layers (05 §6): 2 static world, 9 wind blockers.
@@ -241,6 +248,8 @@ func _build_cliffs() -> void:
 		var cells := {}
 		for row: Array in cliffs[type_id]:
 			var xf := cliff_transform(_world, row)
+			if not _carries(row):
+				xf = loosened(xf, row)
 			var col := CollisionShape3D.new()
 			col.shape = shape
 			col.transform = xf
@@ -263,6 +272,31 @@ func _build_cliffs() -> void:
 			draw.material_override = _kit.material()
 			draw.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			add_child(draw)
+
+
+## Whether something to mine sits on this cliff face, so that it has to stay.
+func _carries(row: Array) -> bool:
+	var at := Vector3(float(row[1]), float(row[2]), float(row[3]))
+	for rows: Array in (objects.get("node", {}) as Dictionary).values():
+		for n: Array in rows:
+			if at.distance_to(Vector3(float(n[1]), float(n[2]), float(n[3]))) < CARRY_M:
+				return true
+	return false
+
+
+## The place `xf` of a cliff face with a turn, a size and a depth of its own,
+## always the same for a row: the faces come in rows on a grid, and all alike
+## they would show it.
+static func loosened(xf: Transform3D, row: Array) -> Transform3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2(float(row[1]), float(row[3])))
+	var normal := xf.basis.z.normalized()
+	var half := Vector3(0.0, RockKit.STAND_IN_M.y * 0.5, 0.0)
+	var centre := xf * half + normal * rng.randf_range(-FACE_DEPTH_M, FACE_DEPTH_M)
+	var size := rng.randf_range(FACE_SCALE.x, FACE_SCALE.y)
+	var turn := rng.randf_range(-FACE_TURN, FACE_TURN) + (PI if rng.randf() < 0.5 else 0.0)
+	var basis := (Basis(normal, turn) * xf.basis).scaled(Vector3.ONE * size)
+	return Transform3D(basis, centre - basis * half)
 
 
 ## The nodes drawing this region's cliff faces (one per type and cell).
