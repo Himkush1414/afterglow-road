@@ -86,3 +86,24 @@ func test_burns_on_the_clock_in_the_weather() -> void:
 	check_near(p.fire.last_gmin, 4.0, 1e-6, "advanced to the clock")
 	check_eq(p.fire.state, FireSource.State.BURNING, "the tinder burned")
 	check_near(p.visual.rain_load, 0.2, 1e-6, "the look gets the rain")
+
+
+func test_the_first_fire_picks_who_casts_shadows() -> void:
+	var near := _place()
+	var far := _place()
+	far.position = Vector3(30.0, 0.0, 0.0)
+	var cam := Camera3D.new()
+	_root.add_child(cam)
+	cam.make_current()
+	for p: FirePlace in [near, far]:
+		p.visual.light.show_level(3)
+	far._pick_shadows(1.0)
+	check(not far.visual.light.shadow_enabled, "only the first of the group picks")
+	near._pick_shadows(1.0)
+	check(near.visual.light.shadow_enabled and far.visual.light.shadow_enabled, "both cast them")
+	near._phone = true
+	near._pick_shadows(0.01)
+	check(far.visual.light.shadow_enabled, "not picked again at once")
+	near._pick_shadows(1.0)
+	check(near.visual.light.shadow_enabled, "on a phone the nearer one")
+	check(not far.visual.light.shadow_enabled, "and no other")
