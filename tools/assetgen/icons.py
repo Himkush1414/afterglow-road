@@ -1,7 +1,7 @@
 """Flat-colour item views for icons, run inside Blender (22 §3 "Item icons",
 first stage; tools/assetgen/icon_lines.py draws the lines):
 
-  tools/blender.sh -b --python tools/assetgen/icons.py -- --models <dir> --out <dir> [--size 256] [--only id,id]
+  tools/blender.sh -b --python tools/assetgen/icons.py -- --models <dir> --out <dir> [--size 256] [--only id,id] [--upright]
 
 Renders every <models>/<stem>_1.glb to <out>/<stem>.png: a square RGBA image
 on a transparent background, unlit (each surface emits its vertex colour),
@@ -9,7 +9,8 @@ with no anti-aliasing and no dither (a pixel holds exactly one surface colour
 or nothing),
 seen orthographically from the front, right and above (VIEW, game frame).
 The camera rolls the item to the diagonal only when that makes it at least
-ROLL_GAIN larger in the frame; the item then fills the frame less MARGIN on
+ROLL_GAIN larger in the frame, and never with --upright (for things that
+stand, such as walls); the item then fills the frame less MARGIN on
 each side. The pixels are deterministic for its inputs (Cycles still writes
 timing metadata; the line stage writes new files).
 """
@@ -31,7 +32,7 @@ def args():
     a = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     size = int(a[a.index("--size") + 1]) if "--size" in a else 256
     only = a[a.index("--only") + 1].split(",") if "--only" in a else None
-    return a[a.index("--models") + 1], a[a.index("--out") + 1], size, only
+    return a[a.index("--models") + 1], a[a.index("--out") + 1], size, only, "--upright" in a
 
 
 def flat_material(attr):
@@ -97,9 +98,9 @@ def extent(points, roll):
     return max(u1 - u0, v1 - v0)
 
 
-def camera(points):
+def camera(points, upright=False):
     """An orthographic camera framing the points; returns its roll."""
-    rolls = [math.radians(d) for d in range(0, 180, ROLL_STEP_DEG)]
+    rolls = [math.radians(d) for d in range(0, 1 if upright else 180, ROLL_STEP_DEG)]
     best = min(rolls, key=lambda a: (extent(points, a), a))
     roll = best if extent(points, 0.0) >= extent(points, best) * ROLL_GAIN else 0.0
     r, u, back = axes(roll)
@@ -153,7 +154,7 @@ def settings(size):
 
 
 def main():
-    models, out, size, only = args()
+    models, out, size, only, upright = args()
     os.makedirs(out, exist_ok=True)
     settings(size)
     for path in sorted(glob.glob(os.path.join(models, "*_1.glb"))):
@@ -162,7 +163,7 @@ def main():
             continue
         clear()
         _, points = load(path)
-        roll = camera(points)
+        roll = camera(points, upright)
         bpy.context.scene.render.filepath = os.path.join(out, stem + ".png")
         bpy.ops.render.render(write_still=True)
         print(f"icons: rendered {stem}.png (roll {round(math.degrees(roll))} deg)")
