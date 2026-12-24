@@ -16,6 +16,9 @@ const SPIKE_WIDTH := 0.055
 ## foot, share of its thickness).
 const CLUB_SIDES := 5
 const CLUB_RINGS: Array[Vector2] = [Vector2(0.0, 0.3), Vector2(0.06, 1.0), Vector2(0.92, 0.9)]
+## Radius of the stem below a club as a share of the club's thickness.
+const STEM_SHARE := 0.26
+const STEM_SIDES := 3
 ## Golden angle: spreads blades evenly round the plant.
 const TURN := 2.39996
 
@@ -62,13 +65,12 @@ static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3) -> ArrayMe
 					_berry(st, blade, rng.randf_range(0.45, 0.98), float(cfg.berry_m), rng)
 			else:
 				_frond(st, blade, leaflets, longest)
+		elif i < heads and cfg.has("head_width"):
+			_stem(st, blade, float(cfg.head_width) * STEM_SHARE, segments)
 		else:
 			_strip(st, blade, float(cfg.width_m), segments)
 		if i < heads:
 			if cfg.has("head_width"):
-				# A stem seen edge on would leave its club in the air.
-				blade.side = blade.side.rotated(Vector3.UP, PI * 0.5)
-				_strip(st, blade, float(cfg.width_m), segments)
 				_club(st, blade, float(cfg.head_m), float(cfg.head_width) * 0.5)
 			else:
 				_head(st, blade, int(cfg.get("petals", 0)), float(cfg.head_m))
@@ -101,10 +103,14 @@ class Blade:
 		return (Vector3.UP * height + lean * 0.6).normalized()
 
 
-static func _vertex(st: SurfaceTool, b: Blade, p: Vector3, t: float, kind := 0.0) -> void:
+## `off`: how far `p` is from the middle line of its blade; the shader widens
+## blades by it with distance.
+static func _vertex(
+	st: SurfaceTool, b: Blade, p: Vector3, t: float, kind := 0.0, off := Vector3.ZERO
+) -> void:
 	st.set_color(Color(t, kind, b.shade))
 	st.set_normal(b.normal())
-	st.set_uv(Vector2(0.5, 1.0 - t))
+	st.set_uv(Vector2(off.x, off.z))
 	st.add_vertex(p)
 
 
@@ -115,15 +121,32 @@ static func _strip(st: SurfaceTool, b: Blade, width: float, segments: int) -> vo
 		var t1 := float(k + 1) / segments
 		var w0 := half * (1.0 - t0 * t0 * 0.8)
 		var w1 := half * (1.0 - t1 * t1 * 0.8)
-		_vertex(st, b, b.at(t0) - w0, t0)
-		_vertex(st, b, b.at(t0) + w0, t0)
+		_vertex(st, b, b.at(t0) - w0, t0, 0.0, -w0)
+		_vertex(st, b, b.at(t0) + w0, t0, 0.0, w0)
 		if k == segments - 1:
 			_vertex(st, b, b.at(1.0), 1.0)
 			continue
-		_vertex(st, b, b.at(t1) + w1, t1)
-		_vertex(st, b, b.at(t0) - w0, t0)
-		_vertex(st, b, b.at(t1) + w1, t1)
-		_vertex(st, b, b.at(t1) - w1, t1)
+		_vertex(st, b, b.at(t1) + w1, t1, 0.0, w1)
+		_vertex(st, b, b.at(t0) - w0, t0, 0.0, -w0)
+		_vertex(st, b, b.at(t1) + w1, t1, 0.0, w1)
+		_vertex(st, b, b.at(t1) - w1, t1, 0.0, -w1)
+
+
+## A round stem as thick at the top as below: a blade's tip is so thin that
+## from a few metres the club on it would hang in the air.
+static func _stem(st: SurfaceTool, b: Blade, radius: float, segments: int) -> void:
+	for k in segments:
+		var t0 := float(k) / segments
+		var t1 := float(k + 1) / segments
+		for s in STEM_SIDES:
+			var u := b.side.rotated(Vector3.UP, TAU * s / STEM_SIDES) * radius
+			var v := b.side.rotated(Vector3.UP, TAU * (s + 1) / STEM_SIDES) * radius
+			var low := b.at(t0)
+			var high := b.at(t1)
+			for corner: Array in [[low, u], [high, u], [high, v], [low, u], [high, v], [low, v]]:
+				var middle: Vector3 = corner[0]
+				var off: Vector3 = corner[1]
+				_vertex(st, b, middle + off, t1 if middle == high else t0, 0.0, off)
 
 
 ## Leaflets in pairs along the blade, longest a third of the way up.
@@ -207,7 +230,7 @@ static func _club_triangle(st: SurfaceTool, b: Blade, points: Array, normals: Ar
 	for i in 3:
 		st.set_color(Color(1.0, PETAL, b.shade))
 		st.set_normal(normals[i])
-		st.set_uv(Vector2(0.5, 0.0))
+		st.set_uv(Vector2.ZERO)
 		st.add_vertex(points[i])
 
 

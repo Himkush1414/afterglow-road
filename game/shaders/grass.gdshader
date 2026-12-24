@@ -41,6 +41,11 @@ uniform float radius_m = 48.0;
 uniform float fade_band = 0.3;
 uniform vec4 benders[4];
 uniform float bend_push = 0.0;
+// Real blades get wider by this share per metre beyond WIDEN_FROM_M, at most
+// WIDEN_MOST times: thinner than a pixel they flicker and vanish.
+uniform float widen_per_m = 0.0;
+const float WIDEN_FROM_M = 5.0;
+const float WIDEN_MOST = 2.0;
 
 // The colour of the ground seen from afar, the map offset and size in metres
 // (size 0: unused), and its share at a plant's foot, at its tip and in all of
@@ -71,6 +76,9 @@ void vertex() {
 	if (INSTANCE_CUSTOM.r >= keep) {
 		VERTEX = vec3(0.0);  // collapsed: no fragments
 	} else {
+		if (blades) {
+			VERTEX.xz += UV * min(widen_per_m * max(d - WIDEN_FROM_M, 0.0), WIDEN_MOST);
+		}
 		mat3 m = mat3(MODEL_MATRIX);
 		float scale = length(m[1]);
 		float h = blade_height_m * scale;

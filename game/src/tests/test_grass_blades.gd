@@ -63,16 +63,50 @@ func test_heads_only_on_the_asked_blades() -> void:
 	check_eq(_count_kind(spike, GrassBlades.CENTRE), 0, "no centre")
 
 
+func test_blades_carry_their_offset_from_the_middle() -> void:
+	var arrays := GrassBlades.mesh(_with({"count": 1, "bend": 0.0}), 5).surface_get_arrays(0)
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var sum := Vector2.ZERO
+	var widest := 0.0
+	for i in uv.size():
+		if colours[i].r == 0.0:
+			sum += uv[i]
+			widest = maxf(widest, uv[i].length())
+		elif colours[i].r == 1.0:
+			check_eq(uv[i], Vector2.ZERO, "a tip stays a point")
+	check(sum.length() < 1e-5, "both sides alike: %s" % sum)
+	check_near(widest, float(TUFT.width_m) * 0.5, 1e-4, "half the width at the root")
+
+
+func test_a_club_stands_on_a_stem_as_thick_at_the_top() -> void:
+	var cfg := _with(
+		{"count": 1, "bend": 0.0, "heads": 1, "petals": 0, "head_m": 0.1, "head_width": 0.03}
+	)
+	var arrays := GrassBlades.mesh(cfg, 5).surface_get_arrays(0)
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var foot: Array[float] = []
+	var top: Array[float] = []
+	for i in at.size():
+		if colours[i].g == 0.0 and colours[i].r == 0.0:
+			foot.append(at[i].x)
+		elif colours[i].g == 0.0 and colours[i].r == 1.0:
+			top.append(at[i].x)
+	var wide: float = top.max() - top.min()
+	check(wide > 0.008, "wide enough to see: %.4f" % wide)
+	check(absf(wide - (foot.max() - foot.min())) < 1e-4, "as thick as at the foot")
+
+
 func test_a_club_is_round_and_faces_outward() -> void:
 	var cfg := _with(
 		{"count": 1, "bend": 0.0, "heads": 1, "petals": 0, "head_m": 0.1, "head_width": 0.024}
 	)
-	var plain := _triangles(GrassBlades.mesh(_with({"count": 1, "bend": 0.0}), 5))
 	var mesh := GrassBlades.mesh(cfg, 5)
 	check_eq(
-		_triangles(mesh) - plain,
-		GrassBlades.CLUB_SIDES * 5 + 5,
-		"two bands, a tip, a second stem strip"
+		_triangles(mesh),
+		GrassBlades.CLUB_SIDES * 5 + 3 * GrassBlades.STEM_SIDES * 2,
+		"two bands and a tip on a stem of three parts"
 	)
 	var arrays := mesh.surface_get_arrays(0)
 	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]

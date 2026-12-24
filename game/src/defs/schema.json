@@ -4270,6 +4270,11 @@
 		"grass_shader": {
 			"type": "object",
 			"fields": {
+				"widen_per_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
 				"ground_share": {
 					"type": "list",
 					"min_len": 3,
