@@ -116,6 +116,44 @@ func test_it_runs_away_and_tells_its_group() -> void:
 	check(a.global_position.distance_to(Vector3(0, 0, 5)) > 8.0, "away: %s" % a.global_position)
 
 
+## Runs a frightened animal for two seconds on the ground `height`.
+func _run_on(height: Callable, depth := Callable()) -> Animal:
+	var a := _animal()
+	a.ground_at = height
+	if depth.is_valid():
+		a.depth_at = depth
+	a.scare(Vector3(0, 0, 5))
+	a._way = 0.0
+	a._yaw = 0.0
+	a.set_physics_process(false)
+	await tree.physics_frame
+	for i in 120:
+		a._physics_process(1.0 / 60.0)
+	return a
+
+
+func test_it_is_slower_uphill_and_leans_with_the_slope() -> void:
+	check_eq(Animal.climb_share(-0.5), 1.0, "downhill at full speed")
+	check_near(Animal.climb_share(Animal.STEEP_UP), Animal.CLIMB_SPEED, 1e-4, "steep")
+	# the ground rises towards -Z, where it runs
+	var up := await _run_on(func(_x: float, z: float) -> float: return -z * 0.4)
+	var flat := await _run_on(func(_x: float, _z: float) -> float: return 0.0)
+	check(up.global_position.length() < flat.global_position.length() - 1.0, "slower")
+	check(up.global_basis.z.y < -0.2, "its head is up: %s" % up.global_basis.z)
+	check_near(up.global_position.y, -up.global_position.z * 0.4, 0.05, "on the ground")
+
+
+func test_it_goes_round_cliffs_and_water() -> void:
+	var cliff := func(_x: float, z: float) -> float: return maxf(-z - 6.0, 0.0) * 3.0
+	var a := await _run_on(cliff)
+	check(a.global_position.z > -7.0, "not up the cliff: %s" % a.global_position)
+	check(absf(a.global_position.x) > 2.0, "but along it: %s" % a.global_position)
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	var lake := func(at: Vector3) -> float: return 1.0 if at.z < -6.0 else 0.0
+	var b := await _run_on(flat, lake)
+	check(b.global_position.z > -7.0, "not into the lake: %s" % b.global_position)
+
+
 func test_hurt_ones_are_slower_and_dead_ones_are_skinned() -> void:
 	var a := _animal()
 	a.hurt(20.0, Vector3(0, 0, 5))
