@@ -20,6 +20,8 @@ extends Node3D
 
 ## The body model was replaced (swap_rig): users of the skeleton re-attach.
 signal rig_changed
+## The own camera now draws this much of the left (x) and right (y) hand.
+signal hands_shown(share: Vector2)
 
 ## After PlayerCamera (-30), before the mirror camera (10 §2 rule 11).
 const PROCESS_PRIORITY := -20
@@ -39,6 +41,8 @@ const KEYS: Array[String] = [
 ]
 ## How far bare hands follow a swing on past its strike (1: the strike).
 const FIST_FOLLOW := 1.25
+## A hand comes into the view or leaves it in this time (s).
+const SHOW_S := 0.15
 const SKIN_PREFIX := "skin_"
 const EYES_MESH := "eyes"
 const HEAD_MESH := "skin_head"
@@ -76,6 +80,10 @@ var hand_view := Callable()
 ## The same for the left hand on a swing tool's handle
 ## (PlayerTools.support_in_view).
 var support_view := Callable()
+## Returns which hands do something, x the left and y the right one (1 or 0);
+## unset: both. The player's own camera draws only those: a hand that hangs
+## at the side would show its open sleeve when one looks down.
+var hands_in_use := Callable()
 var shiver: Shiver
 ## 0 (nothing within the wall cast) .. 1 (touching): how far the arms pull in.
 var arm_retract := 0.0
@@ -106,6 +114,7 @@ var _garment_colours := {}
 var _worn := {}
 var _feedback := {}
 var _flush := -1.0  # last flush set on the hands; -1: not yet on these materials
+var _shown := Vector2.ONE  # how much of the hands the own camera draws
 var _wet := -1.0  # last wet sheen set on the body; -1: not yet on these materials
 
 
@@ -489,11 +498,25 @@ func update_body() -> void:
 	support_arm.amount = 0.0
 	_place_hand(support_arm, support_view)
 	var cam_inv := Transform3D(view.global_basis, view.eye_offset).affine_inverse()
+	_show_hands(get_process_delta_time())
 	var body := Transform3D(_turn(), Vector3.ZERO)
 	for i in _meshes.size():
 		var vl := Projection(cam_inv * body * local_transform(_meshes[i]))
 		for mat: ShaderMaterial in _materials[i]:
 			mat.set_shader_parameter("view_local", vl)
+
+
+func _show_hands(delta: float) -> void:
+	var want: Vector2 = hands_in_use.call() if hands_in_use.is_valid() else Vector2.ONE
+	if _shown == want:
+		return
+	var step := delta / SHOW_S
+	_shown.x = move_toward(_shown.x, want.x, step)
+	_shown.y = move_toward(_shown.y, want.y, step)
+	for own in _materials:
+		for mat: ShaderMaterial in own:
+			mat.set_shader_parameter("hands_shown", _shown)
+	hands_shown.emit(_shown)
 
 
 ## Sends `arm` to the place in the view that `place_in_view` returns (none:
@@ -592,6 +615,7 @@ func _body_materials(mesh: MeshInstance3D) -> Array[ShaderMaterial]:
 		var mat := ShaderMaterial.new()
 		mat.shader = BODY_DOUBLE_SHADER if both else BODY_SHADER
 		mat.set_shader_parameter("hidden_first_person", not in_first_person(mesh.name))
+		mat.set_shader_parameter("hands_shown", _shown)
 		mat.set_shader_parameter("view_depth", ItemLook.VIEW_DEPTH)
 		mat.set_shader_parameter(
 			"mirror_colour", Color.from_string(String(_cfg.dummy_colour), Color.TRANSPARENT)

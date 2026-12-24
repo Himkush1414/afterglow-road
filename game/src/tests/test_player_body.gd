@@ -348,3 +348,15 @@ func test_skin_and_clothes_look_wet() -> void:
 	check(_body.swap_rig(_rig_scene()), "rig swapped")
 	_body.show_vitals(v)
 	check_eq(_param("shirt_chest", "wet"), 1.0, "kept after a body swap")
+
+
+func test_only_hands_in_use_are_drawn() -> void:
+	if not check(_setup(), ", ".join(_body.errors)):
+		return
+	var mat := _mesh("skin_hands").get_active_material(0) as ShaderMaterial
+	check_eq(mat.get_shader_parameter("hands_shown"), Vector2.ONE, "nobody asked: both")
+	_body.hands_in_use = func() -> Vector2: return Vector2(0.0, 1.0)
+	_body._show_hands(PlayerBody.SHOW_S * 0.5)
+	check_near((mat.get_shader_parameter("hands_shown") as Vector2).x, 0.5, 1e-4, "half way")
+	_body._show_hands(PlayerBody.SHOW_S)
+	check_eq(mat.get_shader_parameter("hands_shown"), Vector2(0.0, 1.0), "the left one is gone")

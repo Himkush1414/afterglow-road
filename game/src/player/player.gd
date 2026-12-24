@@ -227,8 +227,23 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	body.swing_motion = tools.motion
 	body.hand_view = tools.hand_in_view
 	body.support_view = tools.support_in_view
+	body.hands_in_use = _hands_in_use
+	body.hands_shown.connect(hands.show_sleeves)
 	_show_worn()
 	return true
+
+
+## Which hands do something, for the player's own camera: x left, y right.
+func _hands_in_use() -> Vector2:
+	if (
+		motor.state == PlayerMotor.State.MANTLING
+		or motor.state == PlayerMotor.State.SWIMMING
+		or motor.carry_mode != PlayerMotor.Carry.NONE
+	):
+		return Vector2.ONE
+	var left := hands.held_left != null or body.support_arm.amount > 0.0
+	var right := hands.held != null or hands.is_reaching() or tools.swing.busy()
+	return Vector2(float(left), float(right))
 
 
 ## The worn clothing on the body (11 §4): garment id -> colour variant.
