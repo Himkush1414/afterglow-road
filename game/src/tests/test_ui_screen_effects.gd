@@ -60,3 +60,13 @@ func test_follows_the_vitals() -> void:
 	_v.health = 100.0
 	_fx.show_vitals(_v, 0.1)
 	check(not _fx.visible, "recovered: hidden")
+
+
+func test_haze_comes_and_goes_slowly() -> void:
+	_fx.haze_to = 1.0
+	_fx.show_vitals(_v, 0.5)
+	check_near(_fx.haze, ScreenEffects.HAZE_PER_S * 0.5, 1e-5, "thickens")
+	check(_fx.visible, "shown")
+	_fx.haze_to = 0.0
+	_fx.show_vitals(_v, 5.0)
+	check_eq([_fx.haze, _fx.visible], [0.0, false], "gone, and the screen copy with it")

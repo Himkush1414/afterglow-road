@@ -26,6 +26,8 @@ const SHADOWS_S := 0.25
 
 ## Whether the panel offers to take it apart.
 var can_pack := false
+## Whether a flue takes its smoke away.
+var vented := false
 var fire := FireSource.new()
 var visual := FireVisual.new()
 var interactable := Interactable.new()

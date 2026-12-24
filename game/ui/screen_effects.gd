@@ -3,8 +3,9 @@ extends ColorRect
 ## Vitals screen effects (13 §3, Q-178): vision edges desaturate when thirst
 ## is below thirst_below (deeper towards 0), a slow blink vignette while rest
 ## is below rest_below and awake, a pulsing red vignette while health is
-## below health_below. Hidden when no effect is on, so the screen copy costs
-## nothing then. Numbers: the "screen_fx" tuning group.
+## below health_below, a grey haze where the air is full of smoke. Hidden
+## when no effect is on, so the screen copy costs nothing then. Numbers: the
+## "screen_fx" tuning group.
 
 const KEYS: Array[String] = [
 	"thirst_below",
@@ -18,12 +19,17 @@ const KEYS: Array[String] = [
 	"pulse_min",
 	"pulse_max",
 ]
+## Haze gained or lost in a real second.
+const HAZE_PER_S := 0.4
 const SHADER := preload("res://shaders/screen_effects.gdshader")
 
 ## Current amounts 0..1, read by tests.
 var desat := 0.0
 var dark := 0.0
 var red := 0.0
+var haze := 0.0
+## The haze it moves towards, 0..1.
+var haze_to := 0.0
 
 var _cfg := {}
 var _t := 0.0
@@ -78,7 +84,9 @@ func show_vitals(v: Vitals, delta: float) -> void:
 	desat = desat_of(v.thirst, _cfg)
 	dark = blink_of(_t, _cfg) if v.rest < float(_cfg.rest_below) and not v.asleep else 0.0
 	red = pulse_of(_t, _cfg) if v.health < float(_cfg.health_below) else 0.0
-	visible = desat > 0.0 or dark > 0.0 or red > 0.0
+	haze = move_toward(haze, haze_to, HAZE_PER_S * delta)
+	visible = desat > 0.0 or dark > 0.0 or red > 0.0 or haze > 0.0
 	_mat.set_shader_parameter("desat", desat)
 	_mat.set_shader_parameter("dark", dark)
 	_mat.set_shader_parameter("red", red)
+	_mat.set_shader_parameter("haze", haze)
