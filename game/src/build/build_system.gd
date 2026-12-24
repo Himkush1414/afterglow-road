@@ -15,6 +15,9 @@ const SECTION := "structures"
 ## Layers: 2 world (stops walkers), 3 player pieces, 9 wind.
 const LAYERS := 1 << 1 | 1 << 2 | 1 << 8
 const WAVE_S := 0.5
+## Plants root no nearer to the middle of a foundation: past its corners
+## (1.41 m), so that no fern leans in through a floor or a wall.
+const BARE_M := 1.75
 
 var structures: Array[Structure] = []
 ## Structure -> support by key (Support.values).
@@ -142,7 +145,7 @@ func holes() -> PackedVector3Array:
 		for p in s.all():
 			if p.key.w == Structure.Place.TILE and p.key.z == 0:
 				var at := s.world_place(p.key).origin
-				out.append(Vector3(at.x, at.z, Structure.CELL.x * 0.6))
+				out.append(Vector3(at.x, at.z, BARE_M))
 	return out
 
 

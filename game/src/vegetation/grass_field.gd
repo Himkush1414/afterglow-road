@@ -32,8 +32,8 @@ const SUB_M := 4.0
 ## (fade key 0..1, wind phase 0..1, slope of the ground: rise per metre
 ## along x and along z).
 const STRIDE := 16
-## Hole circles at most (06 §B2).
-const MAX_HOLES := 64
+## Hole circles at most: enough for the largest building with its camp.
+const MAX_HOLES := 512
 ## Sub-cell patterns in the bank (see _cap).
 const PATTERNS := 64
 const MAX_BUILDS := 2
