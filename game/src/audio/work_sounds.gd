@@ -45,8 +45,11 @@ func meet(n: Node) -> void:
 			(n as BuildLeaf).moved.connect(_on_leaf.bind(n))
 	elif n is BuildSystem:
 		if _first(n):
-			(n as BuildSystem).placed.connect(_on_piece.bind("piece_put"))
+			(n as BuildSystem).placed.connect(_on_placed)
 			(n as BuildSystem).fell.connect(_on_piece.bind("piece_fall"))
+	elif n is TroughPanel:
+		if _first(n):
+			(n as TroughPanel).stirred.connect(_play.bind("stir"))
 	elif n is BaseButton and _first(n):
 		(n as BaseButton).pressed.connect(func() -> void: _play("button"))
 
@@ -108,6 +111,11 @@ func _on_impact(_j: float, _damage: float, sound: int, _target: Node, w: WorldIt
 
 func _on_leaf(opens: bool, leaf: BuildLeaf) -> void:
 	_play("door_open" if opens else "door_shut", leaf.middle())
+
+
+## A piece that is poured sounds like that, others like work with a hammer.
+func _on_placed(piece: Structure.Piece, place: Transform3D) -> void:
+	_play("piece_pour" if BuildSystem.is_wet(piece) else "piece_put", place.origin)
 
 
 func _on_piece(_piece: Structure.Piece, place: Transform3D, key: String) -> void:

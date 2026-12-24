@@ -115,8 +115,12 @@ func test_mix_is_held_down() -> void:
 	check(not _ui.mix_button.disabled, "ready")
 	var done := [0]
 	_ui.mixed.connect(func() -> void: done[0] += 1)
+	var turns := [0]
+	_ui.stirred.connect(func() -> void: turns[0] += 1)
 	_ui.mix_button.button_down.emit()
-	_ui._process(9.0)
+	for i in 90:
+		_ui._process(0.1)
+	check_eq(turns[0], 8, "at once and then every 1.2 s")
 	check_near(_ui.mix_bar.value, 0.9, 0.001)
 	_ui.mix_button.button_up.emit()
 	_ui._process(9.0)
