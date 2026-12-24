@@ -40,6 +40,9 @@ var belt_row: HBoxContainer
 var grid: GridContainer
 var load_label: Label
 var load_bar: ProgressBar
+## What the air feels like and why (FeltWords).
+var felt_label: Label
+var vitals: Vitals
 var sort_button: Button
 var tip_label: Label
 var split_box: SplitBox
@@ -178,6 +181,8 @@ func _init() -> void:
 	sort_button.add_theme_font_size_override(&"font_size", FONT_SIZE)
 	sort_button.pressed.connect(sort)
 	load_row.add_child(sort_button)
+	felt_label = _label("")
+	column.add_child(felt_label)
 	craft = CraftColumn.new(_slot_style, _selected_style)
 	columns.add_child(craft)
 	set_phone(OS.has_feature("mobile"))
@@ -217,7 +222,8 @@ func _exit_tree() -> void:
 
 ## Shows `inv` (the local player's inventory) and `eq` (what is worn)
 ## from now on.
-func follow(inv: Inventory, eq: Equipment = null) -> void:
+func follow(inv: Inventory, eq: Equipment = null, body: Vitals = null) -> void:
+	vitals = body
 	if inventory != null and inventory.changed.is_connected(refresh):
 		inventory.changed.disconnect(refresh)
 	if equipment != null and equipment.changed.is_connected(refresh):
@@ -459,6 +465,18 @@ func begin_split(i: int) -> bool:
 
 func _process(delta: float) -> void:
 	advance_hold(delta)
+	if visible:
+		felt_label.text = felt_text()
+
+
+## "It feels: Cold · Wet · In the wind"; "" without a climate.
+func felt_text() -> String:
+	if vitals == null or vitals.climate == null or vitals.thermal == null:
+		return ""
+	var parts: Array[String] = [tr(FeltWords.word(vitals.thermal.felt_c(vitals.climate)))]
+	for key in FeltWords.conditions(vitals):
+		parts.append(tr(key))
+	return "%s: %s" % [tr("felt.label"), " · ".join(parts)]
 
 
 ## Counts a held slot press; at InputRouter.HOLD_SECONDS it becomes a split.
