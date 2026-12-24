@@ -54,16 +54,17 @@ static func fits(def: PieceDef, key: Vector4i) -> bool:
 
 
 ## The local place of `key`: the middle of its lower side, turned so that a
-## wall runs along x and what has a direction rises towards -z.
+## wall runs along x (direction 1: from its other end) and what has a
+## direction rises towards -z.
 static func place(key: Vector4i, dir := 0) -> Transform3D:
 	var at := Vector3(key.x, key.z, key.y) * CELL
 	match key.w:
 		Place.TILE:
 			return Transform3D(Basis.IDENTITY, at + Vector3(1.0, 0.0, 1.0))
 		Place.NORTH, Place.HANGS_NORTH:
-			return Transform3D(Basis.IDENTITY, at + Vector3(1.0, 0.0, 0.0))
+			return Transform3D(Basis(Vector3.UP, PI * dir), at + Vector3(1.0, 0.0, 0.0))
 		Place.WEST, Place.HANGS_WEST:
-			return Transform3D(Basis(Vector3.UP, PI * 0.5), at + Vector3(0.0, 0.0, 1.0))
+			return Transform3D(Basis(Vector3.UP, PI * (0.5 + dir)), at + Vector3(0.0, 0.0, 1.0))
 		Place.ROOF, Place.STAIRS:
 			return Transform3D(Basis(Vector3.UP, -PI * 0.5 * dir), at + Vector3(1.0, 0.0, 1.0))
 	return Transform3D(Basis.IDENTITY, at)

@@ -593,6 +593,10 @@
 				"blocks_rain": {
 					"type": "bool"
 				},
+				"handed": {
+					"type": "bool",
+					"optional": true
+				},
 				"opening": {
 					"type": "string",
 					"enum": [
