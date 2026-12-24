@@ -6543,6 +6543,95 @@
 		"tuning_audio": {
 			"type": "object",
 			"fields": {
+				"work": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"swing_s": {
+							"type": "number",
+							"min": 0,
+							"optional": true
+						},
+						"swing": {
+							"type": "string",
+							"optional": true
+						},
+						"wrong": {
+							"type": "string",
+							"optional": true
+						},
+						"blunt": {
+							"type": "string",
+							"optional": true
+						},
+						"broke": {
+							"type": "string",
+							"optional": true
+						},
+						"shot": {
+							"type": "string",
+							"optional": true
+						},
+						"shot_end": {
+							"type": "string",
+							"optional": true
+						},
+						"shot_flesh": {
+							"type": "string",
+							"optional": true
+						},
+						"wear": {
+							"type": "string",
+							"optional": true
+						},
+						"food": {
+							"type": "string",
+							"optional": true
+						},
+						"heal": {
+							"type": "string",
+							"optional": true
+						},
+						"drink": {
+							"type": "string",
+							"optional": true
+						},
+						"button": {
+							"type": "string",
+							"optional": true
+						},
+						"take": {
+							"type": "string",
+							"optional": true
+						},
+						"tree_crack": {
+							"type": "string",
+							"optional": true
+						},
+						"tree_fall": {
+							"type": "string",
+							"optional": true
+						},
+						"tree_crash": {
+							"type": "string",
+							"optional": true
+						},
+						"hit": {
+							"type": "map",
+							"values": {
+								"type": "string"
+							},
+							"optional": true
+						},
+						"impact": {
+							"type": "map",
+							"values": {
+								"type": "string"
+							},
+							"optional": true
+						}
+					}
+				},
 				"steps": {
 					"type": "object",
 					"optional": true,

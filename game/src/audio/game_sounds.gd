@@ -3,6 +3,7 @@ extends Node
 ## Gives the running game's events their sounds (19 §2.3, §2.5).
 
 var steps := StepSounds.new()
+var work := WorkSounds.new()
 
 var _game: Game
 
@@ -21,6 +22,7 @@ static func join(game: Game) -> void:
 	s._game = game
 	game.add_child(s)
 	s._hear_steps(cfg.get("steps", {}))
+	s._hear_work(cfg.get("work", {}))
 
 
 func _process(delta: float) -> void:
@@ -34,3 +36,13 @@ func _hear_steps(cfg: Dictionary) -> void:
 		steps.layer_at = spots.layer_at
 	if steps.setup(cfg, p.motor) and p.body != null:
 		p.body.sway.foot_down.connect(steps.foot_down)
+
+
+func _hear_work(cfg: Dictionary) -> void:
+	work.setup(cfg)
+	work.follow(_game.player)
+	for n in _game.find_children("*", "BaseButton", true, false):
+		work.meet(n)
+	for n in _game.find_children("*", "RigidBody3D", true, false):
+		work.meet(n)
+	get_tree().node_added.connect(work.meet)
