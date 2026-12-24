@@ -19,6 +19,8 @@ const CLUB_RINGS: Array[Vector2] = [Vector2(0.0, 0.3), Vector2(0.06, 1.0), Vecto
 ## Radius of the stem below a club as a share of the club's thickness.
 const STEM_SHARE := 0.26
 const STEM_SIDES := 3
+## How far the leaflets of a frond face to their side.
+const FROND_FOLD := 0.45
 ## Golden angle: spreads blades evenly round the plant.
 const TURN := 2.39996
 
@@ -149,20 +151,31 @@ static func _stem(st: SurfaceTool, b: Blade, radius: float, segments: int) -> vo
 				_vertex(st, b, middle + off, t1 if middle == high else t0, 0.0, off)
 
 
-## Leaflets in pairs along the blade, longest a third of the way up.
+## Leaflets in pairs along the blade, longest a third of the way up. Those of
+## one side face a little that way, so the two halves of a frond catch the
+## light differently. A leaflet is one triangle: a point at the midrib, its
+## wide corner before the middle, a point at the tip.
 static func _frond(st: SurfaceTool, b: Blade, pairs: int, longest: float) -> void:
-	_strip(st, b, longest * 0.06, 2)
+	_strip(st, b, longest * 0.05, 2)
 	for k in pairs:
 		var t := 0.14 + 0.84 * float(k) / pairs
-		var step := 0.8 / pairs
 		var length := longest * (minf(t / 0.35, 1.0) if t < 0.35 else 1.0 - 0.9 * (t - 0.35) / 0.65)
 		var here := b.at(t)
-		var next := b.at(minf(t + step, 1.0))
+		var step := b.at(minf(t + 0.8 / pairs, 1.0)) - here
 		for s: float in [-1.0, 1.0]:
-			var tip := here + b.side * s * length + (next - here) * 0.9 - Vector3.UP * length * 0.18
-			_vertex(st, b, here, t)
-			_vertex(st, b, next, t)
-			_vertex(st, b, tip, minf(t + 0.1, 1.0))
+			var out := b.side * s * length - Vector3.UP * length * 0.18
+			var tip := here + out + step * 0.6
+			var normal := (b.normal() + b.side * s * FROND_FOLD).normalized()
+			# each leaflet a little its own shade
+			var shade := clampf(
+				b.shade + 0.35 * (fposmod(k * 0.618 + s * 0.23, 1.0) - 0.5), 0.0, 1.0
+			)
+			var points: Array[Vector3] = [here, here + out * 0.38 + step * 1.15, tip]
+			for p in points:
+				st.set_color(Color(minf(t + 0.1, 1.0) if p == tip else t, 0.0, shade))
+				st.set_normal(normal)
+				st.set_uv(Vector2.ZERO)
+				st.add_vertex(p)
 
 
 ## A thin stem with `pairs` pairs of broad leaves, each folded along its
