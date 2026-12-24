@@ -3099,6 +3099,11 @@
 									"min": 0.001,
 									"optional": true
 								},
+								"head_width": {
+									"type": "number",
+									"min": 0.001,
+									"optional": true
+								},
 								"head_colour": {
 									"type": "string",
 									"optional": true
@@ -3231,6 +3236,11 @@
 											"optional": true
 										},
 										"head_m": {
+											"type": "number",
+											"min": 0.001,
+											"optional": true
+										},
+										"head_width": {
 											"type": "number",
 											"min": 0.001,
 											"optional": true
@@ -4052,6 +4062,11 @@
 							"optional": true
 						},
 						"head_m": {
+							"type": "number",
+							"min": 0.001,
+							"optional": true
+						},
+						"head_width": {
 							"type": "number",
 							"min": 0.001,
 							"optional": true
