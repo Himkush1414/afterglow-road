@@ -1,0 +1,243 @@
+class_name BuildSystem
+extends Node3D
+## The player's buildings in the world (16 §3, §4, §13): it puts pieces into
+## structures and takes them out, draws each kind of piece of a structure
+## with one MultiMesh, gives a structure one body to bump into, lets what
+## loses its hold fall in waves, and saves it all.
+
+## A structure has got or lost a piece.
+signal changed(structure: Structure)
+## `piece` fell down at `place`; the owner decides what is left of it.
+signal fell(piece: Structure.Piece, place: Transform3D)
+
+const SECTION := "structures"
+## Layers: 2 world (stops walkers), 3 player pieces, 9 wind.
+const LAYERS := 1 << 1 | 1 << 2 | 1 << 8
+const WAVE_S := 0.5
+
+var structures: Array[Structure] = []
+## Structure -> support by key (Support.values).
+var support := {}
+
+var _world: WorldData
+## Structure -> {"body": StaticBody3D, "draw": {def id: MultiMeshInstance3D},
+## "owners": {Piece: shape owner id}}.
+var _shown := {}
+## Structures something may fall from -> seconds to the next wave.
+var _shaken := {}
+
+
+func setup(world: WorldData) -> void:
+	_world = world
+
+
+func _process(delta: float) -> void:
+	for s: Structure in _shaken.keys():
+		_shaken[s] -= delta
+		if _shaken[s] <= 0.0:
+			_fall(s)
+
+
+## Puts a piece of `def` where `spot` says; null when the place is taken.
+func put(spot: BuildSnap.Spot, def: PieceDef, paid: Array) -> Structure.Piece:
+	var s := spot.structure
+	if s == null:
+		s = Structure.new()
+		s.uid = Ids.next()
+		s.xform = spot.xform
+	var p := s.put(def, spot.key, spot.dir, paid, Ids.next())
+	if p == null:
+		return null
+	if not s in structures:
+		_show(s)
+	_add_shapes(s, p)
+	_refresh(s, [def.id])
+	return p
+
+
+## Takes `p` out of `s`; what rested on it falls after a moment.
+func remove(s: Structure, p: Structure.Piece) -> void:
+	_drop_piece(s, p)
+	_shaken[s] = WAVE_S
+	_refresh(s, [p.def.id])
+
+
+## The structure and piece that `shape` of `body` belongs to, as a ray or a
+## sweep reports them; [] when it is no building.
+func piece_of(body: Object, shape: int) -> Array:
+	for s in structures:
+		var shown: Dictionary = _shown[s]
+		if shown.body != body:
+			continue
+		var owner_id: int = (body as StaticBody3D).shape_find_owner(shape)
+		for p: Structure.Piece in shown.owners:
+			if shown.owners[p] == owner_id:
+				return [s, p]
+	return []
+
+
+## [{"uid", "at": [map x, metres over the ground, map z], "yaw", "pieces"}].
+func to_save() -> Array:
+	var out := []
+	for s in structures:
+		var at := s.xform.origin
+		var map := _world.world_to_map(at)
+		var up := at.y - _world.height_at(at.x, at.z)
+		var yaw := s.xform.basis.get_euler().y
+		out.append({"uid": s.uid, "at": [map.x, up, map.z], "yaw": yaw, "pieces": s.to_save()})
+	return out
+
+
+## Sets up what was saved in place of what is here; false: no such list.
+func load_save(data: Variant) -> bool:
+	if data == null:
+		return true
+	if not data is Array:
+		return false
+	for s: Structure in structures.duplicate():
+		_hide(s)
+	for d: Dictionary in data:
+		var s := Structure.new()
+		s.uid = int(d.uid)
+		var at := _world.map_to_world(Vector3(float(d.at[0]), 0.0, float(d.at[2])))
+		at.y = _world.height_at(at.x, at.z) + float(d.at[1])
+		s.xform = Transform3D(Basis(Vector3.UP, float(d.yaw)), at)
+		var lost := s.load_save(d.pieces, ContentDB.piece)
+		if not lost.is_empty():
+			Log.warn("build", "%d kinds of parts of unknown pieces are lost" % lost.size())
+		if s.pieces.is_empty():
+			continue
+		_show(s)
+		var ids := {}
+		for p in s.all():
+			_add_shapes(s, p)
+			ids[p.def.id] = true
+		_refresh(s, ids.keys())
+	return true
+
+
+## Circles (x, z, radius) of the ground the foundations cover.
+func holes() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for s in structures:
+		for p in s.all():
+			if p.key.w == Structure.Place.TILE and p.key.z == 0:
+				var at := s.world_place(p.key).origin
+				out.append(Vector3(at.x, at.z, Structure.CELL.x * 0.6))
+	return out
+
+
+func _show(s: Structure) -> void:
+	structures.append(s)
+	var body := StaticBody3D.new()
+	body.name = "Structure%d" % s.uid
+	body.collision_layer = LAYERS
+	body.collision_mask = 0
+	add_child(body)
+	body.global_transform = s.xform
+	_shown[s] = {"body": body, "draw": {}, "owners": {}}
+
+
+func _hide(s: Structure) -> void:
+	(_shown[s].body as Node).queue_free()
+	_shown.erase(s)
+	_shaken.erase(s)
+	support.erase(s)
+	structures.erase(s)
+
+
+func _add_shapes(s: Structure, p: Structure.Piece) -> void:
+	var body: StaticBody3D = _shown[s].body
+	var id := body.create_shape_owner(self)
+	_shown[s].owners[p] = id
+	var place := Structure.place(p.key, p.dir)
+	body.shape_owner_set_transform(id, place)
+	var shapes := PieceShapes.of(p.def)
+	if shapes.size() == 1:
+		body.shape_owner_set_transform(id, place * (shapes[0][1] as Transform3D))
+		body.shape_owner_add_shape(id, shapes[0][0])
+		return
+	# An owner has one transform, so several boxes become one set of points.
+	for part: Array in shapes:
+		var hull := ConvexPolygonShape3D.new()
+		var points := PackedVector3Array()
+		var half: Vector3 = (part[0] as BoxShape3D).size * 0.5
+		for i in 8:
+			var corner := Vector3(half.x if i & 1 else -half.x, half.y if i & 2 else -half.y, 0.0)
+			corner.z = half.z if i & 4 else -half.z
+			points.append((part[1] as Transform3D) * corner)
+		hull.points = points
+		body.shape_owner_add_shape(id, hull)
+
+
+func _drop_piece(s: Structure, p: Structure.Piece) -> void:
+	s.remove(p)
+	var shown: Dictionary = _shown[s]
+	(shown.body as StaticBody3D).remove_shape_owner(shown.owners[p])
+	shown.owners.erase(p)
+
+
+## Works out what holds `s` now and draws the kinds of pieces in `ids` anew.
+func _refresh(s: Structure, ids: Array) -> void:
+	support[s] = Support.values(s)
+	for id: StringName in ids:
+		_draw(s, id)
+	changed.emit(s)
+	if s.pieces.is_empty():
+		_hide(s)
+
+
+func _draw(s: Structure, id: StringName) -> void:
+	var places: Array[Transform3D] = []
+	var def: PieceDef = null
+	for p in s.all():
+		if p.def.id == id:
+			def = p.def
+			places.append(Structure.place(p.key, p.dir))
+	var draw: Dictionary = _shown[s].draw
+	if def == null:
+		if draw.has(id):
+			(draw[id] as Node).queue_free()
+			draw.erase(id)
+		return
+	if not draw.has(id):
+		var node := MultiMeshInstance3D.new()
+		node.name = String(id)
+		node.multimesh = MultiMesh.new()
+		node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		node.multimesh.mesh = mesh_of(def)
+		(_shown[s].body as Node).add_child(node)
+		draw[id] = node
+	var many := (draw[id] as MultiMeshInstance3D).multimesh
+	many.instance_count = places.size()
+	for i in places.size():
+		many.set_instance_transform(i, places[i])
+
+
+## The mesh of a piece, or a plain block of its size when it has none.
+static func mesh_of(def: PieceDef) -> Mesh:
+	if def.scene != "" and ResourceLoader.exists(def.scene):
+		var look := ItemLook.apply((load(def.scene) as PackedScene).instantiate() as Node3D)
+		var found := ItemLook.meshes(look)
+		look.free()
+		if not found.is_empty():
+			return found[0]
+	var block := BoxMesh.new()
+	block.size = def.size_m
+	return block
+
+
+## One wave of what nothing holds any more; the next follows in WAVE_S.
+func _fall(s: Structure) -> void:
+	var waves := Support.falling(s)
+	if waves.is_empty():
+		_shaken.erase(s)
+		return
+	_shaken[s] = WAVE_S
+	var ids := {}
+	for p: Structure.Piece in waves[0]:
+		var place := s.world_place(p.key, p.dir)
+		_drop_piece(s, p)
+		ids[p.def.id] = true
+		fell.emit(p, place)
+	_refresh(s, ids.keys())

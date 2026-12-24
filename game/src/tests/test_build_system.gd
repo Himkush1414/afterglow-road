@@ -1,0 +1,124 @@
+extends TestCase
+## Buildings in the world (16 §4, §13): bodies one bumps into, one MultiMesh
+## per kind of piece, falling in waves, saving.
+
+const T := Structure.Place
+
+var _b: BuildSystem
+var _defs := {}
+
+
+func before_each() -> void:
+	_b = BuildSystem.new()
+	tree.root.add_child(_b)
+	_defs = {
+		"base": _def("cell_floor", Vector3(2, 0.5, 2), 100.0),
+		"wall": _def("edge", Vector3(2, 3, 0.2)),
+		"door_wall": _def("edge", Vector3(2, 3, 0.2), -1.0, "door"),
+		"tile": _def("cell_floor", Vector3(2, 0.2, 2)),
+		"roof": _def("cell_roof", Vector3(2, 2, 2)),
+	}
+	for id: String in _defs:
+		(_defs[id] as PieceDef).id = StringName(id)
+
+
+func after_each() -> void:
+	_b.free()
+
+
+func _def(slot: String, size: Vector3, base := -1.0, opening := "") -> PieceDef:
+	var d := PieceDef.new()
+	d.slot = StringName(slot)
+	d.size_m = size
+	d.support_base = base
+	d.support_v = 20.0
+	d.support_h = 30.0
+	d.stages = 1
+	d.opening = StringName(opening)
+	return d
+
+
+func _put(id: String, key: Vector4i, dir := 0) -> Structure.Piece:
+	var spot := BuildSnap.Spot.new()
+	spot.structure = _b.structures[0] if not _b.structures.is_empty() else null
+	spot.xform = Transform3D(Basis(Vector3.UP, 0.5), Vector3(700, 40, 700))
+	spot.key = key
+	spot.dir = dir
+	return _b.put(spot, _defs[id], [{"item": "x", "qty": 2}])
+
+
+## What a ray from `from` to `to` (in the building's frame) hits, or {}.
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	await tree.physics_frame
+	await tree.physics_frame
+	var x := _b.structures[0].xform
+	var q := PhysicsRayQueryParameters3D.create(x * from, x * to, BuildSystem.LAYERS)
+	return _b.get_world_3d().direct_space_state.intersect_ray(q)
+
+
+func test_walls_stop_and_doorways_let_through() -> void:
+	_put("base", Vector4i(0, 0, 0, T.TILE))
+	var wall := _put("wall", Vector4i(0, 0, 0, T.NORTH))
+	_put("door_wall", Vector4i(0, 1, 0, T.NORTH))
+	var hit: Dictionary = await _ray(Vector3(1, 1, 1), Vector3(1, 1, -3))
+	if check(not hit.is_empty(), "a wall"):
+		check_eq(_b.piece_of(hit.collider, hit.shape), [_b.structures[0], wall])
+	hit = await _ray(Vector3(1, 1, 1), Vector3(1, 1, 5))
+	check(hit.is_empty(), "through the doorway")
+	hit = await _ray(Vector3(0.2, 1, 1), Vector3(0.2, 1, 5))
+	check(not hit.is_empty(), "beside the doorway")
+	hit = await _ray(Vector3(1, 1, 1), Vector3(1, -1, 1))
+	check_near((_b.structures[0].xform.affine_inverse() * (hit.position as Vector3)).y, 0.0, 0.001)
+
+
+func test_a_roof_slopes_up_to_its_direction() -> void:
+	_put("base", Vector4i(0, 0, 0, T.TILE))
+	_put("wall", Vector4i(0, 0, 0, T.NORTH))
+	_put("roof", Vector4i(0, 0, 1, T.ROOF), 0)
+	var into := _b.structures[0].xform.affine_inverse()
+	for z: float in [0.5, 1.5]:
+		var hit: Dictionary = await _ray(Vector3(1, 9, z), Vector3(1, 2, z))
+		if check(not hit.is_empty(), "roof at %s" % z):
+			check_near((into * (hit.position as Vector3)).y, 3.0 + 2.0 - z, 0.01)
+
+
+func test_one_multimesh_for_a_kind() -> void:
+	for i in 3:
+		_put("base", Vector4i(i, 0, 0, T.TILE))
+		_put("wall", Vector4i(i, 0, 0, T.NORTH))
+	var found := _b.find_children("*", "MultiMeshInstance3D", true, false)
+	check_eq(found.size(), 2, "foundations and walls")
+	for m: MultiMeshInstance3D in found:
+		check_eq(m.multimesh.instance_count, 3)
+
+
+func test_what_loses_its_hold_falls() -> void:
+	_put("base", Vector4i(0, 0, 0, T.TILE))
+	var wall := _put("wall", Vector4i(0, 0, 0, T.NORTH))
+	_put("tile", Vector4i(0, 0, 1, T.TILE))
+	_put("wall", Vector4i(0, 0, 1, T.NORTH))
+	var fallen: Array[StringName] = []
+	_b.fell.connect(func(p: Structure.Piece, _at: Transform3D) -> void: fallen.append(p.def.id))
+	_b.remove(_b.structures[0], wall)
+	check(fallen.is_empty(), "not at once")
+	_b._process(BuildSystem.WAVE_S)
+	check_eq(fallen, [&"tile"] as Array[StringName])
+	_b._process(BuildSystem.WAVE_S)
+	check_eq(fallen, [&"tile", &"wall"] as Array[StringName])
+	_b._process(BuildSystem.WAVE_S)
+	check(_b._shaken.is_empty(), "the rest stands")
+	_b.remove(_b.structures[0], _b.structures[0].all()[0])
+	check(_b.structures.is_empty(), "nothing left of it")
+
+
+func test_putting_a_piece_is_quick_in_a_large_building() -> void:
+	for i in 12:
+		for j in 12:
+			_put("base", Vector4i(i, j, 0, T.TILE))
+			_put("wall", Vector4i(i, j, 0, T.NORTH))
+			_put("wall", Vector4i(i, j, 0, T.WEST))
+	var from := Time.get_ticks_usec()
+	_put("tile", Vector4i(0, 0, 1, T.TILE))
+	var ms := (Time.get_ticks_usec() - from) / 1000.0
+	print("a piece more on 432: %.2f ms" % ms)
+	check(ms < 20.0, "%.2f ms" % ms)

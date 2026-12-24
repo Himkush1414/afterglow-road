@@ -76,7 +76,7 @@ static func values(s: Structure) -> Dictionary:
 ## `have` (values); 0: it cannot stand there.
 static func value_at(s: Structure, have: Dictionary, def: PieceDef, key: Vector4i) -> float:
 	var best := _from_below(s, have, def, key)
-	if key.w == P.TILE or key.w == P.ROOF:
+	if _leans(def) and (key.w == P.TILE or key.w == P.ROOF):
 		for off in BESIDE:
 			best = maxf(best, _gives(s, have, key + off) - def.support_h)
 	return best
@@ -115,7 +115,7 @@ static func _spread(s: Structure, have: Dictionary, row: Array[Structure.Piece])
 			continue
 		for off in BESIDE:
 			var next := s.at(p.key + off)
-			if next == null:
+			if next == null or not _leans(next.def):
 				continue
 			var value := gives - next.def.support_h
 			if value > have.get(next.key, 0.0):
@@ -130,6 +130,11 @@ static func _from_below(s: Structure, have: Dictionary, def: PieceDef, key: Vect
 	for off: Vector4i in UNDER[key.w]:
 		best = maxf(best, _gives(s, have, _next(key, off)) - maxf(def.support_v, 0.0))
 	return best
+
+
+## Whether a piece can be held from the side; foundations hold themselves.
+static func _leans(def: PieceDef) -> bool:
+	return def.support_h > 0.0
 
 
 ## What the piece at `key` has to give to others.

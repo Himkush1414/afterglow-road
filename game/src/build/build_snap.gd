@@ -94,7 +94,11 @@ func _candidates(
 	if not _is_near(s, to):
 		return out
 	var places: Array = Structure.PLACES.get(def.slot, [])
-	var dir := _dir_of(to - from, turns) if def.slot in [&"cell_roof", &"cell_stairs"] else 0
+	var dirs: Array[int] = [0]
+	if def.handed:
+		dirs = [0, 1]
+	if def.slot in [&"cell_roof", &"cell_stairs"]:
+		dirs = [_dir_of(to - from, turns)]
 	var low := ((from.min(to) - Vector3.ONE * MISS_M) / Structure.CELL).floor()
 	var high := ((from.max(to) + Vector3.ONE * MISS_M) / Structure.CELL).floor()
 	var top := 0 if def.support_base > 0.0 else int(high.y) + 1
@@ -103,9 +107,15 @@ func _candidates(
 			for k in range(maxi(int(low.y), 0), top + 1):
 				for w: int in places:
 					var key := Vector4i(i, j, k, w)
-					var miss := _miss(Structure.place(key, dir), def.size_m, from, to, hit)
-					if miss <= MISS_M and _opens(s, def, key):
-						if s.refusal(def, key, dir) in ["", "full"]:
+					if not _opens(s, def, key):
+						continue
+					for dir in dirs:
+						var place := Structure.place(key, dir)
+						var miss := _miss(place, def.size_m, from, to, hit)
+						if miss <= MISS_M and s.refusal(def, key, dir) in ["", "full"]:
+							# Of the two ways round, the high end is where one looks.
+							if def.handed:
+								miss += 0.01 * (place * Vector3(1.0, 0.0, 0.0)).distance_to(to)
 							out.append([miss, s, key, dir])
 	return out
 

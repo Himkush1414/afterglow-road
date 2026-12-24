@@ -35,11 +35,15 @@ const REACH_M := 4.5
 const BED_SLOPE_DEG := 15.0
 const SLOPE_DEG := 20.0
 const CANVAS_M := 0.03
+## The share of its cost a piece leaves when it falls.
+const RUINS := 0.5
 ## Real seconds between looks at the snares.
 const SNARE_LOOK_S := 1.0
 
 ## uid -> {"id", "node", "paid": [{"item", "qty"}]}.
 var pieces := {}
+## What the player builds piece by piece (null outside a game).
+var buildings: BuildSystem
 
 var _game: Game
 var _look_s := 0.0
@@ -53,6 +57,7 @@ static func add_to(game: Game) -> Camp:
 	c.name = "Camp"
 	c._game = game
 	game.add_child(c)
+	c._add_buildings()
 	game.crafting.place_wanted.connect(c.begin)
 	c._shelter.setup(ContentDB.tuning("shelter"), game.get_world_3d())
 	c._shelter.inside_of = c._tent_at
@@ -74,8 +79,33 @@ func _tent_at(pos: Vector3) -> Array:
 	return []
 
 
+func _add_buildings() -> void:
+	buildings = BuildSystem.new()
+	buildings.name = "Buildings"
+	buildings.setup(_game.world)
+	add_child(buildings)
+	buildings.changed.connect(func(_s: Structure) -> void: _clear_ground())
+	buildings.fell.connect(_leave_ruins)
+	SaveGame.register_section(BuildSystem.SECTION, buildings.to_save, buildings.load_save)
+
+
+## Half of what a fallen piece cost lies where it was (16 §4).
+func _leave_ruins(piece: Structure.Piece, place: Transform3D) -> void:
+	var left: Array[ItemStack] = []
+	for o: Dictionary in piece.paid:
+		var def := ContentDB.item(StringName(str(o.item)))
+		var n := int(float(o.qty) * RUINS)
+		if def != null and n > 0:
+			left.append(ItemStack.of(def, n, _game.clock.now_gmin))
+	for s in left:
+		var w := WorldItem.new()
+		w.setup(s)
+		_game.player.place_item.call(w, place.translated_local(Vector3.UP * 0.5))
+
+
 func _exit_tree() -> void:
 	SaveGame.unregister_section(SECTION)
+	SaveGame.unregister_section(BuildSystem.SECTION)
 
 
 ## The pieces of the content that can be set up here.
@@ -218,6 +248,8 @@ func _clear_ground() -> void:
 		if KINDS[id] == BED:  # its model lies along Z
 			size = Vector3(size.z, size.y, size.x)
 		holes.append_array(holes_of(size, node.global_transform))
+	if buildings != null:
+		holes.append_array(buildings.holes())
 	for f: Node in _game.get_children():
 		if f is GrassField:
 			(f as GrassField).set_holes(holes)

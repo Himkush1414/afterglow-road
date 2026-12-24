@@ -70,6 +70,15 @@ func test_values_agree_with_what_was_promised() -> void:
 	check_eq(have[Vector4i(0, 0, 1, T.ROOF)], 60.0)
 
 
+func test_foundations_side_by_side_keep_their_value() -> void:
+	var base := _def("cell_floor", Vector2(-1.0, -1.0), 100.0)  # as in the piece table
+	for i in 3:
+		_s.put(base, Vector4i(i + 1, 0, 0, T.TILE))
+	var have := Support.values(_s)
+	for i in 4:
+		check_eq(have[Vector4i(i, 0, 0, T.TILE)], 100.0)
+
+
 func test_a_door_hangs_in_its_wall() -> void:
 	var door := _def("door", Vector2(-1.0, -1.0))
 	var key := Vector4i(0, 0, 0, T.HANGS_NORTH)
