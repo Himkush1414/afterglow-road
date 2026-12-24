@@ -7,8 +7,8 @@ import numpy as np
 from tools.worldgen import cuts
 from tools.worldgen.grid import Grid
 from tools.worldgen import stages
-from tools.worldgen.pipeline import STAGES, bilinear, run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.pipeline import STAGES, bilinear
+from tools.worldgen.tests.sample import run, sketch
 
 
 class MineTest(unittest.TestCase):

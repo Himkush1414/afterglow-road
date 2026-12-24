@@ -4,8 +4,7 @@ import unittest
 
 from tools.worldgen import final_check
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.tests.sample import run, sketch
 
 
 class FinalCheckTest(unittest.TestCase):

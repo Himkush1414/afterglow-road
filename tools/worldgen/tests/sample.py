@@ -1,5 +1,11 @@
-"""A small made-up sketch for the stage tests (2,048 m map)."""
+"""A small made-up sketch for the stage tests (2,048 m map), and the world made
+from it, which most tests start from."""
 import copy
+import os
+import pickle
+
+from tools.worldgen import pipeline
+from tools.worldgen.grid import Grid
 
 SAMPLE = {
     "version": 1,
@@ -138,3 +144,46 @@ SAMPLE = {
 
 def sketch():
     return copy.deepcopy(SAMPLE)
+
+
+# The stages after which store() keeps the whole sample world; None: the last.
+KEPT = ("roads", "lots", "relief", "mine", "quarry", None)
+
+
+def _file(until):
+    folder = os.environ.get("WORLDGEN_TEST_CACHE", "")
+    return os.path.join(folder, f"{until}.pickle") if folder and until in KEPT else ""
+
+
+def _whole(sk):
+    return Grid.full(sk["size_m"], sk["sample_m"])
+
+
+def store():
+    """Runs the pipeline once over the whole sample map and writes the context
+    after each of KEPT into the folder WORLDGEN_TEST_CACHE."""
+    sk = sketch()
+    pipeline.load_stages()
+    ctx = pipeline.Context(sk, _whole(sk), sk["world_seed"])
+    x, z = ctx.x, ctx.z
+    for i, (name, fn) in enumerate(pipeline.STAGES):
+        fn(ctx)
+        for until in [name] + [None] * (i == len(pipeline.STAGES) - 1):
+            if _file(until):
+                ctx.x = ctx.z = None  # known from the grid
+                with open(_file(until), "wb") as f:
+                    pickle.dump(ctx, f, 5)
+                ctx.x, ctx.z = x, z
+
+
+def run(sk, grid, seed, stages=None, until=None, noise=True):
+    """pipeline.run, read from the folder of store() when it is exactly the
+    whole, unchanged sample map; every other run is worked out."""
+    path = _file(until)
+    if not path or stages is not None or not noise or seed != SAMPLE["world_seed"] or not os.path.exists(path) or sk != SAMPLE or grid != _whole(sk):
+        return pipeline.run(sk, grid, seed, stages, until, noise)
+    with open(path, "rb") as f:
+        ctx = pickle.load(f)
+    ctx.sketch = sk
+    ctx.x, ctx.z = grid.coords()
+    return ctx

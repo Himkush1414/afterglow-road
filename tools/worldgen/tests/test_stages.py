@@ -9,8 +9,8 @@ import numpy as np
 from tools.worldgen import sketch as sketch_io
 from tools.worldgen import stages
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import STAGES, run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.pipeline import STAGES
+from tools.worldgen.tests.sample import run, sketch
 
 
 def height(sk, grid, until, noise=True):

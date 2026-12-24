@@ -6,8 +6,7 @@ import numpy as np
 
 from tools.worldgen import layout, lots
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.tests.sample import run, sketch
 
 ARCH = {"village_house_a": {}, "shop": {}, "shed": {}, "garage_workshop": {}, "cabin": {}}
 

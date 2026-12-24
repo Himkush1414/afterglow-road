@@ -5,8 +5,7 @@ import numpy as np
 
 from tools.worldgen import derive, footpaths, geometry
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.tests.sample import run, sketch
 
 PATHS = {
     "width_m": 1.6,

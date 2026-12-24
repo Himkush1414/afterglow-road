@@ -5,8 +5,7 @@ import numpy as np
 
 from tools.worldgen import derive, geometry, lots, relief, stages
 from tools.worldgen.grid import Grid
-from tools.worldgen.pipeline import run
-from tools.worldgen.tests.sample import sketch
+from tools.worldgen.tests.sample import run, sketch
 
 RELIEF = {
     "clear_m": 2.0,
