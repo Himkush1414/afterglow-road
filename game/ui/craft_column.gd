@@ -252,7 +252,7 @@ func _show(r: RecipeDef, w: Dictionary) -> void:
 		var b := (w.inputs as Control).get_child(i) as Button
 		b.icon = _picture(def)
 		b.text = "%d/%d" % [have, int(o.qty)]
-		b.tooltip_text = tr(def.name_key) if def != null else String(o.item)
+		b.tooltip_text = tr(def.name_key if def != null else "item." + String(o.item))
 		if b.icon == null:
 			b.text = b.tooltip_text + " " + b.text
 		var colour := InventoryUi.TEXT if have >= int(o.qty) else MISSING

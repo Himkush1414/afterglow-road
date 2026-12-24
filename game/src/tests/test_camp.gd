@@ -109,3 +109,19 @@ func test_of_a_fires_wood_only_whole_pieces_come_back() -> void:
 	var back := Camp.returned(paid, place)
 	check_eq(back, [paid[0], {"item": wood.id, "qty": 1}])
 	place.free()
+
+
+func test_of_what_was_mixed_only_rubble_is_left() -> void:
+	var paid := [{"item": "beam", "qty": 5}, {"item": "mud", "qty": 6}]
+	var rubble := {"item": "grit", "share": 0.5}
+	check_eq(
+		Camp.left_of(paid, 1.0, &"mud", rubble),
+		[{"item": &"beam", "qty": 5}, {"item": &"grit", "qty": 3}],
+		"taken down"
+	)
+	check_eq(
+		Camp.left_of(paid, 0.5, &"mud", rubble),
+		[{"item": &"beam", "qty": 2}, {"item": &"grit", "qty": 3}],
+		"fallen down"
+	)
+	check_eq(Camp.left_of([{"item": "mud", "qty": 1}], 1.0, &"mud", rubble), [], "too little")

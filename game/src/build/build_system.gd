@@ -4,12 +4,15 @@ extends Node3D
 ## structures and takes them out, draws each kind of piece of a structure
 ## with one MultiMesh (doors and shutters move: each is a BuildLeaf), gives
 ## a structure one body to bump into, lets what loses its hold fall in
-## waves, and saves it all.
+## waves, and saves it all. A piece of more than one stage is poured: it
+## stands wet in its formwork and holds nothing until it has cured (16 §5).
 
 ## A structure has got or lost a piece.
 signal changed(structure: Structure)
 ## `piece` was put up at `place`.
 signal placed(piece: Structure.Piece, place: Transform3D)
+## `piece` has cured at `place`.
+signal cured(piece: Structure.Piece, place: Transform3D)
 ## `piece` fell down at `place`; the owner decides what is left of it.
 signal fell(piece: Structure.Piece, place: Transform3D)
 
@@ -17,6 +20,12 @@ const SECTION := "structures"
 ## Layers: 2 world (stops walkers), 3 player pieces, 9 wind.
 const LAYERS := 1 << 1 | 1 << 2 | 1 << 8
 const WAVE_S := 0.5
+## Game minutes a poured piece takes to cure, and what it stands meanwhile.
+const CURE_GMIN := 720.0
+const WET_HP := 100.0
+## Real seconds between looks at what is still wet.
+const LOOK_S := 1.0
+const WET_COLOUR := Color(0.25, 0.245, 0.23)
 ## Plants root no nearer to the middle of a foundation: past its corners
 ## (1.41 m), so that no fern leans in through a floor or a wall.
 const BARE_M := 1.75
@@ -26,6 +35,8 @@ const STEP_M := 0.5
 var structures: Array[Structure] = []
 ## Structure -> support by key (Support.values).
 var support := {}
+## Game minute now.
+var clock_now: Callable = func() -> float: return 0.0
 
 var _world: WorldData
 ## Structure -> {"body": StaticBody3D, "draw": {def id: MultiMeshInstance3D},
@@ -33,6 +44,7 @@ var _world: WorldData
 var _shown := {}
 ## Structures something may fall from -> seconds to the next wave.
 var _shaken := {}
+var _look_s := 0.0
 
 
 func setup(world: WorldData) -> void:
@@ -44,6 +56,28 @@ func _process(delta: float) -> void:
 		_shaken[s] -= delta
 		if _shaken[s] <= 0.0:
 			_fall(s)
+	_look_s -= delta
+	if _look_s <= 0.0:
+		_look_s = LOOK_S
+		cure(clock_now.call())
+
+
+## Ends the wait of every poured piece whose time has come at `now`.
+func cure(now: float) -> void:
+	for s in structures:
+		var ids := {}
+		for p in s.all():
+			if is_wet(p) and now >= p.ready_gmin:
+				p.stage = p.def.stages
+				p.hp = p.def.hp
+				ids[p.def.id] = true
+				cured.emit(p, s.world_place(p.key, p.dir))
+		if not ids.is_empty():
+			_refresh(s, ids.keys())
+
+
+static func is_wet(p: Structure.Piece) -> bool:
+	return p.stage < p.def.stages
 
 
 ## Puts a piece of `def` where `spot` says; null when the place is taken.
@@ -56,6 +90,10 @@ func put(spot: BuildSnap.Spot, def: PieceDef, paid: Array) -> Structure.Piece:
 	var p := s.put(def, spot.key, spot.dir, paid, Ids.next())
 	if p == null:
 		return null
+	if def.stages > 1:
+		p.stage = 1
+		p.hp = WET_HP
+		p.ready_gmin = clock_now.call() + CURE_GMIN
 	if not s in structures:
 		_show(s)
 	_add_shapes(s, p)
@@ -245,7 +283,8 @@ func _refresh(s: Structure, ids: Array) -> void:
 	support[s] = Support.values(s)
 	(_shown[s].body as Node).set_meta(Shelter.KIND_META, _made_of(s))
 	for id: StringName in ids:
-		_draw(s, id)
+		_draw(s, id, false)
+		_draw(s, id, true)
 	changed.emit(s)
 	if s.pieces.is_empty():
 		_hide(s)
@@ -267,28 +306,36 @@ static func _moves(def: PieceDef) -> bool:
 	return def.slot in [&"door", &"window"]
 
 
-func _draw(s: Structure, id: StringName) -> void:
+## Draws the pieces `id` of `s`: those still wet, or the others.
+func _draw(s: Structure, id: StringName, wet: bool) -> void:
 	var places: Array[Transform3D] = []
 	var def: PieceDef = null
 	for p in s.all():
-		if p.def.id == id and not _moves(p.def):
+		if p.def.id == id and is_wet(p) == wet and not _moves(p.def):
 			def = p.def
 			places.append(Structure.place(p.key, p.dir))
 	var draw: Dictionary = _shown[s].draw
+	var key := StringName(String(id) + ("_wet" if wet else ""))
 	if def == null:
-		if draw.has(id):
-			(draw[id] as Node).queue_free()
-			draw.erase(id)
+		if draw.has(key):
+			(draw[key] as Node).queue_free()
+			draw.erase(key)
 		return
-	if not draw.has(id):
+	if not draw.has(key):
 		var node := MultiMeshInstance3D.new()
-		node.name = String(id)
+		node.name = String(key)
 		node.multimesh = MultiMesh.new()
 		node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		node.multimesh.mesh = mesh_of(def)
+		node.multimesh.mesh = wet_mesh_of(def) if wet else mesh_of(def)
+		if wet and node.multimesh.mesh == null:  # no formwork: only darker
+			node.multimesh.mesh = mesh_of(def)
+			var dark := StandardMaterial3D.new()
+			dark.albedo_color = WET_COLOUR
+			dark.roughness = 0.4
+			node.material_override = dark
 		(_shown[s].body as Node).add_child(node)
-		draw[id] = node
-	var many := (draw[id] as MultiMeshInstance3D).multimesh
+		draw[key] = node
+	var many := (draw[key] as MultiMeshInstance3D).multimesh
 	many.instance_count = places.size()
 	for i in places.size():
 		many.set_instance_transform(i, places[i])
@@ -296,15 +343,27 @@ func _draw(s: Structure, id: StringName) -> void:
 
 ## The mesh of a piece, or a plain block of its size when it has none.
 static func mesh_of(def: PieceDef) -> Mesh:
-	if def.scene != "" and ResourceLoader.exists(def.scene):
-		var look := ItemLook.apply((load(def.scene) as PackedScene).instantiate() as Node3D)
-		var found := ItemLook.meshes(look)
-		look.free()
-		if not found.is_empty():
-			return found[0]
+	var mesh := _mesh_in(def.scene)
+	if mesh != null:
+		return mesh
 	var block := BoxMesh.new()
 	block.size = def.size_m
 	return block
+
+
+## The mesh of a poured piece in its formwork (its model with "_wet" in the
+## name), or null.
+static func wet_mesh_of(def: PieceDef) -> Mesh:
+	return _mesh_in(def.scene.trim_suffix("_1.glb") + "_wet_1.glb") if def.scene != "" else null
+
+
+static func _mesh_in(scene: String) -> Mesh:
+	if scene == "" or not ResourceLoader.exists(scene):
+		return null
+	var look := ItemLook.apply((load(scene) as PackedScene).instantiate() as Node3D)
+	var found := ItemLook.meshes(look)
+	look.free()
+	return null if found.is_empty() else found[0]
 
 
 ## One wave of what nothing holds any more; the next follows in WAVE_S.
