@@ -9,9 +9,15 @@ extends Node3D
 
 enum Bone { BODY, NECK, HEAD, TAIL, LEGS }
 
-const BODY_SIDES := 12
-const NECK_SIDES := 9
-const LEG_SIDES := 8
+const FUR_SHADER := "res://shaders/fur.gdshader"
+const BODY_SIDES := 18
+const NECK_SIDES := 14
+const LEG_SIDES := 10
+## Rings made of each given one, along a smooth curve through them.
+const FINE := 3
+## Within this distance of the body's surface (m) a leg or the neck takes the
+## shading of the body, so that no edge shows where they grow out of it.
+const JOIN_M := 0.05
 ## Legs in order: hind left, front left, hind right, front right.
 const WALK_PHASES: Array[float] = [0.0, 0.25, 0.5, 0.75]
 const RUN_PHASES: Array[float] = [0.0, 0.5, 0.12, 0.62]
@@ -19,7 +25,7 @@ const RUN_PHASES: Array[float] = [0.0, 0.5, 0.12, 0.62]
 const EASE_S := 0.22
 
 static var _meshes := {}
-static var _material: StandardMaterial3D
+static var _material: ShaderMaterial
 
 ## 0 head up (alert), 1 head at the ground (grazing).
 var graze := 0.0
@@ -139,22 +145,39 @@ static func _point(p: Array) -> Vector3:
 class Loft:
 	var st := SurfaceTool.new()
 	var n := 0
-	var noise := RandomNumberGenerator.new()
 
 	func _init() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		noise.seed = 5
 
 	## A tube through `centres` with half sizes `sizes` (x across, y in the
-	## plane of the tube); `bones`: per ring [bone, weight, bone, weight];
-	## `tint` (up -1..1, share along) gives the colour. Its ends are closed.
+	## plane of the tube); `bones`: per ring {bone: weight}; `tint` (up -1..1,
+	## share along) gives the colour. Its ends are closed. `fine`: rings made
+	## of each given one.
 	func tube(
-		centres: Array[Vector3], sizes: Array[Vector2], bones: Array, sides: int, tint: Callable
+		centres: Array[Vector3],
+		sizes: Array[Vector2],
+		bones: Array,
+		sides: int,
+		tint: Callable,
+		fine := 1
 	) -> void:
-		var last := centres.size() - 1
+		var given := centres.size() - 1
+		var last := given * fine
+		var at: Array[Vector3] = []
+		var wide: Array[Vector2] = []
+		var held: Array[Dictionary] = []
+		for r in last + 1:
+			var k := mini(r / fine, given - 1)
+			var t := float(r - k * fine) / fine
+			var k0 := maxi(k - 1, 0)
+			var k3 := mini(k + 2, given)
+			at.append(centres[k].cubic_interpolate(centres[k + 1], centres[k0], centres[k3], t))
+			var size := sizes[k].cubic_interpolate(sizes[k + 1], sizes[k0], sizes[k3], t)
+			wide.append(size.max(sizes[k].min(sizes[k + 1])))
+			held.append(_between(bones[k], bones[k + 1], t))
 		var first := n
-		for r in centres.size():
-			var ahead := (centres[mini(r + 1, last)] - centres[maxi(r - 1, 0)]).normalized()
+		for r in last + 1:
+			var ahead := (at[mini(r + 1, last)] - at[maxi(r - 1, 0)]).normalized()
 			var across := Vector3.RIGHT
 			if absf(ahead.x) > 0.8:
 				across = Vector3.BACK
@@ -162,35 +185,57 @@ class Loft:
 			across = ahead.cross(up)
 			for s in sides:
 				var a := TAU * s / sides
-				var side := across * cos(a) * sizes[r].x + up * sin(a) * sizes[r].y
+				var side := across * cos(a) * wide[r].x + up * sin(a) * wide[r].y
 				var c: Color = tint.call(side.normalized().y, float(r) / last)
-				_vertex(centres[r] + side, c, bones[r])
+				_vertex(at[r] + side, c, held[r], Vector2(float(s) / sides, _along(at, r)))
 		for r in last:
 			for s in sides:
 				var a := first + r * sides + s
 				var b := first + r * sides + (s + 1) % sides
-				for i: int in [a, a + sides, b, b, a + sides, b + sides]:
+				for i: int in [a, b, a + sides, b, b + sides, a + sides]:
 					st.add_index(i)
 		for end: int in [0, last]:
 			var c: Color = tint.call(0.0, float(end) / last)
-			_vertex(centres[end], c, bones[end])
+			_vertex(at[end], c, held[end], Vector2(0.0, _along(at, end)))
 			for s in sides:
 				var a := first + end * sides + s
 				var b := first + end * sides + (s + 1) % sides
 				for i: int in [n - 1, a, b] if end == 0 else [n - 1, b, a]:
 					st.add_index(i)
 
-	func _vertex(at: Vector3, c: Color, b: Array) -> void:
-		var k := noise.randf_range(0.9, 1.08)
-		st.set_color(Color(c.r * k, c.g * k, c.b * k))
-		st.set_bones(PackedInt32Array([int(b[0]), int(b[2]), 0, 0]))
-		st.set_weights(PackedFloat32Array([float(b[1]), float(b[3]), 0.0, 0.0]))
+	## Metres from the first ring to ring `r`.
+	static func _along(at: Array[Vector3], r: int) -> float:
+		var sum := 0.0
+		for k in r:
+			sum += at[k].distance_to(at[k + 1])
+		return sum
+
+	static func _between(from: Dictionary, to: Dictionary, t: float) -> Dictionary:
+		var out := {}
+		for bone: int in from:
+			out[bone] = float(from[bone]) * (1.0 - t)
+		for bone: int in to:
+			out[bone] = float(out.get(bone, 0.0)) + float(to[bone]) * t
+		return out
+
+	func _vertex(at: Vector3, c: Color, held: Dictionary, uv: Vector2) -> void:
+		var bones := PackedInt32Array([0, 0, 0, 0])
+		var weights := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+		var i := 0
+		for bone: int in held:
+			bones[i] = bone
+			weights[i] = held[bone]
+			i += 1
+		st.set_color(c)
+		st.set_uv(uv)
+		st.set_bones(bones)
+		st.set_weights(weights)
 		st.add_vertex(at)
 		n += 1
 
 
-static func _only(bone: int) -> Array:
-	return [bone, 1.0, 0, 0.0]
+static func _only(bone: int) -> Dictionary:
+	return {bone: 1.0}
 
 
 static func _skin_mesh(look: Dictionary, shade: float) -> Mesh:
@@ -200,18 +245,20 @@ static func _skin_mesh(look: Dictionary, shade: float) -> Mesh:
 	var shank := _tone(look.leg, shade)
 	var fur := func(up: float, _t: float) -> Color:
 		return belly.lerp(back, smoothstep(-1.0, -0.35, up))
-	_rings(loft, look.body, BODY_SIDES, fur, func(_r: int) -> Array: return _only(Bone.BODY))
+	_rings(loft, look.body, BODY_SIDES, fur, func(_r: int) -> Dictionary: return _only(Bone.BODY))
+	var trunk := loft.n
 	var skull := int(look.skull)
-	var on_neck := func(r: int) -> Array:
+	var on_neck := func(r: int) -> Dictionary:
 		if r == 0:
 			return _only(Bone.BODY)
 		if r == 1:
-			return [Bone.BODY, 0.4, Bone.NECK, 0.6]
+			return {Bone.BODY: 0.4, Bone.NECK: 0.6}
 		if r < skull:
 			return _only(Bone.NECK)
-		return [Bone.NECK, 0.5, Bone.HEAD, 0.5] if r == skull else _only(Bone.HEAD)
+		return {Bone.NECK: 0.5, Bone.HEAD: 0.5} if r == skull else _only(Bone.HEAD)
 	_rings(loft, look.neck, NECK_SIDES, fur, on_neck)
 	_legs(loft, look, back, shank)
+	var limbs := loft.n
 	_ears(loft, look.ears, back)
 	_eyes(loft, look.eyes)
 	_tail(loft, look.tail, shade)
@@ -219,13 +266,42 @@ static func _skin_mesh(look: Dictionary, shade: float) -> Mesh:
 		_horns(loft, look.horns)
 	loft.st.generate_normals()
 	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.vertex_color_use_as_albedo = true
-		_material.vertex_color_is_srgb = true
-		_material.roughness = 0.92
-		_material.metallic_specular = 0.25
-	loft.st.set_material(_material)
-	return loft.st.commit()
+		_material = ShaderMaterial.new()
+		_material.shader = load(FUR_SHADER)
+	var arrays := loft.st.commit_to_arrays()
+	_join(arrays, look.body, trunk, limbs)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _material)
+	return mesh
+
+
+## Turns the normals of the vertices from `from` up to `to` toward the ones of
+## the body with the rings `rings`, the nearer they are to its surface.
+static func _join(arrays: Array, rings: Array, from: int, to: int) -> void:
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in range(from, to):
+		var p := at[i]
+		for r in rings.size() - 1:
+			var z0 := -float(rings[r][0])
+			var z1 := -float(rings[r + 1][0])
+			if p.z > z0 or p.z < z1:
+				continue
+			var t := (p.z - z0) / (z1 - z0)
+			var middle := lerpf(float(rings[r][1]), float(rings[r + 1][1]), t)
+			var half := Vector2(float(rings[r][2]), float(rings[r][3])).lerp(
+				Vector2(float(rings[r + 1][2]), float(rings[r + 1][3])), t
+			)
+			var q := Vector2(p.x, p.y - middle) / half
+			var off := (q.length() - 1.0) * minf(half.x, half.y)
+			var out := Vector3(q.x / half.x, q.y / half.y, 0.0).normalized()
+			normals[i] = (
+				out.slerp(normals[i], smoothstep(0.0, JOIN_M, off))
+				if out != Vector3.ZERO
+				else normals[i]
+			)
+	arrays[Mesh.ARRAY_NORMAL] = normals
 
 
 static func _tone(html: String, shade: float) -> Color:
@@ -243,7 +319,7 @@ static func _rings(
 		centres.append(_point(rings[r]))
 		sizes.append(Vector2(float(rings[r][2]), float(rings[r][3])))
 		bones.append(bones_at.call(r))
-	loft.tube(centres, sizes, bones, sides, tint)
+	loft.tube(centres, sizes, bones, sides, tint, FINE)
 
 
 ## Each leg: rings [ahead, up, half size]; from ring `joint` on it is the
@@ -262,7 +338,9 @@ static func _legs(loft: Loft, look: Dictionary, top: Color, shank: Color) -> voi
 			centres.append(_point(ring) + Vector3(x, 0.0, 0.0))
 			sizes.append(Vector2(float(ring[2]) * 0.75, float(ring[2])))
 			if r == joint:
-				bones.append([upper, 0.5, upper + 1, 0.5])
+				bones.append({upper: 0.5, upper + 1: 0.5})
+			elif r == 0:
+				bones.append({Bone.BODY: 0.6, upper: 0.4})  # the skin over the joint
 			else:
 				bones.append(_only(upper if r < joint else upper + 1))
 		loft.tube(
@@ -270,7 +348,8 @@ static func _legs(loft: Loft, look: Dictionary, top: Color, shank: Color) -> voi
 			sizes,
 			bones,
 			LEG_SIDES,
-			func(_up: float, t: float) -> Color: return top.lerp(shank, smoothstep(0.2, 0.7, t))
+			func(_up: float, t: float) -> Color: return top.lerp(shank, smoothstep(0.2, 0.7, t)),
+			FINE
 		)
 
 
@@ -324,7 +403,7 @@ static func _tail(loft: Loft, t: Dictionary, shade: float) -> void:
 		centres.append(root + way * float(t.length_m) * k / 3.0)
 		sizes.append(Vector2.ONE * r * [0.7, 1.0, 0.8, 0.15][k])
 		bones.append(_only(Bone.TAIL))
-	loft.tube(centres, sizes, bones, 6, func(_u: float, _t: float) -> Color: return colour)
+	loft.tube(centres, sizes, bones, 8, func(_u: float, _t: float) -> Color: return colour, FINE)
 
 
 ## Horns or tusks: each branch a list of [ahead, up, aside, radius].
