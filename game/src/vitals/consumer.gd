@@ -6,6 +6,9 @@ extends RefCounted
 ## illness chance. A hit starts the illness effect. Which effects play these
 ## roles comes from the "effects" tuning (illness, heal).
 
+## Something was used up: "food", "heal" or "drink".
+signal used(kind: String)
+
 var vitals: Vitals
 var effects: StatusEffects
 
@@ -34,11 +37,13 @@ func consume(s: ItemStack, now_gmin: float) -> bool:
 	var e := s.def.effect
 	if e.get("kind", "") == "heal":
 		effects.start(str(_cfg.heal), now_gmin, vitals.gmin_real_s)
+		used.emit("heal")
 		return true
 	vitals.add("hunger", float(e.get("hunger", 0.0)))
 	vitals.add("thirst", float(e.get("thirst", 0.0)))
 	vitals.add("health", float(e.get("health", 0.0)))
 	_illness_roll(float(e.get("illness_chance", 0.0)), now_gmin)
+	used.emit("food")
 	return true
 
 
@@ -55,6 +60,7 @@ func use_slot(inv: Inventory, i: int, now_gmin: float) -> bool:
 func drink(thirst: float, illness_chance: float, now_gmin: float) -> void:
 	vitals.add("thirst", thirst)
 	_illness_roll(illness_chance, now_gmin)
+	used.emit("drink")
 
 
 func _illness_roll(chance: float, now_gmin: float) -> void:
