@@ -244,6 +244,15 @@ func test_look_numbers_reach_the_shader() -> void:
 	water.free()
 
 
+func test_waves_need_room() -> void:
+	var pond := PackedVector2Array(
+		[Vector2(0, 0), Vector2(150, 0), Vector2(150, 900), Vector2(0, 900)]
+	)
+	check_near(Water.wave_share(pond), 150.0 / Water.FULL_WAVES_M, 1e-6, "by its narrow side")
+	var scale := Transform2D(0.0, Vector2(100, 100), 0.0, Vector2.ZERO)
+	check_eq(Water.wave_share(scale * pond), 1.0, "a wide one has the sea's waves")
+
+
 func test_the_desktop_path_follows_the_preset() -> void:
 	var saved := Quality.current
 	Quality.current = {"water_refraction": false}
