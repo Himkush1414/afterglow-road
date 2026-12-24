@@ -6,12 +6,18 @@ extends StaticBody3D
 ## fire to clock_now's game minute with the weather at its position
 ## (weather_at: [wind direction, effective wind m/s, rain load 0..1]),
 ## counts the embers relight in real seconds and gives the weather to the
-## look. Numbers: the "fire" and "fire_fx" tuning groups.
+## look. The first fire of the group picks for all of them which lights cast
+## shadows (FireVisual.pick_shadows). Numbers: the "fire" and "fire_fx" tuning
+## groups.
 
 ## Asked to be taken apart (only a fire the player built: can_pack).
 signal packed
 ## The hands go to work at it (smithing at a hot furnace).
 signal station_used
+
+const GROUP := &"fire_places"
+## Seconds between two picks of the lights that cast shadows.
+const SHADOWS_S := 0.25
 
 ## Text key of the fire's name (the build piece's name).
 @export var name_key := ""
@@ -28,6 +34,9 @@ var clock_now: Callable = func() -> float: return 0.0
 ## [wind direction (Vector3), effective wind m/s, rain load on the fire].
 var weather_at: Callable = func(_pos: Vector3) -> Array: return [Vector3.ZERO, 0.0, 0.0]
 var errors: PackedStringArray = []
+
+var _phone := false
+var _shadows_in_s := 0.0
 
 
 ## Builds a fire of type `kind` from the "fire" tuning `cfg` and the
@@ -65,6 +74,8 @@ func setup(
 	interactable.name_key = name_key
 	interactable.priority = Interactable.PRIORITY_FIRE
 	add_child(interactable)
+	_phone = phone
+	add_to_group(GROUP)
 	return true
 
 
@@ -85,3 +96,17 @@ func _process(delta: float) -> void:
 	fire.advance_to(now, float(w[1]), float(w[2]))
 	fire.tick_real(delta, now)
 	visual.set_weather(w[0], float(w[1]), float(w[2]))
+	_pick_shadows(delta)
+
+
+func _pick_shadows(delta: float) -> void:
+	_shadows_in_s -= delta
+	if _shadows_in_s > 0.0 or get_tree().get_first_node_in_group(GROUP) != self:
+		return
+	_shadows_in_s = SHADOWS_S
+	var looks: Array = get_tree().get_nodes_in_group(GROUP).map(
+		func(p: FirePlace) -> FireVisual: return p.visual
+	)
+	var cam := get_viewport().get_camera_3d()
+	var eye := cam.global_position if cam != null else global_position
+	FireVisual.pick_shadows(looks, eye, _phone)
