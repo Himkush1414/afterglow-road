@@ -107,3 +107,28 @@ func test_the_first_fire_picks_who_casts_shadows() -> void:
 	near._pick_shadows(1.0)
 	check(near.visual.light.shadow_enabled, "on a phone the nearer one")
 	check(not far.visual.light.shadow_enabled, "and no other")
+
+
+func test_smoke_stops_at_the_roof() -> void:
+	var p := _place()
+	p.fire.state = FireSource.State.BURNING
+	var free := float(VIS.FX.smoke_life_s)
+	var high := 0.8 * free * float(VIS.FX.smoke_rise_ms)
+	var roof := StaticBody3D.new()
+	roof.collision_layer = FirePlace.ROOFS
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 0.2, 4.0)
+	shape.shape = box
+	roof.add_child(shape)
+	_root.add_child(roof)
+	roof.position.y = high + 0.1
+	await tree.physics_frame
+	await tree.physics_frame
+	p._look_for_roof(1.0)
+	var low := p.visual.smoke.lifetime
+	check_near(low, 0.8 * free, 1e-3, "up to the roof")
+	roof.free()
+	await tree.physics_frame
+	p._look_for_roof(1.0)
+	check_near(p.visual.smoke.lifetime, free, 1e-6, "open again")

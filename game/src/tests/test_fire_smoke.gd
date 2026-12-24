@@ -58,3 +58,17 @@ func test_rises_and_bends_with_the_wind() -> void:
 	s.set_wind(Vector3(0.0, 2.0, -5.0), 10.0)
 	check(pm.gravity.is_equal_approx(Vector3(0.0, 0.0, -3.0)), "bent downwind: %s" % pm.gravity)
 	check(s.draw_pass_1 == _smoke(true).draw_pass_1, "one draw mesh for every fire")
+
+
+func test_ends_at_a_ceiling_as_dense_as_before() -> void:
+	var s := _smoke()
+	s.show_level(2)
+	s.set_ceiling(2.25)
+	check_near(s.lifetime * 1.5, 2.25, 1e-5, "it rises to the ceiling")
+	check_near(s.amount_ratio / s.lifetime, 20.0 / 60.0 / 3.0, 1e-5, "as many a second")
+	s.show_level(3)
+	check_near(s.amount_ratio, 40.0 / 60.0 / 2.0, 1e-5, "kept for the next level")
+	s.set_ceiling(0.1)
+	check_near(s.lifetime, FireSmoke.LEAST_LIFE_S, 1e-6)
+	s.set_ceiling(INF)
+	check_near(s.lifetime, 3.0, 1e-6, "open sky")
