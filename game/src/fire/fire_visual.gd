@@ -15,6 +15,9 @@ extends Node3D
 ## reads dark with glowing cracks) and its own smoke and steam (they would
 ## read as orange balls, and lit particles cost fill rate on phones).
 
+## Fires whose light casts shadows on desktop: each costs 0.5 to 0.8 ms at 1080p.
+const DESKTOP_SHADOWS := 2
+
 var fire: FireSource
 var flame: FireFlame
 var light: FireLight
@@ -138,20 +141,21 @@ func show_all() -> void:
 	steam.show_rain(1.0, true)
 
 
-## Fire light shadows (02 §2): on desktop every lit fire casts them; on the
-## phone path only the lit fire nearest to `eye`.
+## Fire light shadows (02 §2): the DESKTOP_SHADOWS lit fires nearest to `eye`
+## cast them, on the phone path only the nearest.
 static func pick_shadows(looks: Array, eye: Vector3, phone: bool) -> void:
-	var nearest: FireVisual = null
-	var best := INF
+	var lit := looks.filter(func(v: FireVisual) -> bool: return v.light.visible)
+	lit.sort_custom(
+		func(a: FireVisual, b: FireVisual) -> bool:
+			return (
+				a.global_position.distance_squared_to(eye)
+				< b.global_position.distance_squared_to(eye)
+			)
+	)
+	var most := 1 if phone else DESKTOP_SHADOWS
+	var chosen := lit.slice(0, most)
 	for v: FireVisual in looks:
-		if not v.light.visible:
-			continue
-		var d := v.global_position.distance_squared_to(eye)
-		if d < best:
-			best = d
-			nearest = v
-	for v: FireVisual in looks:
-		v.light.shadow_enabled = v.light.visible and (not phone or v == nearest)
+		v.light.shadow_enabled = v in chosen
 
 
 ## Share (0..1) of the tinder burned while igniting.
