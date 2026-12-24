@@ -3,8 +3,8 @@ extends Node3D
 ## The sun and the moon as two directional lights (08 §2.2, §2.3). Their
 ## directions follow the clock; colour and energy come from the sky ramp
 ## and the moon's phase. Only one casts shadows: the sun while its
-## elevation is above sun_shadow_above_deg, else the moon. Updated once per
-## game minute from the clock given to `setup`.
+## elevation is above sun_shadow_above_deg, else the moon. They turn every
+## frame; the rest is updated once per game minute.
 
 var errors: PackedStringArray = []
 var sun: DirectionalLight3D
@@ -53,20 +53,29 @@ func _process(_delta: float) -> void:
 	var g := int(_clock.now_gmin)
 	if g != _applied_gmin:
 		apply(float(g))
+	turn(_clock.now_gmin)
+
+
+## Turns both lights to where they are at `gmin`. Every frame, not once per
+## game minute: then all shadows would jump together every other second.
+func turn(gmin: float) -> void:
+	var hours := fmod(gmin, GameClock.GMIN_PER_DAY) / 60.0
+	_aim(sun, _clock.sun_elevation_deg(hours), _clock.sun_azimuth_deg(hours))
+	var p := _clock.moon_phase(gmin)
+	_aim(moon, _clock.moon_elevation_deg(hours, p), _clock.moon_azimuth_deg(hours, p))
 
 
 ## Sets both lights for `gmin` game minutes since day 1, 00:00.
 func apply(gmin: float) -> void:
 	_applied_gmin = int(gmin)
+	turn(gmin)
 	var hours := fmod(gmin, GameClock.GMIN_PER_DAY) / 60.0
 	var sun_e := _clock.sun_elevation_deg(hours)
 	var r := ramp.at(sun_e)
-	_aim(sun, sun_e, _clock.sun_azimuth_deg(hours))
 	sun.light_color = r.sun_colour
 	sun.light_energy = float(r.sun_energy) * (1.0 - float(_cfg.overcast_sun_dim) * cloud_cover)
 	var p := _clock.moon_phase(gmin)
 	var moon_e := _clock.moon_elevation_deg(hours, p)
-	_aim(moon, moon_e, _clock.moon_azimuth_deg(hours, p))
 	moon.light_color = _moon_colour
 	var lit := (
 		float(_cfg.moon_energy_base)

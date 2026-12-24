@@ -148,6 +148,20 @@ func test_energies_and_colours() -> void:
 	lights.free()
 
 
+func test_the_lights_turn_between_game_minutes() -> void:
+	var lights := _rig(CLOCK, SKY)
+	var toward := func() -> Vector3: return lights.sun.basis.z
+	lights.turn(9.0 * 60.0)
+	var from: Vector3 = toward.call()
+	lights.turn(9.0 * 60.0 + 0.5)
+	var half: Vector3 = toward.call()
+	lights.turn(9.0 * 60.0 + 1.0)
+	var to: Vector3 = toward.call()
+	check(half.distance_to(from) > 1e-4, "it moves within a minute")
+	check_near(half.angle_to(from), to.angle_to(from) * 0.5, 1e-4, "halfway after half of it")
+	lights.free()
+
+
 func _one_shadow_over_a_day(lights: SkyLights, label: String) -> void:
 	var bad := 0
 	for m in int(GameClock.GMIN_PER_DAY):
