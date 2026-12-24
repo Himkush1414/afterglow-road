@@ -61,6 +61,17 @@ func test_wood_shows_its_grain() -> void:
 		root.free()
 
 
+func test_cement_is_textured_over_the_world() -> void:
+	var there := ResourceLoader.exists("%s/%s" % [ContentDB.root, ItemLook.TEXTURES.cement[0]])
+	var root := _model("cement", true)
+	ItemLook.apply(root)
+	var mat := _material(root)
+	check_eq(mat.albedo_texture != null, there, "without texture coordinates")
+	check(mat.uv1_triplanar and mat.uv1_world_triplanar, "it runs on from piece to piece")
+	check_near(mat.uv1_scale.x, 1.0 / ItemLook.WORLD_M.cement, 1e-4)
+	root.free()
+
+
 func test_every_item_scene_shows_its_colours() -> void:
 	var seen := 0
 	for id: String in ContentDB.ids("items"):
