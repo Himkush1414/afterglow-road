@@ -242,3 +242,15 @@ func test_two_handed_pose_puts_the_left_hand_on_grip_l() -> void:
 	check(_hands.hold(one, "small_1h"), "one-handed pose")
 	check_eq((_skel.get_node("LeftArmIK") as TwoBoneIK3D).influence, 0.0, "left hand free")
 	item.free()
+
+
+func test_sleeves_follow_the_hands_that_are_drawn() -> void:
+	if not _cfg.has("sleeve") or not check(_hands.setup(_skel, _cfg), ", ".join(_hands.errors)):
+		return
+	_hands.show_sleeves(Vector2(0.0, 1.0))
+	var seen := {}
+	for part: MeshInstance3D in _skel.find_children("*Sleeve", "MeshInstance3D", true, false):
+		seen[String(part.get_parent().name)] = part.visible
+	check_eq(seen.size(), 4, "two on each arm")
+	for arm: String in seen:
+		check_eq(seen[arm], arm.begins_with("Right"), arm)

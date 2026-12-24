@@ -8,6 +8,10 @@
 uniform mat4 view_local;
 // The main camera leaves this surface out; mirrors and shadows keep it.
 uniform bool hidden_first_person = false;
+// How much of the left (x) and right (y) hand the main camera draws, 0..1:
+// idle hands hang below the view, where their open sleeves would show.
+uniform vec2 hands_shown = vec2(1.0);
+varying float shown;
 // Mirrors show this flat colour instead of the surface; alpha 0: the surface.
 uniform vec4 mirror_colour : source_color = vec4(0.0);
 uniform vec4 albedo : source_color = vec4(1.0);
@@ -36,13 +40,15 @@ bool is_main_camera(bool shadow_pass, uint visible_layers) {
 
 void vertex() {
 	bool main_camera = is_main_camera(IN_SHADOW_PASS, CAMERA_VISIBLE_LAYERS);
+	// The bodies face +Z, so their left is +X.
+	shown = main_camera ? (VERTEX.x > 0.0 ? hands_shown.x : hands_shown.y) : 1.0;
 	mat4 m = main_camera ? view_local : MODELVIEW_MATRIX;
 	VERTEX = (m * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize((m * vec4(NORMAL, 0.0)).xyz);
 	TANGENT = normalize((m * vec4(TANGENT, 0.0)).xyz);
 	BINORMAL = normalize((m * vec4(BINORMAL, 0.0)).xyz);
 	Z_CLIP_SCALE = main_camera ? view_depth : 1.0;
-	if (hidden_first_person && main_camera) {
+	if ((hidden_first_person && main_camera) || shown <= 0.0) {
 		VERTEX = vec3(0.0, 0.0, 1.0);  // one point behind the camera: nothing drawn
 	}
 }
@@ -51,6 +57,12 @@ void fragment() {
 	if (!FRONT_FACING && !back_faces_first_person
 			&& is_main_camera(IN_SHADOW_PASS, CAMERA_VISIBLE_LAYERS)) {
 		discard;
+	}
+	if (shown < 1.0) {
+		float grain = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
+		if (grain >= shown) {
+			discard;
+		}
 	}
 	vec4 c = albedo * texture(albedo_texture, UV);
 	ALBEDO = c.rgb * mix(vec3(1.0), flush_colour, flush);

@@ -38,6 +38,8 @@ var held_pose := ""
 var held_edge := Vector3.ZERO
 ## The item in the left hand, or null.
 var held_left: Node3D
+## The sleeves of both arms (first person only).
+var _sleeves: Array[MeshInstance3D] = []
 
 var _cfg := {}
 var _right_ik: TwoBoneIK3D
@@ -238,6 +240,14 @@ func advance(delta: float) -> void:
 		_right_ik.active = false
 
 
+## Shows the sleeves of the hands that are drawn (PlayerBody.hands_shown).
+func show_sleeves(share: Vector2) -> void:
+	for part in _sleeves:
+		if is_instance_valid(part):
+			var left := String(part.get_parent().name).begins_with("Left")
+			part.visible = (share.x if left else share.y) > 0.5
+
+
 ## A sleeve from the shoulder to the elbow and one on to the wrist.
 func _add_sleeve(bones: Array[String], cfg: Dictionary) -> void:
 	var cloth := StandardMaterial3D.new()
@@ -266,6 +276,7 @@ func _add_sleeve(bones: Array[String], cfg: Dictionary) -> void:
 		at.bone_name = bones[i]
 		ItemLook.in_view(part)
 		at.add_child(part)
+		_sleeves.append(part)
 
 
 ## A rounded band around the wrist; the hand's bone starts there and points
