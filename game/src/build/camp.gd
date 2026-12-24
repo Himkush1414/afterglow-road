@@ -16,6 +16,7 @@ const STATION := &"station"
 const SNARE := &"snare"
 const KINDS := {
 	&"campfire": FIRE,
+	&"hearth": FIRE,
 	&"furnace": FIRE,
 	&"kiln": FIRE,
 	&"tent": BED,
@@ -346,13 +347,29 @@ func _fire(piece: PieceDef, at: Transform3D, saved: Variant) -> Node3D:
 		return null
 	place.can_pack = true
 	place.station_used.connect(_open_station.bind(piece.id))
-	if piece.size_m.y > 1.0:  # more than a ring of stones to step over
+	var flue := Flue.scene_of(piece)
+	if flue != "":
+		_add_flue(place, piece, flue)
+	elif piece.size_m.y > 1.0:  # more than a ring of stones to step over
 		place.add_child(_block(piece.size_m))
 	if piece.scene != "":
 		place.add_child(look_of(piece))
 	if saved is Dictionary:
 		place.fire.load_save(saved, ContentDB.item)
 	return place
+
+
+## Gives the fireplace its shapes and a flue that leaves through the roof.
+func _add_flue(place: FirePlace, piece: PieceDef, model: String) -> void:
+	for shape in Flue.shapes(piece.size_m):
+		place.add_child(shape)
+	var look := ItemLook.apply((load(model) as PackedScene).instantiate() as Node3D)
+	var flue := Flue.new()
+	flue.setup(piece.size_m.y, ItemLook.meshes(look)[0], place.visual.smoke)
+	look.free()
+	place.add_child(flue)
+	if buildings != null:
+		buildings.changed.connect(flue.look_up.unbind(1))  # ends with the flue
 
 
 func _bed(piece: PieceDef, uid: int) -> CampBed:
