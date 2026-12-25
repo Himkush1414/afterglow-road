@@ -99,3 +99,16 @@ func test_use_slot_takes_one() -> void:
 	check(inv.slots[0] == null, "slot empty")
 	check(not _c.use_slot(inv, 0, 0.0), "nothing to eat")
 	check(not _c.use_slot(inv, 99, 0.0), "no such slot")
+
+
+func test_a_remedy_starts_its_own_effect_and_ends_what_it_cures() -> void:
+	var ill := str(_cfg.illness)
+	_fx.apply(ill, 0.0, 100.0)
+	check(_c.consume(_stack({"kind": "heal", "status": ill}), 5.0), "used")
+	check_near(_fx.left_gmin(ill, 5.0), _fx.duration_gmin(ill, _v.gmin_real_s), 1e-6, "named")
+	check(not _fx.is_active(str(_cfg.heal), 5.0), "not the common one")
+	check(
+		_c.consume(_stack({"kind": "food", "thirst": 3, "cures": ill, "spoil_gh": 0}), 6.0), "drunk"
+	)
+	check(not _fx.is_active(ill, 6.0), "cured")
+	check_near(_v.thirst, 13.0, 1e-6, "and food all the same")

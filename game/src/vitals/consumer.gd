@@ -2,7 +2,8 @@ class_name Consumer
 extends RefCounted
 ## Eating, drinking and healing (13 §5, §9, 12 §5, Q-172). Food adds its
 ## hunger, thirst and health to the vitals and rolls its illness chance; a
-## heal item starts the heal effect; a drink adds thirst and rolls its
+## heal item starts the heal effect, or the one it names ("status"); either
+## ends the effect it "cures" first; a drink adds thirst and rolls its
 ## illness chance. A hit starts the illness effect. Which effects play these
 ## roles comes from the "effects" tuning (illness, heal).
 
@@ -35,8 +36,10 @@ func consume(s: ItemStack, now_gmin: float) -> bool:
 	if not can_consume(s, now_gmin):
 		return false
 	var e := s.def.effect
+	if e.has("cures"):
+		effects.remove(str(e.cures))
 	if e.get("kind", "") == "heal":
-		effects.start(str(_cfg.heal), now_gmin, vitals.gmin_real_s)
+		effects.start(str(e.get("status", _cfg.heal)), now_gmin, vitals.gmin_real_s)
 		used.emit("heal")
 		return true
 	vitals.add("hunger", float(e.get("hunger", 0.0)))
