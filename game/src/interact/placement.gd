@@ -8,6 +8,7 @@ extends Node3D
 ## the "handling" tuning group and the interaction reach. start_free shows
 ## something else in place of a held item: a piece to set up (Camp).
 
+const NOWHERE := "ghost.needs_foundation"
 const GHOST_SHADER := preload("res://shaders/ghost.gdshader")
 const VALID_COLOUR := Color(0.3, 1.0, 0.4)
 const INVALID_COLOUR := Color(1.0, 0.25, 0.2)
@@ -33,6 +34,8 @@ var done := Callable()
 ## For a piece of a building: Callable(origin, end, hit, turns) -> [place,
 ## reason], or [] where nothing can go; it finds the place itself.
 var snap := Callable()
+## What `reason` says while `snap` finds no place.
+var nowhere := NOWHERE
 ## How often the ghost was turned (snapped pieces).
 var turns := 0
 
@@ -106,6 +109,7 @@ func stop() -> void:
 	valid = false
 	done = Callable()
 	snap = Callable()
+	nowhere = NOWHERE
 	turns = 0
 	_upright = false
 	_lift_m = LIFT_M
@@ -130,7 +134,7 @@ func update(space: PhysicsDirectSpaceState3D, origin: Vector3, dir: Vector3) -> 
 		var found: Array = snap.call(origin, end, not hit.is_empty(), turns)
 		ghost.visible = not found.is_empty()
 		if found.is_empty():
-			_mark(false, "ghost.needs_foundation")
+			_mark(false, nowhere)
 			return
 		pose = found[0]
 		ghost.global_transform = pose

@@ -174,5 +174,9 @@ func test_a_snapped_ghost_goes_where_it_is_told() -> void:
 	answer.clear()
 	_place.update(_root.get_world_3d().direct_space_state, EYE, Vector3.FORWARD)
 	check_eq([_place.valid, _place.ghost.visible], [false, false], "nowhere")
+	check_eq(_place.reason, "ghost.needs_foundation")
+	_place.nowhere = "ghost.reach"
+	_place.update(_root.get_world_3d().direct_space_state, EYE, Vector3.FORWARD)
+	check_eq(_place.reason, "ghost.reach", "a piece that needs nothing below")
 	_place.stop()
-	check_eq(_place.turns, 0)
+	check_eq([_place.turns, _place.nowhere], [0, "ghost.needs_foundation"], "as at first")
