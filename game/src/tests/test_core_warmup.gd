@@ -39,8 +39,10 @@ func test_every_custom_shader_is_drawn() -> void:
 	var sky := w.environment.environment.sky.sky_material as ShaderMaterial
 	if sky != null:
 		drawn[sky.shader.resource_path] = true
+	var other := [SkyDome.SHADER, SkyDome.DEEP_SHADER]
+	other.erase(SkyDome.shader_path())
 	for path in Warmup.SHADERS:
-		check(drawn.has(path), "%s drawn" % path)
+		check_eq(drawn.has(path), not path in other, "%s drawn" % path)
 	var mirror := w.find_child("Mirror", false, false) as Mirror
 	check(mirror != null and mirror.live, "a live mirror")
 	w.free()

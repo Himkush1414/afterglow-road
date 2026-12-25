@@ -69,6 +69,10 @@ func test_setup_builds_an_incremental_sky() -> void:
 	check_eq(_dome.environment.ambient_light_source, Environment.AMBIENT_SOURCE_SKY)
 	check_eq(_dome.sky.process_mode, Sky.PROCESS_MODE_INCREMENTAL)
 	check_eq(_dome.sky.radiance_size, Sky.RADIANCE_SIZE_128)
+	var deep := Water.uses_desktop_path()
+	var want := SkyDome.DEEP_SHADER if deep else SkyDome.SHADER
+	check_eq(_dome.material.shader.resource_path, want)
+	check_eq(_dome.material.get_shader_parameter("puff_tex") != null, deep, "with its billows")
 	var other := SkyDome.new()
 	check(other.setup(_clock, _lights, 64), "64 is supported")
 	check_eq(other.sky.radiance_size, Sky.RADIANCE_SIZE_64)
@@ -76,14 +80,16 @@ func test_setup_builds_an_incremental_sky() -> void:
 	other.free()
 
 
-func test_shader_declares_every_pair() -> void:
-	var names: Array[String] = []
-	for u: Dictionary in _dome.material.shader.get_shader_uniform_list():
-		names.append(u.name)
-	for key in SkyDome.KEYS:
-		check("prev_" + key in names and "next_" + key in names, "pair %s" % key)
-	for key: String in ["blend_t0", "blend_s", "time_rollover_s", "pole"]:
-		check(key in names, key)
+func test_both_shaders_declare_every_pair() -> void:
+	for path: String in [SkyDome.SHADER, SkyDome.DEEP_SHADER]:
+		var names: Array[String] = []
+		for u: Dictionary in (load(path) as Shader).get_shader_uniform_list():
+			names.append(u.name)
+		for key in SkyDome.KEYS:
+			check("prev_" + key in names and "next_" + key in names, "pair %s" % key)
+		for key: String in ["blend_t0", "blend_s", "time_rollover_s", "pole"]:
+			check(key in names, key)
+		check_eq("puff_tex" in names, path == SkyDome.DEEP_SHADER, "clouds to look into")
 
 
 func test_one_update_per_game_minute() -> void:
@@ -166,6 +172,10 @@ func test_cloud_noise_and_cover() -> void:
 	_dome.cloud_darkness = 0.3
 	var v := _dome.values_at(720.0)
 	check_eq([v.cloud_cover, v.cloud_darkness], [0.6, 0.3], "weather inputs reach the shader")
+	_dome.cloud_darkness = 0.0
+	var fair := _dome.values_at(720.0)
+	for key: String in ["zenith", "horizon"]:
+		check((v[key] as Color).v < (fair[key] as Color).v, "dark clouds dim the " + key)
 
 
 func _glow_dome() -> SkyDome:

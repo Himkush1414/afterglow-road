@@ -38,6 +38,7 @@ const SHADERS: Array[String] = [
 	"res://shaders/ruin.gdshader",
 	"res://shaders/screen_effects.gdshader",
 	"res://shaders/sky.gdshader",
+	"res://shaders/sky_deep.gdshader",
 	"res://shaders/terrain.gdshader",
 	"res://shaders/mist.gdshader",
 	"res://shaders/node_rock.gdshader",
@@ -102,7 +103,7 @@ func _fire() -> void:
 	look.show_all()
 
 
-## A quad per spatial shader in front of the camera; the sky shader as the sky.
+## A quad per spatial shader in front of the camera; the sky's own as the sky.
 func _shaders(env: Environment) -> void:
 	var i := 0
 	for path in SHADERS:
@@ -110,7 +111,8 @@ func _shaders(env: Environment) -> void:
 		var mat := ShaderMaterial.new()
 		mat.shader = sh
 		if sh.get_mode() == Shader.MODE_SKY:
-			env.sky.sky_material = mat
+			if path == SkyDome.shader_path():
+				env.sky.sky_material = mat
 			continue
 		if sh.get_mode() == Shader.MODE_CANVAS_ITEM:
 			_canvas_rect(path, mat)
