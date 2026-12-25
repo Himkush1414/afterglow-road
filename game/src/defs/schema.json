@@ -407,6 +407,11 @@
 									},
 									"optional": true
 								},
+								"bend_m": {
+									"type": "number",
+									"min": 0,
+									"optional": true
+								},
 								"pull_m": {
 									"type": "list",
 									"min_len": 2,

@@ -156,3 +156,37 @@ func test_the_best_arrow_carried_is_shot() -> void:
 	carried.clear()
 	check_eq(PlayerWeapons.choose_ammo(w, count), &"plain", "named when there is none")
 	check_eq(PlayerWeapons.choose_ammo({}, count), &"", "not a bow")
+
+
+func test_the_limbs_bend_with_the_string() -> void:
+	var held := MeshInstance3D.new()
+	tree.root.add_child(held)
+	_made.append(held)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(
+		[Vector3.ZERO, Vector3(-0.1, 0.6, 0), Vector3(0, -0.6, 0)]
+	)
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	held.mesh = mesh
+	var look := WeaponLook.new()
+	var cfg := {"tip": [-0.1, 0.6], "pull_m": [0.1, 0.4], "string_r": 0.001, "bend_m": 0.1}
+	cfg.string_colour = "#a08060"
+	look.setup(held, cfg, null)
+	check_eq(mesh.get_blend_shape_count(), 0, "the shared mesh stays")
+	check_eq(held.mesh.get_blend_shape_count(), 1, "its own has the drawn shape")
+	var rest: PackedVector3Array = held.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(rest[1].distance_to(Vector3(-0.1, 0.6, 0)) < 1e-3, "straight at rest: %s" % rest[1])
+	var shape: Array = (held.mesh as ArrayMesh).surface_get_blend_shape_arrays(0)[0]
+	var points: PackedVector3Array = shape[Mesh.ARRAY_VERTEX]
+	check(points[0].is_equal_approx(Vector3.ZERO), "the handle stays")
+	check(
+		points[1].distance_to(Vector3(-0.2, 0.555, 0)) < 1e-3, "the tip comes back: %s" % points[1]
+	)
+	look.show_draw(1.0, false, 0.1)
+	check_near(held.get_blend_shape_value(0), 1.0, 1e-5, "drawn")
+	var s := look.get_child(0) as MeshInstance3D
+	var end := s.transform * Vector3(0, -0.5, 0)
+	check(end.distance_to(Vector3(-0.2, 0.555, 0)) < 1e-4, "the string stays on it: %s" % end)

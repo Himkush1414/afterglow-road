@@ -8,12 +8,18 @@ extends Node3D
 
 const STRING_SURFACE := "string"
 const STRING_SIDES := 5
+## A limb bends little near the handle and more toward its tip.
+const BEND_POWER := 2.0
+## How much nearer the tips come to each other than they come back.
+const SHORTER := 0.45
 
 ## How far the drawing hand is behind the handle, metres (0: no string).
 var pull_m := 0.0
 
 var _look := {}
 var _held: Node3D
+## The bow's parts with a blend shape of the drawn bow.
+var _limbs: Array[MeshInstance3D] = []
 ## Child of the held visual -> its transform at rest (what a sling turns).
 var _parts := {}
 var _ammo: Node3D
@@ -42,6 +48,8 @@ func setup(held: Node3D, look: Dictionary, ammo: ItemDef) -> void:
 			ItemLook.in_view(m)
 			add_child(m)
 			_strings.append(m)
+	if look.has("bend_m"):
+		_bend_limbs()
 	show_draw(0.0, false, 0.0)
 
 
@@ -70,6 +78,9 @@ func show_draw(share: float, loaded: bool, delta: float) -> void:
 		pull_m = lerpf(float(_look.pull_m[0]), float(_look.pull_m[1]), share)
 		var nock := Vector3(-pull_m, 0.0, 0.0)
 		var tip := Vector3(float(_look.tip[0]), float(_look.tip[1]), 0.0)
+		tip = bent(tip, tip.y, float(_look.get("bend_m", 0.0)) * share)
+		for m in _limbs:
+			m.set_blend_shape_value(0, share)
 		_stretch(_strings[0], tip, nock)
 		_stretch(_strings[1], Vector3(tip.x, -tip.y, 0.0), nock)
 		if _ammo != null:
@@ -87,6 +98,48 @@ func show_draw(share: float, loaded: bool, delta: float) -> void:
 			c.transform = turn * (_parts[c] as Transform3D)
 		if _ammo != null:
 			_ammo.position = Vector3(0.0, -float(_look.pouch_m), 0.0)
+
+
+## Where the point `p` of a bow with tips `tip_y` from the handle is when the
+## tips are drawn back by `bend` metres.
+static func bent(p: Vector3, tip_y: float, bend: float) -> Vector3:
+	var t := pow(absf(p.y) / tip_y, BEND_POWER)
+	return p - Vector3(bend * t, bend * SHORTER * t * signf(p.y), 0.0)
+
+
+## Gives the bow's meshes a blend shape of the bow drawn as far as it goes.
+func _bend_limbs() -> void:
+	for n: Node in [_held] + _held.find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		if m == null or not m.mesh is ArrayMesh or m in _strings or is_ancestor_of(m):
+			continue
+		var over: Array[Material] = []
+		for i in m.mesh.get_surface_count():
+			over.append(m.get_surface_override_material(i))
+		m.mesh = bent_mesh(m.mesh as ArrayMesh, float(_look.tip[1]), float(_look.bend_m))
+		for i in over.size():
+			m.set_surface_override_material(i, over[i])
+		_limbs.append(m)
+
+
+## `mesh` with the blend shape "drawn".
+static func bent_mesh(mesh: ArrayMesh, tip_y: float, bend: float) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	out.add_blend_shape(&"drawn")
+	out.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	for i in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(i)
+		var points := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+		for k in points.size():
+			points[k] = bent(points[k], tip_y, bend)
+		var shape := []
+		shape.resize(Mesh.ARRAY_MAX)
+		shape[Mesh.ARRAY_VERTEX] = points
+		shape[Mesh.ARRAY_NORMAL] = arrays[Mesh.ARRAY_NORMAL]
+		shape[Mesh.ARRAY_TANGENT] = arrays[Mesh.ARRAY_TANGENT]
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [shape])
+		out.surface_set_material(i, mesh.surface_get_material(i))
+	return out
 
 
 ## The model's own string gives way to the moving one.
