@@ -283,6 +283,9 @@ func _begin_building(recipe: RecipeDef, piece: PieceDef, turns := 0) -> void:
 		func(at: Transform3D) -> void: _pay_at(at, _pay_and_build.bind(recipe, piece))
 	)
 	player.placement.turns = turns
+	# a piece that stands on the ground needs no other, only a nearer spot
+	if piece.support_base > 0.0:
+		player.placement.nowhere = BuildSnap.REACH
 	player.interactor.blocked = true
 	InputRouter.placing = true
 
