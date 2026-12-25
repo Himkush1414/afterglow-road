@@ -189,3 +189,31 @@ func test_added_cells_draw_only_what_the_fade_shows() -> void:
 				hidden_shown += int(a[k * GrassField.STRIDE + 12] < keep)
 	check(cut > 0, "some draws are cut")
 	check_eq(hidden_shown, 0, "no plant past a cut is one the fade shows")
+
+
+func test_nothing_grows_on_the_rocks_of_a_region() -> void:
+	if not _setup():
+		return
+	var eye := _eye(208.0, 208.0)
+	check(_settle(eye), "settles")
+	var o := _field.cell_origin(Vector2i(6, 6))
+	var on_rock := func() -> int:
+		var n := 0
+		for a in _field.build_cell(Vector2i(6, 6)):
+			for i in a.size() / GrassField.STRIDE:
+				var p := Vector2(a[i * GrassField.STRIDE + 3], a[i * GrassField.STRIDE + 11])
+				n += int(p.distance_to(Vector2(1.0, 16.0)) <= 5.0)
+		return n
+	var before: int = on_rock.call()
+	check(before > 0, "control: plants where the rock comes")
+	# one rock over the edge of two cells, and another region's in the same cells
+	var rock := PackedVector3Array([Vector3(o.x + 1.0, o.z + 16.0, 5.0)])
+	_field.set_rocks(Vector2i(0, 0), rock)
+	_field.set_rocks(Vector2i(1, 0), PackedVector3Array([Vector3(o.x + 28.0, o.z + 4.0, 1.0)]))
+	check(not _field.is_settled(), "its cells wait for their rebuild")
+	check_eq(on_rock.call(), 0, "bare")
+	_field.set_rocks(Vector2i(1, 0), PackedVector3Array())
+	check_eq(on_rock.call(), 0, "another region going away changes nothing")
+	_field.set_rocks(Vector2i(0, 0), PackedVector3Array())
+	check_eq(on_rock.call(), before, "grown again when the region is gone")
+	check(_settle(eye), "settles again")

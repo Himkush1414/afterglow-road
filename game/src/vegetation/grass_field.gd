@@ -91,6 +91,7 @@ var worst_cut_usec := 0
 var worst_build_usec := 0
 
 var _world: WorldData
+var _rocks := RockGaps.new()
 var _cfg := {}
 var _mult := 1.0
 ## The shader's fade band (share of radius_m); -1: not in the tuning.
@@ -349,7 +350,7 @@ func cell_origin(cell: Vector2i) -> Vector3:
 ## plants are ordered by fade-key bucket; `ends_out`, when given, receives
 ## per draw the plant count of buckets 0..b for every bucket b.
 func build_cell(cell: Vector2i, ends_out: Array = []) -> Array[PackedFloat32Array]:
-	return _build_cell(cell, holes, ends_out)
+	return _build_cell(cell, _rocks.with(cell, holes), ends_out)
 
 
 func _build_cell(
@@ -500,11 +501,10 @@ func lushness(x: float, z: float) -> float:
 	return lerpf(1.0, 1.0 + clampf(_patches.get_noise_2d(x, z) * 2.2, -1.0, 1.0), 1.0 - _least)
 
 
-## How many plants of a draw (bucket ends `ends`) a cell must draw when its
-## nearest point is `near_m` from the eye: every plant whose fade key is
-## below the shader's fade factor there (1 inside, falling to 0 over the
-## last fade_band of radius_m); -1: all of them, also when the tuning sets
-## no fade_band (the shader then uses its own default).
+## How many plants of a draw (bucket ends `ends`) a cell must draw when its nearest point is
+## `near_m` from the eye: every plant whose fade key is below the shader's fade factor there (1
+## inside, falling to 0 over the last fade_band of radius_m); -1: all of them, also when the tuning
+## sets no fade_band (the shader then uses its own default).
 func fade_cut(ends: PackedInt32Array, near_m: float) -> int:
 	var b := fade_bucket(near_m)
 	return -1 if b >= FADE_BUCKETS or ends.is_empty() else ends[b]
@@ -651,10 +651,9 @@ static func _in_hole(near: PackedVector3Array, x: float, z: float) -> bool:
 	return false
 
 
-## One mesh per entry of `draws` from the content's ground-cover models at
-## level of detail `lod` ("hi" or "lo"), each given a grass.gdshader
-## material with the atlas of `texture_set` and the "shader" numbers of the
-## tuning; null for a draw whose model is missing (with an error). A type
+## One mesh per entry of `draws` from the content's ground-cover models at level of detail `lod`
+## ("hi" or "lo"), each given a grass.gdshader material with the atlas of `texture_set` and the
+## "shader" numbers of the tuning; null for a draw whose model is missing (with an error). A type
 ## with several variants uses <type>_<n>, n from 1.
 func load_meshes(root: String, lod: String, texture_set: String) -> Array[Mesh]:
 	var out: Array[Mesh] = []
@@ -809,7 +808,8 @@ func update(eye: Vector3) -> void:
 			break
 		if not _pending.has(c) and (not _cells.has(c) or _stale.has(c)):
 			_stale.erase(c)
-			_pending[c] = WorkerThreadPool.add_task(_build.bind(c, holes), false, "grass cell")
+			var build := _build.bind(c, _rocks.with(c, holes))
+			_pending[c] = WorkerThreadPool.add_task(build, false, "grass cell")
 	worst_update_usec = maxi(worst_update_usec, Time.get_ticks_usec() - t0)
 
 
@@ -829,6 +829,13 @@ func set_holes(list: PackedVector3Array) -> void:
 			if not _holes_near(cell_origin(c), PackedVector3Array([h])).is_empty():
 				_stale[c] = true
 				break
+
+
+## Keeps plants off the circles `list` (x, z, radius) of a region's rocks.
+func set_rocks(region: Vector2i, list: PackedVector3Array) -> void:
+	for c: Vector2i in _rocks.put(region, list, _world, cell_m):
+		if _cells.has(c) or _pending.has(c):
+			_stale[c] = true
 
 
 ## True when every wanted cell is added and nothing is building.

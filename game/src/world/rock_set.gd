@@ -90,3 +90,16 @@ static func custom_of(row: Array) -> Color:
 ## Darker or lighter than others (0..1), always the same for a row.
 static func tone(row: Array) -> float:
 	return fposmod(sin(float(row[1]) * 12.99 + float(row[3]) * 78.23) * 43758.5, 1.0)
+
+
+## The ground the larger ones of `rocks` stand on: circles (engine x, engine z,
+## radius), a little smaller than the rocks, so that plants grow up to them.
+static func circles(world: WorldData, rocks: Dictionary) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for type_id: String in rocks:
+		for row: Array in rocks[type_id]:
+			var r := float(row[5]) * MODEL_M * 0.5
+			if r >= SOLID_FROM_M * 0.5:
+				var at := world.map_to_world(Vector3(float(row[1]), 0.0, float(row[3])))
+				out.append(Vector3(at.x, at.z, r * 0.82))
+	return out

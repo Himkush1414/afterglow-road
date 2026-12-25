@@ -7,6 +7,10 @@ extends Node3D
 ## deltas come from the active save slot; deltas of unloaded regions are kept
 ## until the next save.
 
+## A region is loaded with all its things, or is about to be freed.
+signal region_ready(region: Region)
+signal region_gone(coord: Vector2i)
+
 const LOAD_M := 384.0
 const UNLOAD_M := 448.0
 ## Budget per frame when no quality preset is applied, milliseconds.
@@ -150,6 +154,7 @@ func update() -> void:
 		var region: Region = _regions[_queue[0]]
 		if region.load_step():
 			_queue.pop_front()
+			region_ready.emit(region)
 		if (Time.get_ticks_usec() - start) / 1000.0 >= budget_ms:
 			break
 
@@ -176,4 +181,5 @@ func _unload(r: Vector2i) -> void:
 	_queue.erase(r)
 	_regions.erase(r)
 	region.state = Region.State.UNLOADED
+	region_gone.emit(r)
 	region.queue_free()

@@ -78,10 +78,12 @@ var _sleep_morning := false
 ## quality preset, water depth from the water.
 func _setup_grass() -> void:
 	grass_field = GrassField.create("grass", world, water.depth_at, terrain.macro_texture)
-	add_child(grass_field)
+	var fields: Array[GrassField] = [grass_field]
 	for key: String in ["turf", "litter"]:
 		if not ContentDB.tuning(key).is_empty():
-			add_child(GrassField.create(key, world, water.depth_at, terrain.macro_texture))
+			fields.append(GrassField.create(key, world, water.depth_at, terrain.macro_texture))
+	fields.map(add_child)
+	RockGaps.follow(streamer, world, fields)
 
 
 func _enter_tree() -> void:
