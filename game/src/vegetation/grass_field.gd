@@ -47,21 +47,7 @@ const FADE_BUCKETS := 16
 ## The cells' drawn prefixes are worked out again when the eye moved this
 ## far; each cut is widened by the same distance.
 const CUT_STEP_M := 1.0
-const MODEL_DIR := "assets/models/ground_cover"
-const TEXTURE_DIR := "assets/textures/ground_cover"
-const CATEGORY := "ground_cover"
-const SHADER := "res://shaders/grass.gdshader"
-## Shader parameters taken from the "shader" object of the "grass" tuning.
-const SHADER_KEYS := [
-	"lean_base",
-	"lean_per_ms",
-	"flutter_m",
-	"flutter_hz",
-	"fade_band",
-	"bend_push",
-	"alpha_cut",
-	"widen_per_m"
-]
+const SHADER := PlantMeshes.SHADER
 
 var errors: PackedStringArray = []
 ## Cell side in metres.
@@ -651,103 +637,19 @@ static func _in_hole(near: PackedVector3Array, x: float, z: float) -> bool:
 	return false
 
 
-## One mesh per entry of `draws` from the content's ground-cover models at level of detail `lod`
-## ("hi" or "lo"), each given a grass.gdshader material with the atlas of `texture_set` and the
-## "shader" numbers of the tuning; null for a draw whose model is missing (with an error). A type
-## with several variants uses <type>_<n>, n from 1.
+## One mesh per entry of `draws` (PlantMeshes); null for a draw whose model is
+## missing, with an error.
 func load_meshes(root: String, lod: String, texture_set: String) -> Array[Mesh]:
-	var out: Array[Mesh] = []
-	var atlas_path := root.path_join(TEXTURE_DIR).path_join(texture_set).path_join(
-		CATEGORY + "_ca.png"
-	)
-	var atlas: Texture2D = load(atlas_path) if ResourceLoader.exists(atlas_path) else null
-	var shader: Shader = load(SHADER)
-	for d: Array in draws:
-		var types: Dictionary = _cfg.types
-		var litter: Dictionary = types[d[0]].get("litter", {})
-		if not litter.is_empty():
-			out.append(_litter_mesh(litter, int(d[1]), shader))
-			continue
-		var blades: Dictionary = types[d[0]].get("blades", {})
-		if not blades.is_empty():
-			out.append(_blade_mesh(blades, int(d[1]), shader, 3 if lod == "hi" else 2))
-			continue
-		if atlas == null and not errors.has("%s: missing" % atlas_path):
-			errors.append("%s: missing" % atlas_path)
-		var stem: String = (
-			d[0] if int(types[d[0]].variants) == 1 else "%s_%d" % [d[0], int(d[1]) + 1]
-		)
-		var path := root.path_join(MODEL_DIR).path_join("%s_%s_%s.glb" % [CATEGORY, stem, lod])
-		if not ResourceLoader.exists(path):
-			errors.append("%s: missing" % path)
-			out.append(null)
-			continue
-		var node := (load(path) as PackedScene).instantiate()
-		var found := node.find_children("*", "MeshInstance3D", true, false)
-		var mesh: Mesh = (found[0] as MeshInstance3D).mesh if not found.is_empty() else null
-		node.free()
-		if mesh == null:
-			errors.append("%s: no mesh" % path)
-			out.append(null)
-			continue
-		var mat := ShaderMaterial.new()
-		mat.shader = shader
-		mat.set_shader_parameter("use_texture", atlas != null)
-		mat.set_shader_parameter("albedo_tex", atlas)
-		mat.set_shader_parameter("blade_height_m", maxf(mesh.get_aabb().end.y, 0.01))
-		var tint: Array = types[d[0]].get("tint", [1, 1, 1])
-		mat.set_shader_parameter("tint", Vector3(float(tint[0]), float(tint[1]), float(tint[2])))
-		_shader_numbers(mat)
-		mesh.surface_set_material(0, mat)
-		out.append(mesh)
+	var make := PlantMeshes.new()
+	make.cfg = _cfg
+	make.seed_value = _seed
+	make.radius_m = radius_m
+	make.ground_texture = ground_texture
+	if _world != null:
+		make.ground_map = Vector2(_world.origin_offset_m, _world.size_m)
+	var out := make.load_all(draws, root, lod, texture_set)
+	errors.append_array(make.errors)
 	return out
-
-
-func _shader_numbers(mat: ShaderMaterial) -> void:
-	mat.set_shader_parameter("radius_m", radius_m)
-	var params: Dictionary = _cfg.get("shader", {})
-	for key: String in SHADER_KEYS:
-		if params.has(key):
-			mat.set_shader_parameter(key, float(params[key]))
-	if ground_texture != null and params.has("ground_share"):
-		var share: Array = params.ground_share
-		mat.set_shader_parameter("ground_tex", ground_texture)
-		mat.set_shader_parameter("ground_map", Vector2(_world.origin_offset_m, _world.size_m))
-		mat.set_shader_parameter("ground_share", Vector3(share[0], share[1], share[2]))
-
-
-## Variant `variant` of a plant of real blades, coloured without a texture.
-func _blade_mesh(blades: Dictionary, variant: int, shader: Shader, segments: int) -> Mesh:
-	var mesh := GrassBlades.mesh(blades, _seed * 31 + variant, segments)
-	var mat := _plain_material(blades, shader)
-	for key: String in ["head_colour", "centre_colour"]:
-		if blades.has(key):
-			mat.set_shader_parameter(key, Color.html(blades[key]))
-	mat.set_shader_parameter("blade_height_m", float(blades.height_m[1]))
-	_shader_numbers(mat)
-	mesh.surface_set_material(0, mat)
-	return mesh
-
-
-## Variant `variant` of a patch of stones, twigs or leaves.
-func _litter_mesh(litter: Dictionary, variant: int, shader: Shader) -> Mesh:
-	var mesh := GroundLitter.mesh(litter, _seed * 31 + variant)
-	var mat := _plain_material(litter, shader)
-	mat.set_shader_parameter("solid", String(litter.kind) != "leaves")
-	mat.set_shader_parameter("blade_height_m", float(litter.size_m[1]))
-	_shader_numbers(mat)
-	mesh.surface_set_material(0, mat)
-	return mesh
-
-
-## A material without a texture that mixes the two colours of `cfg`.
-static func _plain_material(cfg: Dictionary, shader: Shader) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = shader
-	mat.set_shader_parameter("blades", true)
-	mat.set_shader_parameter("colour", Color.html(cfg.colour))
-	mat.set_shader_parameter("colour_dry", Color.html(cfg.dry_colour))
-	return mat
 
 
 ## Bender spheres (engine x, y, z, radius), at most 4; the rest are unused.
