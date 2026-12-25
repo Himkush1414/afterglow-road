@@ -28,12 +28,12 @@ func _material(root: Node3D) -> StandardMaterial3D:
 
 
 func test_surfaces_show_their_vertex_colours() -> void:
-	var root := _model("metal", true)
+	var root := _model("cloth", true)
 	check(ItemLook.apply(root) == root, "returns the model")
 	var mat := _material(root)
 	check(mat.vertex_color_use_as_albedo, "vertex colours on")
 	check_eq(mat.albedo_color, Color.WHITE, "not dimmed")
-	check_near(mat.metallic, 0.85, 1e-6, "metal")
+	check_near(mat.roughness, 0.95, 1e-6, "as rough as cloth")
 	root.free()
 
 
@@ -69,6 +69,22 @@ func test_cement_is_textured_over_the_world() -> void:
 	check_eq(mat.albedo_texture != null, there, "without texture coordinates")
 	check(mat.uv1_triplanar and mat.uv1_world_triplanar, "it runs on from piece to piece")
 	check_near(mat.uv1_scale.x, 1.0 / ItemLook.WORLD_M.cement, 1e-4)
+	root.free()
+
+
+func test_metal_wears_its_texture_on_the_item() -> void:
+	var there := ResourceLoader.exists("%s/%s" % [ContentDB.root, ItemLook.TEXTURES.metal[0]])
+	var root := _model("metal", true)
+	ItemLook.apply(root)
+	var mat := _material(root)
+	check_near(mat.metallic, ItemLook.SURFACES.metal[1], 1e-6, "metal")
+	check(mat.uv1_triplanar and not mat.uv1_world_triplanar, "it moves with the item")
+	check_eq(mat.roughness_texture != null, there, "worn places are rougher")
+	if there:
+		check_eq(mat.roughness_texture_channel, BaseMaterial3D.TEXTURE_CHANNEL_ALPHA)
+		check_near(mat.roughness, 1.0, 1e-6, "all of it from the texture")
+	else:
+		check_near(mat.roughness, ItemLook.SURFACES.metal[0], 1e-6, "the plain look")
 	root.free()
 
 

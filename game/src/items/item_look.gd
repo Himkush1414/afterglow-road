@@ -11,7 +11,7 @@ const SURFACES := {
 	"bark": [0.95, 0.0],
 	"stone": [0.9, 0.0],
 	"cement": [0.88, 0.0],
-	"metal": [0.42, 0.85],
+	"metal": [0.45, 0.6],
 	"cloth": [0.95, 0.0],
 	"earth": [1.0, 0.0],
 	"plant": [0.85, 0.0],
@@ -26,10 +26,14 @@ const TEXTURES := {
 	"wood": ["assets/textures/wood/wood_grain.png", 1.12],
 	"bark": ["assets/textures/trees/tree_oak_bark_ah.png", 1.1],
 	"cement": ["assets/textures/stone/cement.png", 1.15],
+	"metal": ["assets/textures/metal/forged.png", 1.2],
 }
 ## surface name -> metres one repeat of its texture covers in the world, for
 ## surfaces without UV; it runs on from one piece of a building to the next.
 const WORLD_M := {"cement": 1.7}
+## The same on the item itself, which carries its texture along. The alpha of
+## such a texture is how rough the surface is.
+const ITEM_M := {"metal": 0.24}
 ## Held items and hands are drawn this much nearer in depth (their size and
 ## place on the screen stay), so solid things close by do not cut them.
 const VIEW_DEPTH := 0.3
@@ -50,7 +54,15 @@ static func apply(root: Node3D) -> Node3D:
 			mat.albedo_color = Color.WHITE
 			mat.roughness = look[0]
 			mat.metallic = look[1]
-			if mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_TEX_UV != 0:
+			if ITEM_M.has(mat.resource_name):
+				_add_texture(mat)
+				mat.uv1_triplanar = true
+				mat.uv1_scale = Vector3.ONE / float(ITEM_M[mat.resource_name])
+				if mat.albedo_texture != null:
+					mat.roughness = 1.0
+					mat.roughness_texture = mat.albedo_texture
+					mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
+			elif mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_TEX_UV != 0:
 				_add_texture(mat)
 			elif WORLD_M.has(mat.resource_name):
 				_add_texture(mat)
