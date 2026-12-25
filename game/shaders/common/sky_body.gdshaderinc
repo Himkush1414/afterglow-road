@@ -53,6 +53,11 @@ uniform vec3 glow_edge : source_color = vec3(0.95, 0.85, 0.63);
 // Gaussian sigma of the band across, radians.
 uniform float glow_sigma = 0.1;
 uniform vec2 glow_scroll = vec2(0.004, 0.007);
+// How far the band wanders from its plane (sigmas), how much of it is threads
+// (0..1), and the share of it that clouds in front take away.
+uniform float glow_wander = 1.3;
+uniform float glow_thread_share = 0.8;
+uniform float glow_cloud_loss = 0.65;
 uniform float glow_intensity = 0.1;
 uniform float glow_end_gain = 2.5;
 // Elevation (radians) below which the bright end is cut off: 0 draws the
@@ -279,28 +284,41 @@ vec3 milky(vec3 dir) {
 	return vec3(0.75, 0.8, 0.95) * core * clumps * milky_intensity;
 }
 
+// Threads that run along the glow band: thin bright lines with wider dark
+// gaps, `per` of them across a sigma, that drift slowly along and wander.
+float glow_threads(float across, float t_rad, float per, float speed, float seed) {
+	float wander = noise3(vec3(t_rad * 3.0, TIME * speed, seed)) * 1.5;
+	float n = noise3(vec3(across * per + wander, t_rad * 1.6 - TIME * speed, seed + 9.0));
+	float line = 1.0 - abs(2.0 * n - 1.0);
+	float lit = noise3(vec3(across * 0.7, t_rad * 4.0 + TIME * speed * 2.0, seed + 20.0));
+	return line * line * smoothstep(0.15, 0.8, lit);
+}
+
 // The glow band: across, a Gaussian of glow_sigma from the great circle's
-// plane; along, from the bright end (t = 0, horizon at glow_azimuth) over
-// the zenith to the far end (t = 1), brightness falls from glow_end_gain
-// to 1; two noise layers scroll along it as filaments.
+// plane that wanders a little on its way; along, from the bright end (t = 0,
+// horizon at glow_azimuth) over the zenith to the far end (t = 1),
+// brightness falls from glow_end_gain to 1. Threads run along it. At the
+// bright end it does not wander: there it points the way.
 vec3 glow(vec3 dir, float strength) {
 	vec3 end_dir = vec3(sin(glow_azimuth), 0.0, -cos(glow_azimuth));
 	vec3 n = normalize(cross(vec3(0.0, 1.0, 0.0), end_dir));
 	float off = asin(clamp(dot(dir, n), -1.0, 1.0));
 	float t_rad = atan(dir.y, dot(dir, end_dir));
-	if (dir.y < 0.0 || t_rad < glow_end_elev) {
+	if (dir.y < 0.0 || t_rad < glow_end_elev || abs(off) > glow_sigma * 5.0) {
 		return vec3(0.0);
 	}
 	float t = t_rad / PI;
-	float across = exp(-0.5 * (off / glow_sigma) * (off / glow_sigma));
-	float f1 = noise3(vec3(t_rad * 9.0 + TIME * glow_scroll.x * 9.0, off * 14.0, 3.0));
-	float f2 = noise3(vec3(t_rad * 23.0 - TIME * glow_scroll.y * 23.0, off * 31.0, 7.0));
-	// Subtle (±8%), so the end-to-end brightness rise stays readable.
-	float filaments = 1.0 + 0.05 * (2.0 * f1 - 1.0) + 0.03 * (2.0 * f2 - 1.0);
+	float bend = noise3(vec3(t_rad * 2.0, TIME * glow_scroll.x, 3.0)) - 0.5;
+	bend += 0.4 * (noise3(vec3(t_rad * 6.0, TIME * glow_scroll.y, 7.0)) - 0.5);
+	float x = off / glow_sigma + bend * glow_wander * smoothstep(0.0, 0.7, t_rad);
+	float across = exp(-0.5 * x * x);
+	float threads = 0.7 * glow_threads(x, t_rad, 2.3, glow_scroll.x, 1.0);
+	threads += 0.35 * glow_threads(x, t_rad, 5.0, glow_scroll.y, 5.0);
 	float gain = mix(glow_end_gain, 1.0, t);
-	vec3 colour = mix(glow_centre, glow_edge, clamp(abs(off) / (2.0 * glow_sigma), 0.0, 1.0));
+	vec3 colour = mix(glow_centre, glow_edge, clamp(abs(x) * 0.5, 0.0, 1.0));
 	float cut = smoothstep(glow_end_elev, glow_end_elev + 0.02, t_rad);
-	return colour * across * filaments * gain * glow_intensity * strength * cut;
+	float body = across * mix(1.0, 0.4 + 1.7 * threads, glow_thread_share);
+	return colour * body * gain * glow_intensity * strength * cut;
 }
 
 // The moon: a sphere seen as a disc, lit from the sun's direction.
@@ -377,9 +395,9 @@ void sky() {
 	vec4 c = clouds(dir, sun_dir, sun_colour, zenith, horizon, cover, dark, vec2(0.0), false);
 #endif
 	col = col * (1.0 - c.a) + c.rgb;
-	// On top of the clouds: it glows through overcast, dimmed by the cover.
+	// Clouds drift in front of it, but it still glows through an overcast.
 	if (!AT_CUBEMAP_PASS && glow_strength > 0.0) {
-		col += glow(dir, glow_strength);
+		col += glow(dir, glow_strength) * (1.0 - glow_cloud_loss * c.a);
 	}
 
 	if (AT_CUBEMAP_PASS) {
