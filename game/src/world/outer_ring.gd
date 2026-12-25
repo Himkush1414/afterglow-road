@@ -1,6 +1,6 @@
 class_name OuterRing
-extends MeshInstance3D
-## The outer ring (05 §4 stage 12a): one mesh from world/outer.bin around the
+extends Node3D
+## The outer ring (05 §4 stage 12a): meshes from world/outer.bin around the
 ## map that closes the view from high ground. No collision, no trees. The
 ## cells inside the map are left out; a skirt hangs from the inner edge.
 ## Colours come from the terrain's layers (their mean albedo): by height band
@@ -12,6 +12,8 @@ const SHADER := "res://shaders/outer_ring.gdshader"
 const CELLS := 160
 const CELL_M := 128.0
 const LO_M := -6144.0
+## The ring is cut like a cake, so that what is behind the viewer is not drawn.
+const SECTORS := 12
 ## Colour of a layer without a texture (sample content).
 const FALLBACK := Color(0.45, 0.45, 0.42)
 
@@ -51,14 +53,18 @@ func setup(world: WorldData, layers: Array, means: Array[Color]) -> bool:
 		"origin": world.origin_offset_m,
 		"skirt_m": float(cfg.get("outer_skirt_m", 0.0)),
 	}
-	mesh = build_mesh(heights, shape, bands, slopes)
-	triangles = mesh.surface_get_array_index_len(0) / 3
+	var whole := build_mesh(heights, shape, bands, slopes)
+	triangles = whole.surface_get_array_index_len(0) / 3
 	var mat := ShaderMaterial.new()
 	mat.shader = load(SHADER)
-	material_override = mat
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The ring spans 20 km; keep it from being culled by a too-tight box.
-	extra_cull_margin = 0.0
+	for old in get_children():
+		old.free()
+	for part in sectors(whole, SECTORS):
+		var piece := MeshInstance3D.new()
+		piece.mesh = part
+		piece.material_override = mat
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(piece)
 	visible = true
 	return true
 
@@ -97,6 +103,48 @@ static func colour_at(y: float, slope_deg: float, bands: Array, slopes: Array) -
 		if slope_deg > s[0]:
 			c = s[1]
 	return c
+
+
+## `whole` cut into `n` sectors around the middle; each triangle is in one.
+static func sectors(whole: ArrayMesh, n: int) -> Array[ArrayMesh]:
+	var from := whole.surface_get_arrays(0)
+	var verts: PackedVector3Array = from[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = from[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = from[Mesh.ARRAY_COLOR]
+	var idx: PackedInt32Array = from[Mesh.ARRAY_INDEX]
+	var middle := whole.get_aabb().get_center()
+	var lists: Array[PackedInt32Array] = []
+	lists.resize(n)
+	for t in range(0, idx.size(), 3):
+		var c := (verts[idx[t]] + verts[idx[t + 1]] + verts[idx[t + 2]]) / 3.0 - middle
+		var k := clampi(floori((atan2(c.z, c.x) / TAU + 0.5) * n), 0, n - 1)
+		lists[k].append_array([idx[t], idx[t + 1], idx[t + 2]])
+	var out: Array[ArrayMesh] = []
+	for list in lists:
+		if list.is_empty():
+			continue
+		var place := {}
+		var v := PackedVector3Array()
+		var nn := PackedVector3Array()
+		var c := PackedColorArray()
+		var order := PackedInt32Array()
+		for i in list:
+			if not place.has(i):
+				place[i] = v.size()
+				v.append(verts[i])
+				nn.append(normals[i])
+				c.append(colours[i])
+			order.append(place[i])
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = v
+		arrays[Mesh.ARRAY_NORMAL] = nn
+		arrays[Mesh.ARRAY_COLOR] = c
+		arrays[Mesh.ARRAY_INDEX] = order
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.append(m)
+	return out
 
 
 ## The ring mesh: every grid cell outside the map, plus a double-sided skirt
