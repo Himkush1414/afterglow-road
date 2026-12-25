@@ -147,6 +147,7 @@ func push(gmin: float) -> void:
 		lightning.set_from_weather(p)
 	if terrain != null and terrain.is_ready():
 		terrain.set_wetness(ground_wetness)
+		RockKit.shared().set_wetness(ground_wetness)
 
 
 ## Switches to state `id` at `gmin` now (debug console), blending as for a
