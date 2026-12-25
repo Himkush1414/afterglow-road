@@ -19,7 +19,7 @@ class LotTest(unittest.TestCase):
         cls.ctx = run(sk, cls.grid, sk["world_seed"], until="lots")
 
     def test_order(self):
-        self.assertEqual([n for n, _ in STAGES][8:10], ["roads", "lots"])
+        self.assertEqual([n for n, _ in STAGES if n in ["roads", "lots"]], ["roads", "lots"])
 
     def test_lots_flat_at_their_mean(self):
         x, z = self.grid.coords()

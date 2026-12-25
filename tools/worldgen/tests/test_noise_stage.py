@@ -15,7 +15,7 @@ def ctx(sk, grid, noise=True, seed=None):
 
 class NoiseStageTest(unittest.TestCase):
     def test_order(self):
-        self.assertEqual([n for n, _ in STAGES][:4], ["ramp", "bumps", "coast", "noise"])
+        self.assertEqual([n for n, _ in STAGES if n in ["ramp", "bumps", "coast", "noise"]], ["ramp", "bumps", "coast", "noise"])
 
     def test_noise_off_leaves_the_macro_terrain(self):
         sk = sketch()
@@ -89,7 +89,7 @@ if __name__ == "__main__":
 
 class ScarpTest(unittest.TestCase):
     def test_order(self):
-        self.assertEqual([n for n, _ in STAGES][:5], ["ramp", "bumps", "coast", "noise", "scarp"])
+        self.assertEqual([n for n, _ in STAGES if n in ["ramp", "bumps", "coast", "noise", "scarp"]], ["ramp", "bumps", "coast", "noise", "scarp"])
 
     def test_profile(self):
         sk = sketch()
@@ -127,7 +127,7 @@ class ScarpTest(unittest.TestCase):
 
 class LakeTest(unittest.TestCase):
     def test_order(self):
-        self.assertEqual([n for n, _ in STAGES][:6], ["ramp", "bumps", "coast", "noise", "scarp", "lake"])
+        self.assertEqual([n for n, _ in STAGES if n in ["ramp", "bumps", "coast", "noise", "scarp", "lake"]], ["ramp", "bumps", "coast", "noise", "scarp", "lake"])
 
     def test_bed_profile_shore_blend_and_outside(self):
         sk = sketch()

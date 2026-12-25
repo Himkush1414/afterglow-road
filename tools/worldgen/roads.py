@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 
-from . import geometry, layout, route, settle, stages
+from . import geometry, landform, layout, route, settle, stages  # noqa: F401  (landform registers its stage before this one)
 from .pipeline import stage
 
 PROFILE_STEP_M = 2.0  # arc spacing of the profile samples
