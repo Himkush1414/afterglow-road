@@ -4,6 +4,8 @@ extends RefCounted
 
 ## Further fields besides "grass", made when the content has them.
 const MORE: Array[String] = ["turf", "litter", "bloom"]
+## Rocks are looked for up to this height above the ground.
+const ROCK_M := 14.0
 
 
 ## Adds the fields to `game` (06 §B: radius, density and level of detail from
@@ -26,7 +28,31 @@ static func add_to(game: Game) -> GrassField:
 		var over := func(at: Vector3) -> bool: return biomes.has(game.world.biome_at(at.x, at.z))
 		var on := _lively.bind(game, small)
 		game.add_child(Flutterers.create(small, on, over, game.world.height_at))
+	var birds := ContentDB.tuning("ground_birds")
+	if not birds.is_empty():
+		var open_land := _open_land.bind(game, PackedInt32Array(birds.biomes as Array))
+		var by_day := _lively.bind(game, birds)
+		game.add_child(GroundBirds.create(birds, by_day, open_land, _top.bind(game)))
 	return fields[0]
+
+
+## Whether `at` lies in one of `biomes`, on dry land and clear of trees.
+static func _open_land(at: Vector3, game: Game, biomes: PackedInt32Array) -> bool:
+	return (
+		biomes.has(game.world.biome_at(at.x, at.z))
+		and game.water.depth_at(Vector3(at.x, game.world.height_at(at.x, at.z), at.z)) <= 0.0
+		and game.world.tree_cover_at(at.x, at.z) < 0.3
+	)
+
+
+## Height of the ground, or of the rock that lies on it, at engine x and z.
+static func _top(x: float, z: float, game: Game) -> float:
+	var y := game.world.height_at(x, z)
+	var q := PhysicsRayQueryParameters3D.create(
+		Vector3(x, y + ROCK_M, z), Vector3(x, y, z), Region.CLIFF_LAYERS
+	)
+	var hit := game.get_world_3d().direct_space_state.intersect_ray(q)
+	return y if hit.is_empty() else float(hit.position.y)
 
 
 ## By day, dry, and with little wind.
