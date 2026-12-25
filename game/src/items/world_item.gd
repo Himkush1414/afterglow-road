@@ -143,7 +143,7 @@ func _attach_burnable() -> void:
 
 ## A lit torch (the fire tuning's torch item with a lit_until) burns on
 ## the ground until its lit_until: a GroundFlame with the torch's ground
-## reach and a FireLight at the torch level; then it is used up.
+## reach and the look of a burning torch; then it is used up.
 func _attach_flame() -> void:
 	var cfg: Dictionary = ContentDB.tuning("fire").get("torch", {})
 	if stack.lit_until < 0.0 or cfg.is_empty() or str(stack.def.id) != str(cfg.get("item")):
@@ -155,12 +155,11 @@ func _attach_flame() -> void:
 	g.out.connect(_leave_world)
 	flame = g
 	add_child(g)
-	var light := FireLight.new()
-	if light.setup(ContentDB.tuning("fire_fx")):
-		g.add_child(light)
-		light.show_level(int(cfg.get("level", 0)))
-	else:
-		light.free()
+	var phone := Quality.preset_id.begins_with("phone")
+	var burns := TorchFlame.create(cfg, ContentDB.tuning("fire_fx"), phone)
+	if burns != null:
+		burns.position = TorchFlame.head_of(self)
+		g.add_child(burns)
 
 
 ## Leaves the world at once (out of its groups and saves now) and is freed.

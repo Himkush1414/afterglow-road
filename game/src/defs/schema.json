@@ -5770,6 +5770,31 @@
 					"type": "int",
 					"min": 0
 				},
+				"flame_gain": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"flame_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"light_range_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"light_energy": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"embers": {
+					"type": "int",
+					"min": 0,
+					"optional": true
+				},
 				"ground_reach_m": {
 					"type": "number",
 					"min": 0
