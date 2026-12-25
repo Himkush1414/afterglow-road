@@ -351,6 +351,14 @@
 							"ref": "items",
 							"optional": true
 						},
+						"better_ammo": {
+							"type": "list",
+							"of": {
+								"type": "id",
+								"ref": "items"
+							},
+							"optional": true
+						},
 						"speed_ms": {
 							"type": "list",
 							"min_len": 2,
@@ -458,6 +466,11 @@
 							"type": "number",
 							"min": 0,
 							"max": 1,
+							"optional": true
+						},
+						"damage_mult": {
+							"type": "number",
+							"min": 0,
 							"optional": true
 						}
 					}

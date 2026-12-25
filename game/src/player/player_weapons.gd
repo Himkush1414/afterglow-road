@@ -40,6 +40,20 @@ func shoots() -> bool:
 	return str(weapon().get("kind", "")) == SHOOT
 
 
+## What the held item shoots now (null: it does not shoot).
+func ammunition() -> ItemDef:
+	return ContentDB.item(choose_ammo(weapon(), _p.inventory.count_of))
+
+
+## The first of the "better_ammo" of the weapon `w` that is carried, else its
+## "ammo". `count`: how many of an item id are carried.
+static func choose_ammo(w: Dictionary, count: Callable) -> StringName:
+	for id: String in w.get("better_ammo", []):
+		if int(count.call(StringName(id))) > 0:
+			return StringName(id)
+	return StringName(w.get("ammo", ""))
+
+
 ## Whether the view shows the draw (else the tool swings as any other).
 func armed() -> bool:
 	return shoots() or draw > 0.0
@@ -49,7 +63,7 @@ func armed() -> bool:
 func press() -> bool:
 	if not shoots():
 		return false
-	var ammo := ContentDB.item(StringName(weapon().ammo))
+	var ammo := ammunition()
 	if ammo == null or _p.inventory.count_of(ammo.id) <= 0:
 		_p.message.emit("msg.no_ammo", {"item": _p.tr(ammo.name_key) if ammo != null else ""})
 		return true
@@ -65,11 +79,11 @@ func release() -> void:
 	var w := weapon()
 	if not shoots() or draw < float(w.least_draw):
 		return
-	var id := StringName(w.ammo)
-	if _p.inventory.take_out(id, 1) < 1:
+	var ammo := ammunition()
+	if ammo == null or _p.inventory.take_out(ammo.id, 1) < 1:
 		return
 	_wear()
-	send(ItemStack.of(ContentDB.item(id), 1, _p.clock_now.call()), w, draw)
+	send(ItemStack.of(ammo, 1, _p.clock_now.call()), w, draw)
 	draw = 0.0
 
 
@@ -104,10 +118,11 @@ func _show(w: Dictionary, delta: float) -> void:
 	if held == null or not w.has("look"):
 		look = null
 		return
-	var ammo := ContentDB.item(StringName(w.get("ammo", "")))
+	var ammo := ammunition()
 	if not is_instance_valid(look) or look.get_parent() != held:
 		look = WeaponLook.new()
 		look.setup(held, w.look, ammo)
+	look.load_ammo(ammo)
 	var loaded := ammo != null and _p.inventory.count_of(ammo.id) > 0
 	look.show_draw(motion().x, loaded and drawing, delta)
 
@@ -150,7 +165,7 @@ func send(stack: ItemStack, w: Dictionary, drawn: float) -> Projectile:
 		stack,
 		frame.origin + way * AHEAD_M,
 		way * speed + _p.motor.velocity,
-		float(w.damage),
+		float(w.damage) * float(stack.def.flight.get("damage_mult", 1.0)),
 		float(speeds[1]),
 		_p.clock_now.call()
 	)

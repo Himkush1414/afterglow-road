@@ -17,6 +17,7 @@ var _held: Node3D
 ## Child of the held visual -> its transform at rest (what a sling turns).
 var _parts := {}
 var _ammo: Node3D
+var _ammo_def: ItemDef
 var _ammo_len := 0.0
 var _strings: Array[MeshInstance3D] = []
 var _angle := 0.0
@@ -31,12 +32,7 @@ func setup(held: Node3D, look: Dictionary, ammo: ItemDef) -> void:
 			_parts[c] = (c as Node3D).transform
 	name = "WeaponLook"
 	held.add_child(self)
-	if ammo != null:
-		_ammo = WorldItem.visual_of(ammo)
-		add_child(_ammo)
-		_ammo_len = WorldItem.bounds_of(_ammo).size.y
-		ItemLook.in_view(_ammo)
-		_ammo.visible = false
+	load_ammo(ammo)
 	if look.has("tip"):
 		_hide_string()
 		for i in 2:
@@ -47,6 +43,22 @@ func setup(held: Node3D, look: Dictionary, ammo: ItemDef) -> void:
 			add_child(m)
 			_strings.append(m)
 	show_draw(0.0, false, 0.0)
+
+
+## Shows `ammo` from now on (null: nothing).
+func load_ammo(ammo: ItemDef) -> void:
+	if ammo == _ammo_def:
+		return
+	_ammo_def = ammo
+	if _ammo != null:
+		_ammo.queue_free()
+		_ammo = null
+	if ammo != null:
+		_ammo = WorldItem.visual_of(ammo)
+		add_child(_ammo)
+		_ammo_len = WorldItem.bounds_of(_ammo).size.y
+		ItemLook.in_view(_ammo)
+		_ammo.visible = false
 
 
 ## Shows it drawn `share` (0..1); `loaded`: with a piece of ammunition.

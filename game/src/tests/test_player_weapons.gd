@@ -144,3 +144,15 @@ func test_a_sling_turns_while_drawn() -> void:
 	for i in 60:
 		look.show_draw(0.0, false, 0.1)
 	check(part.position.distance_to(Vector3(0, -0.4, 0)) < 0.01, "hangs again")
+
+
+func test_the_best_arrow_carried_is_shot() -> void:
+	var carried := {&"plain": 3, &"iron": 1}
+	var count := func(id: StringName) -> int: return carried.get(id, 0)
+	var w := {"ammo": "plain", "better_ammo": ["steel", "iron"]}
+	check_eq(PlayerWeapons.choose_ammo(w, count), &"iron", "the better one")
+	carried.erase(&"iron")
+	check_eq(PlayerWeapons.choose_ammo(w, count), &"plain", "else the plain one")
+	carried.clear()
+	check_eq(PlayerWeapons.choose_ammo(w, count), &"plain", "named when there is none")
+	check_eq(PlayerWeapons.choose_ammo({}, count), &"", "not a bow")
