@@ -69,6 +69,23 @@ class RuleTest(unittest.TestCase):
         got = at(sk, [p[0] for p in pts], [p[1] for p in pts], [100] * len(pts))
         self.assertEqual(got, [p[2] for p in pts])
 
+    def test_the_sides_of_a_rectangle_can_wander(self):
+        sk = sketch()
+        g = Grid.crop(1000, 1000, 1200, 8)
+        flat = np.full((g.nz, g.nx), 50.0)
+        box = [[700, 700, 1300, 1300]]
+        ids = []
+        for rects in (box, {"boxes": box, "wander_m": 60, "per_m": 200}):
+            sk["biomes"] = [{"id": 1, "name": "a", "rule": {"rects": rects}}, {"id": 2, "name": "b", "rule": {}}]
+            ids.append(biome.classify(sk, g, flat, 5))
+            np.testing.assert_array_equal(biome.classify(sk, g, flat, 5, False), ids[0], "straight without noise")
+        x, z = g.coords()
+        inside = np.minimum(np.minimum(x - 700, 1300 - x), np.minimum(z - 700, 1300 - z))
+        moved = ids[0] != ids[1]
+        self.assertGreater(moved.sum(), 100)
+        self.assertLess(np.abs(inside[moved]).max(), 60.0)
+        self.assertAlmostEqual((ids[1] == 1).sum() / (ids[0] == 1).sum(), 1.0, delta=0.15)
+
     def test_sea_excludes_water_beds(self):
         sk = sketch()
         self.assertEqual(at(sk, [1400, 700], [1001, 900], [-1, -1]), [4, 0])

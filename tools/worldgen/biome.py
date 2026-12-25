@@ -11,14 +11,17 @@ its sub-rules does, and an empty rule always holds. Keys:
   near_point {x, z, m}  within m of a point
   near_pois {id: m}     within m of any of these named places
   bumps_above {ids, m}  the named bumps add more than m together
-  rects [[x0, z0, x1, z1], ...]   inside one of the rectangles
+  rects [[x0, z0, x1, z1], ...]   inside one of the rectangles; written as
+                        {boxes, wander_m, per_m} their sides wander by up to
+                        about wander_m, in bends of about per_m
   fields [id, ...]      inside one of these open fields of the sketch
 """
 import numpy as np
 
-from . import geometry, openfield, stages
+from . import geometry, noise, openfield, stages
 
 WATER_KINDS = ("river", "stream")
+SEED_RECT = 1511
 
 
 class Inputs:
@@ -75,6 +78,11 @@ class Inputs:
         return self.get("in_water", f)
 
 
+def boxes(rects):
+    """The rectangles of a "rects" rule in either form."""
+    return rects["boxes"] if isinstance(rects, dict) else rects
+
+
 def _holds(rule, ip):
     m = np.ones(ip.h.shape, dtype=bool)
     for key, v in rule.items():
@@ -112,8 +120,12 @@ def _holds(rule, ip):
             k = stages.bumps(ip.x, ip.z, items) > v["m"]
         elif key == "rects":
             k = np.zeros(ip.h.shape, dtype=bool)
-            for x0, z0, x1, z1 in v:
-                k |= (ip.x >= x0) & (ip.x <= x1) & (ip.z >= z0) & (ip.z <= z1)
+            x, z = ip.x, ip.z
+            if isinstance(v, dict) and ip.with_noise:
+                x = x + v["wander_m"] * noise.smooth_fbm(ip.x, ip.z, v["per_m"], ip.seed + SEED_RECT, 3)
+                z = z + v["wander_m"] * noise.smooth_fbm(ip.x, ip.z, v["per_m"], ip.seed + SEED_RECT + 7, 3)
+            for x0, z0, x1, z1 in boxes(v):
+                k |= (x >= x0) & (x <= x1) & (z >= z0) & (z <= z1)
         elif key == "fields":
             k = np.zeros(ip.h.shape, dtype=bool)
             for f in ip.sketch.get("fields", []):
