@@ -521,13 +521,15 @@ func _show_hands(delta: float) -> void:
 	hands_shown.emit(_shown)
 
 
-## Sends `arm` to the place in the view that `place_in_view` returns (none:
-## left as it is). A swing tool stays in the view near a wall: it is drawn in
-## front of it.
+## Sends `arm` to the place in the view that `place_in_view` returns (null:
+## left as it is; false: the hand is free and hangs down). A swing tool stays
+## in the view near a wall: it is drawn in front of it.
 func _place_hand(arm: HoldArm, place_in_view: Callable) -> void:
 	var placed: Variant = place_in_view.call() if place_in_view.is_valid() else null
 	arm.turn_set = placed is Transform3D
 	if not arm.turn_set:
+		if placed is bool:
+			arm.amount = 0.0
 		return
 	var hand := _swayed * (placed as Transform3D)
 	arm.amount = animator.hold_amount

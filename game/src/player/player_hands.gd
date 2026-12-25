@@ -31,9 +31,11 @@ const POLE_BACK_M := 0.4
 
 var errors: PackedStringArray = []
 var skeleton: Skeleton3D
-## The item in the right hand, or null.
+## The item in the right hand (in the left one while `held_in_left`), or null.
 var held: Node3D
 var held_pose := ""
+## The held item is a bow: the left hand has it, the right one is free.
+var held_in_left := false
 ## The held item's working edge from its grip (ToolView.edge_of).
 var held_edge := Vector3.ZERO
 ## The item in the left hand, or null.
@@ -116,16 +118,18 @@ func is_reaching() -> bool:
 	return _phase != 0
 
 
-## Puts `item` in the right hand in `pose` (a held_pose id); false with
-## `errors` for an unknown pose. A held item is released first.
-func hold(item: Node3D, pose: String, pointed := false) -> bool:
+## Puts `item` in the right hand (or, `in_left`, in the left one) in `pose` (a
+## held_pose id); false with `errors` for an unknown pose. A held item is
+## released first.
+func hold(item: Node3D, pose: String, pointed := false, in_left := false) -> bool:
 	errors.clear()
 	var offsets: Dictionary = _cfg.held_offsets
 	if not offsets.has(pose):
 		errors.append("hands: no held offset for pose '%s'" % pose)
 		return false
 	release()
-	_place(item, offset(pose), _attach)
+	held_in_left = in_left
+	_place(item, held_offset(pose), _attach_left if in_left else _attach)
 	held = item
 	held_pose = pose
 	_held_grip = _grip_of(item)
@@ -165,7 +169,7 @@ func release_left() -> Node3D:
 ## item stays where the hand's owner puts its grip (ToolView.hand_turn).
 func turn_held(turn: float) -> void:
 	if held != null:
-		var grip := offset(held_pose) * Transform3D(Basis(Vector3.UP, -turn), Vector3.ZERO)
+		var grip := held_offset(held_pose) * Transform3D(Basis(Vector3.UP, -turn), Vector3.ZERO)
 		held.transform = grip * _held_grip.affine_inverse()
 
 
@@ -180,6 +184,11 @@ func offset(pose: String) -> Transform3D:
 	var o: Array = _cfg.held_offsets[pose]
 	var rot := Vector3(float(o[3]), float(o[4]), float(o[5])) * (PI / 180.0)
 	return Transform3D(Basis.from_euler(rot), Vector3(float(o[0]), float(o[1]), float(o[2])))
+
+
+## The offset of `pose` for the hand that has the held item.
+func held_offset(pose: String) -> Transform3D:
+	return mirror_x(offset(pose)) if held_in_left else offset(pose)
 
 
 ## Hangs `item` from `attach` with its grip_r marker at `offset`.
@@ -199,9 +208,10 @@ static func _grip_of(item: Node3D) -> Transform3D:
 func release() -> Node3D:
 	var item := held
 	if item != null:
-		_attach.remove_child(item)
+		item.get_parent().remove_child(item)
 	held = null
 	held_pose = ""
+	held_in_left = false
 	_left_ik.influence = 0.0
 	_left_ik.set_target_node(0, NodePath())
 	_update_left_ik()

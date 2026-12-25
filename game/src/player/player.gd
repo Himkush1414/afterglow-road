@@ -243,7 +243,8 @@ func _hands_in_use() -> Vector2:
 	):
 		return Vector2.ONE
 	var left := hands.held_left != null or body.support_arm.amount > 0.0
-	var right := hands.held != null or hands.is_reaching() or tools.swing.busy()
+	var right := hands.held != null and not hands.held_in_left
+	right = right or hands.is_reaching() or tools.swing.busy() or tools.view.pulled > 0.0
 	return Vector2(float(left), float(right))
 
 
@@ -416,7 +417,8 @@ func hold_stack(stack: ItemStack, slot: int) -> bool:
 	if not (ContentDB.tuning("hands").get("held_offsets", {}) as Dictionary).has(pose):
 		pose = "small_1h"
 	var visual := WorldItem.visual_of(stack.def)
-	if not hands.hold(visual, pose, bool(stack.def.flight.get("sticks", false))):
+	var in_left := stack.def.tool != null and tools.view.is_left(stack.def.tool.tool_class)
+	if not hands.hold(visual, pose, bool(stack.def.flight.get("sticks", false)), in_left):
 		visual.free()
 		errors.append_array(hands.errors)
 		return false

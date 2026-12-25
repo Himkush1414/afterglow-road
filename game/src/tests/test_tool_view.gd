@@ -76,6 +76,9 @@ func test_a_class_has_its_own_swing() -> void:
 	check_near(v.grip(Vector2(0.0, 0.5)).origin.y - half.y, 0.1, 1e-5, "over its arc")
 	v.choose(&"mine")
 	check(v.has_support(), "a class without its own")
+	check(not v.is_left(&"cut") and not v.is_left(&"mine"), "held in the right hand")
+	cfg.classes = {"bow": {"left": true}}
+	check(v.setup(cfg) and v.is_left(&"bow"), "a bow in the left one")
 	cfg.classes = {"dig": {"shaft_m": 0.6}}
 	check(v.setup(cfg), ", ".join(v.errors))
 	v.choose(&"dig")

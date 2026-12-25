@@ -4734,6 +4734,10 @@
 		"tuning_tool_class_view": {
 			"type": "object",
 			"fields": {
+				"left": {
+					"type": "bool",
+					"optional": true
+				},
 				"back": {
 					"type": "tuning_tool_back_view",
 					"optional": true
