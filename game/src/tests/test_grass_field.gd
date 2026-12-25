@@ -401,3 +401,10 @@ func test_fade_cut_keeps_every_plant_the_fade_shows() -> void:
 		check_eq(beyond, 0, "at %.0f m every shown plant is within the cut" % near)
 		check(cut >= 0 and cut < n, "at %.0f m the cut drops plants (%d of %d)" % [near, cut, n])
 	check_eq(_field().fade_cut(ends, 38.0), -1, "no fade_band in the tuning: no cut")
+
+
+func test_a_small_field_has_small_cells() -> void:
+	check_eq(GrassField.cell_for(16.0, 22.0), 16.0, "a wide field keeps them")
+	check_eq(GrassField.cell_for(16.0, 7.0), 8.0, "half")
+	check_eq(GrassField.cell_for(16.0, 5.0), 4.0, "a quarter")
+	check_eq(GrassField.cell_for(16.0, 1.0), 4.0, "not less than a sub-cell")

@@ -170,6 +170,8 @@ static func create(
 	var texture_set: Variant = Quality.value("texture_set")
 	if radius != null:
 		f.radius_m = float(radius)
+		cfg = cfg.duplicate()
+		cfg.cell_m = cell_for(float(cfg.cell_m), f.radius_m)
 	var mult := float(density) if density != null else 1.0
 	if f.configure(world, cfg, ContentDB.tuning("terrain"), mult):
 		f.depth_of = depth
@@ -182,6 +184,14 @@ static func create(
 	if not f.errors.is_empty():
 		Log.error(key, "; ".join(f.errors))
 	return f
+
+
+## The side of a cell for a field that is only seen to `radius`: `cell` halved
+## until most of what is sent lies inside; whole sub-cells.
+static func cell_for(cell: float, radius: float) -> float:
+	while cell > radius * 1.2 and fmod(cell * 0.5, SUB_M) == 0.0:
+		cell *= 0.5
+	return cell
 
 
 ## Reads the "grass" tuning `cfg` and the "terrain" tuning `terrain` (its
