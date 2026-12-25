@@ -105,7 +105,12 @@ func _on_device_changed(device: int) -> void:
 
 ## The part of the screen without notches and round corners.
 func safe_area() -> Rect2:
-	var all := Rect2(Vector2.ZERO, get_viewport_rect().size)
+	return safe_part(get_viewport_rect().size)
+
+
+## The same for a viewport of `size`.
+static func safe_part(size: Vector2) -> Rect2:
+	var all := Rect2(Vector2.ZERO, size)
 	var screen := Vector2(DisplayServer.screen_get_size())
 	var free := Rect2(DisplayServer.get_display_safe_area())
 	if not OS.has_feature("mobile") or screen.x <= 0.0 or screen.y <= 0.0 or not free.has_area():
@@ -144,7 +149,7 @@ func down(finger: int, at: Vector2) -> void:
 	if slot >= 0:
 		_touch_belt(finger, slot)
 		return
-	if stick_zone(safe).has_point(at) and not Part.STICK in fingers.values():
+	if stick_zone(safe, buttons.left_handed).has_point(at) and not Part.STICK in fingers.values():
 		fingers[finger] = Part.STICK
 		stick_at = at
 		_push(at)
@@ -158,10 +163,10 @@ func down(finger: int, at: Vector2) -> void:
 			_rest_at = at
 
 
-## Where in `safe` the thumb may start the stick.
-func stick_zone(safe: Rect2) -> Rect2:
+## Where in `safe` the thumb may start the stick; `left`: for a left hand.
+static func stick_zone(safe: Rect2, left: bool) -> Rect2:
 	var at := STICK_ZONE.position
-	if buttons.left_handed:
+	if left:
 		at.x = 1.0 - STICK_ZONE.end.x
 	return Rect2(safe.position + safe.size * at, safe.size * STICK_ZONE.size)
 
