@@ -160,4 +160,8 @@ func test_a_swing_tool_meets_what_it_strikes() -> void:
 	_player.select_belt(1)
 	_player.body.update_body()
 	check_eq(_player.body.support_arm.amount, 0.0, "and lets go with the tool")
-	check(_player.tools.hand_in_view() == null, "other items: the plain hold")
+	var own := _player.tools.view.has_own(&"small_1h")
+	check(
+		(_player.tools.hand_in_view() == null) != own,
+		"other items: their pose, else the plain hold"
+	)

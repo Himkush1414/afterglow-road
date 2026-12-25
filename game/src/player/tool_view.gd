@@ -1,17 +1,19 @@
 class_name ToolView
 extends RefCounted
-## Where a held swing tool is in the first-person view (Q-285): three key
-## poses of its grip (rest, drawn back, strike) blended by ToolSwing.motion,
-## and an optional fourth, "follow", that a miss swings on to. "classes" gives
-## a tool class poses, an arc and a support of its own; what it leaves out is
-## as for the others. Its optional "back" has the poses of every second stroke
-## of a blade that cuts both ways. The grip strikes along an "arc" bulging that far (m).
-## When the swing will strike something, the strike pose is moved so that the
-## tool's working edge meets the struck point, so the tool stops on the
+## Where a held swing tool is in the first-person view (Q-285): three key poses
+## of its grip (rest, drawn back, strike) blended by ToolSwing.motion, and an
+## optional fourth, "follow", that a miss swings on to. "classes" gives a tool
+## class poses, an arc and a support of its own; what it leaves out is as for
+## the others. Its optional "back" has the poses of every second stroke of a
+## blade that cuts both ways. The grip strikes along an "arc" bulging that far
+## (m). When the swing will strike something, the strike pose is moved so that
+## the tool's working edge meets the struck point, so the tool stops on the
 ## surface and never goes into it. Each hand closes around the handle from the
-## side its forearm comes from (hand_turn). View space: x right, y up, z back, metres.
-## A class that is "left" (a bow) is held in the left hand; the right one draws
-## its string. Numbers: the "tool_view" object of the "hands" tuning.
+## side its forearm comes from (hand_turn). View space: x right, y up, z back,
+## metres. Things that do not swing can have a place too: their rest pose under
+## their item id, tool class or held pose. A class that is "left" (a bow) is
+## held in the left hand; the right one draws its string. Numbers: the
+## "tool_view" object of the "hands" tuning.
 
 const KEYS: Array[String] = ["at", "handle", "edge"]
 ## Vertices this near the farthest one count as the working edge (m).
@@ -139,6 +141,11 @@ func grip(motion: Vector2, contact := Vector3.INF, reached := 0.0) -> Transform3
 	return at
 
 
+## Whether `name` has poses of its own.
+func has_own(name: StringName) -> bool:
+	return name != &"" and _sets.has(String(name))
+
+
 ## Whether tools of `tool_class` are held in the left hand.
 func is_left(tool_class: StringName) -> bool:
 	return bool((_sets.get(String(tool_class), {}) as Dictionary).get("left", false))
@@ -148,12 +155,13 @@ func is_left(tool_class: StringName) -> bool:
 func has_support() -> bool:
 	return (
 		pulled > 0.0
-		or float(_set.get("support_m", 0.0)) > 0.0
+		or float(_set.get("support_m", 0.0)) != 0.0
 		or float(_set.get("shaft_m", 0.0)) > 0.0
 	)
 
 
-## The other hand's grip for the grip `at`: support_m further down the handle,
+## The other hand's grip for the grip `at`: support_m further down the handle
+## (up it when negative: a thing carried across in both hands),
 ## or, for a tool held by a cross bar, shaft_m along the shaft (its +X), or
 ## at the string.
 func support(at: Transform3D) -> Transform3D:

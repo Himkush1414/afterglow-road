@@ -99,8 +99,7 @@ func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	_space = space
 	swing.tick(delta, _tired())
 	rod.tick(delta)
-	if _held() != null and _held().tool != null:
-		view.choose(_held().tool.tool_class, swing.stroke % 2 == 1)
+	_choose_view()
 	var bent := is_instance_valid(arms.look) and arms.drawing
 	view.pulled = arms.look.pull_m if bent else 0.0
 	_p.hands.place_left(_supports())
@@ -191,14 +190,40 @@ func _hand_at(at: Transform3D, left: bool, holds: bool) -> Transform3D:
 	return at * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO) * hand
 
 
-## Whether a swing tool is held at its place in the view.
+## Shows the poses of what is held now.
+func _choose_view() -> void:
+	view.choose(_view_name(), swing.stroke % 2 == 1)
+
+
+## Whether what is held has its place in the view.
 func _in_view() -> bool:
+	_choose_view()  # it may have changed since the last physics tick
 	return (
 		_shown
 		and _p.held_stack != null
 		and _p.hands.held != null
-		and (can_swing() or arms.shoots() or rod.holds_rod())
+		and (_works() or view.has_own(_view_name()))
 	)
+
+
+## Whether the held tool swings, shoots or fishes.
+func _works() -> bool:
+	return can_swing() or arms.shoots() or rod.holds_rod()
+
+
+## Whose poses the held item has: its tool class at work, else the first of
+## its id, tool class and held pose that has some.
+func _view_name() -> StringName:
+	var d := _held()
+	if d == null:
+		return &""
+	var tool_class := d.tool.tool_class if d.tool != null else &""
+	if _works():
+		return tool_class
+	for name: StringName in [d.id, tool_class, d.held_pose]:
+		if view.has_own(name):
+			return name
+	return &""
 
 
 ## Whether the left hand holds the handle too.
