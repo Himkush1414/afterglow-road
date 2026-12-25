@@ -4,7 +4,8 @@
 
 Kinds: "face" (a cliff face: a sheet `size_m` wide and high in the X-Y
 plane, base at y = 0, outward normal +Z, relief pushed out along +Z and
-edges receding behind the plane so they sink into the slope), "boulder"
+edges receding behind the plane so they sink into the slope), "wall" (such
+a face of broken blocks with ledges and a ragged outline), "boulder"
 (a displaced, flattened icosphere resting on y = 0), "rubble" (a few small
 stones), "crag" (a large rock: a body cut by planes, with worn edges and
 layers that leave ledges, `size_m` across; the lowest `sink` of its height is
@@ -151,6 +152,39 @@ def crag_mesh(bm, spec, rnd):
         v.co = Vector((p.x, p.y - ground, p.z)) * k
 
 
+def wall_mesh(bm, spec, rnd):
+    """A cliff face like face_mesh, but broken into blocks with ledges, inside
+    a ragged outline beyond which it runs down into the slope."""
+    w, h = spec["size_m"]
+    nx, ny = spec["grid"]
+    relief, seed = spec["relief_m"], rnd.randrange(1 << 30)
+    off = Vector((rnd.uniform(0, 100), rnd.uniform(0, 100), rnd.uniform(0, 100)))
+    up = Vector((rnd.uniform(-0.12, 0.12), 1.0, 0.0)).normalized()  # across the layers
+    along, across = Vector((up.y, -up.x, 0.0)), Vector((0.0, 0.0, 1.0))
+    verts = []
+    for j in range(ny + 1):
+        row = []
+        for i in range(nx + 1):
+            q = Vector((w * (i / nx - 0.5), h * (j / ny - 0.5), 0.0))
+            far = ((abs(q.x) * 2 / w) ** 4 + (abs(q.y) * 2 / h) ** 4) ** 0.25
+            far += spec["ragged"] * (noise.noise(q * 0.55 + off) + 0.5 * noise.noise(q * 1.3 + off))
+            inside = 1.0 - smooth(0.7, 0.98, far)
+            bend = 0.35 * noise.noise(q * 0.4 + off)
+            lay = (q.dot(up) + bend) / spec["layer_m"] + 40.0
+            low = math.floor(lay)
+            t = smooth(0.78, 1.0, lay - low)
+            back = (1.0 - t) * worn_back(seed, low, q, along, across, spec["joints"], bend) + t * worn_back(seed, low + 1, q, along, across, spec["joints"], bend)
+            z = relief * (1.0 - back) + spec["rough_m"] * fbm(q * 0.8 + off, 5)
+            row.append(bm.verts.new((q.x, q.y + h / 2, z * inside - spec["sink_m"] * (1.0 - inside))) if far < 1.03 else None)
+        verts.append(row)
+    for j in range(ny):
+        for i in range(nx):
+            ring = [v for v in (verts[j][i], verts[j][i + 1], verts[j + 1][i + 1], verts[j + 1][i]) if v is not None]
+            if len(ring) > 2:
+                bm.faces.new(ring)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+
+
 def rubble_mesh(bm, spec, rnd):
     lo, hi = spec["size_m"]
     for k in range(spec["pieces"]):
@@ -182,12 +216,12 @@ def metric_uvs(bm, uv_m):
 
 def build(spec, rnd):
     bm = bmesh.new()
-    {"face": face_mesh, "boulder": boulder_mesh, "rubble": rubble_mesh, "crag": crag_mesh}[spec["kind"]](bm, spec, rnd)
+    {"face": face_mesh, "boulder": boulder_mesh, "rubble": rubble_mesh, "crag": crag_mesh, "wall": wall_mesh}[spec["kind"]](bm, spec, rnd)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     if len(bm.faces) > spec["max_tris"]:
         bm = decimated(bm, spec["max_tris"] / len(bm.faces))
     bm.normal_update()
-    if spec["kind"] == "crag":  # worn stone is round, but its breaks are edges
+    if spec["kind"] in ("crag", "wall"):  # worn stone is round, but its breaks are edges
         for f in bm.faces:
             f.smooth = True
         for e in bm.edges:
