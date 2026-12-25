@@ -18,7 +18,7 @@ def water_depth(ctx):
     sk, g, h = ctx.sketch, ctx.grid, ctx.layers["height"]
     surface = np.where(h < float(sk.get("sea_level_y", 0.0)), float(sk.get("sea_level_y", 0.0)), -np.inf)
     for lk in geometry.lakes(sk):
-        inside = geometry.ellipse_rho(ctx.x, ctx.z, lk["x"], lk["z"], lk["a"], lk["b"]) < 1.0
+        inside = geometry.lake_rho(ctx.x, ctx.z, lk) < 1.0
         surface = np.where(inside, np.maximum(surface, float(lk["level"])), surface)
     for w in roads.water_data(sk, ctx.seed, ctx.noise):
         d, seg, t = geometry.polyline_nearest(g, w["pts"], float(w["width"].max()))
@@ -423,8 +423,8 @@ def report(ctx, walk=None):
     lk = sk["lake"]
     limit = float(ck["poi_slope_deg"])
     for p in sk["pois"]:
-        if geometry.ellipse_rho(p["x"], p["z"], lk["x"], lk["z"], lk["a"], lk["b"]) < 1.0:
-            shore = geometry.ellipse_edge_distance(ctx.x, ctx.z, lk["x"], lk["z"], lk["a"], lk["b"]) < float(lk["shore_blend_m"])
+        if geometry.lake_rho(p["x"], p["z"], lk) < 1.0:
+            shore = geometry.lake_edge_distance(ctx.x, ctx.z, lk) < float(lk["shore_blend_m"])
             ok = bool((shore & w.main & w.walkable).any())
             row(f"place {p['id']:<22} on the lake: shore reachable {ok}", ok)
             continue

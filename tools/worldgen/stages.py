@@ -5,7 +5,7 @@ import math
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-from . import geometry, noise
+from . import geometry, lakeshape, noise
 from .grid import Grid
 from .pipeline import stage
 
@@ -236,19 +236,35 @@ def _stage_scarp(ctx):
 def lake_basin(h, x, z, lk):
     """Stage 6: inside the outline the bed is level - max_depth*(1 - rho^2);
     outside, the terrain blends from the water level over shore_blend_m."""
-    rho = geometry.ellipse_rho(x, z, lk["x"], lk["z"], lk["a"], lk["b"])
-    d = geometry.ellipse_edge_distance(x, z, lk["x"], lk["z"], lk["a"], lk["b"])
+    if lakeshape.shaped(lk):
+        return _shaped_basin(h, x, z, lk)
+    rho, d = geometry.lake_rho(x, z, lk), geometry.lake_edge_distance(x, z, lk)
     t = smoothstep(0.0, lk["shore_blend_m"], d)
     shore = lk["level"] * (1.0 - t) + h * t
     bed = lk["level"] - lk["max_depth"] * (1.0 - rho * rho)
     return np.where(rho < 1.0, bed, shore)
 
 
+def _shaped_basin(h, x, z, lk):
+    """The basin of an irregular lake: the bed of its "bed" group, and a shore
+    that is a steep bank here and a flat beach there."""
+    lo, hi = (float(v) * lk["shore_blend_m"] for v in lk["shore"]["blend_share"])
+    sd = lakeshape.signed_distance(x, z, lk)
+    at = np.nonzero(sd < hi)
+    h = np.array(h, dtype=np.float64)
+    d, px, pz = np.abs(sd[at]), np.asarray(x)[at], np.asarray(z)[at]
+    steep = noise.smooth_fbm(px, pz, lk["shore"]["blend_wavelength"], lk["shore"]["seed"] + lakeshape.SEED + 5, 2)
+    t = smoothstep(0.0, lo + (hi - lo) * (0.5 + 0.5 * np.clip(1.8 * steep, -1.0, 1.0)), d)
+    shore = lk["level"] * (1.0 - t) + h[at] * t
+    h[at] = np.where(sd[at] < 0.0, lk["level"] - lakeshape.bed_depth(px, pz, lk, d), shore)
+    return h
+
+
 @stage("lake")
 def _stage_lake(ctx):
     for lk in geometry.lakes(ctx.sketch):
         ctx.layers["height"] = lake_basin(ctx.layers["height"], ctx.x, ctx.z, lk)
-        outline = geometry.ellipse_outline(lk["x"], lk["z"], lk["a"], lk["b"], LAKE_OUTLINE_VERTICES)
+        outline = geometry.lake_outline(lk, LAKE_OUTLINE_VERTICES)
         ctx.water.setdefault("lakes", []).append(
             {"id": lk["id"], "level": float(lk["level"]), "polygon": [[round(float(px), 3), round(float(pz), 3)] for px, pz in outline]}
         )
@@ -313,16 +329,16 @@ def lake_rim(h, x, z, lk, channel):
     then falling by `slope` (rise per metre) to the ground that was there.
     `channel` (the river beds and their banks) stays open."""
     rim = lk["rim"]
-    d = geometry.ellipse_edge_distance(x, z, lk["x"], lk["z"], lk["a"], lk["b"])
+    d = geometry.lake_edge_distance(x, z, lk)
     top = lk["level"] + rim["height_m"] * smoothstep(0.0, RIM_RISE_M, d) - rim["slope"] * np.maximum(d - rim["width_m"], 0.0)
-    outside = geometry.ellipse_rho(x, z, lk["x"], lk["z"], lk["a"], lk["b"]) >= 1.0
+    outside = geometry.lake_rho(x, z, lk) >= 1.0
     return np.where(outside, np.maximum(h, np.minimum(top, channel)), h)
 
 
 def mouth_level(sk, pts):
     """Level of the lake with a rim that a line ends in, else minus infinity."""
     for lk in geometry.lakes(sk):
-        if "rim" in lk and geometry.ellipse_rho(pts[-1, 0], pts[-1, 1], lk["x"], lk["z"], lk["a"], lk["b"]) < 1.0:
+        if "rim" in lk and geometry.lake_rho(pts[-1, 0], pts[-1, 1], lk) < 1.0:
             return float(lk["level"])
     return -np.inf
 

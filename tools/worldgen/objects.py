@@ -15,7 +15,7 @@ import os
 
 import numpy as np
 
-from . import files, geometry, placement
+from . import files, geometry, lakeshape, placement
 
 REGION_M = 512.0
 ## Region file version (04 §2 region JSON).
@@ -101,12 +101,16 @@ AREA_KINDS = {
 
 
 def reed_shore(rng, sk, lk):
-    """Reed beds along `reed_lake_shore` of the outline of lake `lk` (the plain
-    ellipse), in `reed_stretches` stretches, one every `reed_every_m`, 1 m
-    inside the water."""
+    """Reed beds along `reed_lake_shore` of the outline of lake `lk`, in `reed_stretches` stretches, one every `reed_every_m`, 1 m
+    inside the water (2 m where the shore is irregular)."""
     fg = sk["placement"]["forage"]
     a, b = float(lk["a"]), float(lk["b"])
-    perimeter = math.pi * (3 * (a + b) - math.sqrt((3 * a + b) * (a + 3 * b)))
+    if lakeshape.shaped(lk):
+        ring = lakeshape.outline(lk)
+        run = np.concatenate([[0.0], np.cumsum(np.hypot(*(np.roll(ring, -1, 0) - ring).T))])
+        perimeter = run[-1]
+    else:
+        perimeter = math.pi * (3 * (a + b) - math.sqrt((3 * a + b) * (a + 3 * b)))
     every = float(fg["reed_every_m"])
     n_total = int(round(perimeter / every))
     want = int(round(n_total * float(fg["reed_lake_shore"])))
@@ -121,6 +125,16 @@ def reed_shore(rng, sk, lk):
                 taken[k % n_total] = True
                 placed += 1
             k += 1
+    if lakeshape.shaped(lk):
+        at = np.flatnonzero(taken) * perimeter / n_total
+        k = np.clip(np.searchsorted(run, at, side="right") - 1, 0, len(ring) - 1)
+        along = np.roll(ring, -1, 0)[k] - ring[k]
+        size = np.maximum(np.hypot(*along.T), 1e-9)
+        p = ring[k] + along * ((at - run[k]) / size)[:, None]
+        side = np.stack([-along[:, 1], along[:, 0]], axis=1) / size[:, None]
+        inward = np.sign(lakeshape.signed_distance(*(p - 4.0 * side).T, lk) - lakeshape.signed_distance(*(p + 4.0 * side).T, lk))
+        p = p + (2.0 * inward)[:, None] * side
+        return p[:, 0], p[:, 1], want
     t = np.flatnonzero(taken) * 2 * math.pi / n_total
     ex, ez = a * np.cos(t), b * np.sin(t)
     nrm = np.hypot(ex / a / a, ez / b / b)
