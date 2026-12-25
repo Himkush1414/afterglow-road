@@ -57,10 +57,21 @@ func test_lakes_report_their_level_inside_and_nothing_outside() -> void:
 			for v in poly:
 				c += v
 			c /= poly.size()
-			var p := _at(c.x, c.y)
-			check_eq(_water.kind_at(p), Water.LAKE, "%s centre" % lake.id)
+			var p := _wet_near(_at(c.x, c.y), float(lake.level))
+			check_eq(_water.kind_at(p), Water.LAKE, "%s middle" % lake.id)
 			check_eq(_water.surface_y(p), lake.level, "%s level" % lake.id)
 			check_near(_water.depth_at(p), lake.level - _world.height_at(p.x, p.z), 1e-4)
+
+
+## The point nearest to `p` whose ground is below `level`: the middle of a lake
+## may be an island or a bed of a flooded field.
+func _wet_near(p: Vector3, level: float) -> Vector3:
+	for ring in 20:
+		for k in 12:
+			var at := p + Vector3(ring * 2.0, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 12.0)
+			if _world.height_at(at.x, at.z) < level - 0.05:
+				return at
+	return p
 
 
 func test_the_sea_covers_ground_below_sea_level() -> void:
