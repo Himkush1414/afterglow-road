@@ -14,6 +14,9 @@ void fragment() {
 }
 """
 
+## Golden ratio: its multiples fill 0..1 evenly, however many frames blend.
+const BEAT := 0.61803399
+
 ## TIME minus the wall clock, seconds.
 static var offset_s := 0.0
 static var measured := false
@@ -27,6 +30,20 @@ static func rollover_s() -> float:
 ## The shaders' TIME now (to about one frame after a measurement).
 static func now() -> float:
 	return fposmod(Time.get_ticks_usec() / 1e6 + offset_s, rollover_s())
+
+
+## Moves the dither patterns of the shaders on by a frame while frames are
+## blended (`blended`: temporal anti-aliasing), so a pattern becomes an even
+## tone; without the blending they stand still.
+static func tick(blended: bool) -> void:
+	RenderingServer.global_shader_parameter_set(
+		"frame_beat", beat(Engine.get_frames_drawn(), blended)
+	)
+
+
+## The "frame_beat" of frame `n`, 0..1.
+static func beat(n: int, blended: bool) -> float:
+	return fposmod((n % 1024) * BEAT, 1.0) if blended else 0.0
 
 
 ## Measures `offset_s` with a 2 x 2 probe viewport added under `parent`.

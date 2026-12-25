@@ -77,6 +77,8 @@ uniform float puff_tile_m = 1900.0;
 // Share of the light lost per metre of the thickest cloud.
 uniform float cloud_loss = 0.022;
 uniform int cloud_steps = 40;
+// 0..1, another value each frame while frames are blended (ShaderClock).
+global uniform float frame_beat;
 uniform float cloud_haze_m = 26000.0;
 #endif
 
@@ -134,7 +136,7 @@ vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light
 	float cos_sun = dot(dir, sun_dir);
 	// Clouds send most light on; toward the sun their edges shine.
 	float ahead = 0.75 + 1.6 * pow(max(cos_sun, 0.0), 5.0);
-	float jitter = fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+	float jitter = fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))) + frame_beat);
 	vec3 light = vec3(0.0);
 	float through = 1.0;
 	for (int i = 0; i < cloud_steps; i++) {

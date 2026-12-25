@@ -64,7 +64,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (!tree_dither_keep(vis, FRAGCOORD.xy)) {
+	if (!tree_dither_keep(vis, FRAGCOORD.xy, IN_SHADOW_PASS ? 0.0 : frame_beat)) {
 		discard;
 	}
 	// Each pixel samples only the pair it shows: leaf cards overlap many
