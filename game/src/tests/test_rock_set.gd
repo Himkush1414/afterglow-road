@@ -74,3 +74,24 @@ func test_a_body_lands_on_top_of_a_rock() -> void:
 		PhysicsRayQueryParameters3D.create(at + Vector3.UP * 20.0, at + Vector3.DOWN, 1 << 1)
 	)
 	check(not hit.is_empty() and hit.position.y > at.y + 1.0, "solid where it stands")
+
+
+func test_a_wall_keeps_plants_off_along_its_length() -> void:
+	var rows := {"ruin_wall_9": [["r1", 700.0, 20.0, 700.0, 90.0, 3.5, 0.0, 0.4]]}
+	var rings := RockSet.circles(_world, rows)
+	check(rings.size() > 3, "a row of circles")
+	var at := _world.map_to_world(Vector3(700.0, 0.0, 700.0))
+	for c in rings:
+		check(c.z < 1.0, "narrow")
+		check_near(c.x, at.x, 0.01, "turned a quarter, it runs along z")
+	check(absf(rings[0].y - at.z) > 2.0, "reaching to its end")
+
+
+func test_ruins_are_drawn_with_their_own_material() -> void:
+	var kit := RockKit.shared()
+	var own := kit.object_material("ruin_wall_1")
+	check(own != kit.object_material("crag_1"), "own material")
+	check_eq(kit.object_material("crag_1"), kit.crag_material(), "rocks as before")
+	kit.set_wetness(0.5)
+	check_near(own.get_shader_parameter("wetness"), 0.5, 1e-5, "wet")
+	kit.set_wetness(0.0)
