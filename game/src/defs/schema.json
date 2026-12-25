@@ -3129,6 +3129,39 @@
 					"min": 256,
 					"max": 8192
 				},
+				"sheets": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"radii_m": {
+							"type": "list",
+							"min_len": 1,
+							"of": {
+								"type": "number",
+								"min": 1
+							}
+						},
+						"alpha": {
+							"type": "number",
+							"min": 0
+						},
+						"width_m": {
+							"type": "number",
+							"min": 0.001
+						},
+						"column_m": {
+							"type": "number",
+							"min": 0.01
+						},
+						"low": {
+							"type": "number"
+						},
+						"high": {
+							"type": "number",
+							"min": 0
+						}
+					}
+				},
 				"splash_share": {
 					"type": "number",
 					"min": 0,

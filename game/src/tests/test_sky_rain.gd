@@ -217,6 +217,29 @@ func test_the_volume_follows_the_eye_slanted_by_the_wind() -> void:
 		"splashes on the ground under the eye"
 	)
 	check_near(_rain.height_field.position.y, 50.0, 1e-9, "height field at the eye's height")
+	check(_rain.sheets == null, "no far rain without numbers for it")
+	cfg.sheets = {
+		"radii_m": [7.0, 15.0],
+		"alpha": 0.4,
+		"width_m": 0.01,
+		"column_m": 0.1,
+		"low": -0.5,
+		"high": 1.0,
+	}
+	check(_rain.configure(cfg), "configure with far rain")
+	_rain.build_volume(800)
+	_rain.follow(eye)
+	check(_rain.sheets.visible, "raining: far rain")
+	check(_rain.sheets.position.is_equal_approx(eye), "around the eye")
+	var far := _rain.sheets.material_override as ShaderMaterial
+	var lean: Vector2 = far.get_shader_parameter("slant")
+	check(lean.is_equal_approx(Vector2(0.0, w / 9.0)), "leans like the drops: %s" % lean)
+	_rain.intensity = 0.0
+	_rain.follow(eye)
+	check(not _rain.sheets.visible, "dry: no far rain")
+	_rain.intensity = 0.6
+	cfg.erase("sheets")
+	check(_rain.configure(cfg), "configure without far rain")
 	_rain.build_volume(400)
 	check_eq(String(_rain.splashes.name), "Splashes", "rebuilt with the same names")
 	var bad := cfg.duplicate()
@@ -279,3 +302,10 @@ func test_the_fallback_hides_under_a_roof_and_splashes_on_the_ground() -> void:
 	check(_rain.particles.visible, "with collisions the roof stops the drops instead")
 	check(not _rain.splashes.visible, "no splashes seen from under a roof")
 	check(_rain.height_field != null, "rebuilt with collisions")
+
+
+func test_far_rain_is_rings_around_the_eye() -> void:
+	var box := Rain.sheet_mesh([7.0, 15.0], -0.5, 1.0).get_aabb()
+	check_near(box.position.y, -7.5, 1e-3, "down to half the widest radius")
+	check_near(box.end.y, 15.0, 1e-3, "up to the widest radius")
+	check_near(box.end.x, 15.0, 1e-3, "as wide as the widest ring")

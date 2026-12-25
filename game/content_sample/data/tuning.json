@@ -381,6 +381,7 @@
 		"collision_size_m": 0.02,
 		"height_field_m": 24,
 		"height_field_res": 256,
+		"sheets": {"radii_m": [8, 20], "alpha": 0.3, "width_m": 0.012, "column_m": 0.12, "low": -0.7, "high": 1.2},
 		"splash_share": 0.2,
 		"splash_s": 0.3,
 		"splash_size_m": 0.05,
