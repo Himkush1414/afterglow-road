@@ -74,19 +74,6 @@ var _sleep_morning := false
 @onready var tree_field: TreeField = $TreeField
 
 
-## Ground cover (06 §B): radius, density and level of detail from the
-## quality preset, water depth from the water.
-func _setup_grass() -> void:
-	grass_field = GrassField.create("grass", world, water.depth_at, terrain.macro_texture)
-	var fields: Array[GrassField] = [grass_field]
-	for key: String in ["turf", "litter"]:
-		if not ContentDB.tuning(key).is_empty():
-			fields.append(GrassField.create(key, world, water.depth_at, terrain.macro_texture))
-	fields.map(add_child)
-	RockGaps.follow(streamer, world, fields)
-	add_child(LilyField.create(world, water))
-
-
 func _enter_tree() -> void:
 	current = self
 
@@ -156,7 +143,7 @@ func _ready() -> void:
 			ContentDB.tuning("trees").get("leaf_particles", {}),
 			float(mult) if mult != null else 1.0
 		)
-		_setup_grass()
+		grass_field = GroundCover.add_to(self)
 		terrain_collision = TerrainCollision.new()
 		terrain_collision.name = "TerrainCollision"
 		add_child(terrain_collision)
