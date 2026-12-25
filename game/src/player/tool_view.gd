@@ -10,7 +10,8 @@ extends RefCounted
 ## tool's working edge meets the struck point, so the tool stops on the
 ## surface and never goes into it. Each hand closes around the handle from the
 ## side its forearm comes from (hand_turn). View space: x right, y up, z back, metres.
-## Numbers: the "tool_view" object of the "hands" tuning.
+## A class that is "left" (a bow) is held in the left hand; the right one draws
+## its string. Numbers: the "tool_view" object of the "hands" tuning.
 
 const KEYS: Array[String] = ["at", "handle", "edge"]
 ## Vertices this near the farthest one count as the working edge (m).
@@ -75,6 +76,7 @@ func _add_set(name: String, cfg: Dictionary) -> void:
 		"arc": _vec(cfg.get("arc", [0, 0, 0])),
 		"support_m": float(cfg.get("support_m", 0.0)),
 		"shaft_m": float(cfg.get("shaft_m", 0.0)),
+		"left": bool(cfg.get("left", false)),
 	}
 
 
@@ -135,6 +137,11 @@ func grip(motion: Vector2, contact := Vector3.INF, reached := 0.0) -> Transform3
 	var at := poses[0].interpolate_with(poses[1], motion.x).interpolate_with(strike, motion.y)
 	at.origin += (_set.arc as Vector3) * 4.0 * motion.y * (1.0 - motion.y)
 	return at
+
+
+## Whether tools of `tool_class` are held in the left hand.
+func is_left(tool_class: StringName) -> bool:
+	return bool((_sets.get(String(tool_class), {}) as Dictionary).get("left", false))
 
 
 ## Whether the other hand holds the handle too, or a string `pulled` back.

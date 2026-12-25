@@ -254,3 +254,16 @@ func test_sleeves_follow_the_hands_that_are_drawn() -> void:
 	check_eq(seen.size(), 4, "two on each arm")
 	for arm: String in seen:
 		check_eq(seen[arm], arm.begins_with("Right"), arm)
+
+
+func test_a_bow_is_held_in_the_left_hand() -> void:
+	check(_hands.setup(_skel, _cfg), ", ".join(_hands.errors))
+	var bow := _gripped()
+	check(_hands.hold(bow, "tool_1h", false, true), ", ".join(_hands.errors))
+	check_eq((bow.get_parent() as BoneAttachment3D).bone_name, "LeftHand", "on the left bone")
+	var grip := bow.transform * (bow.find_child("grip_r", true, false) as Node3D).transform
+	check(grip.is_equal_approx(PlayerHands.mirror_x(_hands.offset("tool_1h"))), "mirrored offset")
+	check(_hands.release() == bow, "given back")
+	check(bow.get_parent() == null and not _hands.held_in_left, "and let go")
+	check(_hands.hold(bow, "tool_1h"), "the next one")
+	check_eq((bow.get_parent() as BoneAttachment3D).bone_name, "RightHand", "is in the right hand")

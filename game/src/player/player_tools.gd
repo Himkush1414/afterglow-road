@@ -158,25 +158,36 @@ static func _ahead_s() -> float:
 
 
 ## Where the right hand is in the view while it holds a swing tool, so that
-## the tool's edge meets what the swing strikes; null: held like other items.
+## the tool's edge meets what the swing strikes, or draws a bow; null: held
+## like other items; false: it is free (the bow is in the left hand).
 func hand_in_view() -> Variant:
 	if not _in_view():
 		return null
-	var at := _grip()
-	var hand := _p.hands.offset(_p.hands.held_pose).affine_inverse()
-	var turn := ToolView.hand_turn(at, hand, ToolView.ELBOW)
-	_p.hands.turn_held(turn)
-	return at * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO) * hand
+	if not _p.hands.held_in_left:
+		return _hand_at(_grip(), false, true)
+	return _hand_at(view.support(_grip()), false, false) if view.pulled > 0.0 else false
 
 
-## The same for the left hand, on the handle below the right one; null: it
-## has something of its own or stays as it is.
+## The same for the left hand: on the handle below the right one, or with the
+## bow; null: it has something of its own or stays as it is.
 func support_in_view() -> Variant:
-	if not _supports():
-		return null
-	var at := view.support(_grip())
-	var hand := PlayerHands.mirror_x(_p.hands.offset(_p.hands.held_pose)).affine_inverse()
-	var turn := ToolView.hand_turn(at, hand, ToolView.ELBOW * Vector3(-1.0, 1.0, 1.0))
+	if _p.hands.held_in_left:
+		return _hand_at(_grip(), true, true) if _in_view() else null
+	return _hand_at(view.support(_grip()), true, false) if _supports() else null
+
+
+## The bone of the `left` or right hand that closes round a handle at `at`
+## from the side of its forearm; `holds`: the held item turns with it.
+func _hand_at(at: Transform3D, left: bool, holds: bool) -> Transform3D:
+	var offset := _p.hands.offset(_p.hands.held_pose)
+	var elbow := ToolView.ELBOW
+	if left:
+		offset = PlayerHands.mirror_x(offset)
+		elbow.x = -elbow.x
+	var hand := offset.affine_inverse()
+	var turn := ToolView.hand_turn(at, hand, elbow)
+	if holds:
+		_p.hands.turn_held(turn)
 	return at * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO) * hand
 
 
