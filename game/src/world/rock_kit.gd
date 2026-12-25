@@ -10,6 +10,9 @@ extends RefCounted
 const MODEL_DIR := "assets/models/rocks"
 const MODEL_PREFIX := "rock_"
 const SHADER := "res://shaders/rock.gdshader"
+const CRAG_SHADER := "res://shaders/crag.gdshader"
+## The terrain layer whose moss grows on rocks.
+const MOSS_LAYER := "moss"
 ## Stand-in slab: a cliff face's size (05 §5.1), base at y 0, facing +Z.
 const STAND_IN_M := Vector3(8.0, 6.0, 0.6)
 ## A face stands this far off the slope along its normal, so the terrain's
@@ -23,6 +26,7 @@ static var _maps := {}
 var _meshes := {}
 var _shapes := {}
 var _material: ShaderMaterial
+var _crag_material: ShaderMaterial
 
 
 static func shared() -> RockKit:
@@ -55,6 +59,27 @@ func material() -> ShaderMaterial:
 			_material.set_shader_parameter("albedo_height", maps[0])
 			_material.set_shader_parameter("normal_rough_ao", maps[1])
 	return _material
+
+
+## The material of large rocks (crag.gdshader), with the same rock texture.
+func crag_material() -> ShaderMaterial:
+	if _crag_material == null:
+		_crag_material = ShaderMaterial.new()
+		_crag_material.shader = load(CRAG_SHADER)
+		for p: String in ["textured", "albedo_height", "normal_rough_ao"]:
+			_crag_material.set_shader_parameter(p, material().get_shader_parameter(p))
+		var moss := layer_maps(MOSS_LAYER)
+		_crag_material.set_shader_parameter("mossy", not moss.is_empty())
+		if not moss.is_empty():
+			_crag_material.set_shader_parameter("moss_ah", moss[0])
+	var lean: bool = Quality.current.get("texture_set", "") == "lo"
+	_crag_material.set_shader_parameter("single_axis", lean)
+	return _crag_material
+
+
+## How wet the weather makes the rocks, 0..1.
+func set_wetness(value: float) -> void:
+	crag_material().set_shader_parameter("wetness", clampf(value, 0.0, 1.0))
 
 
 ## The two textures of a terrain layer [albedo and height; normal, roughness

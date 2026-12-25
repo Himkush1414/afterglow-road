@@ -13,9 +13,11 @@ enum State { UNLOADED, LOADING, ACTIVE, UNLOADING }
 ## A cliff face leaves its place on the grid by up to this turn (radians),
 ## these sizes and this depth (m); one with something to mine within CARRY_M
 ## of its middle stays.
-const FACE_TURN := 0.6
+const FACE_TURN := 0.16
 const FACE_SCALE := Vector2(1.25, 2.1)
 const FACE_DEPTH_M := 0.35
+## Share of moss on the ledges of a cliff face.
+const CLIFF_MOSS := 0.3
 const CARRY_M := 5.0
 ## Cliff faces are drawn in cells of this size (map metres).
 const CELL_M := 64.0
@@ -61,7 +63,7 @@ func begin_load(delta: Dictionary, world: WorldData = null, kit: RockKit = null)
 	_delta = delta.duplicate(true)
 	_world = world
 	_kit = kit
-	_steps = [_read_file, _apply_delta, _build_cliffs]
+	_steps = [_read_file, _apply_delta, _build_cliffs, _build_rocks]
 
 
 ## Runs the next load step. Returns true when the region is fully loaded.
@@ -257,21 +259,31 @@ func _build_cliffs() -> void:
 			var key := Vector2i(floori(float(row[1]) / CELL_M), floori(float(row[3]) / CELL_M))
 			if not cells.has(key):
 				cells[key] = []
-			cells[key].append(xf)
+			cells[key].append([xf, RockSet.tone(row)])
 		for key: Vector2i in cells:
 			var xfs: Array = cells[key]
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
 			mm.mesh = _kit.mesh(type_id)
 			mm.instance_count = xfs.size()
 			for i in xfs.size():
-				mm.set_instance_transform(i, xfs[i])
+				mm.set_instance_transform(i, xfs[i][0])
+				# no water beside it and its ground far below: the slope is all around it
+				var look := Color(CLIFF_MOSS, xfs[i][1], RockSet.NO_WATER_M, RockSet.NO_WATER_M)
+				mm.set_instance_custom_data(i, look)
 			var draw := MultiMeshInstance3D.new()
 			draw.name = "Cliff_%s_%d_%d" % [type_id, key.x, key.y]
 			draw.multimesh = mm
-			draw.material_override = _kit.material()
+			draw.material_override = _kit.crag_material()
 			draw.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			add_child(draw)
+
+
+func _build_rocks() -> void:
+	var rocks: Dictionary = objects.get("rock", {})
+	if not rocks.is_empty() and _kit != null:
+		RockSet.build(self, _world, _kit, rocks)
 
 
 ## Whether something to mine sits on this cliff face, so that it has to stay.
@@ -303,7 +315,7 @@ static func loosened(xf: Transform3D, row: Array) -> Transform3D:
 func cliff_draws() -> Array[MultiMeshInstance3D]:
 	var out: Array[MultiMeshInstance3D] = []
 	for n in get_children():
-		if n is MultiMeshInstance3D:
+		if n is MultiMeshInstance3D and n.name.begins_with("Cliff"):
 			out.append(n)
 	return out
 

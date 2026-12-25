@@ -72,8 +72,10 @@ func test_load_and_unload_thresholds() -> void:
 	_west_of(r, 380.0)
 	_streamer.update()
 	check(_streamer.state_of(r) != Region.State.UNLOADED, "380 m: loading or loaded")
-	for i in 10:
+	for i in 200:  # as many frames as the machine needs for its load steps
 		_streamer.update()
+		if _streamer.state_of(r) == Region.State.ACTIVE:
+			break
 	_west_of(r, 440.0)
 	_streamer.update()
 	check_eq(_streamer.state_of(r), Region.State.ACTIVE, "440 m: still loaded (hysteresis)")
@@ -116,8 +118,8 @@ func test_load_steps_stay_within_the_budget() -> void:
 			all_active = all_active and _streamer.state_of(r) == Region.State.ACTIVE
 		if all_active:
 			break
-	# a zero budget runs one load step per tick: 3 steps (read, delta, cliffs) per region
-	check_eq(ticks, 3 * _middle_and_neighbours().size(), "one load step per tick")
+	# a zero budget runs one load step per tick: 4 steps (read, delta, cliffs, rocks) per region
+	check_eq(ticks, 4 * _middle_and_neighbours().size(), "one load step per tick")
 
 
 func test_deltas_survive_unload_and_return_on_load() -> void:
