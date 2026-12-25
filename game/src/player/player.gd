@@ -875,32 +875,25 @@ func _show_offhand() -> void:
 		look.free()
 
 
-## A held lit torch shows a fire light at the torch level (09 §2, §8) on
-## its look, in either hand; an unlit one none.
+## A held lit torch burns at its head (09 §2, §8), in either hand.
 func _light_torches() -> void:
 	if hands == null:
 		return
 	var now: float = clock_now.call()
-	_torch_light(hands.held, held_stack, now)
-	_torch_light(hands.held_left, offhand.held(), now)
+	_torch_flame(hands.held, held_stack, now)
+	_torch_flame(hands.held_left, offhand.held(), now)
 
 
-func _torch_light(look: Node3D, s: ItemStack, now: float) -> void:
+func _torch_flame(look: Node3D, s: ItemStack, now: float) -> void:
 	if look == null:
 		return
-	var light := look.get_node_or_null(^"TorchLight") as FireLight
+	var burns := look.get_node_or_null(^"TorchFlame") as TorchFlame
 	var lit := s != null and torch_rules.is_torch(s.def) and TorchRules.is_lit(s, now)
-	if lit and light == null:
-		light = FireLight.new()
-		light.name = "TorchLight"
-		if not light.setup(ContentDB.tuning("fire_fx")):
-			light.free()
-			return
-		look.add_child(light)
-		light.show_level(torch_rules.level())
-	elif not lit and light != null:
-		look.remove_child(light)
-		light.queue_free()
+	if lit and burns == null:
+		burns = TorchFlame.on(look)
+	elif not lit and burns != null:
+		look.remove_child(burns)
+		burns.queue_free()
 
 
 ## Gives the vitals the thermal conditions here (13 §4): climate, worn

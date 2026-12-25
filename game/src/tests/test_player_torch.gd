@@ -109,7 +109,8 @@ func test_a_burnt_out_torch_is_used_up() -> void:
 
 
 func _light_on(look: Node3D) -> FireLight:
-	return look.get_node_or_null(^"TorchLight") as FireLight if look != null else null
+	var burns := look.get_node_or_null(^"TorchFlame") as TorchFlame if look != null else null
+	return burns.light if burns != null else null
 
 
 func test_a_held_lit_torch_gives_light() -> void:

@@ -21,7 +21,8 @@ const KEYS: Array[String] = [
 const COLOUR := Color(1.0, 0.45, 0.1)
 const HOT := Color(1.0, 0.8, 0.4)
 
-static var _draw: QuadMesh
+## The draw meshes by ember size.
+static var _draws := {}
 
 ## Heat level shown; -1 before the first show_level().
 var level := -1
@@ -115,8 +116,9 @@ static func _process_material(cfg: Dictionary) -> ParticleProcessMaterial:
 
 ## One small glowing quad shared by all fires.
 static func _shared_draw(cfg: Dictionary) -> QuadMesh:
-	if _draw != null:
-		return _draw
+	var size := float(cfg.ember_size_m)
+	if _draws.has(size):
+		return _draws[size]
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -124,7 +126,25 @@ static func _shared_draw(cfg: Dictionary) -> QuadMesh:
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_draw = QuadMesh.new()
-	_draw.size = Vector2.ONE * float(cfg.ember_size_m)
-	_draw.material = mat
-	return _draw
+	mat.albedo_texture = _round_glow()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * size
+	quad.material = mat
+	_draws[size] = quad
+	return quad
+
+
+## A soft round spot, white in the middle and clear at the rim.
+static func _round_glow() -> GradientTexture2D:
+	var fall := Gradient.new()
+	fall.set_color(0, Color.WHITE)
+	fall.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	fall.add_point(0.35, Color(1.0, 1.0, 1.0, 0.75))
+	var spot := GradientTexture2D.new()
+	spot.width = 16
+	spot.height = 16
+	spot.fill = GradientTexture2D.FILL_RADIAL
+	spot.fill_from = Vector2(0.5, 0.5)
+	spot.fill_to = Vector2(1.0, 0.5)
+	spot.gradient = fall
+	return spot
