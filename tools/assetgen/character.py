@@ -64,6 +64,7 @@ bpy.ops.preferences.addon_enable(module="bl_ext.blender_org.mpfb")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import character_hair  # noqa: E402
+import glb  # noqa: E402
 
 from bl_ext.blender_org.mpfb.entities.objectproperties import HumanObjectProperties  # noqa: E402
 from bl_ext.blender_org.mpfb.services.humanservice import HumanService  # noqa: E402
@@ -514,6 +515,7 @@ def main():
             prune_keys(part)
         marker = add_eye_marker(rig, eye)
         export(os.path.join(a.out, body_id + ".glb"), [rig, marker] + parts)
+        glb.mark_sides(os.path.join(a.out, body_id + ".glb"))
         bpy.data.objects.remove(marker, do_unlink=True)
         report["bodies"][body_id] = {
             "macros": solved[body_id],

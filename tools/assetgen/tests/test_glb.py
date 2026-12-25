@@ -37,6 +37,35 @@ class GlbTest(unittest.TestCase):
             self.assertEqual(len(errors), 2, errors)  # _2 over budget, _3 missing
             self.assertTrue(any("3000 triangles" in e for e in errors))
 
+    def test_mark_sides(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "x.glb")
+            points = struct.pack("<9f", 0.5, 0, 0, -0.5, 1, 0, 0.0, 2, 0)
+            doc = {
+                "asset": {"version": "2.0"},
+                "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+                "accessors": [{"bufferView": 0, "count": 3, "type": "VEC3", "componentType": 5126, "min": [-0.5, 0, 0], "max": [0.5, 2, 0]}],
+                "bufferViews": [{"buffer": 0, "byteLength": 36}],
+                "buffers": [{"byteLength": 36}],
+            }
+            text = json.dumps(doc).encode()
+            text += b" " * (-len(text) % 4)
+            body = struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", 36, 0x004E4942) + points
+            with open(p, "wb") as f:
+                f.write(struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body)
+            glb.mark_sides(p)
+            with open(p, "rb") as f:
+                data = f.read()
+            self.assertEqual(struct.unpack_from("<I", data, 8)[0], len(data))
+            doc = glb.read_json(p)
+            a = doc["accessors"][doc["meshes"][0]["primitives"][0]["attributes"]["COLOR_0"]]
+            start = 28 + struct.unpack_from("<I", data, 12)[0]
+            at = start + doc["bufferViews"][a["bufferView"]]["byteOffset"]
+            self.assertEqual(data[start : start + 36], points, "the points stay")
+            self.assertEqual(data[at : at + 12], b"\xff\0\0\xff" + b"\0\0\0\xff" * 2, "left red, right and middle black")
+            with self.assertRaises(ValueError):
+                glb.mark_sides(p)
+
     def test_sort_triangles(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "x.glb")
