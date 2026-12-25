@@ -202,6 +202,14 @@
 					"type": "number",
 					"optional": true
 				},
+				"status": {
+					"type": "string",
+					"optional": true
+				},
+				"cures": {
+					"type": "string",
+					"optional": true
+				},
 				"illness_chance": {
 					"type": "number",
 					"optional": true,
