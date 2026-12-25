@@ -47,6 +47,22 @@ def mountains(x, z, base, h, size_m, cfg, seed):
     return base + h + away * (total - base - h)
 
 
+def meet(h, sk, ground):
+    """`h` moved to meet the finished map: at its edge the grid has the height
+    of `ground` (the map's height samples, rows north to south), and what it
+    is moved by there fades out over outer.meet_m outside. Later stages shape
+    the land up to the edge; the ring would hang over it or lie under it."""
+    size, step = float(sk["size_m"]), float(sk["sample_m"])
+    over = float(sk["outer"].get("meet_m", 1500.0))
+    a = axis(sk)
+    near = np.clip(a, 0.0, size)
+    lines = np.rint((near - a[0]) / float(sk["outer"]["cell_m"])).astype(int)
+    texels = np.minimum(np.rint(near / step).astype(int), ground.shape[0] - 1)
+    moved = ground[np.ix_(texels, texels)] - h[np.ix_(lines, lines)]
+    x, z = np.meshgrid(a - near, a - near)
+    return h + moved * (1.0 - stages.smoothstep(0.0, over, np.hypot(x, z)))
+
+
 def check_layout(sk):
     """Errors of the outer block: the range must be cells x cell_m long and
     the map edges must fall on grid lines."""
@@ -60,6 +76,8 @@ def check_layout(sk):
     return errors
 
 
-def outer_bytes(sk, seed=None):
-    """outer.bin before compression: u16 heights in the world encoding."""
-    return files.encode_height(heights(sk, seed), sk).tobytes()
+def outer_bytes(sk, seed=None, ground=None):
+    """outer.bin before compression: u16 heights in the world encoding, at
+    the edge those of `ground` if it is given."""
+    h = heights(sk, seed)
+    return files.encode_height(h if ground is None else meet(h, sk, ground), sk).tobytes()

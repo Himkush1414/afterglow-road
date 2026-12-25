@@ -59,6 +59,23 @@ class OuterRingTest(unittest.TestCase):
         self.assertGreater(np.std(change), 5.0)
         self.assertLess(h[(z < -300.0)].max(), 380.0)
 
+    def test_the_ring_meets_the_finished_map_and_forgets_it_further_out(self):
+        sk = sketch()
+        sk["outer"]["meet_m"] = 400.0
+        a = outer.axis(sk)
+        x, z = np.meshgrid(a, a)
+        h = outer.heights(sk)
+        n = int(sk["size_m"] / sk["sample_m"]) + 1
+        gx, gz = np.meshgrid(np.arange(n) * sk["sample_m"], np.arange(n) * sk["sample_m"])
+        ground = 50.0 + gx * 0.02 + gz * 0.01
+        met = outer.meet(h, sk, ground)
+        edge = ((x == 0.0) | (x == sk["size_m"])) & (z >= 0.0) & (z <= sk["size_m"])
+        np.testing.assert_allclose(met[edge], (50.0 + x * 0.02 + z * 0.01)[edge], atol=0.05)
+        out = np.hypot(x - np.clip(x, 0.0, sk["size_m"]), z - np.clip(z, 0.0, sk["size_m"]))
+        np.testing.assert_allclose(met[out >= 400.0], h[out >= 400.0], atol=1e-9)
+        near = (out > 0.0) & (out < 300.0)
+        self.assertTrue(np.all(np.abs((met - h)[near]) > 0.0), "moved in between")
+
     def test_file_bytes(self):
         sk = sketch()
         raw = outer.outer_bytes(sk)
