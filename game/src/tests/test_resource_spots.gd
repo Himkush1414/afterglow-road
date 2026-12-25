@@ -145,10 +145,9 @@ func test_a_twig_carries_broad_leaves_and_berries() -> void:
 		"leaflets": 5,
 		"leaflet_m": 0.1,
 	}
-	var frond := GrassBlades.mesh(cfg, 1).get_faces().size()
 	cfg.leaf_width = 0.6
 	var bare := GrassBlades.mesh(cfg, 1).get_faces().size()
-	check(bare > frond, "broad leaves have more to them than leaflets")
+	check_eq(bare, 4 * (3 + 5 * 2 * 2) * 3, "a stem and folded leaves in pairs")
 	cfg.berries = 2
 	cfg.berry_m = 0.01
 	check_eq(GrassBlades.mesh(cfg, 1).get_faces().size() - bare, 4 * 2 * 8 * 3, "two a twig")

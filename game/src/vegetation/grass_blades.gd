@@ -21,6 +21,10 @@ const STEM_SHARE := 0.26
 const STEM_SIDES := 3
 ## How far the leaflets of a frond face to their side.
 const FROND_FOLD := 0.45
+## A fern leaflet: half its width as a share of the way to the next pair, and
+## how far its two halves are turned from each other.
+const LEAFLET_WIDE := 0.5
+const LEAFLET_FOLD := 0.3
 ## Seen from afar: every how many-th blade is kept, how much wider it is, and
 ## how much larger the fewer bells of a spire and leaflets of a frond are.
 const FAR_EVERY := 3
@@ -196,8 +200,8 @@ static func _stem(st: SurfaceTool, b: Blade, radius: float, segments: int) -> vo
 
 ## Leaflets in pairs along the blade, longest a third of the way up. Those of
 ## one side face a little that way, so the two halves of a frond catch the
-## light differently. A leaflet is one triangle: a point at the midrib, its
-## wide corner before the middle, a point at the tip.
+## light differently. A leaflet is a narrow lance: a point at the midrib, widest
+## before the middle, a point at the tip, folded a little along its middle.
 static func _frond(st: SurfaceTool, b: Blade, pairs: int, longest: float) -> void:
 	_strip(st, b, longest * 0.05, 2)
 	for k in pairs:
@@ -207,18 +211,21 @@ static func _frond(st: SurfaceTool, b: Blade, pairs: int, longest: float) -> voi
 		var step := b.at(minf(t + 0.8 / pairs, 1.0)) - here
 		for s: float in [-1.0, 1.0]:
 			var out := b.side * s * length - Vector3.UP * length * 0.18
-			var tip := here + out + step * 0.6
+			var tip := here + out + step * 0.75
 			var normal := (b.normal() + b.side * s * FROND_FOLD).normalized()
+			var along := step.normalized()
 			# each leaflet a little its own shade
 			var shade := clampf(
 				b.shade + 0.35 * (fposmod(k * 0.618 + s * 0.23, 1.0) - 0.5), 0.0, 1.0
 			)
-			var points: Array[Vector3] = [here, here + out * 0.38 + step * 1.15, tip]
-			for p in points:
-				st.set_color(Color(minf(t + 0.1, 1.0) if p == tip else t, 0.0, shade))
-				st.set_normal(normal)
-				st.set_uv(Vector2.ZERO)
-				st.add_vertex(p)
+			var wide := here + out * 0.36 + step * 0.25
+			for half: float in [-1.0, 1.0]:
+				var points: Array[Vector3] = [here, wide + step * half * LEAFLET_WIDE, tip]
+				for p in points:
+					st.set_color(Color(minf(t + 0.1, 1.0) if p == tip else t, 0.0, shade))
+					st.set_normal((normal + along * half * LEAFLET_FOLD).normalized())
+					st.set_uv(Vector2.ZERO)
+					st.add_vertex(p)
 
 
 ## A thin stem with `pairs` pairs of broad leaves, each folded along its
@@ -354,11 +361,10 @@ static func _bowl(st: SurfaceTool, b: Blade, petals: int, radius: float, cup: fl
 		for j in 3:
 			_petal(st, b, top, rim[j], rim[j + 1], k)
 	var lift := top + face * radius * 0.16
-	for k in 4:
-		var a := TAU * k / 4.0
-		_vertex(st, b, lift + face * radius * 0.08, 1.0, CENTRE)
-		_vertex(st, b, lift + (u * cos(a) + v * sin(a)) * radius * 0.26, 1.0, CENTRE)
-		_vertex(st, b, lift + (u * -sin(a) + v * cos(a)) * radius * 0.26, 1.0, CENTRE)
+	for k in 6:
+		_vertex(st, b, lift + face * radius * 0.1, 1.0, CENTRE)
+		for a: float in [TAU * k / 6.0, TAU * (k + 1) / 6.0]:
+			_vertex(st, b, lift + (u * cos(a) + v * sin(a)) * radius * 0.24, 1.0, CENTRE)
 
 
 ## Small bells round the upper `length` of the stem, smaller toward the tip.
