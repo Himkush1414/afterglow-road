@@ -222,3 +222,27 @@ func test_stone_looks_have_a_hull_and_a_hollow() -> void:
 	var hull := SpotLook.hull(look) as ConvexPolygonShape3D
 	check(hull != null and hull.points.size() >= 8, "a hull to bump into")
 	look.free()
+
+
+func test_nothing_floats_on_a_slope() -> void:
+	var steep := Vector3.ZERO
+	var most := 0.0
+	for x in range(10, 200, 7):
+		for z in range(10, 200, 7):
+			var rise := absf(_world.height_at(x + 1.0, z) - _world.height_at(x - 1.0, z))
+			if rise > most:
+				most = rise
+				steep = Vector3(x, _world.height_at(x, z), z)
+	check(most > 0.1, "the sample world has a slope")
+	var box := AABB(Vector3(-1.0, 0.0, -1.0), Vector3(2.0, 1.5, 2.0))
+	var rock := _spots.seat(steep, 0.4, box, {"solid": true, "look": {"rock": {}}})
+	check(rock.basis.y.is_equal_approx(Vector3.UP), "a rock stands upright")
+	for i in 8:
+		var way := Vector3(0.8, 0.0, 0.0).rotated(Vector3.UP, TAU * i / 8)
+		var rim := _world.height_at(steep.x + way.x, steep.z + way.z)
+		check(rock.origin.y <= rim + 0.01, "ground at its rim in every direction")
+	var heap := _spots.seat(steep, 0.4, box, {"solid": false, "look": {"heap": {}}})
+	check(heap.basis.y.y < 0.9999, "a heap lies along the slope")
+	check_eq(heap.origin, steep, "on the ground")
+	var plant := _spots.seat(steep, 0.4, box, {"solid": false, "look": {"blades": {}}})
+	check(plant.basis.y.is_equal_approx(Vector3.UP), "a plant grows upright")
