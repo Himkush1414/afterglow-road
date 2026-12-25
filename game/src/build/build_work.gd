@@ -56,6 +56,11 @@ func press(on: bool) -> bool:
 	return true
 
 
+## The intent that works on the piece in view of the hammer, or &"".
+func hold_intent() -> StringName:
+	return &"" if target.is_empty() else _offer.hold_intent
+
+
 ## Goes on for `delta` seconds with `now` in view ([structure, piece] or []).
 func advance(delta: float, now: Array) -> void:
 	if now != target:
@@ -86,7 +91,7 @@ func _looked_at(p: Player) -> Array:
 	if tool == null or tool.tool_class != TOOL or p.placing() or not UiState.playing():
 		return []
 	var from := p.cam.global_position
-	var to := from - p.cam.global_basis.z * REACH_M
+	var to := from + p.cam.aim_dir() * REACH_M
 	var ray := PhysicsRayQueryParameters3D.create(from, to, SOLID)
 	ray.exclude = p.interactor.exclude
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)

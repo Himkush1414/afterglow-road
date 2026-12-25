@@ -92,6 +92,24 @@ func test_take_stores_and_removes_the_item() -> void:
 	check(_player.motor.load_ratio > 0.0, "load follows")
 
 
+## A finger that rests on a thing beside the middle of the view points at it.
+func test_a_finger_points_beside_the_middle() -> void:
+	if not await _ready_player():
+		return
+	var w := await _item_in_front(1)
+	w.global_position += Vector3(0.6, -0.3, 0.0)
+	await tree.physics_frame
+	await tree.physics_frame
+	_player.update_focus()
+	check(_player.interactor.focused == null, "not in the middle")
+	_player.cam.aim = _player.cam.unproject_position(w.global_position)
+	_player.update_focus()
+	check(_player.interactor.focused == w.interactable, "under the finger")
+	_player.cam.aim = Vector2.INF
+	_player.update_focus()
+	check(_player.interactor.focused == null, "the finger is gone")
+
+
 func test_refusals() -> void:
 	if not await _ready_player():
 		return

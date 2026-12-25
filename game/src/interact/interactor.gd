@@ -24,6 +24,8 @@ var reach_m := 0.0
 var radius_m := 0.0
 ## Bodies the casts ignore (the player's own).
 var exclude: Array[RID] = []
+## The intent to hold down where no interactable has one, or &"" (buildings).
+var hold_else: Callable = func() -> StringName: return &""
 
 var _query := PhysicsShapeQueryParameters3D.new()
 var _sphere := SphereShape3D.new()
@@ -66,6 +68,13 @@ func update(space: PhysicsDirectSpaceState3D, origin: Vector3, dir: Vector3) -> 
 		if best != null:
 			best.set_focused(true)
 		focus_changed.emit(old, best)
+
+
+## The intent to hold down for what is in focus, or &"".
+func hold_here() -> StringName:
+	if is_instance_valid(focused) and focused.hold_key != "":
+		return focused.hold_intent
+	return hold_else.call()
 
 
 ## The interactable the rules pick, or null (see the file comment).

@@ -3,13 +3,13 @@ extends Control
 ## The controls on a touch screen (18 §3.4), shown while touch is the active
 ## device: a stick that appears where the left thumb lands, TouchButtons, the
 ## belt (BeltRow; a long press on a torch takes it in the other hand), and
-## dragging elsewhere to look. While something is being placed, two fingers there
-## turn it. Each finger keeps the part it began with, so several
-## work at once. Nothing is held on while a panel is open or the game is
-## paused.
+## dragging elsewhere to look. While something is being placed, two fingers
+## there turn it; a finger resting on a thing does what holding it does. Each
+## finger keeps the part it began with, so several work at once. Nothing is
+## held on while a panel is open or the game is paused.
 
 ## What a finger does.
-enum Part { STICK, LOOK, BUTTON, TORCH }
+enum Part { STICK, LOOK, BUTTON, TORCH, THING }
 
 ## Shares of the safe area: where the thumb may start the stick.
 const STICK_ZONE := Rect2(0.0, 0.35, 0.4, 0.65)
@@ -27,6 +27,12 @@ const LOOK := 1.4
 ## Two fingers turned by this much are one rotate step: as far as a loose thing
 ## turns, so it follows them.
 const TWIST_STEP := PI / 12.0
+## A finger that looks and rests this long points at what is under it; after
+## HOLD_S it does what holding that does. It rests while it moves less than
+## this share of the height.
+const POINT_S := 0.2
+const HOLD_S := 0.5
+const REST_WAY := 0.02
 ## Fingers nearer to each other than this share of the height tell no angle.
 const TWIST_NEAR := 0.05
 const FAINT := Color(1.0, 1.0, 1.0, 0.16)
@@ -45,6 +51,10 @@ var belt: BeltRow
 var _on := {}
 ## Finger index -> where it is, of those that look.
 var _looking := {}
+## The finger that rests, or -1: where it came down and for how long.
+var _resting := -1
+var _rest_at := Vector2.ZERO
+var _rest_s := 0.0
 ## How far two fingers have turned since the last rotate step.
 var _twist := 0.0
 var _full_s := 0.0
@@ -142,6 +152,10 @@ func down(finger: int, at: Vector2) -> void:
 		fingers[finger] = Part.LOOK
 		_looking[finger] = at
 		_twist = 0.0
+		_forget_rest()
+		if _looking.size() == 1 and not InputRouter.placing:
+			_resting = finger
+			_rest_at = at
 
 
 func _touch_belt(finger: int, slot: int) -> void:
@@ -172,6 +186,8 @@ func drag(finger: int, at: Vector2, relative: Vector2) -> void:
 func _drag_look(finger: int, at: Vector2, relative: Vector2) -> void:
 	var from: Vector2 = _looking[finger]
 	_looking[finger] = at
+	if finger == _resting and at.distance_to(_rest_at) > get_viewport_rect().size.y * REST_WAY:
+		_forget_rest()
 	if not InputRouter.placing or _looking.size() != 2:
 		InputRouter.add_look(relative * LOOK)
 		return
@@ -188,8 +204,36 @@ func _drag_look(finger: int, at: Vector2, relative: Vector2) -> void:
 		_twist -= signf(_twist) * TWIST_STEP
 
 
+## Points at what is under a resting finger, then does what holding it does.
+func _rest_on(delta: float) -> void:
+	_rest_s += delta
+	if buttons.player == null or _rest_s < POINT_S:
+		return
+	buttons.player.cam.aim = _rest_at
+	if _rest_s < HOLD_S:
+		return
+	var what := buttons.player.interactor.hold_here()
+	if what == &"" or what in buttons.held:
+		return
+	var finger := _resting
+	_resting = -1
+	_looking.erase(finger)
+	fingers[finger] = Part.THING
+	_on[finger] = what
+	buttons.hold(what, true, true)
+
+
+func _forget_rest() -> void:
+	_resting = -1
+	_rest_s = 0.0
+	if buttons.player != null and buttons.player.cam != null:
+		buttons.player.cam.aim = Vector2.INF
+
+
 func up(finger: int) -> void:
 	_looking.erase(finger)
+	if finger == _resting or fingers.get(finger, -1) == Part.THING:
+		_forget_rest()
 	if fingers.get(finger, -1) == Part.STICK:
 		_rest()
 	if fingers.get(finger, -1) == Part.TORCH:
@@ -225,6 +269,8 @@ func advance(delta: float) -> void:
 	if not InputRouter.looking():
 		let_go()
 		return
+	if _resting >= 0:
+		_rest_on(delta)
 	if _torch_s >= 0.0:
 		_torch_s += delta
 		if _torch_s >= InputRouter.HOLD_SECONDS:
