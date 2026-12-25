@@ -53,10 +53,10 @@ uniform float layer_tile[12];
 // Layers that lie in patches inside another one (litter and moss in the
 // forest, pebbles on the bank): patch_in, patch_layer; patch_shape = (size of
 // a patch in metres, share of the ground covered, width of the edge 0..1).
-const int MAX_PATCHES = 4;
-uniform int patch_in[4];
-uniform int patch_layer[4];
-uniform vec3 patch_shape[4];
+const int MAX_PATCHES = 8;
+uniform int patch_in[8];
+uniform int patch_layer[8];
+uniform vec3 patch_shape[8];
 // Tiling noise (r, g: two fields, both spread evenly over 0..1).
 uniform sampler2D ground_noise : filter_linear_mipmap, repeat_enable;
 // Borders between biome cells wander by this many metres.
@@ -174,21 +174,59 @@ vec4 fetch_layer(sampler2DArray tex, int layer, vec2 uv, vec2 dx, vec2 dy) {
 	return textureGrad(tex, vec3(uv, float(layer)), dx, dy);
 }
 
+// The triplanar layer at `pos`: from the sides the ground faces, shifted like
+// the others, and farther away more and more from the same texture read much
+// larger, or its repeats show on a whole mountain side.
+vec4 sample_sides(sampler2DArray tex, int layer, vec3 pos, vec3 n, vec2 hide, vec3 dx, vec3 dy) {
+	float size = max(layer_tile[layer], 0.01);
+	vec3 b = pow(abs(n), vec3(4.0));
+	b = max(b / (b.x + b.y + b.z) - 0.05, vec3(0.0));
+	b /= b.x + b.y + b.z;
+	float large = break_tiling ? 0.75 * smoothstep(15.0, 90.0, distance(pos, eye)) : 0.0;
+	vec4 sum = vec4(0.0);
+	for (int k = 0; k < 2; k++) {
+		float part = k == 0 ? 1.0 - hide.y : hide.y;
+		if (!break_tiling) {
+			part = float(1 - k);
+		}
+		if (part <= 0.0) {
+			continue;
+		}
+		vec2 shift = break_tiling ? sin(vec2(3.0, 7.0) * (hide.x + float(k))) : vec2(0.0);
+		for (int s = 0; s < 2; s++) {
+			float share = part * (s == 0 ? 1.0 - large : large);
+			if (share <= 0.0) {
+				continue;
+			}
+			float m = s == 0 ? size : size * 5.7;
+			vec3 p = pos / m;
+			vec3 px = dx / m;
+			vec3 py = dy / m;
+			if (b.x > 0.0) {
+				sum += textureGrad(tex, vec3(p.zy + shift, float(layer)), px.zy, py.zy) * b.x * share;
+			}
+			if (b.y > 0.0) {
+				sum += textureGrad(tex, vec3(p.xz + shift, float(layer)), px.xz, py.xz) * b.y * share;
+			}
+			if (b.z > 0.0) {
+				sum += textureGrad(tex, vec3(p.xy + shift, float(layer)), px.xy, py.xy) * b.z * share;
+			}
+		}
+	}
+	return sum;
+}
+
 // The layer at `pos`: seen from above, or from three sides (tri). `hide` =
 // (which pair of shifts, how far from the first to the second): the texture
 // is read at one of eight shifts, crossfading where the shift changes.
-vec4 sample_layer(sampler2DArray tex, int layer, vec3 pos, vec3 n, bool tri, vec2 hide, vec4 dxz) {
+vec4 sample_layer(sampler2DArray tex, int layer, vec3 pos, vec3 n, bool tri, vec2 hide, vec3 dpx, vec3 dpy) {
 	float size = max(layer_tile[layer], 0.01);
 	if (tri) {
-		vec3 b = pow(abs(n), vec3(4.0));
-		b /= b.x + b.y + b.z;
-		return texture(tex, vec3(pos.zy / size, float(layer))) * b.x
-			+ texture(tex, vec3(pos.xz / size, float(layer))) * b.y
-			+ texture(tex, vec3(pos.xy / size, float(layer))) * b.z;
+		return sample_sides(tex, layer, pos, n, hide, dpx, dpy);
 	}
 	vec2 uv = pos.xz / size;
-	vec2 dx = dxz.xy / size;
-	vec2 dy = dxz.zw / size;
+	vec2 dx = dpx.xz / size;
+	vec2 dy = dpy.xz / size;
 	if (!break_tiling) {
 		return fetch_layer(tex, layer, uv, dx, dy);
 	}
@@ -201,6 +239,16 @@ vec4 sample_layer(sampler2DArray tex, int layer, vec3 pos, vec3 n, bool tri, vec
 		return fetch_layer(tex, layer, uv + b, dx, dy);
 	}
 	return mix(fetch_layer(tex, layer, uv + a, dx, dy), fetch_layer(tex, layer, uv + b, dx, dy), hide.y);
+}
+
+// Lighter and darker beds of rock, one above the other and slightly tilted,
+// and dark streaks where water runs down.
+vec3 beds(vec2 map, float y) {
+	float lie = y + dot(map, vec2(0.05, -0.035)) + (texture(ground_noise, map / 83.0).r - 0.5) * 7.0;
+	float bed = texture(ground_noise, vec2(lie / 61.0, 0.31)).r * 0.6 + texture(ground_noise, vec2(lie / 17.0, 0.77)).g * 0.4;
+	float streak = texture(ground_noise, vec2(dot(map, vec2(0.8, 0.6)) / 19.0, y / 160.0)).g;
+	return mix(vec3(0.72, 0.73, 0.76), vec3(1.14, 1.1, 1.03), smoothstep(0.25, 0.75, bed))
+		* (1.0 - 0.3 * smoothstep(0.6, 0.9, streak));
 }
 
 void fragment() {
@@ -220,7 +268,8 @@ void fragment() {
 		for (int i = 0; i < MAX_LAYERS; i++) {
 			w[i] = 0.0;
 		}
-		vec4 dxz = vec4(dFdx(v_pos.xz), dFdy(v_pos.xz));
+		vec3 dpx = dFdx(v_pos);
+		vec3 dpy = dFdy(v_pos);
 		vec2 wander = texture(ground_noise, map / 47.0).rg - 0.5;
 		wander += (texture(ground_noise, map / 11.0).gr - 0.5) * 0.35;
 		vec2 c = (map + wander * 2.0 * border_wander_m) / biome_cell_m - 0.5;
@@ -260,14 +309,18 @@ void fragment() {
 			w[from] -= amount;
 			w[to] += amount;
 		}
-		float turn = texture(ground_noise, map / 23.0).g * 8.0;
+		// on a wall the place along the ground alone would shift whole columns alike
+		float turn = texture(ground_noise, (map + v_pos.y * vec2(0.71, 0.53)) / 23.0).g * 8.0;
 		vec2 hide = vec2(floor(turn), smoothstep(0.35, 0.65, fract(turn)));
 		// height blend: layers whose height stands out win at the borders
 		vec4 ah[MAX_LAYERS];
 		float top = -1.0;
 		for (int i = 0; i < MAX_LAYERS; i++) {
 			if (i < layer_count && w[i] > 0.001) {
-				ah[i] = sample_layer(layer_ah, i, v_pos, n, i == triplanar_layer, hide, dxz);
+				ah[i] = sample_layer(layer_ah, i, v_pos, n, i == triplanar_layer, hide, dpx, dpy);
+				if (i == triplanar_layer) {
+					ah[i].rgb *= beds(map, v_pos.y);
+				}
 				top = max(top, ah[i].a + w[i]);
 			}
 		}
@@ -281,7 +334,7 @@ void fragment() {
 				a += vec4(ah[i].rgb * layer_tint[i], ah[i].a) * bw;
 				t_sum += layer_tint[i] * bw;
 				cover += vec4(layer_cover[i].rgb * layer_cover[i].a, layer_cover[i].a) * bw;
-				nra += sample_layer(layer_nra, i, v_pos, n, i == triplanar_layer, hide, dxz) * bw;
+				nra += sample_layer(layer_nra, i, v_pos, n, i == triplanar_layer, hide, dpx, dpy) * bw;
 				total += bw;
 			}
 		}

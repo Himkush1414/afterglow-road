@@ -174,8 +174,8 @@ func test_patch_rules_name_layers_and_leave_unused_slots_off() -> void:
 		["floor", "moss"],
 		[{"in": "floor", "layer": "moss", "size_m": 4.0, "cover": 0.25, "edge": 0.1}]
 	)
-	check_eq(p.patch_in, PackedInt32Array([0, -1, -1, -1]))
-	check_eq(p.patch_layer, PackedInt32Array([1, -1, -1, -1]))
+	check_eq(p.patch_in, PackedInt32Array([0, -1, -1, -1, -1, -1, -1, -1]))
+	check_eq(p.patch_layer, PackedInt32Array([1, -1, -1, -1, -1, -1, -1, -1]))
 	check((p.patch_shape[0] as Vector3).is_equal_approx(Vector3(4.0, 0.25, 0.1)), "patch shape")
 
 
