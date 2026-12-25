@@ -1832,6 +1832,22 @@
 							"type": "number",
 							"min": 0
 						},
+						"sky_affect": {
+							"type": "number",
+							"min": 0,
+							"max": 1,
+							"optional": true
+						},
+						"cells": {
+							"type": "list",
+							"min_len": 2,
+							"of": {
+								"type": "int",
+								"min": 16,
+								"max": 256
+							},
+							"optional": true
+						},
 						"anisotropy": {
 							"type": "number",
 							"min": -0.9,

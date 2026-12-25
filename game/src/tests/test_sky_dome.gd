@@ -354,6 +354,7 @@ func test_sun_rays_show_with_a_low_sun_and_a_clear_sky() -> void:
 		"sun_energy": 3.0,
 		"sky_energy": 0.5,
 		"anisotropy": 0.6,
+		"sky_affect": 0.4,
 		"length_m": 90,
 		"full_below_deg": 15,
 		"none_above_deg": 40,
@@ -378,6 +379,7 @@ func test_sun_rays_show_with_a_low_sun_and_a_clear_sky() -> void:
 	dome.show_minute(low)
 	check_near(env.volumetric_fog_density - env.fog_density, 0.01, 1e-6, "denser for the shafts")
 	check(env.volumetric_fog_albedo.is_equal_approx(Color.html("#FFD9A0")), "in the rays' colour")
+	check_near(env.volumetric_fog_sky_affect, 0.4, 1e-6, "the sky keeps its colour")
 	check_near(env.fog_sun_scatter, 0.2, 1e-6, "the haze takes the sun's colour")
 	check_near(_lights.sun.light_volumetric_fog_energy, 3.0, 1e-6, "brighter shafts")
 	dome.show_minute(0)
