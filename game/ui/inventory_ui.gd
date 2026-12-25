@@ -379,13 +379,15 @@ func register_action(a: StringName, handler: Callable) -> void:
 
 
 ## Actions shown for slot `i`: allowed by the item, with a handler; a split
-## only while a slot is free. Empty for an empty or no slot.
+## only while a slot is free, sharpening only with a whetstone in the bag.
+## Empty for an empty or no slot.
 func shown_actions(i: int) -> Array[StringName]:
 	var out: Array[StringName] = []
 	if i < 0 or i >= inventory.slots.size() or inventory.slots[i] == null:
 		return out
 	for a in ItemActions.allowed(inventory.slots[i], clock_now.call()):
-		if handlers.has(a) and (a != &"split" or inventory.has_free_slot()):
+		var can := handlers.has(a) and (a != &"split" or inventory.has_free_slot())
+		if can and (a != &"sharpen" or ToolCare.stone_slot(inventory) >= 0):
 			out.append(a)
 	return out
 
