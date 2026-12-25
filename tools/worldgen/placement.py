@@ -411,6 +411,7 @@ def hedgerow_points(sk, cfg, gd):
         rects = b.get("rule", {}).get("rects")
         if not rects or not b.get("trees"):
             continue
+        rects = biome.boxes(rects)
         for x0, z0, x1, z1 in rects:
             for (ax, az), (bx, bz) in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))):
                 n = int(math.hypot(bx - ax, bz - az) // step)
