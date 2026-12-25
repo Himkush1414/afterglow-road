@@ -113,7 +113,7 @@ void fragment() {
 		c = mix(colour, colour_dry, clamp(dry + (COLOR.b - 0.5) * 0.5 + 0.25 * COLOR.r * COLOR.r, 0.0, 1.0));
 		c *= 0.8 + 0.4 * COLOR.b;
 		if (COLOR.g > 0.75) {
-			c = head_colour * (0.85 + 0.3 * COLOR.b);
+			c = head_colour * (0.6 + 0.6 * COLOR.b);
 		} else if (COLOR.g > 0.25) {
 			c = centre_colour;
 		}
