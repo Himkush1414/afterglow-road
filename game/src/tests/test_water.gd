@@ -184,7 +184,9 @@ func test_build_makes_sea_lake_and_river_surfaces() -> void:
 				v.y = verts[k].y
 				check(uv2[k].y > bank, "half the drawn width")
 				var inward := _water.surface_y(v.lerp(_ribbon_centre(v), 0.05))
-				if inward != -INF and absf(inward - v.y) > 0.05:
+				# on a bend in a rapid the edge belongs to the next stretch already
+				var allowed := maxf(0.05, 0.35 * _fall_at(v))
+				if inward != -INF and absf(inward - v.y) > allowed:
 					off_level += 1
 				if _water.kind_at(v.lerp(_ribbon_centre(v), 0.05)) == &"":
 					off_ribbon += 1 if inward != -INF else 0
@@ -226,6 +228,21 @@ func _ribbon_centre(v: Vector3) -> Vector3:
 				best = d
 				out = _world.map_to_world(Vector3(p.x, v.y, p.y))
 	return Vector3(out.x, v.y, out.z)
+
+
+## How much the river falls from one of its points to the next, at `v`.
+func _fall_at(v: Vector3) -> float:
+	var best := INF
+	var fall := 0.0
+	var m := _world.world_to_map(v)
+	for r: Dictionary in _water.rivers():
+		var c: PackedVector2Array = r.centre
+		for i in c.size() - 1:
+			var d := Vector2(m.x, m.z).distance_squared_to((c[i] + c[i + 1]) * 0.5)
+			if d < best:
+				best = d
+				fall = r.level[i] - r.level[i + 1]
+	return fall
 
 
 func test_look_numbers_reach_the_shader() -> void:
