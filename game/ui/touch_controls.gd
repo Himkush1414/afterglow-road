@@ -3,7 +3,8 @@ extends Control
 ## The controls on a touch screen (18 §3.4), shown while touch is the active
 ## device: a stick that appears where the left thumb lands, TouchButtons, the
 ## belt (BeltRow; a long press on a torch takes it in the other hand), and
-## dragging elsewhere to look. Each finger keeps the part it began with, so several
+## dragging elsewhere to look. While something is being placed, two fingers there
+## turn it. Each finger keeps the part it began with, so several
 ## work at once. Nothing is held on while a panel is open or the game is
 ## paused.
 
@@ -23,6 +24,11 @@ const SPRINT_TILT := 0.9
 const SPRINT_S := 0.3
 ## A finger's way turns the view this much more than that of a mouse.
 const LOOK := 1.4
+## Two fingers turned by this much are one rotate step: as far as a loose thing
+## turns, so it follows them.
+const TWIST_STEP := PI / 12.0
+## Fingers nearer to each other than this share of the height tell no angle.
+const TWIST_NEAR := 0.05
 const FAINT := Color(1.0, 1.0, 1.0, 0.16)
 const CLEAR := Color(1.0, 1.0, 1.0, 0.34)
 
@@ -37,6 +43,10 @@ var belt: BeltRow
 
 ## Finger index -> the intent of the button it is on.
 var _on := {}
+## Finger index -> where it is, of those that look.
+var _looking := {}
+## How far two fingers have turned since the last rotate step.
+var _twist := 0.0
 var _full_s := 0.0
 ## The belt slot of the torch a finger is on, and for how long; below 0 once
 ## that did something.
@@ -130,6 +140,8 @@ func down(finger: int, at: Vector2) -> void:
 		_push(at)
 	else:
 		fingers[finger] = Part.LOOK
+		_looking[finger] = at
+		_twist = 0.0
 
 
 func _touch_belt(finger: int, slot: int) -> void:
@@ -150,13 +162,34 @@ func drag(finger: int, at: Vector2, relative: Vector2) -> void:
 		Part.STICK:
 			_push(at)
 		Part.LOOK:
-			InputRouter.add_look(relative * LOOK)
+			_drag_look(finger, at, relative)
 		Part.BUTTON:
 			if _on[finger] == &"primary":  # aiming while working
 				InputRouter.add_look(relative * LOOK)
 
 
+## One finger turns the view, two turn what is being placed.
+func _drag_look(finger: int, at: Vector2, relative: Vector2) -> void:
+	var from: Vector2 = _looking[finger]
+	_looking[finger] = at
+	if not InputRouter.placing or _looking.size() != 2:
+		InputRouter.add_look(relative * LOOK)
+		return
+	var fixed := Vector2.ZERO
+	for other: int in _looking:
+		if other != finger:
+			fixed = _looking[other]
+	var near := get_viewport_rect().size.y * TWIST_NEAR
+	if minf(from.distance_to(fixed), at.distance_to(fixed)) < near:
+		return
+	_twist += (from - fixed).angle_to(at - fixed)
+	while absf(_twist) >= TWIST_STEP:  # y points down: a positive angle is clockwise
+		InputRouter.press(&"rotate_cw" if _twist > 0.0 else &"rotate_ccw")
+		_twist -= signf(_twist) * TWIST_STEP
+
+
 func up(finger: int) -> void:
+	_looking.erase(finger)
 	if fingers.get(finger, -1) == Part.STICK:
 		_rest()
 	if fingers.get(finger, -1) == Part.TORCH:

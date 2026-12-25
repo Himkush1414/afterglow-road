@@ -92,6 +92,41 @@ func test_one_finger_moves_and_another_looks() -> void:
 	check(InputRouter.consume_look_delta().y != 0.0, "there is only one stick")
 
 
+func test_two_fingers_turn_what_is_being_placed() -> void:
+	var sent := []
+	var record := func(name: StringName, kind: StringName) -> void:
+		if kind == &"press":
+			sent.append(name)
+	InputRouter.intent.connect(record)
+	var middle := _at(0.6, 0.35)
+	var arm := Vector2(_screen.y * 0.15, 0.0)
+	_ui.down(0, middle)
+	_ui.down(1, middle + arm)
+	_ui.drag(1, middle + arm.rotated(1.0), Vector2(0, 30))
+	check_eq(sent, [], "nothing is being placed")
+	check(InputRouter.consume_look_delta().y > 0.0, "so it looks")
+	_ui.drag(1, middle + arm, Vector2(0, -30))
+	InputRouter.consume_look_delta()
+	InputRouter.placing = true
+	for i in 5:  # 50 degrees in small ways: three steps of 15
+		_ui.drag(1, middle + arm.rotated(deg_to_rad(10.0 * (i + 1))), Vector2(0, 5))
+	check_eq(sent, [&"rotate_cw", &"rotate_cw", &"rotate_cw"], "clockwise with the fingers")
+	check_eq(InputRouter.consume_look_delta(), Vector2.ZERO, "the view stays")
+	sent.clear()
+	_ui.drag(1, middle + arm.rotated(deg_to_rad(28.0)), Vector2(0, -5))
+	check_eq(sent, [&"rotate_ccw"], "and back")
+	sent.clear()
+	_ui.up(1)
+	_ui.drag(0, middle + Vector2(40, 0), Vector2(40, 0))
+	check(InputRouter.consume_look_delta().x > 0.0, "one finger looks")
+	_ui.down(1, middle + arm)
+	_ui.drag(1, middle + Vector2(41, 0), Vector2(-9, 0))
+	_ui.drag(1, middle + Vector2(39, 0), Vector2(-2, 0))
+	check_eq(sent, [], "fingers side by side tell no angle")
+	InputRouter.placing = false
+	InputRouter.intent.disconnect(record)
+
+
 func test_a_panel_lets_everything_go() -> void:
 	_ui.down(0, _at(0.2, 0.7))
 	_ui.drag(0, _at(0.2, 0.7) + _far(1.0), Vector2.ZERO)
