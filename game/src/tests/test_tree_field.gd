@@ -12,6 +12,8 @@ func before_each() -> void:
 	_world = WorldData.new()
 	_field = TreeField.new()
 	tree.root.add_child(_field)
+	# else it follows the camera of the title screen once that has loaded
+	_field.set_process(false)
 
 
 func after_each() -> void:
