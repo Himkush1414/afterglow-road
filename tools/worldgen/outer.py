@@ -5,7 +5,9 @@ sketch's "outer" block. The grid also covers the map itself; the game skips
 the cells inside it."""
 import numpy as np
 
-from . import files, stages
+from . import files, landform, noise, stages
+
+SEED_CREST = 1613
 
 
 def axis(sk):
@@ -21,7 +23,28 @@ def heights(sk, seed=None):
     x, z = np.meshgrid(a, a)
     h = stages.macro(x, z, sk, seed, True)
     h = h + stages.scarp(x, z, sk["scarp"], sk["size_m"])
-    return h + stages.bumps(x, z, sk["outer"]["bumps"])
+    far = stages.bumps(x, z, sk["outer"]["bumps"])
+    ridges = sk["outer"].get("ridges")
+    return mountains(x, z, h, far, sk["size_m"], ridges, seed) if ridges else h + far
+
+
+def mountains(x, z, base, h, size_m, cfg, seed):
+    """`base` with the smooth bumps `h` on it turned into ranges: crests and
+    saddles from a ridged noise, then spurs and valleys down the slopes. The
+    world file ends at a height, so peaks above soft_m come ever closer to
+    top_m. Nothing changes at the edge of the map, everything from edge_m
+    outside it on."""
+    out = np.maximum(np.maximum(-x, x - size_m), np.maximum(-z, z - size_m))
+    away = stages.smoothstep(0.0, float(cfg["edge_m"]), out)
+    crest = np.abs(noise.smooth_fbm(x, z, cfg["wavelength"], seed + SEED_CREST, 3))
+    crest = 1.0 - np.clip(crest / 0.55, 0.0, 1.0)
+    shaped = h * (1.0 - cfg["share"] + cfg["share"] * 1.2 * crest)
+    gz, gx = np.gradient(shaped, float(x[0, 1] - x[0, 0]))
+    spurs = landform.gullies(x, z, gx, gz, cfg["spurs"], seed + SEED_CREST, lambda _length: 1.0)
+    total = base + np.maximum(shaped + spurs, 0.0)
+    soft, room = float(cfg["soft_m"]), float(cfg["top_m"] - cfg["soft_m"])
+    total = np.where(total > soft, soft + room * (1.0 - np.exp(-np.maximum(total - soft, 0.0) / room)), total)
+    return base + h + away * (total - base - h)
 
 
 def check_layout(sk):
