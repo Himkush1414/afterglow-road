@@ -9,6 +9,9 @@ extends RefCounted
 const TURN := 2.39996
 const TWIG_SIDES := 4
 const TWIG_PARTS := 3
+## Faces of a stone deeper than this share of its half height are left out;
+## the margin is for ground that falls away under a patch.
+const BURIED := 0.05
 
 ## The corners and faces of an icosahedron (20 triangles, wound clockwise
 ## seen from outside, as the engine's front faces are).
@@ -162,10 +165,13 @@ static func _stone(
 		for k in 3:
 			normals[faces[f + k]] += face
 	var lift := half.y * 0.35
-	for k: int in faces:
-		var up := points[k].y / half.y
-		var light := clampf(0.3 + 0.6 * up, 0.0, 1.0)
-		_vertex(st, at + points[k] + Vector3.UP * lift, normals[k].normalized(), light, shade)
+	for f in range(0, faces.size(), 3):
+		var top := maxf(maxf(points[faces[f]].y, points[faces[f + 1]].y), points[faces[f + 2]].y)
+		if top + lift < -BURIED * half.y:
+			continue  # always in the ground
+		for k: int in faces.slice(f, f + 3):
+			var light := clampf(0.3 + 0.6 * points[k].y / half.y, 0.0, 1.0)
+			_vertex(st, at + points[k] + Vector3.UP * lift, normals[k].normalized(), light, shade)
 
 
 ## Splits every face into four; the new corners join `corners`.
@@ -204,15 +210,18 @@ static func _twig(
 		along = along.rotated(Vector3.UP, rng.randf_range(-0.4, 0.4))
 		var rise := Vector3.UP * rng.randf_range(-0.2, 0.9) * width
 		line.append(line[k] + along * length / TWIG_PARTS + rise)
-	tube(st, line, width * 0.5, shade)
+	tube(st, line, width * 0.5, shade, 0.75, true)
 	var side := along.rotated(Vector3.UP, 0.9 if rng.randf() < 0.5 else -0.9)
 	var fork := line[TWIG_PARTS - 1]
-	tube(st, [fork, fork + side * length * 0.28 + Vector3.UP * width], width * 0.3, shade)
+	tube(
+		st, [fork, fork + side * length * 0.28 + Vector3.UP * width], width * 0.3, shade, 0.75, true
+	)
 
 
-## A tube along `line` that gets thinner by `taper` (0..1) towards its end.
+## A tube along `line` that gets thinner by `taper` (0..1) towards its end;
+## one that `lies` on the ground has no underside.
 static func tube(
-	st: SurfaceTool, line: Array[Vector3], radius: float, shade: float, taper := 0.75
+	st: SurfaceTool, line: Array[Vector3], radius: float, shade: float, taper := 0.75, lies := false
 ) -> void:
 	var last := line.size() - 1
 	for k in last:
@@ -224,6 +233,8 @@ static func tube(
 		for s in TWIG_SIDES:
 			var a := u.rotated(dir, TAU * s / TWIG_SIDES)
 			var b := u.rotated(dir, TAU * (s + 1) / TWIG_SIDES)
+			if lies and a.y + b.y < -0.1:
+				continue
 			var low := [line[k] + a * r0, line[k] + b * r0]
 			var high := [line[k + 1] + a * r1, line[k + 1] + b * r1]
 			for corner: Array in [
