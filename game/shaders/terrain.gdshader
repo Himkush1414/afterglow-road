@@ -77,6 +77,14 @@ uniform float wet_roughness = 1.0;
 uniform vec4 layer_cover[12];
 uniform float cover_from_m = 0.0;
 uniform float cover_to_m = 0.0;
+// A field of flowers (FlowerDrifts): its biome (-1: none), per kind its
+// colour and the upper end of its share, and how much of the ground they hide.
+uniform int drift_biome = -1;
+uniform vec4 drift_kinds[12];
+uniform int drift_count = 0;
+uniform float drift_size_m = 400.0;
+uniform float drift_mix = 0.1;
+uniform float drift_share = 0.0;
 // How wet the ground is where the mask marks a shore, in any weather.
 uniform float shore_wet : hint_range(0.0, 1.0) = 0.0;
 // Share of flat ground under puddles when it is fully wet.
@@ -251,6 +259,24 @@ vec3 beds(vec2 map, float y) {
 		* (1.0 - 0.3 * smoothstep(0.6, 0.9, streak));
 }
 
+// The flowers that grow at `map`: as FlowerDrifts.at, mixed at the borders.
+vec3 drift_colour(vec2 map, float dist) {
+	float stray = drift_mix + dist * 0.0009;  // far patches run into each other
+	float v = texture(ground_noise, map / drift_size_m).r;
+	v = fract(v + 0.22 * texture(ground_noise, map / (drift_size_m * 0.37)).g);
+	vec4 sum = vec4(0.0);
+	float low = 0.0;
+	for (int i = 0; i < drift_count; i++) {
+		float high = drift_kinds[i].a;
+		float in_reach = max(min(v + stray * 0.5, high) - max(v - stray * 0.5, low), 0.0);
+		sum += vec4(drift_kinds[i].rgb, 1.0) * in_reach;
+		low = high;
+	}
+	vec3 c = sum.rgb / max(sum.a, 0.0001);
+	// seen from the side the flowers shade each other, and light passes through them
+	return max(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.35), vec3(0.0)) * 0.5;
+}
+
 void fragment() {
 	vec2 map = v_pos.xz + origin_offset;
 	vec2 nn = texture(normal_tex, map / size_m).rg * 2.0 - 1.0;
@@ -263,6 +289,7 @@ void fragment() {
 	float soaked = wetness;
 	float puddle = 0.0;
 	vec4 cover = vec4(0.0);
+	float bloom = 0.0;
 	if (layer_count > 0) {
 		float w[MAX_LAYERS];
 		for (int i = 0; i < MAX_LAYERS; i++) {
@@ -284,6 +311,7 @@ void fragment() {
 			if (layer >= 0) {
 				w[layer] += bw;
 			}
+			bloom += id == drift_biome ? bw : 0.0;
 		}
 		// uneven, because the normals have cells wider than a bank
 		float slope = degrees(acos(clamp(n.y, -1.0, 1.0))) + (wander.x + wander.y) * 9.0;
@@ -300,6 +328,7 @@ void fragment() {
 		if (use_mask) {
 			pull(w, dirt_layer, m.r);
 			pull(w, mud_layer, m.g);
+			bloom *= (1.0 - m.r) * (1.0 - m.g);
 			soaked = max(soaked, shore_wet * smoothstep(0.1, 0.7, m.g));
 		}
 		for (int p = 0; p < MAX_PATCHES; p++) {
@@ -383,6 +412,13 @@ void fragment() {
 		float plants = smoothstep(cover_from_m, cover_to_m, distance(v_pos, CAMERA_POSITION_WORLD));
 		plants *= clamp(cover.a + (tufts - 0.5) * 0.7, 0.0, 1.0);
 		albedo = mix(albedo, cover.rgb / cover.a * (0.75 + 0.5 * tufts), plants);
+		if (bloom > 0.01) {
+			// far away all colours together would look like bare soil: more and more green
+			float off = distance(v_pos, CAMERA_POSITION_WORLD);
+			float share = drift_share * mix(1.0, 0.3, smoothstep(60.0, 450.0, off));
+			albedo = mix(albedo, albedo * vec3(0.78, 1.0, 0.7), bloom * plants);
+			albedo = mix(albedo, drift_colour(map, off), clamp(share + (tufts - 0.5) * 2.0 * share, 0.0, 1.0) * bloom * plants);
+		}
 	}
 	nw = normalize(mix(nw, n, far));
 	puddle *= 1.0 - far;

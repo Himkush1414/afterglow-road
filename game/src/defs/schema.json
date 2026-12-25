@@ -1012,6 +1012,16 @@
 					"type": "number",
 					"min": 0
 				},
+				"bloom_radius_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"bloom_density": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
 				"turf_radius_m": {
 					"type": "number",
 					"min": 0,
@@ -4313,6 +4323,34 @@
 					"min": 0,
 					"optional": true
 				},
+				"drifts": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"biomes": {
+							"type": "list",
+							"min_len": 1,
+							"of": {
+								"type": "int",
+								"min": 0
+							}
+						},
+						"size_m": {
+							"type": "number",
+							"min": 10
+						},
+						"mix": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						},
+						"ground_share": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						}
+					}
+				},
 				"patches": {
 					"type": "object",
 					"optional": true,
@@ -7476,6 +7514,10 @@
 						"optional": true
 					},
 					"litter": {
+						"type": "tuning_grass",
+						"optional": true
+					},
+					"bloom": {
 						"type": "tuning_grass",
 						"optional": true
 					},

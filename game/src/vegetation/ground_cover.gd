@@ -3,7 +3,7 @@ extends RefCounted
 ## Everything small that grows or lies on the ground of the running game.
 
 ## Further fields besides "grass", made when the content has them.
-const MORE: Array[String] = ["turf", "litter"]
+const MORE: Array[String] = ["turf", "litter", "bloom"]
 
 
 ## Adds the fields to `game` (06 §B: radius, density and level of detail from
