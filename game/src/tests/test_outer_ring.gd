@@ -53,6 +53,20 @@ func test_small_grid_layout_and_skirt() -> void:
 		check(not inside, "triangle %d is outside the map" % (t / 3))
 
 
+func test_sectors_hold_every_triangle_once() -> void:
+	var shape := {
+		"n": 5, "cell_m": 100.0, "lo_m": -100.0, "map_m": 200.0, "origin": 100.0, "skirt_m": 5.0
+	}
+	var whole := OuterRing.build_mesh(_flat(5, 3.0), shape, [], [])
+	var parts := OuterRing.sectors(whole, 4)
+	check_eq(parts.size(), 4, "one mesh for each sector")
+	var tris := 0
+	for part in parts:
+		tris += part.surface_get_array_index_len(0) / 3
+		check(part.get_aabb().size.x < whole.get_aabb().size.x, "smaller than the whole")
+	check_eq(tris, whole.surface_get_array_index_len(0) / 3, "none lost, none twice")
+
+
 func test_colour_by_height_band_then_slope() -> void:
 	var bands := [[2.5, RED], [600.0, GREY]]
 	var slopes := [[30.0, BLUE]]
@@ -99,6 +113,6 @@ func test_setup_on_the_worlds() -> void:
 				"%s: ring drawn (%d)" % [dir, ring.triangles]
 			)
 		else:
-			check(not ring.visible and ring.mesh == null, "%s: no file, no ring" % dir)
+			check(not ring.visible and ring.get_child_count() == 0, "%s: no file, no ring" % dir)
 		ring.free()
 		world.free()

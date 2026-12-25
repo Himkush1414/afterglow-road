@@ -49,7 +49,7 @@ script = ExtResource("5")
 [node name="Water" type="Node3D" parent="."]
 script = ExtResource("6")
 
-[node name="OuterRing" type="MeshInstance3D" parent="."]
+[node name="OuterRing" type="Node3D" parent="."]
 script = ExtResource("8")
 
 [node name="Streamer" type="Node3D" parent="."]
