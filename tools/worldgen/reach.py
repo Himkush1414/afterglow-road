@@ -2,11 +2,12 @@
 4-neighbours are joined when the slope between them is below the walkable
 limit and neither is under water deeper than the wading limit. Bridge
 decks are walking surfaces over their channels."""
+import heapq
 import math
 
 import numpy as np
 
-from . import cuts, geometry, roads, stages  # noqa: F401  (cuts registers the stages before this one)
+from . import cuts, geometry, noise, roads, stages  # noqa: F401  (cuts registers the stages before this one)
 from .pipeline import stage
 
 
@@ -238,21 +239,116 @@ def dilate(mask, cells):
     return out
 
 
+OUT_GRADE = math.tan(math.radians(34.0))  # of a gully cut as a way out
+OUT_HALF_M = 3.0  # half the width of its floor
+OUT_SIDE = math.tan(math.radians(58.0))  # of its walls
+KEEP_M = 6.0  # beside a way: no gully here
+OUT_SEARCH_M = 260.0  # how far from a hollow a way out is looked for
+
+
+def way_out(h, wet, trap, free, sample_m):
+    """Cells of the easiest line from a hollow (mask `trap`) to ground one can
+    leave (`free`), as [(row, column, floor height)]: level ground is cheap,
+    steep and high ground dear, water closed. Its floor rises by OUT_GRADE at
+    most and ends where it meets the ground. [] when none is in reach."""
+    at = np.argwhere(trap)
+    low = at[np.argmin(h[trap])]
+    todo = [(0.0, float(h[tuple(low)]), int(low[0]), int(low[1]), -1, -1)]
+    came, step = {}, OUT_GRADE * sample_m
+    while todo:
+        cost, floor, j, i, pj, pi = heapq.heappop(todo)
+        if (j, i) in came:
+            continue
+        came[j, i] = (pj, pi, floor)
+        if free[j, i] and floor >= h[j, i] - 0.05:
+            path = [(j, i, floor)]
+            while path[-1][:2] in came and came[path[-1][:2]][0] >= 0:
+                a, b, _ = came[path[-1][:2]]
+                path.append((a, b, came[a, b][2]))
+            return path[::-1]
+        for dj, di in _SHIFTS + ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+            v, u = j + dj, i + di
+            if not (0 <= v < h.shape[0] and 0 <= u < h.shape[1]) or (v, u) in came or wet[v, u]:
+                continue
+            run = 1.4142 if dj and di else 1.0
+            f = min(float(h[v, u]), floor + step * run)
+            cut = float(h[v, u]) - f
+            heapq.heappush(todo, (cost + run * (1.0 + 0.6 * cut + 0.02 * cut * cut), f, v, u, j, i))
+    return []
+
+
+def cut_gully(h, keep, path, sample_m, seed):
+    """Cuts the floor of a way out into h (in place), with walls that bend;
+    not where `keep` is set."""
+    p = np.array(path)
+    r = int(math.ceil((OUT_HALF_M + 60.0 / OUT_SIDE) / sample_m))
+    j0, i0 = np.maximum(p[:, :2].min(0).astype(int) - r, 0)
+    j1, i1 = p[:, :2].max(0).astype(int) + r + 1
+    win = h[j0:j1, i0:i1]
+    jj, ii = np.mgrid[j0 : j0 + win.shape[0], i0 : i0 + win.shape[1]]
+    wide = OUT_HALF_M * (1.0 + 0.5 * noise.smooth_fbm(ii * sample_m, jj * sample_m, 23.0, seed + 1801, 2))
+    low = np.full(win.shape, np.inf)
+    for j, i, floor in path:
+        d = np.hypot(jj - j, ii - i) * sample_m
+        low = np.minimum(low, floor + np.maximum(d - wide, 0.0) * OUT_SIDE)
+    changed = (low < win) & ~keep[j0:j1, i0:i1]
+    win[changed] = low[changed]
+    return int(changed.sum())
+
+
+def built_on(ctx):
+    """Cells of the ways and the places, with a strip beside them."""
+    out = np.zeros(ctx.layers["height"].shape, dtype=bool)
+    for r in ctx.roads:
+        far = r["core_m"] + KEEP_M
+        out |= geometry.polyline_distance(ctx.grid, r["points"], far) < far
+    for p in ctx.sketch["pois"]:
+        out |= footprint(ctx, p)
+    return out
+
+
+def open_hollows(h, w, pocket, keep, sample_m, seed, most):
+    """Cuts a gully out of every trap of more than `most` cells. Returns
+    (new height, cells changed)."""
+    ids, size = np.unique(w.labels[pocket], return_counts=True)
+    h, changed = h.copy(), 0
+    free = ~pocket & ~w.band & w.walkable
+    reach_c = int(OUT_SEARCH_M / sample_m)
+    for k in ids[size > most]:
+        rows, cols = np.divmod(np.flatnonzero((w.labels == k) & pocket), h.shape[1])
+        win = (slice(max(rows.min() - reach_c, 0), rows.max() + reach_c), slice(max(cols.min() - reach_c, 0), cols.max() + reach_c))
+        sub = h[win]
+        path = way_out(sub, (w.depth[win] > 0.0) | w.band[win] | keep[win], (w.labels[win] == k) & pocket[win], free[win], sample_m)
+        if path:
+            changed += cut_gully(sub, keep[win], path, sample_m, seed)
+    return h, changed
+
+
 @stage("pockets")
 def _stage_pockets(ctx):
     """Fills the walkable pockets there is no way back from to the start place
-    (05 §14 T-05-5); a ledge one can only climb to stays: a pocket beside reached ground takes the heights of its reached
-    neighbours; a pocket walled in all round (a pit) is filled together with
-    its walls out to a ring that doubles each round. Needs the whole map
-    (the start place and the ways); on a crop it changes nothing."""
-    ctx.pocket_fill = {"rounds": 0, "cells": 0, "left": 0, "max_change_m": 0.0}
+    (05 §14 T-05-5); a ledge one can only climb to stays. Out of a hollow of
+    more than `hollow_m2` (none by default) a gully is cut. Any other pocket
+    beside reached ground takes the heights of its reached neighbours; one
+    walled in all round (a pit) is filled together with its walls out to a
+    ring that doubles each round. Needs the whole map (the start place and
+    the ways); on a crop it changes nothing."""
+    ctx.pocket_fill = {"rounds": 0, "cells": 0, "left": 0, "max_change_m": 0.0, "gully_cells": 0}
     if not is_full_map(ctx) or "checks" not in ctx.sketch:
         return
     original = ctx.layers["height"]
     ring = 1
-    for _ in range(int(ctx.sketch["checks"].get("pocket_rounds", 8))):
+    most = float(ctx.sketch["checks"].get("hollow_m2", np.inf)) / ctx.grid.sample_m**2
+    keep = built_on(ctx) if np.isfinite(most) else None
+    for k in range(int(ctx.sketch["checks"].get("pocket_rounds", 8))):
         w = Walk(ctx)
         pocket = w.pockets()
+        if keep is not None and k < 3 and pocket.any():
+            h, cut = open_hollows(ctx.layers["height"], w, pocket, keep, ctx.grid.sample_m, ctx.seed, most)
+            if cut:
+                ctx.pocket_fill["gully_cells"] += cut
+                ctx.layers["height"] = h
+                continue
         if not pocket.any():
             ctx.pocket_fill["left"] = 0
             break

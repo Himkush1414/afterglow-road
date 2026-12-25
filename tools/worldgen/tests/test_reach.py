@@ -58,6 +58,31 @@ class GridTest(unittest.TestCase):
         lab = reach.components(e, s)
         self.assertFalse(reach.can_leave(h, d, lab, lab == lab[0, 0], 2.0, 42.0, 1.2)[2, 2])
 
+    def test_a_gully_leads_out_of_a_hollow(self):
+        x, z = np.meshgrid(np.arange(120) * 2.0, np.arange(120) * 2.0)
+        r = np.hypot(x - 110.0, z - 120.0)
+        h = np.clip((r - 30.0) * 2.0, 0.0, 20.0)  # a bowl with walls of 63 degrees, 20 m deep
+        wet, keep = np.zeros(h.shape, dtype=bool), np.zeros(h.shape, dtype=bool)
+        keep[:, 90:] = True  # a road on one side
+
+        def traps(f):
+            e, s = reach.edges(f, np.zeros(h.shape), 2.0, 42.0, 1.2)
+            lab = reach.components(e, s)
+            return ~reach.can_leave(f, np.zeros(h.shape), lab, lab == lab[0, 0], 2.0, 42.0, 1.2)
+
+        trap = traps(h) & (r < 28.0)
+        self.assertGreater(trap.sum(), 500)
+        path = reach.way_out(h, wet | keep, trap, ~traps(h), 2.0)
+        self.assertTrue(path)
+        rise = np.diff([p[2] for p in path])
+        self.assertLess(rise.max(), 1.8 * 1.42, "no step of its floor is too steep")
+        out = h.copy()
+        self.assertGreater(reach.cut_gully(out, keep, path, 2.0, 3), 50)
+        self.assertFalse(traps(out)[r < 28.0].any(), "one can walk out now")
+        np.testing.assert_array_equal(out[keep], h[keep])
+        self.assertTrue(np.all(out <= h))
+        self.assertLess((out < h).mean(), 0.2, "most of the bowl stays")
+
     def test_fill_takes_the_closest_reached_height(self):
         h = np.array([[0.0, 0.0, 0.0, 0.0], [0.0, 5.0, 9.0, 0.0], [10.0, 10.0, 10.0, 10.0]])
         reached = np.ones(h.shape, dtype=bool)
