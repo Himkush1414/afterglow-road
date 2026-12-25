@@ -7,9 +7,24 @@ extends SceneTree
 ## --only and --skip keep or leave out the test files whose path contains the
 ## text, without loading the others (--filter also matches test names).
 ## --shard runs every n-th test file from the i-th (0-based), so n runs with
-## i = 0 .. n-1 cover each file once.
+## i = 0 .. n-1 cover each file once. The files in SLOW are dealt out first.
 
 const ROOTS: PackedStringArray = ["res://src/tests", "res://content/tests"]
+## The files that take longest, slowest first (2026-12: 8 to 43 s each).
+const SLOW: PackedStringArray = [
+	"terrain_lod",
+	"sky_weather",
+	"debug_console",
+	"falling_tree",
+	"core_game",
+	"region_content",
+	"tree_cutting",
+	"ui_state",
+	"terrain_collision",
+	"core_lifecycle",
+	"fire_walkthrough",
+	"water",
+]
 
 var _errors := ErrorCatcher.new()
 
@@ -127,10 +142,24 @@ func _selected(files: PackedStringArray) -> PackedStringArray:
 	var shard := _arg_value("--shard").split("/")
 	if shard.size() != 2:
 		return kept
+	kept = _slow_first(kept)
 	var out := PackedStringArray()
 	for i in range(int(shard[0]), kept.size(), maxi(1, int(shard[1]))):
 		out.append(kept[i])
 	return out
+
+
+## `files` with the slowest in front, so that each shard gets one of them.
+func _slow_first(files: PackedStringArray) -> PackedStringArray:
+	var first := PackedStringArray()
+	var rest := files.duplicate()
+	for name in SLOW:
+		for f in files:
+			if f.get_file() == "test_%s.gd" % name:
+				first.append(f)
+				rest.remove_at(rest.find(f))
+	first.append_array(rest)
+	return first
 
 
 func _arg_value(key: String) -> String:
