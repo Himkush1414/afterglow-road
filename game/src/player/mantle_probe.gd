@@ -8,13 +8,23 @@ extends RefCounted
 
 ## The face ray runs this far under the lowest mantle height, metres.
 const FACE_BELOW_M := 0.05
-## The top ray starts this far inside the face and above the highest top.
-const TOP_INSET_M := 0.05
+## The top is looked for this far inside the face, nearest first: a wall has
+## its top right behind the face, a rock leans back and has a round edge.
+const TOP_INSETS_M: Array[float] = [0.05, 0.2, 0.35, 0.5, 0.65]
+## The top ray starts this far above the highest top.
 const TOP_ABOVE_M := 0.05
 ## Clearance kept above surfaces by the space and path tests, metres.
 const CLEAR_M := 0.02
 ## The landing axis lies this much further in than one radius from the edge.
 const LAND_INSET_M := 0.05
+## How much higher or lower than its edge the top may be at the landing.
+const TOP_UNEVEN_M := 0.4
+
+
+## How hard a mantle `rise_m` high is, against one of 1 m: its time and its
+## stamina go by this.
+static func effort(rise_m: float) -> float:
+	return clampf(rise_m, 0.75, 1.6)
 
 
 ## {"rise": top above the feet, "raised": the feet over the start at top
@@ -36,20 +46,46 @@ static func find(
 		return {}
 	var n: Vector3 = face.normal
 	var into := -Vector3(n.x, 0.0, n.z).normalized()
-	var edge: Vector3 = face.position
-	var probe := edge + into * TOP_INSET_M
-	var top_from := Vector3(probe.x, feet.y + hi + TOP_ABOVE_M, probe.z)
-	var top := _ray(space, body, top_from, Vector3(probe.x, feet.y + lo - TOP_ABOVE_M, probe.z))
-	if top.is_empty() or (top.normal as Vector3).angle_to(Vector3.UP) > walk:
+	for inset in TOP_INSETS_M:
+		var probe: Vector3 = face.position + into * inset
+		var top_from := Vector3(probe.x, feet.y + hi + TOP_ABOVE_M, probe.z)
+		var top_to := Vector3(probe.x, feet.y + lo - TOP_ABOVE_M, probe.z)
+		var top := _ray(space, body, top_from, top_to)
+		if top.is_empty() or (top.normal as Vector3).angle_to(Vector3.UP) > walk:
+			continue
+		var rise := (top.position as Vector3).y - feet.y
+		if rise < lo or rise > hi:
+			continue
+		var edge := probe - into * TOP_INSETS_M[0]
+		var way := _way_up(body, cfg, radius, into, Vector3(edge.x, feet.y + rise, edge.z))
+		if not way.is_empty():
+			way.rise = rise
+			return way
+	return {}
+
+
+## The way onto the top whose `edge` lies ahead along `into`, or empty.
+static func _way_up(
+	body: PhysicsBody3D, cfg: Dictionary, radius: float, into: Vector3, edge: Vector3
+) -> Dictionary:
+	var space := body.get_world_3d().direct_space_state
+	var feet := body.global_position
+	# The top may rise or fall behind its edge: the feet land on it as it is
+	# there, high enough for a round body on a slope.
+	var landing := edge + into * (radius + LAND_INSET_M)
+	var over := Vector3.UP * TOP_UNEVEN_M
+	var ground := _ray(space, body, landing + over, landing - over)
+	var base := edge.y
+	if not ground.is_empty():
+		var tilt := (ground.normal as Vector3).angle_to(Vector3.UP)
+		if tilt > deg_to_rad(float(cfg.walk_slope_deg)):
+			return {}
+		landing.y = (ground.position as Vector3).y + radius * (1.0 / cos(tilt) - 1.0)
+		base = maxf(base, (ground.position as Vector3).y + radius * tan(tilt))
+	landing.y += CLEAR_M
+	if not _space_free(space, body, cfg, radius, Vector3(edge.x, base, edge.z), into):
 		return {}
-	var top_y: float = (top.position as Vector3).y
-	var rise := top_y - feet.y
-	if rise < lo or rise > hi:
-		return {}
-	if not _space_free(space, body, cfg, radius, Vector3(edge.x, top_y, edge.z), into):
-		return {}
-	var landing := Vector3(edge.x, top_y + CLEAR_M, edge.z) + into * (radius + LAND_INSET_M)
-	var raised := Vector3(feet.x, landing.y, feet.z)
+	var raised := Vector3(feet.x, maxf(landing.y, edge.y + CLEAR_M), feet.z)
 	for h: float in [float(cfg.stand_height_m), float(cfg.crouch_height_m)]:
 		var capsule := CapsuleShape3D.new()
 		capsule.radius = radius
@@ -58,12 +94,7 @@ static func find(
 			_fits(space, body, capsule, landing)
 			and _path_clear(space, body, capsule, feet, raised, landing)
 		):
-			return {
-				"rise": rise,
-				"raised": raised,
-				"landing": landing,
-				"crouch": h < float(cfg.stand_height_m)
-			}
+			return {"raised": raised, "landing": landing, "crouch": h < float(cfg.stand_height_m)}
 	return {}
 
 
