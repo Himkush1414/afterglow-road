@@ -48,6 +48,25 @@ class LakeShapeTest(unittest.TestCase):
         lk = lake(hold=[[1200, 1000, 60]])  # the eastern end, where a river comes in
         self.assertLess(abs(float(lakeshape.signed_distance(1200.0, 1000.0, lk))), 25.0)
 
+    def test_beds_make_a_flooded_field(self):
+        lk = lake()
+        beds = {"spacing_m": 16, "share": 0.45, "above_m": 0.3, "deep_m": 0.8, "turn_deg": 0, "wander_m": 0, "breaks_m": 40, "open": [{"x": lk["x"], "z": lk["z"], "r": 30}]}
+        field = dict(lk, bed=dict(BED, beds=beds))
+        z = lk["z"] + np.arange(-60.0, 60.0, 0.5)
+        x = np.full(z.shape, lk["x"] + 60.0)
+        d = np.maximum(-lakeshape.signed_distance(x, z, lk), 0.0)
+        inner = d > 10.0
+        depth = lakeshape.bed_depth(x, z, field, d)[inner]
+        self.assertGreater(inner.sum(), 100)
+        self.assertGreater((depth < 0.0).mean(), 0.1, "beds above the water")
+        self.assertGreater((depth > 0.6).mean(), 0.2, "furrows between")
+        self.assertLessEqual(depth.max(), 0.81)
+        self.assertGreaterEqual(depth.min(), -0.31)
+        edge = lakeshape.bed_depth(x, z, lk, np.full(z.shape, 2.0))
+        np.testing.assert_allclose(lakeshape.bed_depth(x, z, field, np.full(z.shape, 2.0)), edge, err_msg="the shore stays")
+        mid = [np.array([v]) for v in (lk["x"], lk["z"], 60.0)]
+        np.testing.assert_allclose(lakeshape.bed_depth(mid[0], mid[1], field, mid[2]), lakeshape.bed_depth(mid[0], mid[1], lk, mid[2]), err_msg="open water stays")
+
     def test_the_bed_has_a_shelf_a_drop_and_deeps(self):
         lk = lake()
         x, z = np.meshgrid(np.arange(700, 1300, 4.0), np.arange(800, 1200, 4.0))
