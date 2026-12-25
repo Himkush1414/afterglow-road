@@ -13,6 +13,8 @@ from . import noise
 SEED = 1701
 MARGIN_M = 160.0  # the field reaches this far beyond the traced outline
 
+STEEP_SHELF_M, STEEP_DROP_M = 1.0, 6.0  # at a `steep` place
+
 
 def shaped(lk):
     return "shore" in lk
@@ -41,7 +43,8 @@ def signed_distance(x, z, lk):
 
 def bed_depth(x, z, lk, d):
     """Depth of the water at `d` metres from the shore: a shelf of changing
-    width where one can wade, a drop-off, and beyond it deeps and shoals."""
+    width where one can wade, a drop-off, and beyond it deeps and shoals.
+    `wide` names shallow bays, `steep` places where it is deep at the shore."""
     b, s = lk["bed"], lk["shore"]["seed"] + SEED
     lo, hi = b["shelf_m"]
     wide = 0.5 + 0.5 * np.clip(1.6 * noise.smooth_fbm(x, z, b["shelf_wavelength"], s + 11, 2), -1.0, 1.0)
@@ -49,10 +52,15 @@ def bed_depth(x, z, lk, d):
         near = np.clip(1.0 - np.hypot(x - sp["x"], z - sp["z"]) / sp["r"], 0.0, 1.0)
         wide = np.maximum(wide, np.minimum(near * 2.0, 1.0) * sp["share"])
     shelf = lo + (hi - lo) * wide
+    drop = float(b["drop_m"])
+    for sp in b.get("steep", []):
+        near = np.minimum(np.clip(1.0 - np.hypot(x - sp["x"], z - sp["z"]) / sp["r"], 0.0, 1.0) * 2.0, 1.0)
+        shelf = shelf * (1.0 - near) + STEEP_SHELF_M * near
+        drop = drop * (1.0 - near) + STEEP_DROP_M * near
     wade = float(b["wade_m"])
     deeps = 0.5 + 0.5 * np.clip(1.8 * noise.smooth_fbm(x, z, b["deeps_wavelength"], s + 23, 2), -1.0, 1.0)
     most = wade + (lk["max_depth"] - wade) * (b["shoal_share"] + (1.0 - b["shoal_share"]) * deeps)
-    t = np.clip((d - shelf) / b["drop_m"], 0.0, 1.0)
+    t = np.clip((d - shelf) / drop, 0.0, 1.0)
     rough = b["rough_m"] * noise.smooth_fbm(x, z, 24.0, s + 31, 3) * np.clip(d / 6.0, 0.0, 1.0)
     depth = wade * np.clip(d / shelf, 0.0, 1.0) ** 0.8 + (most - wade) * (1.0 - (1.0 - t) ** 2) + rough
     return np.maximum(depth, 0.12 * np.clip(d, 0.0, 1.0))

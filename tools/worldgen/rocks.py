@@ -1,5 +1,6 @@
 """Stage 14 rocks: large rocks and boulders of the landscape, from the
-sketch's "rocks" list. Each rule puts groups on the ground: a parent rock and
+sketch's "rocks" list. A rule with "placed" names single rocks ([type, x, z,
+width m, moss]); any other puts groups on the ground: a parent rock and
 smaller ones around it, mostly downhill, with sizes that follow a power law.
 A rock stands as deep as the lowest ground under its rim asks, so that no
 side of it floats. Ways, places and footpaths stay clear."""
@@ -130,14 +131,14 @@ def place(ctx, gd, cell_m=placement.CELL_M):
 
     lakes = geometry.lakes(ctx.sketch)
 
-    def put(rng, rule, kinds, x, z, d):
+    def put(rng, rule, kinds, x, z, d, anywhere=False):
         r = d / 2.0
-        if not (r < x < size - r and r < z < size - r) or not free(x, z, r) or not ground.clear(x, z, r):
+        if not (r < x < size - r and r < z < size - r) or not (anywhere or (free(x, z, r) and ground.clear(x, z, r))):
             return False
         rim = ground.height(x + 0.8 * r * np.cos(RIM), z + 0.8 * r * np.sin(RIM))
         mid = float(ground.height(x, z))
         drop = max(mid - float(rim.min()), 0.0)
-        if drop > 0.9 * d:  # it would vanish in the slope
+        if drop > 0.9 * d and not anywhere:  # it would vanish in the slope
             return False
         extra = [round(d / MODEL_M, 2), round(drop, 2), round(float(np.clip(rule.get("moss", 0.3) + rng.normal(0.0, 0.12), 0.0, 1.0)), 2)]
         extra += [float(lk["level"]) for lk in lakes if float(geometry.lake_edge_distance(x, z, lk)) < r + 4.0 or float(geometry.lake_rho(x, z, lk)) < 1.0][:1]
@@ -147,7 +148,12 @@ def place(ctx, gd, cell_m=placement.CELL_M):
                 taken.setdefault((i, j), []).append((x, z, r))
         return True
 
-    for n, rule in enumerate(ctx.sketch["rocks"]):
+    named = [r for r in ctx.sketch["rocks"] if "placed" in r]  # these come first and keep their place
+    for rule in named:
+        rng = np.random.default_rng([int(ctx.seed), SEED, len(rule["placed"])])
+        done = sum(put(rng, dict(rule, moss=moss), [kind], x, z, d, True) for kind, x, z, d, moss in rule["placed"])
+        plan[rule["id"]] = (len(rule["placed"]), int(done))
+    for n, rule in enumerate(r for r in ctx.sketch["rocks"] if "placed" not in r):
         rng = np.random.default_rng([int(ctx.seed), SEED, n])
         lo, hi = rule["size_m"]
         placed = 0

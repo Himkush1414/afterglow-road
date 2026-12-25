@@ -51,6 +51,20 @@ class RockTest(unittest.TestCase):
             rim = ground.height(x + 0.8 * r * np.cos(rocks.RIM), z + 0.8 * r * np.sin(rocks.RIM))
             self.assertLessEqual(foot, rim.min() + 0.02)
 
+    def test_named_rocks_keep_their_place(self):
+        placed = [["tor_1", 700.0, 700.0, 6.0, 0.5], ["slab_1", 703.0, 700.0, 4.0, 0.2]]
+        ctx = self.ctx
+        was = ctx.sketch["rocks"]
+        try:
+            ctx.sketch["rocks"] = [{"id": "group", "placed": placed}, *was]
+            rows, plan = rocks.place(ctx, self.gd)
+        finally:
+            ctx.sketch["rocks"] = was
+        self.assertEqual(plan["group"], (2, 2))
+        self.assertEqual([(t, x, z) for t, x, z, *_ in rows[:2]], [("tor_1", 700.0, 700.0), ("slab_1", 703.0, 700.0)])
+        far = [np.hypot(x - 700.0, z - 700.0) - r for _, x, z, _, _, r in rows[2:]]
+        self.assertGreater(min(far), 0.0, "the others keep off them")
+
     def test_shore_rocks_stand_at_the_shore(self):
         shore = [(x, z) for t, x, z, *_ in self.rows if t == "stone_1"]
         rho = np.array([np.hypot((x - 1000.0) / 200.0, (z - 1000.0) / 120.0) for x, z in shore])

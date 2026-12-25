@@ -59,6 +59,16 @@ class LakeShapeTest(unittest.TestCase):
         self.assertGreater(depth[sd < -1].min(), 0.0, "all of it is under water")
         self.assertLessEqual(depth[sd < 0].max(), lk["max_depth"] + BED["rough_m"])
 
+    def test_named_shallow_and_steep_places(self):
+        lk = lake()
+        ring = lakeshape.outline(lk)
+        x, z = ring[:1].T
+        d = np.array([6.0])
+        shallow = dict(lk, bed=dict(BED, wide=[{"x": float(x[0]), "z": float(z[0]), "r": 40, "share": 2.0}]))
+        steep = dict(lk, bed=dict(BED, steep=[{"x": float(x[0]), "z": float(z[0]), "r": 40}]))
+        self.assertLess(lakeshape.bed_depth(x, z, shallow, d)[0], 1.6)
+        self.assertGreater(lakeshape.bed_depth(x, z, steep, d)[0], lakeshape.bed_depth(x, z, shallow, d)[0] + 1.0)
+
     def test_the_stages_use_the_shape(self):
         sk = sketch()
         sk["lake"] = lake(hold=[[1200, 1000, 60], [800, 1000, 60]])
