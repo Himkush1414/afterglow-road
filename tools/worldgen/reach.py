@@ -78,26 +78,29 @@ def edges(surface, depth, sample_m, slope_deg, depth_m):
 
 def components(east, south):
     """Label of every cell: the smallest flat index in its connected
-    component (min-label propagation with root hooking and pointer jumping)."""
+    component. The runs of joined cells in each row are the nodes; joined
+    runs take the smaller number until none changes."""
     nz, nx = east.shape[0], south.shape[1]
-    lab = np.arange(nz * nx, dtype=np.int64).reshape(nz, nx)
-    big = np.iinfo(np.int64).max
-    while True:
-        m = lab.copy()
-        np.minimum(m[:, :-1], np.where(east, lab[:, 1:], big), out=m[:, :-1])
-        np.minimum(m[:, 1:], np.where(east, lab[:, :-1], big), out=m[:, 1:])
-        np.minimum(m[:-1, :], np.where(south, lab[1:, :], big), out=m[:-1, :])
-        np.minimum(m[1:, :], np.where(south, lab[:-1, :], big), out=m[1:, :])
-        if np.array_equal(m, lab):
-            return lab
-        flat, mf = lab.ravel(), m.ravel()
-        np.minimum.at(flat, flat.copy(), mf)  # hook each root under the smallest label seen beside its members
-        np.minimum(flat, mf, out=flat)
+    first = np.ones((nz, nx), dtype=bool)
+    first[:, 1:] = ~east
+    run = np.cumsum(first.ravel()).reshape(nz, nx) - 1
+    a, b = run[:-1][south], run[1:][south]
+    new = np.ones(a.size, dtype=bool)  # neighbours in a row mostly join the same two runs
+    new[1:] = (a[1:] != a[:-1]) | (b[1:] != b[:-1])
+    a, b = a[new], b[new]
+    lab = np.arange(int(run[-1, -1]) + 1)
+    while a.size:
+        low = np.minimum(lab[a], lab[b])
+        np.minimum.at(lab, lab[a], low)
+        np.minimum.at(lab, lab[b], low)
         while True:
-            nxt = flat[flat]
-            if np.array_equal(nxt, flat):
+            up = lab[lab]
+            if np.array_equal(up, lab):
                 break
-            flat[:] = nxt
+            lab = up
+        apart = lab[a] != lab[b]
+        a, b = a[apart], b[apart]
+    return np.flatnonzero(first)[lab][run]
 
 
 def can_leave(surface, depth, labels, main, sample_m, slope_deg, depth_m):
@@ -188,31 +191,40 @@ def _shift(a, dj, di, fill):
     return out
 
 
+def _around(at, shape):
+    """(cells, neighbours): every pair of a cell in the flat index list `at`
+    and one of its 4-neighbours on the map."""
+    nz, nx = shape
+    j, i = at // nx, at % nx
+    pairs = [(at[ok], at[ok] + dj * nx + di) for dj, di in _SHIFTS for ok in [(j + dj >= 0) & (j + dj < nz) & (i + di >= 0) & (i + di < nx)]]
+    return np.concatenate([p[0] for p in pairs]), np.concatenate([p[1] for p in pairs])
+
+
 def fill(h, pocket, reached):
     """Gives every pocket cell the height of its closest-in-height reached
     4-neighbour, growing inward from the reached ground one ring at a time.
     Returns (new height, cells changed, cells left without a neighbour)."""
-    h = h.copy()
-    done, todo = reached.copy(), pocket.copy()
+    shape, h = h.shape, h.ravel().copy()
+    done, todo = reached.ravel().copy(), pocket.ravel() & ~reached.ravel()
     changed = 0
-    while todo.any():
-        best = np.full(h.shape, np.inf)
-        value = h.copy()
-        for dj, di in _SHIFTS:
-            nb_done = _shift(done, dj, di, False)
-            nb_h = _shift(h, dj, di, 0.0)
-            diff = np.where(todo & nb_done, np.abs(nb_h - h), np.inf)
-            take = diff < best
-            best = np.where(take, diff, best)
-            value = np.where(take, nb_h, value)
-        ring = np.isfinite(best)
-        if not ring.any():
+    near = np.flatnonzero(todo)
+    while near.size:
+        c, n = _around(near, shape)
+        ok = done[n]
+        c, n = c[ok], n[ok]
+        if not c.size:
             break
-        changed += int((ring & (value != h)).sum())
-        h = np.where(ring, value, h)
-        done |= ring
-        todo &= ~ring
-    return h, changed, int(todo.sum())
+        order = np.lexsort((np.abs(h[n] - h[c]), c))  # stable: the first of equals wins
+        c, n = c[order], n[order]
+        best = np.ones(c.size, dtype=bool)
+        best[1:] = c[1:] != c[:-1]
+        c, value = c[best], h[n[best]]
+        changed += int((value != h[c]).sum())
+        h[c] = value
+        done[c], todo[c] = True, False
+        near = np.unique(_around(c, shape)[1])
+        near = near[todo[near]]
+    return h.reshape(shape), changed, int(todo.sum())
 
 
 def dilate(mask, cells):
@@ -261,17 +273,15 @@ def _stage_pockets(ctx):
 
 def reach_grown(pocket, reached):
     """Pocket cells joined to reached ground through other pocket cells."""
-    out = np.zeros(pocket.shape, dtype=bool)
-    front = reached.copy()
-    while True:
-        grown = np.zeros(pocket.shape, dtype=bool)
-        for dj, di in _SHIFTS:
-            grown |= _shift(front, dj, di, False)
-        new = grown & pocket & ~out
-        if not new.any():
-            return out
-        out |= new
-        front = new
+    out, todo = np.zeros(pocket.size, dtype=bool), pocket.ravel().copy()
+    at = np.flatnonzero(todo)
+    c, n = _around(at, pocket.shape)
+    front = np.unique(c[reached.ravel()[n]])
+    while front.size:
+        out[front], todo[front] = True, False
+        near = np.unique(_around(front, pocket.shape)[1])
+        front = near[todo[near]]
+    return out.reshape(pocket.shape)
 
 
 def footprint(ctx, p, deck=None):
