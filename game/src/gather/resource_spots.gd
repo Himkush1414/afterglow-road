@@ -15,6 +15,8 @@ const KEYS: Array[String] = ["cell_m", "range_m", "gap_m", "slope_max_deg", "kin
 const DAY_GMIN := 1440.0
 ## Tries around a place to find water for a kind that grows near it.
 const SHORE_LOOKS := 8
+## Directions the ground under the rim of a rock is looked at in.
+const RIM_LOOKS := 8
 ## How far a dry kind placed in the water looks for land, in how many ways,
 ## and how far from the water's edge it then lies.
 const SHORE_M := 16
@@ -237,10 +239,33 @@ func _make_cell(cell: Vector2i, all: Array[Dictionary]) -> void:
 				s.add_child(look)
 		s.setup(self, p.id, k, box, SpotLook.hull(s.full) if k.solid else null)
 		add_child(s)
-		s.global_transform = Transform3D(Basis(Vector3.UP, float(p.yaw)), p.at)
+		s.global_transform = seat(p.at, float(p.yaw), box, k)
 		s.show_state(left_of(p.id, k) > 0.0)
 		list.append(s)
 	_live[cell] = list
+
+
+## Where a spot with the bounds `box` stands on uneven ground: a rock goes down
+## to the lowest ground under its rim, a heap or a loose thing lies along the
+## slope, a plant stays upright.
+func seat(at: Vector3, yaw: float, box: AABB, k: Dictionary) -> Transform3D:
+	var turn := Basis(Vector3.UP, yaw)
+	var r := maxf(box.size.x, box.size.z) * 0.4
+	if k.solid:
+		var low := at.y
+		for i in RIM_LOOKS:
+			var way := Vector3(r, 0.0, 0.0).rotated(Vector3.UP, TAU * i / RIM_LOOKS)
+			low = minf(low, _world.height_at(at.x + way.x, at.z + way.z))
+		return Transform3D(turn, at - Vector3.UP * minf(at.y - low, box.size.y * 0.6))
+	if k.look.has("heap") or k.look.is_empty():
+		var e := maxf(r, 0.5)
+		var rise := Vector2(
+			_world.height_at(at.x + e, at.z) - _world.height_at(at.x - e, at.z),
+			_world.height_at(at.x, at.z + e) - _world.height_at(at.x, at.z - e)
+		)
+		var up := Vector3(-rise.x, 2.0 * e, -rise.y).normalized()
+		turn = Basis(Quaternion(Vector3.UP, up)) * turn
+	return Transform3D(turn, at)
 
 
 ## The share (0..1) a spot still has, full again when its time has come.
