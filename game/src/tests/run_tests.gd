@@ -10,6 +10,7 @@ extends SceneTree
 ## i = 0 .. n-1 cover each file once. The files in SLOW are dealt out first.
 
 const ROOTS: PackedStringArray = ["res://src/tests", "res://content/tests"]
+const GAME_SCENE := "res://scenes/game.tscn"
 ## The files that take longest, slowest first (2026-12: 8 to 43 s each).
 const SLOW: PackedStringArray = [
 	"terrain_lod",
@@ -111,6 +112,7 @@ func _run() -> void:
 				print("FAIL  %s" % label)
 				for f in case.failures:
 					print("      - " + f)
+		await _leave_game()
 	var total_s := (Time.get_ticks_msec() - started) / 1000.0
 	print("tests: %d passed, %d failed, %.1f s" % [passed, failed, total_s])
 	# Let work the last tests started (loading screen, threaded loads) end,
@@ -121,6 +123,14 @@ func _run() -> void:
 			break
 		await process_frame
 	quit(1 if failed > 0 or passed == 0 else 0)
+
+
+## A game that a file's tests started and left running would answer to the
+## input of the tests after it: back to the title.
+func _leave_game() -> void:
+	if current_scene == null or current_scene.scene_file_path != GAME_SCENE:
+		return
+	await root.get_node("App").call("show_title")
 
 
 func _collect(dir: String, out: PackedStringArray) -> void:
