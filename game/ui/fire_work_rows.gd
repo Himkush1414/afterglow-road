@@ -22,7 +22,7 @@ var _rows := VBoxContainer.new()
 func build(work: FireWork, slot_of: Callable) -> void:
 	for c in get_children():
 		remove_child(c)
-		if c != _rows:
+		if c != _rows and c != hands_button:
 			c.queue_free()
 	input_buttons.clear()
 	for i in work.inputs.size():

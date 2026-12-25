@@ -280,3 +280,20 @@ func test_a_big_fire_is_not_smothered() -> void:
 	_ui._process(5.0)
 	check_eq(f.state, FireSource.State.BURNING, "still burning")
 	check_eq(_messages, ["fire.too_big"] as Array[String], "told")
+
+
+func test_the_next_working_fire_has_its_button_too() -> void:
+	var rows := FireWorkRows.new()
+	var slot_of := func(parent: Control) -> Button:
+		var b := Button.new()
+		parent.add_child(b)
+		return b
+	for slots: int in [2, 1]:
+		var work := FireWork.new()
+		work.inputs.resize(slots)
+		rows.build(work, slot_of)
+		check_eq(rows.input_buttons.size(), slots, "one button for each slot")
+		check(not rows.hands_button.is_queued_for_deletion(), "the button stays")
+		check(rows.hands_button.get_parent() == rows, "in its place")
+	check_eq(rows.get_child_count(), 4, "nothing of the first fire is left")
+	rows.free()
