@@ -57,6 +57,9 @@ void fragment() {
 }
 """
 
+const SHEET_SHADER := "res://shaders/rain_sheet.gdshader"
+const SHEET_SIDES := 32
+
 var errors: PackedStringArray = []
 ## Rain intensity 0..1 from the weather.
 var intensity := 0.0
@@ -68,6 +71,8 @@ var canopy_of: Callable
 ## The particle volume (null until build_volume).
 var particles: GPUParticles3D
 var height_field: GPUParticlesCollisionHeightField3D
+## The rain further off (null: none in the tuning).
+var sheets: MeshInstance3D
 ## Droplets thrown up from a ground disc around the camera.
 var splashes: GPUParticles3D
 ## False when the volume was built without collisions (fallback).
@@ -121,11 +126,15 @@ func set_from_weather(p: Dictionary) -> void:
 ## quality preset's rain_streaks); with `collide` also the roof height field
 ## and the splash drops, else the fallback (see the class note).
 func build_volume(streaks: int, collide := true) -> void:
-	for n: Node in [particles, height_field, splashes]:
+	for n: Node in [particles, height_field, splashes, sheets]:
 		if n != null:
 			remove_child(n)  # frees the names for the new nodes
 			n.queue_free()
 	height_field = null
+	sheets = null
+	if _cfg.has("sheets"):
+		sheets = _build_sheets(_cfg.sheets)
+		add_child(sheets)
 	collides = collide
 	var size := _volume()
 	_pm = ParticleProcessMaterial.new()
@@ -207,6 +216,12 @@ func follow(eye: Vector3) -> void:
 	splashes.position = Vector3(eye.x, _ground(eye), eye.z)
 	splashes.amount_ratio = particles.amount_ratio
 	splashes.emitting = particles.emitting
+	if sheets != null:
+		sheets.position = eye
+		sheets.visible = particles.emitting
+		(sheets.material_override as ShaderMaterial).set_shader_parameter(
+			"slant", Vector2(v.x, v.z) / float(_cfg.fall_ms)
+		)
 	if height_field != null:
 		# The built-in camera following moves it in x and z only.
 		height_field.position.y = eye.y
@@ -277,6 +292,43 @@ func _build_splashes(streaks: int) -> GPUParticles3D:
 	p.draw_pass_1 = quad
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
+
+
+## Rings of falling streaks around the eye: `cfg` {radii_m, alpha, width_m,
+## column_m, low, high} (shares of the radius below and above the eye).
+func _build_sheets(cfg: Dictionary) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = "Sheets"
+	node.mesh = sheet_mesh(cfg.radii_m, float(cfg.low), float(cfg.high))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = load(SHEET_SHADER)
+	for key: String in ["alpha", "width_m", "column_m", "low", "high"]:
+		mat.set_shader_parameter(key, float(cfg[key]))
+	mat.set_shader_parameter("fall_ms", float(_cfg.fall_ms))
+	node.material_override = mat
+	return node
+
+
+static func sheet_mesh(radii: Array, low: float, high: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r: float in radii:
+		st.set_uv2(Vector2(r, 0.0))
+		for i in SHEET_SIDES:
+			for k: Vector2 in [
+				Vector2(0, 0),
+				Vector2(0, 1),
+				Vector2(1, 1),
+				Vector2(0, 0),
+				Vector2(1, 1),
+				Vector2(1, 0)
+			]:
+				var around := (i + k.x) / SHEET_SIDES
+				var y := r * lerpf(low, high, k.y)
+				st.set_uv(Vector2(around, y))
+				st.add_vertex(Vector3(r * cos(around * TAU), y, r * sin(around * TAU)))
+	return st.commit()
 
 
 func _volume() -> Vector3:
