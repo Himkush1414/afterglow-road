@@ -40,8 +40,11 @@ bool is_main_camera(bool shadow_pass, uint visible_layers) {
 
 void vertex() {
 	bool main_camera = is_main_camera(IN_SHADOW_PASS, CAMERA_VISIBLE_LAYERS);
-	// The bodies face +Z, so their left is +X.
-	shown = main_camera ? (VERTEX.x > 0.0 ? hands_shown.x : hands_shown.y) : 1.0;
+	// The colour says which side of the body a vertex belongs to, so that a
+	// hand may cross the middle. A mesh without colours (they read white) has
+	// only its place: bodies face +Z, so their left is +X.
+	bool left = COLOR.g > 0.5 ? VERTEX.x > 0.0 : COLOR.r > 0.5;
+	shown = main_camera ? (left ? hands_shown.x : hands_shown.y) : 1.0;
 	mat4 m = main_camera ? view_local : MODELVIEW_MATRIX;
 	VERTEX = (m * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize((m * vec4(NORMAL, 0.0)).xyz);

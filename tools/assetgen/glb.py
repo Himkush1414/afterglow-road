@@ -97,6 +97,43 @@ def sort_triangles(path):
         f.write(data)
 
 
+def mark_sides(path):
+    """Gives every vertex of a figure a colour that says on which side of the
+    body it lies while the figure stands in its rest pose: red for +X (its
+    left), black for the rest. The shaders cannot see that once it moves."""
+    with open(path, "rb") as f:
+        data = f.read()
+    doc = read_json(path)
+    size = struct.unpack_from("<I", data, 12)[0]
+    start = 20 + size + 8
+    blob = bytearray(data[start : start + doc["buffers"][0]["byteLength"]])
+    acc, views, done = doc["accessors"], doc["bufferViews"], {}
+    for mesh in doc.get("meshes", []):
+        for prim in mesh["primitives"]:
+            at = prim["attributes"]["POSITION"]
+            if "COLOR_0" in prim["attributes"] and at not in done:
+                raise ValueError(f"{path}: {mesh.get('name', '')} has colours already")
+            if at not in done:
+                a, view = acc[at], views[acc[at]["bufferView"]]
+                step = view.get("byteStride", 12)
+                first = view.get("byteOffset", 0) + a.get("byteOffset", 0)
+                blob += b"\0" * (-len(blob) % 4)
+                views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": 4 * a["count"], "target": 34962})
+                for k in range(a["count"]):
+                    x = struct.unpack_from("<f", blob, first + k * step)[0]
+                    blob += b"\xff\0\0\xff" if x > 0.0 else b"\0\0\0\xff"
+                done[at] = len(acc)
+                acc.append({"bufferView": len(views) - 1, "componentType": 5121, "normalized": True, "count": a["count"], "type": "VEC4"})
+            prim["attributes"]["COLOR_0"] = done[at]
+    blob += b"\0" * (-len(blob) % 4)
+    doc["buffers"][0]["byteLength"] = len(blob)
+    text = json.dumps(doc, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(blob)))
+        f.write(struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(blob), b"BIN\0") + bytes(blob))
+
+
 def check(preset, directory):
     """Errors for missing files or meshes over their triangle budget."""
     errors = []
