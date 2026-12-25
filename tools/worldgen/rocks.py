@@ -1,6 +1,10 @@
 """Stage 14 rocks: large rocks and boulders of the landscape, from the
 sketch's "rocks" list. A rule with "placed" names single rocks ([type, x, z,
-width m, moss]); any other puts groups on the ground: a parent rock and
+width m, moss]); "on_lots" stands a model on every building lot of a kind, its
+front to the yard ({archetype: [types, width m]}); "walls" sets pieces end to
+end along lines and around lots, with gaps, and none where a way goes through
+({"types", "piece_m", "gaps", "lines": [[[x, z], ...]], "around": {archetype:
+[x0, z0, x1, z1]} in the lot's own axes}); any other puts groups on the ground: a parent rock and
 smaller ones around it, mostly downhill, with sizes that follow a power law.
 A rock stands as deep as the lowest ground under its rim asks, so that no
 side of it floats. Ways, places and footpaths stay clear."""
@@ -129,6 +133,11 @@ def place(ctx, gd, cell_m=placement.CELL_M):
                         return False
         return True
 
+    def keep(x, z, r):
+        for j in range(int((z - r) // 16), int((z + r) // 16) + 1):
+            for i in range(int((x - r) // 16), int((x + r) // 16) + 1):
+                taken.setdefault((i, j), []).append((x, z, r))
+
     lakes = geometry.lakes(ctx.sketch)
 
     def put(rng, rule, kinds, x, z, d, anywhere=False):
@@ -143,9 +152,7 @@ def place(ctx, gd, cell_m=placement.CELL_M):
         extra = [round(d / MODEL_M, 2), round(drop, 2), round(float(np.clip(rule.get("moss", 0.3) + rng.normal(0.0, 0.12), 0.0, 1.0)), 2)]
         extra += [float(lk["level"]) for lk in lakes if float(geometry.lake_edge_distance(x, z, lk)) < r + 4.0 or float(geometry.lake_rho(x, z, lk)) < 1.0][:1]
         rows.append((kinds[rng.integers(len(kinds))], x, z, int(rng.integers(0, 360)), tuple(extra), r))
-        for j in range(int((z - r) // 16), int((z + r) // 16) + 1):
-            for i in range(int((x - r) // 16), int((x + r) // 16) + 1):
-                taken.setdefault((i, j), []).append((x, z, r))
+        keep(x, z, r)
         return True
 
     named = [r for r in ctx.sketch["rocks"] if "placed" in r]  # these come first and keep their place
@@ -153,7 +160,14 @@ def place(ctx, gd, cell_m=placement.CELL_M):
         rng = np.random.default_rng([int(ctx.seed), SEED, len(rule["placed"])])
         done = sum(put(rng, dict(rule, moss=moss), [kind], x, z, d, True) for kind, x, z, d, moss in rule["placed"])
         plan[rule["id"]] = (len(rule["placed"]), int(done))
-    for n, rule in enumerate(r for r in ctx.sketch["rocks"] if "placed" not in r):
+    built = [r for r in ctx.sketch["rocks"] if "on_lots" in r or "walls" in r]
+    for n, rule in enumerate(built):
+        new = _built(ctx, ground, rule, n)
+        rows += new
+        for _, x, z, _, _, r in new:
+            keep(x, z, r)
+        plan[rule["id"]] = (len(new), len(new))
+    for n, rule in enumerate(r for r in ctx.sketch["rocks"] if "placed" not in r and r not in built):
         rng = np.random.default_rng([int(ctx.seed), SEED, n])
         lo, hi = rule["size_m"]
         placed = 0
@@ -174,6 +188,53 @@ def place(ctx, gd, cell_m=placement.CELL_M):
                     put(rng, rule, rule.get("small", rule["types"]), float(x) + math.cos(a) * far - gx * k, float(z) + math.sin(a) * far - gz * k, float(m))
         plan[rule["id"]] = (int(rule["groups"]), placed)
     return rows, plan
+
+
+def _along(line, piece_m):
+    """Middles, headings (radians, x toward z) and lengths of equal pieces of
+    about piece_m on each stretch of a line."""
+    for a, b in zip(line, line[1:]):
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        n = max(round(length / piece_m), 1)
+        for k in range(n):
+            t = (k + 0.5) / n
+            yield a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, math.atan2(b[1] - a[1], b[0] - a[0]), length / n
+
+
+def _built(ctx, ground, rule, n):
+    """Rows of an "on_lots" or a "walls" rule."""
+    rng = np.random.default_rng([int(ctx.seed), SEED, 7000 + n])
+    out = []
+
+    def add(types, x, z, heading, width, feet, r):
+        mid = float(ground.height(x, z))
+        drop = max(mid - min(float(ground.height(*f)) for f in feet), 0.0)
+        moss = float(np.clip(rule.get("moss", 0.4) + rng.normal(0.0, 0.12), 0.0, 1.0))
+        kind = types[int(rng.integers(len(types)))]
+        out.append((kind, x, z, round(-math.degrees(heading)) % 360, (round(width / MODEL_M, 2), round(drop, 2), round(moss, 2)), r))
+
+    lots_of = [lot for lot in ctx.lots if "archetype" in lot]
+    for lot in lots_of:
+        types, width = rule.get("on_lots", {}).get(lot["archetype"], (None, 0.0))
+        if types:
+            add(types, lot["x"], lot["z"], math.radians(lot["yaw_deg"]), width, [(lot["x"], lot["z"])], width / 2.0)
+    cfg = rule.get("walls")
+    if not cfg:
+        return out
+    lines = [list(line) for line in cfg.get("lines", [])]
+    for lot in lots_of:
+        box = cfg.get("around", {}).get(lot["archetype"])
+        if box:
+            a = math.radians(lot["yaw_deg"])
+            ring = [(box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3]), (box[0], box[1])]
+            lines.append([(lot["x"] + u * math.cos(a) - v * math.sin(a), lot["z"] + u * math.sin(a) + v * math.cos(a)) for u, v in ring])
+    for line in lines:
+        for x, z, heading, long in _along(line, cfg["piece_m"]):
+            ends = [(x + k * long * math.cos(heading), z + k * long * math.sin(heading)) for k in (-0.5, -0.25, 0.25, 0.5)]
+            blocked = any(float(Ground._at(ground.free, ground.fine, *e)) < 1.0 for e in [(x, z), *ends])
+            if not blocked and rng.random() >= cfg.get("gaps", 0.0):
+                add(cfg["types"], x, z, heading, long * 1.02, ends, long * 0.45)
+    return out
 
 
 def covered(rows, gd, cell_m=placement.CELL_M):

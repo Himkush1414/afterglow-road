@@ -65,6 +65,36 @@ class RockTest(unittest.TestCase):
         far = [np.hypot(x - 700.0, z - 700.0) - r for _, x, z, _, _, r in rows[2:]]
         self.assertGreater(min(far), 0.0, "the others keep off them")
 
+    def test_walls_and_houses_of_the_lots(self):
+        ctx, was, lots_was = self.ctx, self.ctx.sketch["rocks"], self.ctx.lots
+        way = ctx.roads[0]["points"]
+        mid, on = way[len(way) // 2], way[len(way) // 2 + 1]
+        go = np.array([on[1] - mid[1], mid[0] - on[0]]) / np.hypot(on[0] - mid[0], on[1] - mid[1])
+        across = [[float(mid[0] + go[0] * k), float(mid[1] + go[1] * k)] for k in (-35.0, 35.0)]
+        house = {"id": "a", "archetype": "mill", "x": 700.0, "z": 640.0, "w": 10.0, "d": 8.0, "yaw_deg": 90.0, "margin_m": 3.0}
+        try:
+            ctx.lots = [*lots_was, house]
+            ctx.sketch["rocks"] = [
+                {"id": "farm", "on_lots": {"mill": [["ruin_house_1"], 10.5]}, "walls": {"types": ["ruin_wall_1"], "piece_m": 7.0, "gaps": 0.0, "lines": [across], "around": {"mill": [-20, -10, 20, 30]}}},
+                *was,
+            ]
+            rows, plan = rocks.place(ctx, self.gd)
+        finally:
+            ctx.sketch["rocks"], ctx.lots = was, lots_was
+        self.assertEqual(rows[0][:4], ("ruin_house_1", 700.0, 640.0, 270), "its front looks where the lot's does")
+        self.assertEqual(rows[0][4][0], 5.25)
+        walls = [r for r in rows if r[0] == "ruin_wall_1"]
+        near = [(x, z, yaw) for _, x, z, yaw, _, _ in walls if np.hypot(x - 700.0, z - 640.0) < 45.0]
+        self.assertGreater(len(near), 18)
+        for x, z, yaw in near:  # the box is turned with the lot: u goes to +z, v to -x
+            u, v = z - 640.0, 700.0 - x
+            side = abs(u) > 19.9
+            self.assertTrue(side or min(abs(v + 10.0), abs(v - 30.0)) < 0.1, (x, z))
+            self.assertEqual(yaw % 180, 0 if side else 90, (x, z))
+        far = [r for r in walls if np.hypot(r[1] - 700.0, r[2] - 640.0) >= 45.0]
+        self.assertTrue(4 <= len(far) <= 9, "a gap where the way goes through")
+        self.assertEqual(plan["farm"][0], 1 + len(walls))
+
     def test_shore_rocks_stand_at_the_shore(self):
         shore = [(x, z) for t, x, z, *_ in self.rows if t == "stone_1"]
         rho = np.array([np.hypot((x - 1000.0) / 200.0, (z - 1000.0) / 120.0) for x, z in shore])

@@ -16,6 +16,9 @@ const SEEN_SIZES := 130.0
 const SEEN_M := Vector2(70.0, 520.0)
 ## Beside no water its level lies this far below.
 const NO_WATER_M := -100.0
+## Houses are landmarks and stay in sight this far.
+const HOUSE_SEEN_M := 1400.0
+const HOUSE_M := 8.0
 
 
 ## Adds the drawing and the body of `rocks` ({type id: rows}) to `region`.
@@ -60,9 +63,11 @@ static func _draw(kit: RockKit, type_id: String, key: Vector3i, rocks: Array) ->
 	var draw := MultiMeshInstance3D.new()
 	draw.name = "Rock_%s_%d_%d_%d" % [type_id, key.x, key.y, key.z]
 	draw.multimesh = mm
-	draw.material_override = kit.crag_material()
+	draw.material_override = kit.object_material(type_id)
 	draw.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	draw.visibility_range_end = seen_m(largest)
+	if largest > HOUSE_M and type_id.begins_with(RockKit.RUIN_PREFIX):
+		draw.visibility_range_end = HOUSE_SEEN_M
 	if largest < 1.0:
 		draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return draw
@@ -93,13 +98,26 @@ static func tone(row: Array) -> float:
 
 
 ## The ground the larger ones of `rocks` stand on: circles (engine x, engine z,
-## radius), a little smaller than the rocks, so that plants grow up to them.
+## radius), a little smaller than the rocks, so that plants grow up to them. A
+## long narrow thing, a wall, stands on a row of small ones.
 static func circles(world: WorldData, rocks: Dictionary) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for type_id: String in rocks:
+		var narrow := 1.0
+		if type_id.begins_with(RockKit.RUIN_PREFIX):
+			var size := RockKit.shared().mesh(type_id).get_aabb().size
+			narrow = clampf(size.z / size.x, 0.05, 1.0)
 		for row: Array in rocks[type_id]:
 			var r := float(row[5]) * MODEL_M * 0.5
-			if r >= SOLID_FROM_M * 0.5:
-				var at := world.map_to_world(Vector3(float(row[1]), 0.0, float(row[3])))
+			if r < SOLID_FROM_M * 0.5:
+				continue
+			var at := world.map_to_world(Vector3(float(row[1]), 0.0, float(row[3])))
+			if narrow > 0.5:
 				out.append(Vector3(at.x, at.z, r * 0.82))
+				continue
+			var along := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(float(row[4])))
+			var n := roundi(1.0 / narrow)
+			for k in n:
+				var p := at + along * r * (2.0 * (k + 0.5) / n - 1.0)
+				out.append(Vector3(p.x, p.z, r * narrow * 0.82))
 	return out
