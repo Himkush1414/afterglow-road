@@ -83,6 +83,8 @@ var _mult := 1.0
 ## The shader's fade band (share of radius_m); -1: not in the tuning.
 var _fade_band := -1.0
 var _seed := 0
+## Set for a field of flowers that grow in patches of one kind.
+var _drifts: FlowerDrifts
 ## Per terrain layer: density in plants per m² (0: none).
 var _layer_names := PackedStringArray()
 var _density := PackedFloat32Array()
@@ -196,6 +198,7 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 		)
 	_seed = int(cfg.get("seed", 0))
 	_far_m = float(cfg.get("far_m", INF))
+	_drifts = FlowerDrifts.create(cfg.get("drifts", {}))
 	var params: Dictionary = cfg.get("shader", {})
 	_fade_band = maxf(float(params.fade_band), 0.0) if params.has("fade_band") else -1.0
 	var stretches: Dictionary = cfg.get("patches", {})
@@ -385,6 +388,10 @@ func _build_cell(
 			if n == 0:
 				continue
 			var water := _water_near(origin + Vector3(x0, 0.0, z0), mw.y)
+			var drift := 0.0
+			if _drifts != null:
+				var on_map := _world.world_to_map(origin + Vector3(x0 + 1.0, 0.0, z0 + 1.0))
+				drift = _drifts.at(on_map.x, on_map.z)
 			var shore := -1  # whether water stands here, once it is asked for
 			var base := (rng.randi() % PATTERNS) * _cap
 			for k in mini(n, _cap):
@@ -402,6 +409,8 @@ func _build_cell(
 				var sums := _share_sum[li]
 				if sums.is_empty():
 					continue
+				if _drifts != null:
+					share = fposmod(drift + (share - 0.5) * _drifts.mix, 1.0)
 				share *= sums[sums.size() - 1]
 				var e := 0
 				while e < sums.size() - 1 and share >= sums[e]:
@@ -554,6 +563,7 @@ func main_layer(pos: Vector3) -> StringName:
 func _weights(pos: Vector3, w: PackedFloat32Array) -> Vector2:
 	w.fill(0.0)
 	var m := _world.world_to_map(pos)
+	var grown := 1.0 if _drifts == null else 0.0  # share of the biomes that count
 	var c := Vector2(m.x, m.z) / WorldData.BIOME_CELL_M - Vector2(0.5, 0.5)
 	var c0 := Vector2i(floori(c.x), floori(c.y))
 	var f := c - Vector2(c0)
@@ -568,8 +578,17 @@ func _weights(pos: Vector3, w: PackedFloat32Array) -> Vector2:
 			(bz + 0.5) * WorldData.BIOME_CELL_M - _world.origin_offset_m
 		)
 		var layer := _biome_layer[id] if id < _biome_layer.size() else -1
+		var share := (f.x if ox == 1 else 1.0 - f.x) * (f.y if oz == 1 else 1.0 - f.y)
 		if layer >= 0:
-			w[layer] += (f.x if ox == 1 else 1.0 - f.x) * (f.y if oz == 1 else 1.0 - f.y)
+			w[layer] += share
+		if _drifts != null and _drifts.biomes.has(id):
+			grown += share
+	if grown <= 0.0:
+		w.fill(0.0)
+		return Vector2.ZERO
+	if grown < 1.0:
+		for i in w.size():
+			w[i] *= grown
 	var slope := _slope_deg_at(pos)
 	for s in _slope_layer.size():
 		_pull(
