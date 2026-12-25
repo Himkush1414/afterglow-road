@@ -85,6 +85,9 @@ uniform int drift_count = 0;
 uniform float drift_size_m = 400.0;
 uniform float drift_mix = 0.1;
 uniform float drift_share = 0.0;
+// How large its single spots look (pixels), and how clearly they stand apart.
+uniform float speck_px = 4.0;
+uniform float speck_contrast : hint_range(0.0, 1.0) = 0.8;
 // How wet the ground is where the mask marks a shore, in any weather.
 uniform float shore_wet : hint_range(0.0, 1.0) = 0.0;
 // Share of flat ground under puddles when it is fully wet.
@@ -259,11 +262,32 @@ vec3 beds(vec2 map, float y) {
 		* (1.0 - 0.3 * smoothstep(0.6, 0.9, streak));
 }
 
+// Single patches of flowers far away: noise (evenly 0..1) whose spots stay a
+// few pixels large at any distance. Two sizes, one twice the other, blend, so
+// nothing jumps while one walks.
+vec2 specks(vec2 map) {
+	vec2 dx = dFdx(map);
+	vec2 dy = dFdy(map);
+	float a = length(dx);
+	float b = length(dy);
+	// from the side a pixel covers a long strip of the ground: finer than that
+	// strip, else only bands are left, but not as fine as it is narrow
+	float pixel = pow(max(a, b), 0.55) * pow(max(min(a, b), 0.0001), 0.45);
+	float level = max(log2(pixel * speck_px * 6.0), 2.0);
+	float size = exp2(floor(level));
+	vec2 fine = textureGrad(ground_noise, map / size, dx * 0.3 / size, dy * 0.3 / size).rg;
+	vec2 wide = textureGrad(ground_noise, map / (size * 2.0) + 0.37, dx * 0.15 / size, dy * 0.15 / size).rg;
+	return mix(fine, wide, fract(level));
+}
+
 // The flowers that grow at `map`: as FlowerDrifts.at, mixed at the borders.
-vec3 drift_colour(vec2 map, float dist) {
+// `pick` (0..1): which of the kinds in reach this spot shows.
+vec3 drift_colour(vec2 map, float dist, float pick) {
 	float stray = drift_mix + dist * 0.0009;  // far patches run into each other
 	float v = texture(ground_noise, map / drift_size_m).r;
 	v = fract(v + 0.22 * texture(ground_noise, map / (drift_size_m * 0.37)).g);
+	v += (pick - 0.5) * stray;
+	stray *= 0.35;
 	vec4 sum = vec4(0.0);
 	float low = 0.0;
 	for (int i = 0; i < drift_count; i++) {
@@ -415,9 +439,12 @@ void fragment() {
 		if (bloom > 0.01) {
 			// far away all colours together would look like bare soil: more and more green
 			float off = distance(v_pos, CAMERA_POSITION_WORLD);
+			vec2 spot = specks(map);
 			float share = drift_share * mix(1.0, 0.3, smoothstep(60.0, 450.0, off));
+			share *= mix(1.0, 2.2 * smoothstep(0.35, 0.75, spot.r), speck_contrast);
+			plants *= smoothstep(0.72, 0.9, n.y);  // none on steep banks
 			albedo = mix(albedo, albedo * vec3(0.78, 1.0, 0.7), bloom * plants);
-			albedo = mix(albedo, drift_colour(map, off), clamp(share + (tufts - 0.5) * 2.0 * share, 0.0, 1.0) * bloom * plants);
+			albedo = mix(albedo, drift_colour(map, off, spot.g), clamp(share + (tufts - 0.5) * 2.0 * share, 0.0, 1.0) * bloom * plants);
 		}
 	}
 	nw = normalize(mix(nw, n, far));
