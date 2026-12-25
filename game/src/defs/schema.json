@@ -3941,6 +3941,88 @@
 				}
 			}
 		},
+		"tuning_ground_birds": {
+			"type": "object",
+			"fields": {
+				"groups": {
+					"type": "int",
+					"min": 1
+				},
+				"per_group": {
+					"type": "int",
+					"min": 1
+				},
+				"spread_m": {
+					"type": "number",
+					"min": 0.1
+				},
+				"land_m": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 1
+					}
+				},
+				"away_m": {
+					"type": "number",
+					"min": 5
+				},
+				"shy_m": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"speed_mps": {
+					"type": "number",
+					"min": 0.5
+				},
+				"back_s": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"wind_max_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"biomes": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "int",
+						"min": 0
+					}
+				},
+				"backs": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "string"
+					}
+				},
+				"breasts": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "string"
+					}
+				},
+				"caps": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "string"
+					}
+				}
+			}
+		},
 		"tuning_birds": {
 			"type": "object",
 			"fields": {
@@ -6903,6 +6985,10 @@
 		"tuning_audio": {
 			"type": "object",
 			"fields": {
+				"birds_up": {
+					"type": "string",
+					"optional": true
+				},
 				"water": {
 					"type": "object",
 					"optional": true,
@@ -7684,6 +7770,10 @@
 					},
 					"flutterers": {
 						"type": "tuning_flutterers",
+						"optional": true
+					},
+					"ground_birds": {
+						"type": "tuning_ground_birds",
 						"optional": true
 					},
 					"vitals": {

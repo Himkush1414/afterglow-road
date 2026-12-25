@@ -28,6 +28,7 @@ static func join(game: Game) -> void:
 	s._hear_weather(cfg.get("ambience", {}))
 	s._hear_fires(cfg.get("fire", {}))
 	s._hear_water(cfg.get("water", {}))
+	s._hear_birds(String(cfg.get("birds_up", "")))
 
 
 func _process(delta: float) -> void:
@@ -56,6 +57,13 @@ func _hear_work(cfg: Dictionary) -> void:
 		for n in buildings.find_children("*", "StaticBody3D", true, false):
 			work.meet(n)
 	get_tree().node_added.connect(work.meet)
+
+
+## `id`: the sound of a group of small birds taking off.
+func _hear_birds(id: String) -> void:
+	var birds := _game.get_node_or_null("GroundBirds") as GroundBirds
+	if birds != null and not id.is_empty():
+		birds.flushed.connect(func(at: Vector3) -> void: Audio.play(StringName(id), at))
 
 
 func _hear_weather(cfg: Dictionary) -> void:
