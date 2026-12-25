@@ -79,8 +79,9 @@ def mask_rgba(ctx, cell_m=4.0):
     """RGBA8 per texel (rows, cols, 4): R way surface (255 inside a way's flat
     cross-section, never inside a lot core; soft along footpaths), G wetness
     (255 in the wet biome, else falling to 0 over `wet_distance_m` from water;
-    mud in deep pits and on footpaths), B rock (255 where the slope exceeds
-    `rock_slope_deg`), A tree cover (0 until placement)."""
+    mud in deep pits and on footpaths), B banks of earth (255 where steep
+    ground shows soil and grass instead of rock), A tree cover (0 until
+    placement)."""
     from . import footpaths, lots, roads  # all import the stage modules
 
     sk, cfg = ctx.sketch, ctx.sketch["derive"]
@@ -120,9 +121,8 @@ def mask_rgba(ctx, cell_m=4.0):
             gval = gval * stages.smoothstep(0.7 * sp["r"], sp["r"], np.hypot(x - sp["x"], z - sp["z"]))
     gval = np.maximum(gval, 255.0 * np.maximum(pit_mud(ctx, g, x, z), path_mud))
     out[..., 1] = np.floor(gval + 0.5).astype(np.uint8)
-    nx, nz = normals(ctx, cell_m)
-    ny = np.sqrt(np.maximum(1.0 - nx * nx - nz * nz, 0.0))
-    out[..., 2] = np.where(np.degrees(np.arccos(np.clip(ny, -1, 1))) > cfg["rock_slope_deg"], 255, 0)
+    if ctx.earth is not None:
+        out[..., 2] = ctx.earth[np.ix_(idx, idx)]
     return out
 
 

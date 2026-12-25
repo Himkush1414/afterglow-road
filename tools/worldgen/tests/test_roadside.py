@@ -33,6 +33,11 @@ class RoadsideTest(unittest.TestCase):
         self.assertGreater((self.diff[top] < -0.7).mean(), 0.03)
         self.assertGreater((np.abs(self.diff[top]) < 0.2).mean(), 0.1, "and level stretches")
 
+    def test_the_shaped_ground_is_marked_as_earth(self):
+        self.assertIsNone(self.plain.earth)
+        self.assertTrue(np.all(self.ctx.earth[np.abs(self.diff) >= 0.3] == 255))
+        self.assertTrue(np.all(self.ctx.earth[self.d <= 0.0] == 0))
+
     def test_the_sides_differ(self):
         top = (self.d > 5.0) & (self.d < 12.0)
         left, right = (np.abs(self.diff[top & (self.side == s)]) > 0.8 for s in (-1.0, 1.0))

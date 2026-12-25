@@ -210,7 +210,7 @@ func mask_side() -> int:
 	return int(round(size_m / MASK_CELL_M))
 
 
-## Decoded mask.bin (RGBA8: way, wetness, rock, tree cover), read once and
+## Decoded mask.bin (RGBA8: way, wetness, earth bank, tree cover), read once and
 ## kept; empty when the world has no mask (the sample world) or it fails its
 ## check (then `errors` says why).
 func mask() -> PackedByteArray:
