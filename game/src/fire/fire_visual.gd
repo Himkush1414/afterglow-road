@@ -79,6 +79,13 @@ func bind(f: FireSource) -> void:
 	refresh()
 
 
+## Flame, smoke, steam and haze rise straight up, whatever the fire lies on.
+func rise_upright() -> void:
+	for part: Node3D in [flame, smoke, steam, haze]:
+		if part != null:
+			part.global_basis = Basis.IDENTITY
+
+
 ## The weather on the fire: wind toward `dir` at effective speed `w_eff`
 ## (m/s) and the rain load (0..1).
 func set_weather(dir: Vector3, w_eff: float, load_on_fire: float) -> void:
