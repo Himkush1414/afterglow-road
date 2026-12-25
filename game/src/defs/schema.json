@@ -4304,6 +4304,12 @@
 								"min": 0.005
 							}
 						},
+						"facets": {
+							"type": "number",
+							"min": 0,
+							"max": 1,
+							"optional": true
+						},
 						"thick": {
 							"type": "number",
 							"min": 0.005

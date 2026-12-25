@@ -129,6 +129,7 @@ func _litter_mesh(litter: Dictionary, variant: int, shader: Shader) -> Mesh:
 	var mesh := GroundLitter.mesh(litter, seed_value * 31 + variant)
 	var mat := _plain_material(litter, shader)
 	mat.set_shader_parameter("solid", String(litter.kind) != "leaves")
+	mat.set_shader_parameter("facets", float(litter.get("facets", 0.0)))
 	mat.set_shader_parameter("blade_height_m", float(litter.size_m[1]))
 	_shader_numbers(mat)
 	mesh.surface_set_material(0, mat)
