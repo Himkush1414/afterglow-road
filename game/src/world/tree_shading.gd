@@ -51,6 +51,10 @@ static func push(cfg: Dictionary, tiers_m: Array) -> bool:
 	var g := globals(cfg, tiers_m)
 	for key: String in g:
 		RenderingServer.global_shader_parameter_set(key, g[key])
+	if g.has("crown_gaps"):
+		RenderingServer.global_shader_parameter_set(
+			"crown_gap_tex", CrownGaps.texture(g.crown_gaps)
+		)
 	return not g.is_empty()
 
 

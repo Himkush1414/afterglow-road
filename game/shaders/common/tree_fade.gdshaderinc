@@ -27,6 +27,9 @@ vec2 tree_tier_visibility(int k, vec3 origin) {
 // fading in a tier keeps a pixel when 1 - t < visibility, while fading out
 // when t < visibility, so two tiers handing over cover every pixel once.
 bool tree_dither_keep(vec2 vis, vec2 fragcoord) {
+	if (min(vis.x, vis.y) >= 0.999) {
+		return true;
+	}
 	ivec2 p = ivec2(fragcoord) % 4;
 	float bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 	float t = (bayer[p.x + p.y * 4] + 0.5) / 16.0;
