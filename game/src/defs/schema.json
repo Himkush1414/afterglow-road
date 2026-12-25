@@ -4828,7 +4828,6 @@
 				},
 				"support_m": {
 					"type": "number",
-					"min": 0,
 					"optional": true
 				}
 			}

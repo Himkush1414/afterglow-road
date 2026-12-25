@@ -162,3 +162,21 @@ func test_a_held_swing_hits_the_target_in_front() -> void:
 	check(not _p.tools.in_reach, "not for a target the tool does not work on")
 	check(_p.tools.target_info().is_empty(), "nor its life")
 	root.free()
+
+
+func test_a_thing_that_does_not_swing_has_its_own_place() -> void:
+	var rest := {"at": [0.2, -0.2, -0.5], "handle": [0, 1, 0], "edge": [0, 0, -1]}
+	var low := {"at": [0.3, -0.4, -0.5], "handle": [-1, 0, 0], "edge": [0, 1, 0]}
+	var cfg := {"contact_max_m": 1.0, "rest": rest, "draw": rest, "strike": rest}
+	cfg.classes = {"pail": {"rest": low, "support_m": 0.0}}
+	check(_p.tools.view.setup(cfg), ", ".join(_p.tools.view.errors))
+	check(_p.tools.view.has_own(&"pail"), "by its id")
+	check(not _p.tools.view.has_own(&"axe") and not _p.tools.view.has_own(&""), "others not")
+	var pail := ItemDef.new()
+	pail.id = &"pail"
+	pail.stack = 1
+	_p.held_stack = ItemStack.of(pail, 1)
+	_p.tools.view.choose(_p.tools._view_name())
+	var at := _p.tools.view.grip(Vector2.ZERO)
+	check(at.origin.distance_to(Vector3(0.3, -0.4, -0.5)) < 1e-5, "held low")
+	check(not _p.tools.view.has_support(), "in one hand")

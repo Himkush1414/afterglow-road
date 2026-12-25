@@ -31,6 +31,8 @@ const HOLD := &"hold"
 const HOLD_CLIP := &"hold_clip"
 ## Held poses with a clip (hold_<pose>); carried loads have their own states.
 const HOLD_POSES: Array[String] = ["small_1h", "tool_1h", "tool_2h", "torch", "container"]
+## Hold clip of the poses without one (things carried in both arms).
+const HOLD_ELSE := "tool_2h"
 const HELD_CLOSE := "hold_held_close"
 ## First bone of the upper-body layer: the second spine bone (`spine_02`).
 const UPPER_ROOT := "Chest"
@@ -165,10 +167,12 @@ func update_state(delta := 0.0) -> void:
 
 func _update_hold(delta: float) -> void:
 	var busy := motor.state in [PlayerMotor.State.SWIMMING, PlayerMotor.State.MANTLING]
-	var on := hold_pose in HOLD_POSES and not busy and motor.carry_mode == PlayerMotor.Carry.NONE
+	var on := hold_pose != "" and not busy and motor.carry_mode == PlayerMotor.Carry.NONE
 	if on:
 		var clip := (tree_root as AnimationNodeBlendTree).get_node(HOLD_CLIP)
-		(clip as AnimationNodeAnimation).animation = "hold_" + hold_pose
+		(clip as AnimationNodeAnimation).animation = (
+			"hold_" + (hold_pose if hold_pose in HOLD_POSES else HOLD_ELSE)
+		)
 	hold_amount = move_toward(hold_amount, 1.0 if on else 0.0, delta / _blend_s)
 	set("parameters/%s/blend_amount" % HOLD, hold_amount)
 
