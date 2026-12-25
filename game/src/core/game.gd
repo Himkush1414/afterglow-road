@@ -419,6 +419,7 @@ func spawn_player() -> void:
 		$UI.move_child(toasts, 0)
 	player.message.connect(toasts.show_key)
 	touch_controls = TouchControls.add_to($UI, player)
+	ControlLabels.add_to($UI, player, crafting.rules)
 	if inventory_ui == null:
 		inventory_ui = InventoryUi.new()
 		inventory_ui.name = "InventoryUi"
