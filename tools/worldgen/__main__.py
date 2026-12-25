@@ -154,6 +154,11 @@ def generate(args):
 
         table = placement.tree_table(args.trees)
         gd = placement.ground(ctx)
+        from . import rocks
+
+        rock_rows, rock_plan = rocks.place(ctx, gd)
+        under = rocks.covered(rock_rows, gd)
+        gd["usable"], gd["open"], gd["vista"] = gd["usable"] & ~under, gd["open"] & ~under, gd["vista"] & ~under
         rec = placement.place_trees(ctx, table, gd)
         mask[..., 3] = placement.tree_cover(rec, table, sk["size_m"])
         tree_index = placement.write_tree_files(rec, args.out)
@@ -176,6 +181,9 @@ def generate(args):
         for (tid, k), (want, have) in node_plan.items():
             counts[f"{tid}#{k + 1}"] = (want, have)
         objs += node_objs
+        objs += [("rock", t, x, z, yaw, *extra) for t, x, z, yaw, extra, _ in rock_rows]
+        for rid, (want, have) in rock_plan.items():
+            counts[f"rocks {rid}"] = (want, have)
         from . import cliffs
 
         faces, steep, covered = cliffs.place_faces(ctx, gd, node_objs)
