@@ -3154,6 +3154,22 @@
 									"min": 1,
 									"optional": true
 								},
+								"cup": {
+									"type": "number",
+									"min": 0,
+									"max": 1,
+									"optional": true
+								},
+								"florets": {
+									"type": "int",
+									"min": 1,
+									"optional": true
+								},
+								"spire_m": {
+									"type": "number",
+									"min": 0.01,
+									"optional": true
+								},
 								"petals": {
 									"type": "int",
 									"min": 0,
@@ -3293,6 +3309,22 @@
 										"heads": {
 											"type": "int",
 											"min": 1,
+											"optional": true
+										},
+										"cup": {
+											"type": "number",
+											"min": 0,
+											"max": 1,
+											"optional": true
+										},
+										"florets": {
+											"type": "int",
+											"min": 1,
+											"optional": true
+										},
+										"spire_m": {
+											"type": "number",
+											"min": 0.01,
 											"optional": true
 										},
 										"petals": {
@@ -4202,6 +4234,22 @@
 						"heads": {
 							"type": "int",
 							"min": 1,
+							"optional": true
+						},
+						"cup": {
+							"type": "number",
+							"min": 0,
+							"max": 1,
+							"optional": true
+						},
+						"florets": {
+							"type": "int",
+							"min": 1,
+							"optional": true
+						},
+						"spire_m": {
+							"type": "number",
+							"min": 0.01,
 							"optional": true
 						},
 						"petals": {

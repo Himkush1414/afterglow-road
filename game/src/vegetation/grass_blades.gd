@@ -33,6 +33,8 @@ const TURN := 2.39996
 ## berry_m on each); heads (blades that end in a
 ## flower) with petals (0: a seed spike) and head_m, its radius; a spike with
 ## a head_width is a round club of that thickness with a thin tip on top.
+## cup (0..1) gives a flower broad petals that rise to a bowl; florets (a
+## number) makes a spire of small bells round the upper spire_m of the stem.
 ## `segments`: parts a blade is bent in. The same `seed_value` gives the
 ## same plant.
 static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3) -> ArrayMesh:
@@ -74,6 +76,10 @@ static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3) -> ArrayMe
 		if i < heads:
 			if cfg.has("head_width"):
 				_club(st, blade, float(cfg.head_m), float(cfg.head_width) * 0.5)
+			elif cfg.has("florets"):
+				_spire(st, blade, int(cfg.florets), float(cfg.head_m), float(cfg.spire_m))
+			elif cfg.has("cup"):
+				_bowl(st, blade, int(cfg.petals), float(cfg.head_m), float(cfg.cup))
 			else:
 				_head(st, blade, int(cfg.get("petals", 0)), float(cfg.head_m))
 	st.index()
@@ -269,10 +275,72 @@ static func _head(st: SurfaceTool, b: Blade, petals: int, radius: float) -> void
 		var a1 := a0 + TAU / petals * 0.85
 		var am := (a0 + a1) * 0.5
 		var droop := face * radius * 0.15
-		_vertex(st, b, top, 1.0, PETAL)
-		_vertex(st, b, top + (u * cos(a0) + v * sin(a0)) * radius - droop, 1.0, PETAL)
-		_vertex(st, b, top + (u * cos(a1) + v * sin(a1)) * radius - droop, 1.0, PETAL)
+		var left := top + (u * cos(a0) + v * sin(a0)) * radius - droop
+		_petal(st, b, top, left, top + (u * cos(a1) + v * sin(a1)) * radius - droop, k)
 		var lift := top + face * radius * 0.12
 		_vertex(st, b, lift, 1.0, CENTRE)
 		_vertex(st, b, lift + (u * cos(a0) + v * sin(a0)) * radius * 0.3, 1.0, CENTRE)
 		_vertex(st, b, lift + (u * cos(am + 0.6) + v * sin(am + 0.6)) * radius * 0.3, 1.0, CENTRE)
+
+
+## A triangle of petal `k`: deeper in colour toward the middle of the flower.
+static func _petal(
+	st: SurfaceTool, b: Blade, middle: Vector3, left: Vector3, right: Vector3, k: int
+) -> void:
+	var own := b.shade
+	b.shade = own * 0.2
+	_vertex(st, b, middle, 1.0, PETAL)
+	b.shade = own * 0.4 + 0.25 + 0.35 * fposmod(k * 0.618, 1.0)
+	_vertex(st, b, left, 1.0, PETAL)
+	_vertex(st, b, right, 1.0, PETAL)
+	b.shade = own
+
+
+## A flower of broad petals with round ends: flat at `cup` 0, a bowl at 1.
+static func _bowl(st: SurfaceTool, b: Blade, petals: int, radius: float, cup: float) -> void:
+	var top := b.at(1.0)
+	var face := (Vector3.UP + b.lean.normalized() * 0.5).normalized()
+	var u := b.side
+	var v := face.cross(u).normalized()
+	var out := radius * (1.0 - 0.45 * cup)
+	for k in petals:
+		var mid := TAU * k / petals
+		var half := PI / petals * 1.08  # they lie over each other a little
+		# every second petal stands a little higher
+		var rise := face * radius * (cup * 0.8 + 0.08 * (k % 2))
+		var rim: Array[Vector3] = []
+		for e: Vector2 in [
+			Vector2(-1.0, 0.72), Vector2(-0.5, 1.0), Vector2(0.5, 1.0), Vector2(1.0, 0.72)
+		]:
+			var a := mid + half * e.x
+			rim.append(top + (u * cos(a) + v * sin(a)) * out * e.y + rise * e.y * e.y)
+		for j in 3:
+			_petal(st, b, top, rim[j], rim[j + 1], k)
+	var lift := top + face * radius * 0.16
+	for k in 4:
+		var a := TAU * k / 4.0
+		_vertex(st, b, lift + face * radius * 0.08, 1.0, CENTRE)
+		_vertex(st, b, lift + (u * cos(a) + v * sin(a)) * radius * 0.26, 1.0, CENTRE)
+		_vertex(st, b, lift + (u * -sin(a) + v * cos(a)) * radius * 0.26, 1.0, CENTRE)
+
+
+## Small bells round the upper `length` of the stem, smaller toward the tip.
+static func _spire(st: SurfaceTool, b: Blade, florets: int, radius: float, length: float) -> void:
+	var from := clampf(1.0 - length / maxf(b.height, 0.001), 0.0, 0.95)
+	for k in florets:
+		var up := (k + 0.5) / florets
+		var t := lerpf(from, 1.0, up)
+		var at := b.at(t)
+		var out := b.side.rotated(Vector3.UP, k * TURN)
+		var across := out.cross(Vector3.UP)
+		var size := radius * (1.0 - 0.65 * up)
+		var mouth := at + out * size * 1.5 - Vector3.UP * size * 0.35
+		for p: Vector3 in [
+			at + Vector3.UP * size * 0.7,
+			mouth + across * size * 0.8,
+			mouth - across * size * 0.8,
+			at - Vector3.UP * size * 0.5,
+			mouth - across * size * 0.8,
+			mouth + across * size * 0.8,
+		]:
+			_vertex(st, b, p, t, PETAL)

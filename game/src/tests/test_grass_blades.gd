@@ -129,3 +129,32 @@ func test_a_club_is_round_and_faces_outward() -> void:
 		check(face.dot(normals[index[i]]) > 0.0, "front side outward")
 		var aside := Vector2(a.x - axis.x, a.z - axis.z).length()
 		check(aside < 0.02, "no thicker than asked: %.3f" % aside)
+
+
+func test_a_bowl_has_broad_petals_that_rise_with_the_cup() -> void:
+	var flower := {"count": 1, "heads": 1, "petals": 5, "head_m": 0.05, "cup": 0.0}
+	var flat := GrassBlades.mesh(_with(flower), 3)
+	check_eq(_count_kind(flat, GrassBlades.CENTRE) > 0, true)
+	flower.cup = 1.0
+	var bowl := GrassBlades.mesh(_with(flower), 3)
+	check_eq(_triangles(bowl), _triangles(flat))
+	check(
+		bowl.get_aabb().end.y > flat.get_aabb().end.y + 0.02,
+		"%.3f and %.3f m" % [bowl.get_aabb().end.y, flat.get_aabb().end.y]
+	)
+
+
+func test_a_spire_carries_its_bells_on_the_upper_stem() -> void:
+	var cfg := _with({"count": 1, "heads": 1, "florets": 12, "head_m": 0.02, "spire_m": 0.2})
+	var mesh := GrassBlades.mesh(cfg, 3)
+	var arrays := mesh.surface_get_arrays(0)
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colours := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var low := INF
+	var high := 0.0
+	for i in points.size():
+		if colours[i].g > 0.9:
+			low = minf(low, points[i].y)
+			high = maxf(high, points[i].y)
+	check_near(high - low, 0.2, 0.06)
+	check(low > 0.15, "the lowest bell at %.2f m" % low)
