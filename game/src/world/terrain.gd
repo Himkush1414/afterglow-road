@@ -19,7 +19,7 @@ const BIOME_IDS := 32
 const SLOPE_SLOTS := 2
 ## Layer slots of the shader.
 const MAX_LAYERS := 12
-const MAX_PATCHES := 4
+const MAX_PATCHES := 8
 ## Side of the tiling noise image behind wandering borders and patches.
 const NOISE_PX := 256
 ## Texel size of the normal and mask layers (04 §2).
@@ -285,8 +285,12 @@ static func layer_tiles(layers: Array, cfg: Dictionary) -> PackedFloat32Array:
 ## Shader numbers of the `patches` rules [{in, layer, size_m, cover, edge}];
 ## unused slots and unknown layers are -1.
 static func patch_params(layers: Array, patches: Array) -> Dictionary:
-	var from := PackedInt32Array([-1, -1, -1, -1])
-	var to := PackedInt32Array([-1, -1, -1, -1])
+	var from := PackedInt32Array()
+	var to := PackedInt32Array()
+	from.resize(MAX_PATCHES)
+	from.fill(-1)
+	to.resize(MAX_PATCHES)
+	to.fill(-1)
 	var shape := PackedVector3Array()
 	shape.resize(MAX_PATCHES)
 	shape.fill(Vector3.ONE)
