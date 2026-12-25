@@ -376,6 +376,35 @@ func test_coyote_time_and_jump_buffer() -> void:
 	check_eq(jumps[0], 1, "buffered jump on landing")
 
 
+## A rock whose sides lean back, `back_m` over its height, and whose top
+## rises by `rise_m` over the 6 m to its far side.
+func _rock(height_m: float, back_m: float, rise_m: float) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var hull := ConvexPolygonShape3D.new()
+	var points := PackedVector3Array()
+	for x: float in [-3.0, 3.0]:
+		points.append_array([Vector3(x, 0.0, 0.0), Vector3(x, 0.0, -6.0)])
+		points.append_array([Vector3(x, height_m, -back_m), Vector3(x, height_m + rise_m, -6.0)])
+	hull.points = points
+	shape.shape = hull
+	body.add_child(shape)
+	_level.add_child(body)
+
+
+func test_mantle_onto_a_rock_that_leans_back() -> void:
+	if not _ready_motor():
+		return
+	_floor()
+	var h := float(_cfg.mantle_max_m) - 0.1
+	_rock(h, 0.35, 2.0)
+	await _place(Vector3(0.0, 0.05, float(_cfg.capsule_radius_m) + 0.2))
+	_motor.press_jump()
+	_run(float(_cfg.mantle_s) * 1.6 + 0.5)
+	check(_motor.global_position.y > h, "on the rising top: %.2f" % _motor.global_position.y)
+	check(_motor.state == PlayerMotor.State.GROUNDED, "standing")
+
+
 ## A ledge of `height_m` whose face is at z = 0 (top toward -Z); the body
 ## stands 0.2 m in front of it facing it and presses jump once.
 func _mantle(height_m: float) -> Array:

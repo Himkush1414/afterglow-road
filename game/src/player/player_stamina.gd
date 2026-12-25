@@ -94,8 +94,8 @@ func _on_jumped() -> void:
 	spend(float(_cfg.jump_cost))
 
 
-func _on_mantle(_rise_m: float) -> void:
-	spend(float(_cfg.mantle_cost))
+func _on_mantle(rise_m: float) -> void:
+	spend(float(_cfg.mantle_cost) * MantleProbe.effort(rise_m))
 
 
 ## Takes `amount` at once (sprint, jump, mantle: P6-10); counts as drain.

@@ -349,7 +349,7 @@ func _start_mantle() -> bool:
 	if bool(found.crouch) and not crouched:
 		crouched = true
 		_set_height(float(_cfg.crouch_height_m))
-	_mantle = [0.0, global_position, found.raised, found.landing]
+	_mantle = [0.0, global_position, found.raised, found.landing, found.rise]
 	velocity = Vector3.ZERO
 	state = State.MANTLING
 	mantle_started.emit(float(found.rise))
@@ -357,9 +357,9 @@ func _start_mantle() -> bool:
 
 
 ## Moves the body along the mantle path (up, then onto the top) over
-## mantle_s; no input, no gravity.
+## mantle_s, longer onto a high top; no input, no gravity.
 func _mantle_tick(delta: float) -> void:
-	var total := float(_cfg.mantle_s)
+	var total := float(_cfg.mantle_s) * MantleProbe.effort(_mantle[4])
 	_mantle[0] = float(_mantle[0]) + delta
 	var u := clampf(float(_mantle[0]) / total, 0.0, 1.0)
 	var a: Vector3 = _mantle[1]
