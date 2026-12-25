@@ -48,7 +48,7 @@ func test_same_seed_same_plant() -> void:
 
 func test_a_frond_carries_leaflets_on_both_sides() -> void:
 	var mesh := GrassBlades.mesh(_with({"count": 1, "leaflets": 6, "leaflet_m": 0.1}), 5)
-	check_eq(_triangles(mesh), 3 + 6 * 2)
+	check_eq(_triangles(mesh), 3 + 6 * 2 * 2, "the midrib and two halves of each leaflet")
 	check(mesh.get_aabb().size.length() < 1.5, "leaflets stay at the frond")
 
 
