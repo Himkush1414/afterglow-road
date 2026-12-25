@@ -158,3 +158,21 @@ func test_a_spire_carries_its_bells_on_the_upper_stem() -> void:
 			high = maxf(high, points[i].y)
 	check_near(high - low, 0.2, 0.06)
 	check(low > 0.15, "the lowest bell at %.2f m" % low)
+
+
+func test_the_plant_for_afar_is_lighter_and_as_tall() -> void:
+	var kinds: Array[Dictionary] = [
+		_with({"count": 18, "heads": 3, "petals": 0, "head_m": 0.07}),
+		_with({"count": 11, "heads": 8, "petals": 5, "cup": 0.3, "head_m": 0.03}),
+		_with({"count": 8, "heads": 5, "florets": 16, "head_m": 0.02, "spire_m": 0.3}),
+		_with({"count": 9, "leaflets": 13, "leaflet_m": 0.2}),
+	]
+	for cfg in kinds:
+		var near := GrassBlades.mesh(cfg, 3, 3)
+		var far := GrassBlades.mesh(cfg, 3, 2, true)
+		check(
+			_triangles(far) < _triangles(near) * 0.6,
+			"%d of %d triangles" % [_triangles(far), _triangles(near)]
+		)
+		check_near(far.get_aabb().end.y, near.get_aabb().end.y, 0.06)
+		check_near(far.get_aabb().size.x, near.get_aabb().size.x, 0.25)

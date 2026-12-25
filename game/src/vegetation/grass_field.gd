@@ -117,6 +117,9 @@ var _p_size := PackedFloat32Array()
 var _p_fade := PackedFloat32Array()
 var _p_phase := PackedFloat32Array()
 var _meshes: Array[Mesh] = []
+## Simpler meshes for cells farther than _far_m; empty: the same everywhere.
+var _far_meshes: Array[Mesh] = []
+var _far_m := INF
 ## Added cells: cell -> [holder Node3D, plant count, Array of
 ## [MultiMesh, bucket ends], fade bucket of the last cut (-1: none yet)].
 var _cells := {}
@@ -170,6 +173,8 @@ static func create(
 		f.depth_of = depth
 		f.ground_texture = ground
 		var lod := "lo" if Quality.preset_id.begins_with("phone") else "hi"
+		if lod == "lo" and f._far_m < INF:
+			f._far_m = 0.0  # phones: only the cell one stands in has the full shapes
 		var set_name := String(texture_set) if texture_set != null else "hi"
 		f.start(f.load_meshes(ContentDB.root, lod, set_name))
 	if not f.errors.is_empty():
@@ -190,6 +195,7 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 			"grass: cell_m %s is not a multiple of %s and %s" % [cell_m, SUB_M, world.sample_m]
 		)
 	_seed = int(cfg.get("seed", 0))
+	_far_m = float(cfg.get("far_m", INF))
 	var params: Dictionary = cfg.get("shader", {})
 	_fade_band = maxf(float(params.fade_band), 0.0) if params.has("fade_band") else -1.0
 	var stretches: Dictionary = cfg.get("patches", {})
@@ -649,6 +655,7 @@ func load_meshes(root: String, lod: String, texture_set: String) -> Array[Mesh]:
 		make.ground_map = Vector2(_world.origin_offset_m, _world.size_m)
 	var out := make.load_all(draws, root, lod, texture_set)
 	errors.append_array(make.errors)
+	_far_meshes = make.far_of(draws, out) if _far_m < INF else ([] as Array[Mesh])
 	return out
 
 
@@ -855,7 +862,7 @@ func _assemble_step() -> void:
 		node.multimesh = mm
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(node)
-		(_assembly[6] as Array).append([mm, (_assembly[5] as Array)[d]])
+		(_assembly[6] as Array).append([mm, (_assembly[5] as Array)[d], d])
 		_assembly[3] = d + 1
 		_assembly[4] = int(_assembly[4]) + n
 		return
@@ -868,7 +875,8 @@ func _assemble_step() -> void:
 	_cut_eye = Vector3(INF, INF, INF)
 
 
-## Draws only the plants of each cell that the fade can show from `eye`
+## Draws far cells with the simpler meshes, and only
+## the plants of each cell that the fade can show from `eye`
 ## (fade_cut at the cell's nearest point, CUT_STEP_M nearer), worked out
 ## again when the eye moved CUT_STEP_M or a cell was added.
 func _cut_cells(eye: Vector3) -> void:
@@ -880,15 +888,20 @@ func _cut_cells(eye: Vector3) -> void:
 	for c: Vector2i in _cells:
 		var entry: Array = _cells[c]
 		var b := fade_bucket(maxf(_cell_distance(m, c) - CUT_STEP_M, 0.0))
-		if b == int(entry[3]):
-			continue  # every draw of the cell keeps its cut
-		entry[3] = b
+		var far := not _far_meshes.is_empty() and _cell_distance(m, c) > _far_m
+		var state := b * 2 + int(far)
+		if state == int(entry[3]):
+			continue  # every draw of the cell keeps its cut and its mesh
+		entry[3] = state
 		for pair: Array in entry[2]:
 			var mm: MultiMesh = pair[0]
 			var ends: PackedInt32Array = pair[1]
 			var n := -1 if b >= FADE_BUCKETS else ends[b]
 			if n >= mm.instance_count:
 				n = -1
+			var mesh := _far_meshes[pair[2]] if far else _meshes[pair[2]]
+			if mm.mesh != mesh:
+				mm.mesh = mesh
 			if mm.visible_instance_count != n:
 				mm.visible_instance_count = n
 	worst_cut_usec = maxi(worst_cut_usec, Time.get_ticks_usec() - t0)

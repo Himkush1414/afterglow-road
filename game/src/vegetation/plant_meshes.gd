@@ -82,6 +82,22 @@ func load_all(draws: Array, root: String, lod: String, texture_set: String) -> A
 	return out
 
 
+## For each mesh of `near` (made by load_all from the same `draws`) the one
+## for cells far away, with the same material; the near one again for plants
+## that have no simpler form.
+func far_of(draws: Array, near: Array[Mesh]) -> Array[Mesh]:
+	var out: Array[Mesh] = []
+	for d in near.size():
+		var blades: Dictionary = cfg.types[draws[d][0]].get("blades", {})
+		if blades.is_empty() or near[d] == null:
+			out.append(near[d])
+			continue
+		var mesh := GrassBlades.mesh(blades, seed_value * 31 + int(draws[d][1]), 2, true)
+		mesh.surface_set_material(0, near[d].surface_get_material(0))
+		out.append(mesh)
+	return out
+
+
 func _shader_numbers(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("radius_m", radius_m)
 	var params: Dictionary = cfg.get("shader", {})
