@@ -16,6 +16,8 @@ const HEAP_RINGS := 14
 const HEAP_EDGE_M := 0.28
 ## How much brighter a plant is while it is looked at.
 const FOCUS_GAIN := 1.7
+## The same for plants: thin leaves already let the light through.
+const PLANT_GAIN := 1.35
 
 static var _meshes := {}
 static var _stones := {}
@@ -112,8 +114,16 @@ static func _shared(key: Array, make: Callable) -> Mesh:
 static func _plant(blades: Dictionary, variant: int) -> Mesh:
 	var mesh := GrassBlades.mesh(blades, 7919 + variant, 3)
 	mesh.surface_set_material(0, _plant_material(blades, 1.0))
-	mesh.set_meta(Interactable.OWN_LOOK, _plant_material(blades, FOCUS_GAIN))
+	mesh.set_meta(Interactable.OWN_LOOK, _plant_material(blades, PLANT_GAIN))
 	return mesh
+
+
+## `c` times `gain`, but no brighter than white: a pale flower keeps its
+## colour and does not glow.
+static func brighter(c: Color, gain: float) -> Color:
+	var most := maxf(maxf(c.r, c.g), c.b)
+	var k := minf(gain, maxf(1.0 / maxf(most, 0.001), 1.0))
+	return Color(c.r * k, c.g * k, c.b * k)
 
 
 static func _plant_material(blades: Dictionary, gain: float) -> ShaderMaterial:
@@ -125,7 +135,7 @@ static func _plant_material(blades: Dictionary, gain: float) -> ShaderMaterial:
 	for param: String in names:
 		if blades.has(names[param]):
 			var c := Color.html(blades[names[param]])
-			mat.set_shader_parameter(param, Color(c.r * gain, c.g * gain, c.b * gain))
+			mat.set_shader_parameter(param, brighter(c, gain))
 	mat.set_shader_parameter("blade_height_m", float(blades.height_m[1]))
 	mat.set_shader_parameter("radius_m", 1000.0)  # the node's own range ends it
 	return mat
