@@ -215,7 +215,7 @@ def generate(args):
         for e in outer.check_layout(sk):
             print(f"  {e}  FAIL")
             bad += 1
-        out["outer.bin"] = files.compress(outer.outer_bytes(sk))
+        out["outer.bin"] = files.compress(outer.outer_bytes(sk, ground=ctx.layers["height"]))
     for line in tree_lines:
         print(line)
     if tree_index is not None:
