@@ -4,7 +4,9 @@ extends Node3D
 ## where it goes, and ends at the first thing it meets. Things that can be
 ## hurt take the damage left at that speed (take_impact, as for thrown
 ## items). Pointed items stick there and can be pulled out again, unless
-## they break; others drop on. Numbers: the item's "flight" object.
+## they break; others drop on. A thing with "turns_hz" (a throwing axe) turns
+## over on the way and sticks with its "edge" (a point of the item) in what it
+## met. Numbers: the item's "flight" object.
 
 ## It met `target` (null: it only came down) at `at` with `damage`.
 signal ended(at: Vector3, target: Node, damage: float)
@@ -14,6 +16,8 @@ const GRAVITY := 9.81
 const LIFE_S := 8.0
 ## How much of its speed an item that does not stick keeps.
 const BOUNCE := 0.2
+## How far a stuck axe leans back from square to its way (radians).
+const STUCK_LEAN := 0.35
 
 ## Places the loose item left behind (WorldItem, transform).
 var place_item := Callable()
@@ -53,7 +57,7 @@ func setup(
 	var visual := WorldItem.visual_of(stack.def)
 	_look.add_child(visual)
 	add_child(_look)
-	_look.basis = heading(velocity)
+	_look.basis = _facing()
 
 
 ## The frame of a pointed item (its +Y ahead) that flies along `v`.
@@ -61,6 +65,20 @@ static func heading(v: Vector3) -> Basis:
 	if v.length_squared() < 1e-6:
 		return Basis.IDENTITY
 	return Basis(Quaternion(Vector3.UP, v.normalized()))
+
+
+## The frame of an item that flies along `v` with its edge (+X) ahead, turned
+## over by `turn` radians, top first.
+static func rolling(v: Vector3, turn: float) -> Basis:
+	var x := v.normalized() if v.length_squared() > 1e-6 else Vector3.FORWARD
+	var side := x.cross(Vector3.UP)
+	side = side.normalized() if side.length_squared() > 1e-6 else Vector3.RIGHT
+	return Basis(x, side.cross(x), side) * Basis(Vector3.BACK, -turn)
+
+
+func _facing() -> Basis:
+	var hz := float(_flight.get("turns_hz", 0.0))
+	return rolling(velocity, TAU * hz * _age) if hz > 0.0 else heading(velocity)
 
 
 ## The velocity `v` after `delta` seconds: gravity, and the air by `drag`.
@@ -92,7 +110,7 @@ func _physics_process(delta: float) -> void:
 			_leave(to, true, null)
 			return
 	global_position = to
-	_look.basis = heading(velocity)
+	_look.basis = _facing()
 	if _age > LIFE_S:
 		_leave(to, true, null)
 
@@ -104,7 +122,13 @@ func _meet(hit: Dictionary) -> void:
 	var at: Vector3 = hit.position
 	# a stuck point leaves its shaft out of what it hit
 	var depth := float(_flight.get("depth_m", 0.0))
-	at += velocity.normalized() * (depth - float(_flight.get("point_m", 0.0)))
+	if _flight.has("edge"):
+		var edge: Array = _flight.edge
+		_look.basis = rolling(velocity, STUCK_LEAN)
+		at += velocity.normalized() * depth
+		at -= _look.basis * Vector3(float(edge[0]), float(edge[1]), float(edge[2]))
+	else:
+		at += velocity.normalized() * (depth - float(_flight.get("point_m", 0.0)))
 	velocity = velocity.bounce(hit.normal) * BOUNCE
 	var left := _leave(at, alive or not bool(_flight.get("sticks", false)), target)
 	if alive:

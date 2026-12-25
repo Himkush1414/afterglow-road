@@ -190,3 +190,21 @@ func test_the_limbs_bend_with_the_string() -> void:
 	var s := look.get_child(0) as MeshInstance3D
 	var end := s.transform * Vector3(0, -0.5, 0)
 	check(end.distance_to(Vector3(-0.2, 0.555, 0)) < 1e-4, "the string stays on it: %s" % end)
+
+
+func test_a_thrown_axe_turns_over_and_sticks_with_its_edge() -> void:
+	var up := Projectile.rolling(Vector3(0, 0, -9), 0.0)
+	check((up * Vector3.RIGHT).is_equal_approx(Vector3.FORWARD), "its edge ahead")
+	check((up * Vector3.UP).is_equal_approx(Vector3.UP), "upright")
+	var over := Projectile.rolling(Vector3(0, 0, -9), PI * 0.5) * Vector3.UP
+	check(over.is_equal_approx(Vector3.FORWARD), "the top goes first: %s" % over)
+	_wall(Vector3(0, 100, -5))
+	var flight := {"sticks": true, "turns_hz": 2.0, "edge": [0.1, 0.14, 0], "depth_m": 0.03}
+	var p := _shoot(flight, Vector3(0, 0, -20))
+	await _fly_on(p, 40)
+	check_eq(_placed.size(), 1, "it stays there")
+	if _placed.is_empty():
+		return
+	var edge := _placed[0].transform * Vector3(0.1, 0.14, 0)
+	check(absf(edge.z + 4.53) < 0.02, "the edge is 3 cm deep: %.3f" % edge.z)
+	check(_placed[0].freeze, "stuck")
