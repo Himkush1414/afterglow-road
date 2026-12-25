@@ -494,6 +494,8 @@ func update_body() -> void:
 	hold_arm.target = _view_to_skeleton(
 		_hold_point + Vector3(move.x, move.y, move.z) + _swayed.origin
 	)
+	hold_arm.lean = _lean()
+	support_arm.lean = hold_arm.lean
 	_place_hand(hold_arm, hand_view)
 	support_arm.amount = 0.0
 	_place_hand(support_arm, support_view)
@@ -544,6 +546,15 @@ static func _view_move(v: Array) -> Vector4:
 func _view_to_skeleton(point: Vector3) -> Vector3:
 	var rig_at := Transform3D(_turn(), Vector3.ZERO) * local_transform(skeleton)
 	return rig_at.affine_inverse() * (view.global_basis * point + view.eye_offset)
+
+
+## The turn about the eye, in skeleton space, that takes the shoulders along
+## with the part of the view pitch that the chest leaves over.
+func _lean() -> Transform3D:
+	var eye := _view_to_skeleton(Vector3.ZERO)
+	var side := (_view_to_skeleton(Vector3.RIGHT) - eye).normalized()
+	var by := Basis(side, view.pitch * (1.0 - spine.share))
+	return Transform3D(by, eye - by * eye)
 
 
 ## The head bone's origin as an offset from the motor's interpolated
