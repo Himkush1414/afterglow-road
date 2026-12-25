@@ -23,6 +23,10 @@ uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
 // Off for a single tree drawn outside the tiers (a falling tree): always shown.
 uniform bool tier_fade = true;
 
+// Share of the leaf cards that cast no shadow: a crown lies in its own shadow
+// many times over, and each card costs in every cascade.
+const float SHADOW_THIN = 0.5;
+
 varying flat vec2 vis;
 varying flat float tint;
 // How far the bark of side branches takes the brown of young twigs (birch
@@ -53,6 +57,10 @@ void vertex() {
 	leaf = COLOR.g > 0.25 ? 1.0 : 0.0;
 	twig = COLOR.b;
 	shade = crown_shade(COLOR.a);
+	// the four corners of a card share their shade: it picks whole cards
+	if (IN_SHADOW_PASS && leaf > 0.5 && fract(COLOR.a * 91.7) < SHADOW_THIN) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 void fragment() {
