@@ -2385,6 +2385,22 @@
 					"type": "number",
 					"min": 0
 				},
+				"climb_max_deg": {
+					"type": "number",
+					"min": 0
+				},
+				"climb_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"climb_steep_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"climb_accel_ms2": {
+					"type": "number",
+					"min": 0
+				},
 				"sprint_cone_deg": {
 					"type": "number",
 					"min": 0,
@@ -4696,6 +4712,14 @@
 					"min": 0
 				},
 				"sprint_ps": {
+					"type": "number",
+					"min": 0
+				},
+				"climb_ps": {
+					"type": "number",
+					"min": 0
+				},
+				"climb_steep_ps": {
 					"type": "number",
 					"min": 0
 				},
