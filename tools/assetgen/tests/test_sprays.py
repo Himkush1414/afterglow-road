@@ -36,6 +36,24 @@ class Sprays(unittest.TestCase):
             self.assertEqual(rgba.shape[1], sprays.WORK)
             self.assertLess(rgba.shape[0], sprays.WORK * 0.6)
 
+    def test_small_twigs_carry_the_leaves_of_a_side_twig(self):
+        rng = np.random.default_rng(1)
+        a = {"sub_twigs": 5, "twig_deg": 50, "reach": 0.5}
+        twig = [(100.0 + 20.0 * k, 200.0) for k in range(12)]
+        small = sprays.branch_out(rng, twig, a, 512)
+        self.assertEqual(len(small), 5)
+        ends = [t[-1][1] - t[0][1] for t in small[:4]]
+        self.assertTrue(ends[0] * ends[1] < 0 and ends[1] * ends[2] < 0, "left and right in turn")
+        self.assertTrue(all(t[0][1] == 200.0 and t[0][0] <= twig[-1][0] for t in small), "they start on the twig")
+
+    def test_small_twigs_make_room_for_smaller_leaves(self):
+        with tempfile.TemporaryDirectory() as root:
+            a = sheet(root)
+            few, _ = sprays.atlas(a, 256, root)
+            many, _ = sprays.atlas({**a, "sub_twigs": 4, "leaf_px": 50}, 256, root)
+        share = [(img[..., 3] > 127).mean() for img in (few, many)]
+        self.assertGreater(share[1], 0.5 * share[0], "about as much of the card is covered")
+
     def test_atlas_has_clear_edges_and_the_wanted_mean(self):
         with tempfile.TemporaryDirectory() as root:
             a = sheet(root)
