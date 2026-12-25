@@ -53,23 +53,21 @@ vec4 mirrored(vec3 from, vec3 dir, vec3 up, mat4 projection, mat4 inv_projection
 			return vec4(0.0);
 		}
 		uv.x = clamp(uv.x, 0.001, 0.999);  // beside the picture: what is at its edge
-		if (stands_before(uv, p, from, up, inv_projection)) {
+		// Something in front of the water is not what the ray meets: it goes on
+		// behind it, so that a reed does not cut a hole into the far shore.
+		if (stands_before(uv, p, from, up, inv_projection) && seen_at(uv, inv_projection).z <= from.z) {
 			for (int k = 0; k < MIRROR_REFINE; k++) {
 				float mid = 0.5 * (last + gone);
 				vec3 q = from + dir * mid;
 				vec4 cq = projection * vec4(q, 1.0);
 				vec2 uq = cq.xy / cq.w * 0.5 + 0.5;
 				uq.x = clamp(uq.x, 0.001, 0.999);
-				if (stands_before(uq, q, from, up, inv_projection)) {
+				if (stands_before(uq, q, from, up, inv_projection) && seen_at(uq, inv_projection).z <= from.z) {
 					gone = mid;
 					uv = uq;
 				} else {
 					last = mid;
 				}
-			}
-			// Something in front of the water is not what the ray meets.
-			if (seen_at(uv, inv_projection).z > from.z) {
-				return vec4(0.0);
 			}
 			return vec4(textureLod(screen_tex, uv, 1.0).rgb, smoothstep(0.0, 0.08, min(uv.y, 1.0 - uv.y)));
 		}
