@@ -6,7 +6,9 @@ Kinds: "face" (a cliff face: a sheet `size_m` wide and high in the X-Y
 plane, base at y = 0, outward normal +Z, relief pushed out along +Z and
 edges receding behind the plane so they sink into the slope), "boulder"
 (a displaced, flattened icosphere resting on y = 0), "rubble" (a few small
-stones). UVs are metric (1 unit per `uv_m` metres) so the rock texture keeps
+stones), "crag" (a large rock: a body cut by planes, with worn edges and
+layers that leave ledges, `size_m` across; the lowest `sink` of its height is
+meant to stand in the ground, whose level is y = 0). UVs are metric (1 unit per `uv_m` metres) so the rock texture keeps
 its scale on every mesh. Writes <out>/<category>_<name>_<n>.glb (geometry
 and UVs; the game supplies the material). Deterministic for a preset.
 """
@@ -72,6 +74,83 @@ def boulder_mesh(bm, spec, rnd):
         v.co.y -= base + spec["sink_m"]
 
 
+def smooth(a, b, x):
+    t = min(max((x - a) / (b - a), 0.0), 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def chance(*key):
+    """A fixed random number 0..1 for whole numbers."""
+    h = 2166136261
+    for k in key:
+        h = ((h ^ (int(k) & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
+        h ^= h >> 13
+    return ((h * 2654435761) & 0xFFFFFFFF) / 0xFFFFFFFF
+
+
+def broken_planes(spec, rnd):
+    """(normal, distance) of the faces the rock broke along: its sides, its top
+    and slanting breaks between them."""
+    planes = []
+    turn = rnd.uniform(0, 2 * math.pi)
+    for k in range(spec["sides"]):
+        a = turn + 2 * math.pi * (k + rnd.uniform(-0.35, 0.35)) / spec["sides"]
+        planes.append((Vector((math.cos(a), rnd.uniform(*spec["lean"]), math.sin(a))).normalized(), rnd.uniform(0.6, 1.0)))
+    for _ in range(spec["tops"]):
+        a, t = rnd.uniform(0, 2 * math.pi), rnd.uniform(*spec["top_tilt"])
+        planes.append((Vector((math.cos(a) * t, 1.0, math.sin(a) * t)).normalized(), rnd.uniform(0.72, 0.95) * spec["height"]))
+    for _ in range(spec["breaks"]):
+        a, y = rnd.uniform(0, 2 * math.pi), rnd.uniform(0.5, 1.6)
+        n = Vector((math.cos(a), y, math.sin(a))).normalized()
+        far = math.hypot(n.x, n.z) * 0.85 + n.y * spec["height"]
+        planes.append((n, far * rnd.uniform(0.72, 0.95)))
+    return planes + [(Vector((0.0, -1.0, 0.0)), spec["height"] * 0.8)]
+
+
+def worn_back(seed, layer, q, along, across, joints, bend):
+    """How far (0..1) the block of a layer at q is worn back: most a little, a
+    few much, with a worn step from one block to the next."""
+    a = (q.dot(along) + bend) * joints * (0.6 + 0.9 * chance(seed, layer, 1)) + 9.0 * chance(seed, layer, 2) + 40.0
+    b = (q.dot(across) + bend) * joints * (0.6 + 0.9 * chance(seed, layer, 3)) + 9.0 * chance(seed, layer, 4) + 40.0
+    i, j = math.floor(a), math.floor(b)
+    u, v = smooth(0.84, 1.0, a - i), smooth(0.84, 1.0, b - j)
+    d = [chance(seed, layer, i + di, j + dj, 5) ** 2.2 for dj in (0, 1) for di in (0, 1)]
+    return (d[0] * (1 - u) + d[1] * u) * (1 - v) + (d[2] * (1 - u) + d[3] * u) * v
+
+
+def crag_mesh(bm, spec, rnd):
+    bmesh.ops.create_icosphere(bm, subdivisions=spec["subdivisions"], radius=1.0)
+    off = Vector((rnd.uniform(0, 100), rnd.uniform(0, 100), rnd.uniform(0, 100)))
+    planes = broken_planes(spec, rnd)
+    turn = rnd.uniform(0, math.pi)
+    up = Vector((rnd.uniform(-0.16, 0.16), 1.0, rnd.uniform(-0.16, 0.16))).normalized()  # across the layers
+    along = up.cross(Vector((math.cos(turn), 0.0, math.sin(turn)))).normalized()
+    across = up.cross(along)
+    worn, seed, joints, layers = spec["worn"], rnd.randrange(1 << 30), spec["joints"], spec["layers"]
+    pts = []
+    for v in bm.verts:
+        n = v.co.normalized()
+        total = 0.0
+        for p, d in planes:
+            total += max(n.dot(p) / d, 0.0) ** worn
+        q = n * total ** (-1.0 / worn)
+        # the rock is split by layers and by joints across them into blocks,
+        # and each block is worn back by its own depth
+        bend = 0.09 * noise.noise(q * 1.5 + off)
+        lay = (q.dot(up) + bend) * layers + 40.0
+        low = math.floor(lay)
+        t = smooth(0.8, 1.0, lay - low)
+        back = (1.0 - t) * worn_back(seed, low, q, along, across, joints, bend) + t * worn_back(seed, low + 1, q, along, across, joints, bend)
+        r = 1.0 - spec["layer_depth"] * back + spec["relief"] * fbm(q * 2.2 + off, 5)
+        pts.append(q * r)
+    wide = max(max(abs(p.x), abs(p.z)) for p in pts)
+    low, high = min(p.y for p in pts), max(p.y for p in pts)
+    k = spec["size_m"] / (2.0 * wide)
+    ground = low + (high - low) * spec["sink"]
+    for v, p in zip(bm.verts, pts):
+        v.co = Vector((p.x, p.y - ground, p.z)) * k
+
+
 def rubble_mesh(bm, spec, rnd):
     lo, hi = spec["size_m"]
     for k in range(spec["pieces"]):
@@ -103,11 +182,35 @@ def metric_uvs(bm, uv_m):
 
 def build(spec, rnd):
     bm = bmesh.new()
-    {"face": face_mesh, "boulder": boulder_mesh, "rubble": rubble_mesh}[spec["kind"]](bm, spec, rnd)
+    {"face": face_mesh, "boulder": boulder_mesh, "rubble": rubble_mesh, "crag": crag_mesh}[spec["kind"]](bm, spec, rnd)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    if len(bm.faces) > spec["max_tris"]:
+        bm = decimated(bm, spec["max_tris"] / len(bm.faces))
     bm.normal_update()
+    if spec["kind"] == "crag":  # worn stone is round, but its breaks are edges
+        for f in bm.faces:
+            f.smooth = True
+        for e in bm.edges:
+            e.smooth = len(e.link_faces) == 2 and e.calc_face_angle() < math.radians(spec.get("edge_deg", 38))
     metric_uvs(bm, spec["uv_m"])
     return bm
+
+
+def decimated(bm, ratio):
+    """The mesh with about `ratio` of its triangles, fewest where it is flat."""
+    mesh = bpy.data.meshes.new("dense")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new("dense", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    mod = obj.modifiers.new("fewer", "DECIMATE")
+    mod.ratio = ratio
+    out = bmesh.new()
+    out.from_object(obj, bpy.context.evaluated_depsgraph_get())
+    bmesh.ops.triangulate(out, faces=out.faces[:])
+    bpy.data.objects.remove(obj)
+    bpy.data.meshes.remove(mesh)
+    return out
 
 
 def export(bm, name, path):
