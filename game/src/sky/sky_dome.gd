@@ -81,6 +81,8 @@ var cumulus_texture: NoiseTexture2D
 var cirrus_texture: NoiseTexture2D
 ## The birds around the viewer (null: content without them).
 var birds: Birds = null
+## Gets used to shade and light ("adapt" of the environment tuning).
+var eye_light := EyeLight.new()
 ## Mist banks and low clouds (null: content without them).
 var mist: MistBanks = null
 ## Low clouds on far mountains (the "far" part of the "mist" tuning).
@@ -171,6 +173,7 @@ func _process(delta: float) -> void:
 		show_minute(g)
 	if cam != null:
 		follow_glow(cam.global_position)
+		_adapt(delta, cam.global_position)
 		if birds != null:
 			var sun: Vector3 = _next.sun_dir
 			birds.fly(delta, cam.global_position, sun.y, visibility_m)
@@ -178,6 +181,14 @@ func _process(delta: float) -> void:
 			mist.follow(cam.global_position)
 		if far_clouds != null:
 			far_clouds.follow(cam.global_position)
+
+
+func _adapt(delta: float, eye: Vector3) -> void:
+	if environment == null or eye_light.cfg.is_empty():
+		return
+	var sun: Vector3 = _next.sun_dir
+	var factor := eye_light.factor(delta, eye, smoothstep(0.03, 0.25, sun.y))
+	environment.tonemap_exposure = float(_env.exposure) * factor
 
 
 func _setup_birds(cfg: Dictionary) -> void:
@@ -463,6 +474,7 @@ func _setup_environment(cfg: Dictionary) -> void:
 	_env = cfg
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	environment.tonemap_exposure = float(cfg.exposure)
+	eye_light.cfg = cfg.get("adapt", {})
 	environment.tonemap_white = float(cfg.tonemap_white)
 	# AgX greys strong colours; this gives them back
 	environment.adjustment_enabled = cfg.has("saturation")

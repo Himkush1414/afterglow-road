@@ -1672,6 +1672,25 @@
 		"tuning_environment": {
 			"type": "object",
 			"fields": {
+				"adapt": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"gain": {
+							"type": "number",
+							"min": 0,
+							"max": 2
+						},
+						"dark_s": {
+							"type": "number",
+							"min": 0.05
+						},
+						"bright_s": {
+							"type": "number",
+							"min": 0.05
+						}
+					}
+				},
 				"exposure": {
 					"type": "number",
 					"min": 0
