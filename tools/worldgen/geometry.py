@@ -3,6 +3,8 @@ import math
 
 import numpy as np
 
+from . import lakeshape
+
 
 def catmull_rom(points, step=8.0):
     """Uniform Catmull-Rom spline through the points (end points doubled),
@@ -133,14 +135,33 @@ def lakes(sk):
     return [sk["lake"]] + list(sk.get("lakes", []))
 
 
+def lake_rho(x, z, lk):
+    """0 near the middle, 1 on the outline, more outside."""
+    if lakeshape.shaped(lk):
+        return np.maximum(1.0 + lakeshape.signed_distance(x, z, lk) / min(lk["a"], lk["b"]), 0.0)
+    return ellipse_rho(x, z, lk["x"], lk["z"], lk["a"], lk["b"])
+
+
+def lake_edge_distance(x, z, lk):
+    """Distance to the outline of one lake, on either side of it."""
+    if lakeshape.shaped(lk):
+        return np.abs(lakeshape.signed_distance(x, z, lk))
+    return ellipse_edge_distance(x, z, lk["x"], lk["z"], lk["a"], lk["b"])
+
+
 def lakes_rho(x, z, items):
     """Smallest normalised radius over the lakes: < 1 inside any of them."""
-    return np.minimum.reduce([ellipse_rho(x, z, k["x"], k["z"], k["a"], k["b"]) for k in items])
+    return np.minimum.reduce([lake_rho(x, z, k) for k in items])
 
 
 def lakes_edge_distance(x, z, items):
     """Distance to the nearest lake outline."""
-    return np.minimum.reduce([ellipse_edge_distance(x, z, k["x"], k["z"], k["a"], k["b"]) for k in items])
+    return np.minimum.reduce([lake_edge_distance(x, z, k) for k in items])
+
+
+def lake_outline(lk, n):
+    """Outline vertices of a lake; n of them for a plain ellipse."""
+    return lakeshape.outline(lk) if lakeshape.shaped(lk) else ellipse_outline(lk["x"], lk["z"], lk["a"], lk["b"], n)
 
 
 def ellipse_outline(cx, cz, a, b, n):
