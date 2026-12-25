@@ -100,6 +100,29 @@ def components(east, south):
             flat[:] = nxt
 
 
+def can_leave(surface, depth, labels, main, sample_m, slope_deg, depth_m):
+    """Cells one can get back from: a cell on `main`, or one with a way to it
+    on which every step up is a walkable one. Down, any step will do, so a
+    ledge in a rock face counts and the bottom of a pit does not."""
+    rise = math.tan(math.radians(slope_deg)) * sample_m
+    dry = depth < depth_m
+    pairs = []
+    for a, b in (((slice(None), slice(None, -1)), (slice(None), slice(1, None))), ((slice(None, -1), slice(None)), (slice(1, None), slice(None)))):
+        for p, q in ((a, b), (b, a)):  # from p to q
+            on = (surface[q] - surface[p] < rise) & dry[q] & (labels[p] != labels[q])
+            pairs.append(np.stack([labels[p][on], labels[q][on]]))
+    start, end = np.concatenate(pairs, axis=1)
+    out = np.zeros(labels.size, dtype=bool)
+    out[labels[main]] = True
+    while True:
+        go = out[end] & ~out[start]
+        if not go.any():
+            return out[labels]
+        out[start[go]] = True
+        left = ~out[start]
+        start, end = start[left], end[left]
+
+
 def cell_slope(surface, sample_m):
     """Slope of every cell in degrees from central differences (one-sided
     on the map border)."""
@@ -138,6 +161,7 @@ class Walk:
         self.surface, self.depth, self.deck = walk_surface(ctx)
         self.east, self.south = edges(self.surface, self.depth, g.sample_m, float(ck["walk_slope_deg"]), float(ck["walk_depth_m"]))
         self.labels = components(self.east, self.south)
+        self.limits = (g.sample_m, float(ck["walk_slope_deg"]), float(ck["walk_depth_m"]))
         self.walkable = walkable(self.east, self.south, cell_slope(self.surface, g.sample_m), float(ck["walk_slope_deg"]))
         start = next(p for p in ctx.sketch["pois"] if p["id"] == ck["start_poi"])
         self.main = self.labels == self.labels[cell_of(g, start["x"], start["z"])]
@@ -145,9 +169,12 @@ class Walk:
         self.band = stages.scarp_band(ctx.x, ctx.z, sk["scarp"], sk["size_m"])
 
     def pockets(self):
-        """Walkable cells outside the boundary band that the start place
-        cannot reach."""
-        return self.walkable & ~self.main & ~self.band
+        """Walkable cells outside the boundary band that one cannot get back
+        from to the start place."""
+        lost = self.walkable & ~self.main & ~self.band
+        if not lost.any():
+            return lost
+        return lost & ~can_leave(self.surface, self.depth, self.labels, self.main, *self.limits)
 
 
 _SHIFTS = ((0, 1), (0, -1), (1, 0), (-1, 0))
@@ -201,8 +228,8 @@ def dilate(mask, cells):
 
 @stage("pockets")
 def _stage_pockets(ctx):
-    """Fills the walkable pockets the start place cannot reach (05 §14
-    T-05-5): a pocket beside reached ground takes the heights of its reached
+    """Fills the walkable pockets there is no way back from to the start place
+    (05 §14 T-05-5); a ledge one can only climb to stays: a pocket beside reached ground takes the heights of its reached
     neighbours; a pocket walled in all round (a pit) is filled together with
     its walls out to a ring that doubles each round. Needs the whole map
     (the start place and the ways); on a crop it changes nothing."""
@@ -310,7 +337,7 @@ def report(ctx, walk=None):
     row(f"outer {band:g} m band ({', '.join(ck['outer_band_edges'])}): {n_outer} reachable cells", n_outer == 0)
     pocket = w.pockets()
     n = int(len(np.unique(w.labels[pocket])))
-    row(f"walkable pockets outside the boundary band: {n} ({int(pocket.sum())} cells)", n == 0)
+    row(f"walkable pockets without a way back, outside the boundary band: {n} ({int(pocket.sum())} cells)", n == 0)
     return lines, bad
 
 
