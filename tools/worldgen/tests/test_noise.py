@@ -65,5 +65,14 @@ class GradientNoiseTest(unittest.TestCase):
         self.assertFalse(np.allclose(before, after))
 
 
+class StripTest(unittest.TestCase):
+    def test_large_grids_in_strips_have_the_same_values(self):
+        x, z = np.meshgrid(np.arange(900) * 2.0, np.arange(700) * 2.0)
+        self.assertGreater(x.size, noise.STRIP)
+        for fn in (noise.fbm, noise.ridged, noise.smooth_fbm, noise.smooth_ridged):
+            whole = fn.__wrapped__(x, z, 300.0, 5, 3)
+            np.testing.assert_array_equal(fn(x, z, 300.0, 5, 3), whole, fn.__name__)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,9 +2,14 @@
 same seed gives the same numbers on every machine and numpy version. Value
 noise is cheap but shows its square lattice on open slopes; gradient noise
 with turned octaves does not, and gives its slope as well."""
+import functools
 import math
+import os
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+
+STRIP = 1 << 18  # samples worked out at once
 
 _M32 = np.uint64(0xFFFFFFFF)
 
@@ -92,6 +97,30 @@ def octaves(x, z, wavelength, seed, count, lacunarity=2.0):
         wl /= lacunarity
 
 
+def in_strips(fn):
+    """Lets a noise function f(x, z, ...) work through large grids in strips of
+    rows, a few side by side: each octave needs a dozen arrays of the size of
+    its input, which for a whole map are several gigabytes."""
+
+    @functools.wraps(fn)
+    def wrap(x, z, *args, **kw):
+        x, z = np.asarray(x, dtype=np.float64), np.asarray(z, dtype=np.float64)
+        if x.ndim != 2 or x.size <= STRIP or x.shape != z.shape:
+            return fn(x, z, *args, **kw)
+        rows = max(STRIP // x.shape[1], 1)
+        out = np.empty(x.shape)
+
+        def work(j):
+            out[j : j + rows] = fn(x[j : j + rows], z[j : j + rows], *args, **kw)
+
+        with ThreadPoolExecutor(max(min((os.cpu_count() or 2) // 2, 4), 1)) as pool:
+            list(pool.map(work, range(0, x.shape[0], rows)))
+        return out
+
+    return wrap
+
+
+@in_strips
 def smooth_fbm(x, z, wavelength, seed, count=5, gain=0.5, lacunarity=2.0):
     """Fractal sum of gradient noise, normalised to about -1..1."""
     total, amp, norm = 0.0, 1.0, 0.0
@@ -102,6 +131,7 @@ def smooth_fbm(x, z, wavelength, seed, count=5, gain=0.5, lacunarity=2.0):
     return total / norm
 
 
+@in_strips
 def smooth_ridged(x, z, wavelength, seed, count=4, gain=0.5, lacunarity=2.0):
     """Ridged gradient noise in 0..1: crests that branch, and each octave
     strongest on the crests of the one before."""
@@ -121,6 +151,7 @@ def value1(t, wavelength, seed):
     return value2(t, np.zeros_like(t), wavelength, seed)
 
 
+@in_strips
 def fbm(x, z, wavelength, seed, octaves=5, gain=0.5, lacunarity=2.0):
     """Fractal sum of value noise, normalised to -1..1."""
     total, amp, norm, wl = 0.0, 1.0, 0.0, float(wavelength)
@@ -132,6 +163,7 @@ def fbm(x, z, wavelength, seed, octaves=5, gain=0.5, lacunarity=2.0):
     return total / norm
 
 
+@in_strips
 def ridged(x, z, wavelength, seed, octaves=4, gain=0.5, lacunarity=2.0):
     """Ridged fractal noise in 0..1 (sharp crests where the noise crosses 0)."""
     total, amp, norm, wl = 0.0, 1.0, 0.0, float(wavelength)
