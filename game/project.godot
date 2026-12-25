@@ -200,6 +200,10 @@ crown_gaps={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+crown_gap_tex={
+"type": "sampler2D",
+"value": ""
+}
 trunk_soil={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

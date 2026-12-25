@@ -67,11 +67,11 @@ void fragment() {
 	vec2 dy = dFdy(UV);
 	vec4 a = vec4(1.0);
 	if (is_leaf) {
-		if (IN_SHADOW_PASS && in_crown_gap(across_light, tree_id)) {
-			discard;
-		}
 		a = textureGrad(leaf_albedo, UV, dx, dy);
 		if (a.a < alpha_cut) {
+			discard;
+		}
+		if (IN_SHADOW_PASS && in_crown_gap(across_light, tree_id)) {
 			discard;
 		}
 	}
