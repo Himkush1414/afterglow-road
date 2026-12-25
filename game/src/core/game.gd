@@ -84,6 +84,7 @@ func _setup_grass() -> void:
 			fields.append(GrassField.create(key, world, water.depth_at, terrain.macro_texture))
 	fields.map(add_child)
 	RockGaps.follow(streamer, world, fields)
+	add_child(LilyField.create(world, water))
 
 
 func _enter_tree() -> void:
