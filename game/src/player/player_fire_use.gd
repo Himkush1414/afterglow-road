@@ -141,26 +141,86 @@ func _can_take_flame(s: ItemStack, fire: FireSource, now: float) -> bool:
 
 
 ## Lights one unit of the held carry item or torch at `place` if it still
-## burns (09 §5): a single unit in place; from a stack one unit is split
-## off into the hands and the rest stays in its bag slot (or, held from the
-## world, goes to the bag).
+## burns (09 §5).
 func _take_flame(place: FirePlace) -> void:
 	var held := _p.held_stack
 	var now: float = _p.clock_now.call()
 	if not _can_take_flame(held, place.fire, now):
 		return
-	var from_world := _p.held_slot < 0
-	var lit: ItemStack
 	if _p.torch_rules.is_torch(held.def):
-		lit = held if held.n == 1 else held.split(1)
-		_p.torch_rules.light(lit, now)
+		if _fuelled(held):
+			_light_one(held, now)
 	else:
-		lit = _p.ignition.take_flame(held, now)
+		_hold_lit(held, _p.ignition.take_flame(held, now))
+
+
+## Lights one unit of held torch or lamp `held`.
+func _light_one(held: ItemStack, now: float) -> void:
+	var lit := held if held.n == 1 else held.split(1)
+	_p.torch_rules.light(lit, now)
+	_hold_lit(held, lit)
+
+
+## `lit` came from held stack `held`: a single unit is lit in place; one split
+## off a stack goes into the hands and the rest stays in its bag slot (or,
+## held from the world, goes to the bag).
+func _hold_lit(held: ItemStack, lit: ItemStack) -> void:
 	if lit == held:
 		return
+	var from_world := _p.held_slot < 0
 	_p.hold_stack(lit, -1)
 	if from_world:
 		_give(held)
+
+
+## Primary with a torch or lamp in the hands: lights it with an igniter from
+## the bag that works away from a fire, filling an empty lamp first; a lit lamp
+## is put out. False when nothing of the kind is held.
+func light_in_hand() -> bool:
+	var held := _p.held_stack
+	var rules := _p.torch_rules
+	var able := rules.lit_with()
+	if held == null or able.is_empty() or not rules.is_torch(held.def):
+		return false
+	var now: float = _p.clock_now.call()
+	if TorchRules.is_lit(held, now):
+		if rules.fuel_of(held.def) == "":
+			return false
+		rules.put_out(held, now)
+		_p.inventory.changed.emit()
+		return true
+	var at := -1
+	for i in _p.inventory.slots.size():
+		var s: ItemStack = _p.inventory.slots[i]
+		if s != null and able.has(str(s.def.id)) and s.dur != 0:
+			at = i
+			break
+	if at < 0:
+		_p.message.emit("msg.no_flame", {})
+		return true
+	if not _fuelled(held):
+		return true
+	var igniter: ItemStack = _p.inventory.slots[at]
+	striking.emit(str(igniter.def.id), _p.chest_position())
+	if _p.ignition.pay(igniter, now):
+		_p.inventory.remove(at)
+	_light_one(held, now)
+	_p.inventory.changed.emit()
+	return true
+
+
+## Whether light `s` has fuel; an empty lamp takes a unit of its fuel from the
+## bag, or a message says what it needs.
+func _fuelled(s: ItemStack) -> bool:
+	var fuel := StringName(_p.torch_rules.fuel_of(s.def))
+	if fuel == &"" or s.dur > 0:
+		return true
+	if _p.inventory.take_out(fuel, 1) < 1:
+		var def := ContentDB.item(fuel)
+		_p.message.emit("msg.no_ammo", {"item": _p.tr(def.name_key) if def != null else ""})
+		return false
+	TorchRules.fill(s)
+	return true
 
 
 ## The panel's Light: one attempt at once.

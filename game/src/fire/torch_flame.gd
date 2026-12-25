@@ -36,14 +36,15 @@ static func create(torch: Dictionary, fx: Dictionary, phone: bool) -> TorchFlame
 	return t
 
 
-## A flame on the head of `look` with the active content's numbers, or null.
-static func on(look: Node3D) -> TorchFlame:
-	var torch: Dictionary = ContentDB.tuning("fire").get("torch", {})
+## A flame on `look` with the numbers `torch` of its kind (on its head, or at
+## the share flame_at of its height), or null. It becomes a
+## child of `under`, else of the look.
+static func on(look: Node3D, torch: Dictionary, under: Node = null) -> TorchFlame:
 	var phone := Quality.preset_id.begins_with("phone")
 	var t := create(torch, ContentDB.tuning("fire_fx"), phone)
 	if t != null:
-		t.position = head_of(look)
-		look.add_child(t)
+		t.position = head_of(look, float(torch.get("flame_at", 1.0)))
+		(look if under == null else under).add_child(t)
 	return t
 
 
@@ -79,8 +80,9 @@ func _setup(torch: Dictionary, fx: Dictionary, phone: bool) -> bool:
 	return true
 
 
-## The middle of the top of all that is drawn in `look`, in its own space.
-static func head_of(look: Node3D) -> Vector3:
+## The middle of all that is drawn in `look`, in its own space, at the share
+## `up` of its height (1: the top).
+static func head_of(look: Node3D, up := 1.0) -> Vector3:
 	var box := AABB()
 	var any := false
 	for n: Node in look.find_children("*", "MeshInstance3D", true, false):
@@ -96,7 +98,7 @@ static func head_of(look: Node3D) -> Vector3:
 		box = box.merge(part) if any else part
 		any = true
 	var mid := box.get_center()
-	return Vector3(mid.x, box.end.y, mid.z)
+	return Vector3(mid.x, lerpf(box.position.y, box.end.y, up), mid.z)
 
 
 func _process(delta: float) -> void:

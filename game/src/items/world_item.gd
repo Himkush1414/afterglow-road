@@ -145,21 +145,27 @@ func _attach_burnable() -> void:
 ## the ground until its lit_until: a GroundFlame with the torch's ground
 ## reach and the look of a burning torch; then it is used up.
 func _attach_flame() -> void:
-	var cfg: Dictionary = ContentDB.tuning("fire").get("torch", {})
-	if stack.lit_until < 0.0 or cfg.is_empty() or str(stack.def.id) != str(cfg.get("item")):
+	var cfg := TorchRules.numbers_of(
+		ContentDB.tuning("fire").get("torch", {}), str(stack.def.id) if stack.def != null else ""
+	)
+	if stack.lit_until < 0.0 or cfg.is_empty():
 		return
 	var g := GroundFlame.new()
 	g.name = "GroundFlame"
 	g.reach_m = float(cfg.get("ground_reach_m", 0.0))
 	g.ends_gmin = stack.lit_until
-	g.out.connect(_leave_world)
+	g.out.connect(_leave_world if str(cfg.get("fuel_item", "")) == "" else _lamp_empty)
 	flame = g
 	add_child(g)
-	var phone := Quality.preset_id.begins_with("phone")
-	var burns := TorchFlame.create(cfg, ContentDB.tuning("fire_fx"), phone)
-	if burns != null:
-		burns.position = TorchFlame.head_of(self)
-		g.add_child(burns)
+	TorchFlame.on(self, cfg, g)
+
+
+## A lamp burned all its fuel: it stays, unlit and empty.
+func _lamp_empty() -> void:
+	stack.lit_until = -1.0
+	stack.dur = 0
+	flame.queue_free()
+	flame = null
 
 
 ## Leaves the world at once (out of its groups and saves now) and is freed.
