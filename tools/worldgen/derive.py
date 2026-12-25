@@ -115,6 +115,9 @@ def mask_rgba(ctx, cell_m=4.0):
     k = int(round(bcell / cell_m))  # each biome texel covers k x k mask texels
     bio = np.repeat(np.repeat(biome_ids(ctx, bcell), k, axis=0), k, axis=1)
     gval = np.where(np.isin(bio, wet_ids), 255.0, gval)
+    for lk in geometry.lakes(sk):  # named shores of sand and stones instead of mud and reeds
+        for sp in lk.get("clean", []):
+            gval = gval * stages.smoothstep(0.7 * sp["r"], sp["r"], np.hypot(x - sp["x"], z - sp["z"]))
     gval = np.maximum(gval, 255.0 * np.maximum(pit_mud(ctx, g, x, z), path_mud))
     out[..., 1] = np.floor(gval + 0.5).astype(np.uint8)
     nx, nz = normals(ctx, cell_m)
