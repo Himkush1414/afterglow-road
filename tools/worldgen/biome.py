@@ -12,10 +12,11 @@ its sub-rules does, and an empty rule always holds. Keys:
   near_pois {id: m}     within m of any of these named places
   bumps_above {ids, m}  the named bumps add more than m together
   rects [[x0, z0, x1, z1], ...]   inside one of the rectangles
+  fields [id, ...]      inside one of these open fields of the sketch
 """
 import numpy as np
 
-from . import geometry, stages
+from . import geometry, openfield, stages
 
 WATER_KINDS = ("river", "stream")
 
@@ -113,6 +114,11 @@ def _holds(rule, ip):
             k = np.zeros(ip.h.shape, dtype=bool)
             for x0, z0, x1, z1 in v:
                 k |= (ip.x >= x0) & (ip.x <= x1) & (ip.z >= z0) & (ip.z <= z1)
+        elif key == "fields":
+            k = np.zeros(ip.h.shape, dtype=bool)
+            for f in ip.sketch.get("fields", []):
+                if f["id"] in v:
+                    k |= openfield.inside_m(ip.x, ip.z, f, ip.seed) > 0.0
         else:
             raise ValueError(f"unknown biome rule key {key!r}")
         m &= k

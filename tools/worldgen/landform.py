@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import geometry, noise, stages
+from . import geometry, noise, openfield, stages
 from .grid import Grid
 from .pipeline import stage
 
@@ -189,6 +189,8 @@ def _stage_landform(ctx):
     def work(j):
         s = slice(j, j + STRIP_ROWS)
         h[s] += _forms(ctx, cfg, h[s], ctx.x[s], ctx.z[s], d_way[s], np.minimum(d_keep[s], d_edge[s]), table[s], low, gx[s].astype(np.float64), gz[s].astype(np.float64))
+        for f in sk.get("fields", []):
+            h[s] = openfield.shape(h[s], ctx.x[s], ctx.z[s], f, ctx.seed, openfield.allowed(d_keep[s]))
 
     with ThreadPoolExecutor(max(min((os.cpu_count() or 2) // 2, 4), 1)) as pool:
         list(pool.map(work, range(0, g.nz, STRIP_ROWS)))
