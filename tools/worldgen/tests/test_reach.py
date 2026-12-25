@@ -40,6 +40,24 @@ class GridTest(unittest.TestCase):
         self.assertEqual(lab[n - 1, 5], 0)
         self.assertNotEqual(lab[1, 5], 0)
 
+    def test_a_ledge_is_no_trap_and_a_pit_is_one(self):
+        h = np.zeros((9, 12))
+        h[2:5, 2:5] = 6.0  # a ledge: up only by climbing, down by dropping
+        h[2:5, 7:10] = -6.0  # a pit
+        h[3, 3] = 0.0  # a hole in the ledge: out of it one cannot get
+        d = np.zeros(h.shape)
+        e, s = reach.edges(h, d, 2.0, 42.0, 1.2)
+        lab = reach.components(e, s)
+        out = reach.can_leave(h, d, lab, lab == lab[0, 0], 2.0, 42.0, 1.2)
+        self.assertTrue(out[2, 2] and out[4, 4] and out[0, 0])
+        self.assertFalse(out[3, 3])
+        self.assertFalse(out[2:5, 7:10].any())
+        d[1:6, 1:6] = 2.0  # deep water all round: no way over it
+        d[2:5, 2:5] = 0.0
+        e, s = reach.edges(h, d, 2.0, 42.0, 1.2)
+        lab = reach.components(e, s)
+        self.assertFalse(reach.can_leave(h, d, lab, lab == lab[0, 0], 2.0, 42.0, 1.2)[2, 2])
+
     def test_fill_takes_the_closest_reached_height(self):
         h = np.array([[0.0, 0.0, 0.0, 0.0], [0.0, 5.0, 9.0, 0.0], [10.0, 10.0, 10.0, 10.0]])
         reached = np.ones(h.shape, dtype=bool)
