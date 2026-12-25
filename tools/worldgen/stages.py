@@ -170,11 +170,14 @@ def _stage_noise(ctx):
     a_fbm, a_ridged = amplitude_maps(sk, ctx.grid, ctx.seed)
     c = sk["corridor"]
     mask = smoothstep(c["d0"], c["d1"], corridor_distance(sk, ctx.grid))
-    f = noise.fbm(ctx.x, ctx.z, n["wavelength"], ctx.seed + SEED_FBM, n["octaves"], n["gain"], n["lacunarity"])
+    # "kind": "gradient" has no square pattern; without it the older value noise
+    smooth = n.get("kind") == "gradient"
+    fbm, ridged = (noise.smooth_fbm, noise.smooth_ridged) if smooth else (noise.fbm, noise.ridged)
+    f = fbm(ctx.x, ctx.z, n["wavelength"], ctx.seed + SEED_FBM, n["octaves"], n["gain"], n["lacunarity"])
     add = a_fbm * f
     if np.any(a_ridged > 0.0):
         r = n["ridged"]
-        add = add + a_ridged * noise.ridged(
+        add = add + a_ridged * ridged(
             ctx.x, ctx.z, r["wavelength"], ctx.seed + SEED_RIDGED, RIDGED_OCTAVES, n["gain"], n["lacunarity"]
         )
     add *= mask
