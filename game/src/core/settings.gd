@@ -131,7 +131,7 @@ func _make_defaults() -> Dictionary:
 			"touch_layout": {},
 			"left_handed": false,
 			"haptics": true,
-			"labels_seen": false,
+			"labels_seen": {},  # device -> names of the controls used (ControlLabels)
 		},
 		"gameplay":
 		{
