@@ -29,13 +29,12 @@ func _check_faces_outward(mesh: ArrayMesh, what: String) -> void:
 	check_eq(wrong, 0, "%s: triangles inside out" % what)
 
 
-func test_stones_are_closed_lumps_half_in_the_ground() -> void:
+func test_stones_are_lumps_half_in_the_ground() -> void:
 	var mesh := GroundLitter.mesh(STONES, 7)
-	check(_triangles(mesh) >= 3 * 20, "at least 20 faces a stone")
-	check_eq(
-		_triangles(GroundLitter.mesh(_with({"size_m": [0.02, 0.05]}), 7)), 3 * 20, "small ones"
-	)
-	check_eq(_triangles(GroundLitter.mesh(_with({"size_m": [0.2, 0.3]}), 7)), 3 * 80, "big ones")
+	var small := _triangles(GroundLitter.mesh(_with({"size_m": [0.02, 0.05]}), 7))
+	check(small >= 3 * 10 and small < 3 * 20, "without the buried faces: %d" % small)
+	var big := _triangles(GroundLitter.mesh(_with({"size_m": [0.2, 0.3]}), 7))
+	check(big >= 3 * 40 and big < 3 * 80, "big ones are finer: %d" % big)
 	_check_faces_outward(mesh, "stones")
 	var box := mesh.get_aabb()
 	check(box.position.y < -0.005, "part of it in the ground: %.3f" % box.position.y)
@@ -47,7 +46,7 @@ func test_twigs_lie_on_the_ground() -> void:
 	var cfg := _with({"kind": "sticks", "size_m": [0.3, 0.6], "thick": 0.03})
 	var mesh := GroundLitter.mesh(cfg, 7)
 	var tubes := GroundLitter.TWIG_PARTS + 1
-	check_eq(_triangles(mesh), 3 * tubes * GroundLitter.TWIG_SIDES * 2)
+	check_eq(_triangles(mesh), 3 * tubes * GroundLitter.TWIG_SIDES, "no underside")
 	_check_faces_outward(mesh, "twigs")
 	check(mesh.get_aabb().end.y < 0.1, "flat: %.3f" % mesh.get_aabb().end.y)
 
