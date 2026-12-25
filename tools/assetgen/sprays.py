@@ -11,7 +11,8 @@ side twigs left and right of it in turn, leaves in turn along both. Leaves
 further back are darker. Numbers per atlas: "side_twigs", "leaves" (per twig),
 "leaf_px" (length in an atlas of 1024), "leaf_deg" (angle from the twig),
 "twig_deg", "reach" (length of the lowest side twigs as a share of the cell),
-"mean" (albedo, sRGB bytes), "saturation", "roughness".
+"sub_twigs" (small twigs on each side twig that carry its leaves, none
+without), "mean" (albedo, sRGB bytes), "saturation", "roughness".
 
 Writes the same files as tools.assetgen.leaves: <category>_<name>_ca.png
 (colour + coverage), _nra.png, half size under lo/, and its entry in
@@ -122,6 +123,23 @@ def place(canvas, leaf, at, angle, length, shade):
     canvas[gy[inside], gx[inside]] = dst
 
 
+def branch_out(rng, twig, a, n):
+    """The small twigs along a side twig, left and right in turn, shorter
+    towards its end; the last goes on where it ends."""
+    count = a["sub_twigs"]
+    out = []
+    for i in range(count):
+        t = 0.12 + 0.88 * (i + rng.uniform(0.2, 0.8)) / count
+        k = min(len(twig) - 2, int(t * (len(twig) - 1)))
+        (x0, y0), (x1, y1) = twig[k], twig[k + 1]
+        side = 1 if i % 2 else -1
+        ang = math.atan2(y0 - y1, x1 - x0) + (0.0 if i == count - 1 else side * math.radians(a["twig_deg"] * rng.uniform(0.6, 1.1)))
+        length = n * a["reach"] * a.get("sub_reach", 0.4) * (1.0 - 0.5 * t) * rng.uniform(0.8, 1.2)
+        curve = rng.uniform(-0.4, 0.4)
+        out.append([(x0 + math.cos(ang + curve * q) * length * q, y0 - math.sin(ang + curve * q) * length * q) for q in np.linspace(0, 1, 6)])
+    return out
+
+
 def spray(rng, n, a, cut):
     """One cell, n x n: planes linear r, g, b, alpha, normal x, y, openness."""
     lp = a["leaf_px"] * n / 512.0
@@ -141,17 +159,21 @@ def spray(rng, n, a, cut):
         length = n * a["reach"] * (1.0 - 0.55 * t) * rng.uniform(0.85, 1.1)
         curve = side * rng.uniform(0.1, 0.5)
         twigs.append([(x + math.cos(ang + curve * q) * length * q, y - math.sin(ang + curve * q) * length * q) for q in np.linspace(0, 1, 12)])
+    bearing = twigs
+    if a.get("sub_twigs"):
+        bearing = [points] + [b for twig in twigs[1:] for b in branch_out(rng, twig, a, n)]
+        twigs = twigs + bearing[1:]
     canvas = np.zeros((n, n, 7))
     canvas[..., 6] = 1.0
     lines = Image.new("L", (n * 2, n * 2), 0)
     pen = ImageDraw.Draw(lines)
     for i, twig in enumerate(twigs):
-        pen.line([(x * 2, y * 2) for x, y in twig], fill=255, width=max(2, int(round((5 if i == 0 else 3) * n / 512.0 * 2))))
+        pen.line([(x * 2, y * 2) for x, y in twig], fill=255, width=max(2, int(round((5 if i == 0 else 3 if i <= count else 1.5) * n / 512.0 * 2))))
     line = np.asarray(lines.resize((n, n), Image.BOX)).astype(np.float64) / 255.0
     canvas[..., :3] = TWIG
     canvas[..., 3] = line
     jobs = []
-    for i, twig in enumerate(twigs):
+    for twig in bearing:
         for j in range(a["leaves"]):
             t = 0.18 + 0.82 * (j + rng.uniform(0.0, 0.6)) / a["leaves"]
             k = min(len(twig) - 2, int(t * (len(twig) - 1)))
