@@ -98,6 +98,19 @@ func test_sprint_drains_and_jump_costs() -> void:
 	check_near(_stamina.value, before - float(_st.jump_cost), 0.01, "jump cost")
 
 
+func test_climbing_drains_more_the_steeper_it_is() -> void:
+	if not await _ready_all():
+		return
+	for steep: float in [0.0, 1.0]:
+		_motor.climbing = true
+		_motor.climb_steep = steep
+		var before := _stamina.value
+		for i in 60:
+			_stamina.tick(DT)
+		var rate := float(_st.climb_steep_ps if steep > 0.5 else _st.climb_ps)
+		check_near(before - _stamina.value, rate, 0.05, "steepness %.0f" % steep)
+
+
 func test_exhausted_until_recovered() -> void:
 	if not await _ready_all():
 		return

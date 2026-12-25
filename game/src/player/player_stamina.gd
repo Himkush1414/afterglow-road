@@ -1,13 +1,13 @@
 class_name PlayerStamina
 extends Node
-## Stamina (10 §4.1, 13): 0..max. Sprinting and swimming drain it per
-## second (swimming more while moving), a jump and a mantle cost a fixed
-## amount; after regen_delay_s without drain it regenerates, times the
-## vitals multiplier. At 0 the motor may not sprint or jump until stamina is
-## back at recover_at; swimming at 0 deals drowning damage every tick
-## (`drown_damage`, applied by Vitals). Vitals report hunger, thirst, warmth
-## and rest through `apply_vitals`. Runs each physics tick after the motor.
-## Numbers: the "stamina" tuning group.
+## Stamina (10 §4.1, 13): 0..max. Sprinting, swimming and climbing drain it per
+## second (swimming more while moving, climbing more the steeper it is), a jump
+## and a mantle cost a fixed amount; after regen_delay_s without drain it
+## regenerates, times the vitals multiplier. At 0 the motor may not sprint or
+## jump until stamina is back at recover_at; swimming at 0 deals drowning
+## damage every tick (`drown_damage`, applied by Vitals). Vitals report hunger,
+## thirst, warmth and rest through `apply_vitals`. Runs each physics tick after
+## the motor. Numbers: the "stamina" tuning group.
 
 ## Drowning damage of this tick, in HP (swimming at 0 stamina).
 signal drown_damage(hp: float)
@@ -20,6 +20,8 @@ const KEYS: Array[String] = [
 	"regen_delay_s",
 	"drown_hp_ps",
 	"sprint_ps",
+	"climb_ps",
+	"climb_steep_ps",
 	"jump_cost",
 	"mantle_cost",
 	"recover_at",
@@ -113,6 +115,8 @@ func tick(delta: float) -> void:
 	if motor.is_swimming():
 		var flat := Vector2(motor.velocity.x, motor.velocity.z).length()
 		rate = float(_cfg.swim_move_ps if flat > MOVING_MS else _cfg.swim_still_ps)
+	elif motor.climbing:
+		rate = lerpf(float(_cfg.climb_ps), float(_cfg.climb_steep_ps), motor.climb_steep)
 	elif motor.sprinting:
 		rate = float(_cfg.sprint_ps)
 	if rate > 0.0:

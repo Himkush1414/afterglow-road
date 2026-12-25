@@ -146,6 +146,7 @@ func test_a_steeper_slope_slides() -> void:
 	# T-10-3, second half: 3° over the walkable limit, under the wall limit.
 	if not _ready_motor():
 		return
+	_motor.jump_allowed = false  # exhausted: it cannot hold itself on the slope
 	var r := await _slope_run(float(_cfg.walk_slope_deg) + 3.0)
 	check(float(r[0]) < 0.0, "ends lower than it started: %.2f m" % r[0])
 	check(r[1], "slides")

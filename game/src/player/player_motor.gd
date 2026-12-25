@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## The player's physics body (10 §4): a capsule that never rotates, moved
 ## by `move_and_slide` from intents its owner sets before each physics tick
 ## (it never reads Input). Ground movement with gaits and direction factors,
-## acceleration, slopes (walkable, sliding, wall), step-up by `test_move`
+## acceleration, slopes (walkable, climbed on hands and feet, sliding, wall), step-up by `test_move`
 ## (10 §4.2), crouching, jumping with coyote time and an input buffer, the
 ## fall-damage hook and mantling. Numbers come from the "movement" tuning
 ## group.
@@ -45,6 +45,8 @@ const STEP_RISE_MIN_M := 0.02
 const STEP_DOWN_EXTRA_M := 0.05
 ## Pushes a sliding body into its slope so the contact holds, m/s.
 const SLIDE_PRESS_MS := 0.5
+## A slope is climbed when the intents point up it at least this much (cosine).
+const CLIMB_CONE := 0.5
 ## A step lifts the body this much over the measured rise, metres.
 const STEP_LIFT_M := 0.005
 const KEYS: Array[String] = [
@@ -65,6 +67,10 @@ const KEYS: Array[String] = [
 	"walk_slope_deg",
 	"wall_slope_deg",
 	"slide_ms2",
+	"climb_max_deg",
+	"climb_ms",
+	"climb_steep_ms",
+	"climb_accel_ms2",
 	"sprint_cone_deg",
 	"step_return_ms",
 	"jump_ms",
@@ -125,6 +131,10 @@ var state := State.GROUNDED
 ## State, read by camera, body and tests.
 var crouched := false
 var sliding := false
+## Going up a slope too steep to walk, on hands and feet, because the intents
+## push into it; and how steep it is, 0 (just too steep to walk) to 1.
+var climbing := false
+var climb_steep := 0.0
 ## Height the recent steps added that the view has not caught up with yet:
 ## camera and rig subtract it; it returns to 0 at step_return_ms (10 §4.2).
 var step_offset_m := 0.0
@@ -205,6 +215,7 @@ func _physics_process(delta: float) -> void:
 ## One physics tick of `delta` seconds.
 func tick(delta: float) -> void:
 	step_offset_prev_m = step_offset_m
+	climbing = false
 	if state == State.MANTLING:
 		_mantle_tick(delta)
 		return
@@ -245,16 +256,20 @@ func tick(delta: float) -> void:
 	if grounded and not jump:
 		rate = float(_cfg.accel_ms2 if target != Vector3.ZERO else _cfg.decel_ms2)
 	h = h.move_toward(target, rate * delta)
-	sliding = not on_floor and not jump and _carry_m <= 0.0 and _slope_normal != Vector3.ZERO
+	var on_slope := not jump and _carry_m <= 0.0 and _slope_normal != Vector3.ZERO
+	climbing = on_slope and _pushes_up(_slope_normal)
+	sliding = on_slope and not climbing and not on_floor
 	# Gravity in two half steps around the move: the parabola is exact.
-	var falls := (not on_floor or jump) and not sliding and _carry_m <= 0.0
-	if sliding:
+	var falls := (not on_floor or jump) and not on_slope and _carry_m <= 0.0
+	if climbing:
+		velocity = _climb_velocity(target, delta)
+	elif sliding:
 		velocity = _slide_velocity(target, delta)
 	else:
 		velocity = Vector3(h.x, float(_cfg.jump_ms) if jump else velocity.y, h.z)
 		if falls:
 			velocity.y -= float(_cfg.gravity_ms2) * delta * 0.5
-	if (on_floor or _carry_m > 0.0) and not jump:
+	if (on_floor or _carry_m > 0.0) and not jump and not climbing:
 		_step(h * delta)
 	_air_top_y = global_position.y if on_floor else maxf(_air_top_y, global_position.y)
 	if _carry_m > 0.0:
@@ -274,7 +289,7 @@ func tick(delta: float) -> void:
 		_air_top_y = global_position.y + down_ms * down_ms / (2.0 * float(_cfg.gravity_ms2))
 	step_offset_m = move_toward(step_offset_m, 0.0, float(_cfg.step_return_ms) * delta)
 	_rising = _rising and velocity.y > 0.0 and not is_on_floor()
-	state = State.GROUNDED if is_grounded() else State.AIRBORNE
+	state = State.GROUNDED if climbing or is_grounded() else State.AIRBORNE
 	if jump:
 		jumped.emit()
 
@@ -539,15 +554,44 @@ func _slide_velocity(target: Vector3, delta: float) -> Vector3:
 	return down * along + contour * target.dot(contour) - n * SLIDE_PRESS_MS
 
 
-## The normal of the last slide's contact with a slope between walkable and
-## wall, or zero.
+## The normal of the last slide's contact with a slope too steep to walk: one
+## the body climbs (also from the floor, up to climb_max_deg) or else one it
+## slides down (up to wall_slope_deg); or zero.
 func _sliding_normal() -> Vector3:
-	if is_on_floor():
-		return Vector3.ZERO
 	var wall := deg_to_rad(float(_cfg.wall_slope_deg))
+	var most := deg_to_rad(float(_cfg.climb_max_deg))
+	var slides := Vector3.ZERO
 	for i in get_slide_collision_count():
 		var n := get_slide_collision(i).get_normal()
 		var a := n.angle_to(Vector3.UP)
-		if a > floor_max_angle and a <= wall:
+		if a <= floor_max_angle:
+			continue
+		if a <= most and _pushes_up(n):
 			return n
-	return Vector3.ZERO
+		if a <= wall and not is_on_floor():
+			slides = n
+	return slides
+
+
+## Do the intents push up the slope with this normal, and may the body climb:
+## hands free, not crouched, not overloaded, not exhausted?
+func _pushes_up(n: Vector3) -> bool:
+	if carry_mode != Carry.NONE or crouched or not can_jump():
+		return false
+	var up := Vector2(-n.x, -n.z).normalized()
+	return move.length() > 0.1 and move.normalized().rotated(-yaw).dot(up) > CLIMB_CONE
+
+
+## Velocity up the slope: slower the steeper it is, reached from the speed the
+## body had, so that a fall is slowed and not stopped at once.
+func _climb_velocity(target: Vector3, delta: float) -> Vector3:
+	var n := _slope_normal
+	var up := (Vector3.UP - n * n.dot(Vector3.UP)).normalized()
+	var most := deg_to_rad(float(_cfg.climb_max_deg))
+	climb_steep = clampf(inverse_lerp(floor_max_angle, most, n.angle_to(Vector3.UP)), 0.0, 1.0)
+	var speed := lerpf(float(_cfg.climb_ms), float(_cfg.climb_steep_ms), climb_steep)
+	var contour := n.cross(up).normalized()
+	var side := clampf(target.dot(contour), -speed, speed)
+	var want := up * speed * move.limit_length(1.0).length() + contour * side
+	var now := velocity - n * n.dot(velocity)
+	return now.move_toward(want, float(_cfg.climb_accel_ms2) * delta) - n * SLIDE_PRESS_MS
