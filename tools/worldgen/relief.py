@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from . import geometry, lots, noise, stages  # noqa: F401  (lots registers its stage before this one)
+from . import geometry, lots, noise, roadside, stages  # noqa: F401  (lots registers its stage before this one)
 from .pipeline import stage
 
 SEED_ROLL = 701
@@ -20,12 +20,13 @@ def fade(d, clear_m, full_m):
     return stages.smoothstep(clear_m, full_m, d)
 
 
-def freedom(ctx):
-    """0..1 per sample: how much of the relief the ground may take."""
+def freedom(ctx, beside_ways=False):
+    """0..1 per sample: how much of the relief the ground may take. With
+    `beside_ways` the ways themselves do not hold it."""
     sk, cfg, g = ctx.sketch, ctx.sketch["relief"], ctx.grid
     clear, full = float(cfg["clear_m"]), float(cfg["full_m"])
     out = np.ones((g.nz, g.nx))
-    for rec in ctx.roads:
+    for rec in [] if beside_ways else ctx.roads:
         d = geometry.polyline_distance(g, rec["points"], rec["core_m"] + full) - rec["core_m"]
         out = np.minimum(out, fade(d, clear, full))
     for wl in stages.water_lines(sk):
@@ -98,4 +99,6 @@ def _stage_relief(ctx):
         d = np.hypot(ctx.x[win] - x, ctx.z[win] - z) / r
         h[win] -= depth * np.square(np.maximum(1.0 - d * d, 0.0))
         ctx.pits.append([float(x), float(z), float(r), float(depth)])
+    if "roadside" in ctx.sketch:
+        h += roadside.lift(ctx, freedom(ctx, beside_ways=True))
     ctx.layers["height"] = h
