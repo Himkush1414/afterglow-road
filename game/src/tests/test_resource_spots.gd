@@ -246,3 +246,11 @@ func test_nothing_floats_on_a_slope() -> void:
 	check_eq(heap.origin, steep, "on the ground")
 	var plant := _spots.seat(steep, 0.4, box, {"solid": false, "look": {"blades": {}}})
 	check(plant.basis.y.is_equal_approx(Vector3.UP), "a plant grows upright")
+
+
+func test_what_is_looked_at_gets_brighter_but_does_not_glow() -> void:
+	var leaf := SpotLook.brighter(Color(0.2, 0.4, 0.1), 1.5)
+	check(leaf.is_equal_approx(Color(0.3, 0.6, 0.15)), "a dark colour in full")
+	var white := SpotLook.brighter(Color(0.9, 0.9, 0.8), 1.5)
+	check_near(white.r, 1.0, 1e-5, "a pale one up to white")
+	check_near(white.b / white.r, 0.8 / 0.9, 1e-5, "in its own colour")
