@@ -488,6 +488,7 @@ func _apply_rays(sun_dir: Vector3) -> void:
 	environment.volumetric_fog_anisotropy = float(cfg.anisotropy)
 	environment.volumetric_fog_length = float(cfg.length_m)
 	environment.volumetric_fog_ambient_inject = k * float(cfg.sky_energy)
+	environment.volumetric_fog_sky_affect = float(cfg.get("sky_affect", 1.0))
 	_lights.sun.light_volumetric_fog_energy = lerpf(1.0, float(cfg.sun_energy), k)
 
 
@@ -495,6 +496,10 @@ func _apply_rays(sun_dir: Vector3) -> void:
 ## (08 §2.2, §2.4).
 func _setup_environment(cfg: Dictionary) -> void:
 	_env = cfg
+	var cells: Array = (cfg.get("rays", {}) as Dictionary).get("cells", [])
+	if cells.size() == 2:
+		# across the view and into its depth: finer cells make narrower shafts
+		RenderingServer.environment_set_volumetric_fog_volume_size(int(cells[0]), int(cells[1]))
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	environment.tonemap_exposure = float(cfg.exposure)
 	eye_light.cfg = cfg.get("adapt", {})
