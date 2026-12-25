@@ -3751,6 +3751,46 @@
 				}
 			}
 		},
+		"tuning_flutterers": {
+			"type": "object",
+			"fields": {
+				"count": {
+					"type": "int",
+					"min": 1
+				},
+				"span_m": {
+					"type": "number",
+					"min": 0.005
+				},
+				"radius_m": {
+					"type": "number",
+					"min": 2
+				},
+				"speed_mps": {
+					"type": "number",
+					"min": 0.1
+				},
+				"wind_max_ms": {
+					"type": "number",
+					"min": 0
+				},
+				"biomes": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "int",
+						"min": 0
+					}
+				},
+				"colours": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "string"
+					}
+				}
+			}
+		},
 		"tuning_birds": {
 			"type": "object",
 			"fields": {
@@ -7463,6 +7503,10 @@
 					},
 					"birds": {
 						"type": "tuning_birds",
+						"optional": true
+					},
+					"flutterers": {
+						"type": "tuning_flutterers",
 						"optional": true
 					},
 					"vitals": {

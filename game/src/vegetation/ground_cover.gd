@@ -20,7 +20,22 @@ static func add_to(game: Game) -> GrassField:
 	RockGaps.follow(game.streamer, game.world, fields)
 	game.add_child(PlantBenders.create(fields, _feet.bind(game), _animals.bind(game)))
 	game.add_child(LilyField.create(game.world, game.water))
+	var small := ContentDB.tuning("flutterers")
+	if not small.is_empty():
+		var biomes := PackedInt32Array(small.biomes as Array)
+		var over := func(at: Vector3) -> bool: return biomes.has(game.world.biome_at(at.x, at.z))
+		var on := _lively.bind(game, small)
+		game.add_child(Flutterers.create(small, on, over, game.world.height_at))
 	return fields[0]
+
+
+## By day, dry, and with little wind.
+static func _lively(game: Game, cfg: Dictionary) -> bool:
+	if game.clock.sun_elevation_deg(fmod(game.clock.now_gmin / 60.0, 24.0)) < 6.0:
+		return false
+	if game.rain.is_configured() and game.rain.intensity > 0.0:
+		return false
+	return not game.wind.is_configured() or game.wind.base < float(cfg.wind_max_ms)
 
 
 static func _feet(game: Game) -> Vector3:
