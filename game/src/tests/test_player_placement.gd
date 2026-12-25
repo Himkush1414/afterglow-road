@@ -110,7 +110,7 @@ func test_cancel_rotate_and_invalid() -> void:
 	_player.hold_stack(ItemStack.of(_stone, 1), -1)
 	_player.toggle_placement()
 	_player.placement.rotate_steps(1)
-	check(_player.placement.yaw > 0.0, "rotate turns the ghost")
+	check(_player.placement.yaw < 0.0, "rotate turns the ghost clockwise")
 	await _ticks()
 	check(_player.confirm_placement() == null, "invalid pose not placed")
 	check_eq(_messages.back(), "ghost.steep", "reason reported")

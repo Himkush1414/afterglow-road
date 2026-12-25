@@ -55,7 +55,7 @@ func test_the_grid_of_a_new_building_starts_under_its_foundation() -> void:
 	var grid := Structure.new()
 	grid.xform = spot.xform
 	check(grid.world_place(spot.key).is_equal_approx(spot.pose), "the same place")
-	check_near(spot.pose.basis.get_euler().y, 2.0 * BuildSnap.YAW_STEP, 1e-4)
+	check_near(spot.pose.basis.get_euler().y, -2.0 * BuildSnap.YAW_STEP, 1e-4, "clockwise")
 
 
 func test_a_foundation_near_a_building_joins_it() -> void:

@@ -139,10 +139,11 @@ func _spot(s: Structure, key: Vector4i, dir: int, def: PieceDef, have: Dictionar
 	return spot
 
 
-## A foundation in the open: its middle where one looks, turned with the view.
+## A foundation in the open: its middle where one looks, turned with the view;
+## each turn is a step clockwise, as for a roof.
 func _new_structure(def: PieceDef, eye: Vector3, end: Vector3, turns: int) -> Spot:
 	var way := end - eye
-	var yaw := snappedf(atan2(-way.x, -way.z), YAW_STEP) + turns * YAW_STEP
+	var yaw := snappedf(atan2(-way.x, -way.z), YAW_STEP) - turns * YAW_STEP
 	var turn := Basis(Vector3.UP, yaw)
 	var spot := Spot.new()
 	spot.key = Vector4i(0, 0, 0, Structure.Place.TILE)

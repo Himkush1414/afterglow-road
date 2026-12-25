@@ -111,10 +111,10 @@ func stop() -> void:
 	_lift_m = LIFT_M
 
 
-## Turns the ghost by `steps` rotate steps.
+## Turns the ghost by `steps` rotate steps, clockwise seen from above.
 func rotate_steps(steps: int) -> void:
 	turns += steps
-	yaw = wrapf(yaw + deg_to_rad(_step_deg) * steps, -PI, PI)
+	yaw = wrapf(yaw - deg_to_rad(_step_deg) * steps, -PI, PI)
 
 
 ## Places the ghost for an eye at `origin` looking along `dir` (unit) in
