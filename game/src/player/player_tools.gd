@@ -100,7 +100,7 @@ func tick(delta: float, space: PhysicsDirectSpaceState3D) -> void:
 	swing.tick(delta, _tired())
 	rod.tick(delta)
 	if _held() != null and _held().tool != null:
-		view.choose(_held().tool.tool_class)
+		view.choose(_held().tool.tool_class, swing.stroke % 2 == 1)
 	var bent := is_instance_valid(arms.look) and arms.drawing
 	view.pulled = arms.look.pull_m if bent else 0.0
 	_p.hands.place_left(_supports())
@@ -149,8 +149,12 @@ func motion() -> Vector2:
 		return rod.motion()
 	if arms.armed():
 		return arms.motion()
-	var tick_s := 1.0 / Engine.physics_ticks_per_second
-	return swing.motion(Engine.get_physics_interpolation_fraction() * tick_s)
+	return swing.motion(_ahead_s())
+
+
+## How long ago the last physics tick was.
+static func _ahead_s() -> float:
+	return Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second
 
 
 ## Where the right hand is in the view while it holds a swing tool, so that
@@ -193,7 +197,8 @@ func _supports() -> bool:
 
 func _grip() -> Transform3D:
 	view.edge = _p.hands.held_edge
-	return view.grip(motion(), _contact)
+	var back := 0.0 if rod.holds_rod() or arms.armed() else swing.reached(_ahead_s())
+	return view.grip(motion(), _contact, back)
 
 
 func _held() -> ItemDef:
@@ -217,8 +222,20 @@ func _on_hit() -> void:
 	var touched := _aimed()
 	swing.stopped = not touched.is_empty()
 	var target := ToolTarget.of(touched.get("collider"))
-	var out := strike(target, _p.cam.global_position)
+	var eye := _p.cam.global_transform
+	var out := strike(target, eye.origin)
 	landed.emit(touched, target if is_instance_valid(target) else null, out)
+	var arc := use.arc_deg(_held())
+	if arc <= 0.0 or out == ToolUse.BROKE:
+		return
+	# a blade that sweeps meets every animal on its way
+	for other in hit.sweep(_space, eye, arc):
+		var beside := ToolTarget.of(other.collider)
+		if beside != null and beside != target and beside.tool_class == ToolUse.HUNT:
+			out = strike(beside, eye.origin)
+			landed.emit(other, beside, out)
+			if out == ToolUse.BROKE:
+				return
 
 
 ## What a swing now would touch (ToolHit.cast).

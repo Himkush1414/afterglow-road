@@ -130,6 +130,7 @@
 						"ignite",
 						"water",
 						"stab",
+						"slash",
 						"bow",
 						"sling"
 					]
@@ -2162,6 +2163,25 @@
 		"tuning_gathering": {
 			"type": "object",
 			"fields": {
+				"arc_deg": {
+					"type": "map",
+					"optional": true,
+					"values": {
+						"type": "number",
+						"min": 0,
+						"max": 180
+					}
+				},
+				"works_as": {
+					"type": "map",
+					"optional": true,
+					"values": {
+						"type": "list",
+						"of": {
+							"type": "string"
+						}
+					}
+				},
 				"snare_chance": {
 					"type": "number",
 					"min": 0,
@@ -4697,9 +4717,27 @@
 				}
 			}
 		},
+		"tuning_tool_back_view": {
+			"type": "object",
+			"fields": {
+				"draw": {
+					"type": "tuning_tool_pose"
+				},
+				"strike": {
+					"type": "tuning_tool_pose"
+				},
+				"follow": {
+					"type": "tuning_tool_pose"
+				}
+			}
+		},
 		"tuning_tool_class_view": {
 			"type": "object",
 			"fields": {
+				"back": {
+					"type": "tuning_tool_back_view",
+					"optional": true
+				},
 				"rest": {
 					"type": "tuning_tool_pose",
 					"optional": true

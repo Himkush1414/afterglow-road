@@ -4,7 +4,8 @@ extends RefCounted
 ## poses of its grip (rest, drawn back, strike) blended by ToolSwing.motion,
 ## and an optional fourth, "follow", that a miss swings on to. "classes" gives
 ## a tool class poses, an arc and a support of its own; what it leaves out is
-## as for the others. The grip strikes along an "arc" bulging that far (m).
+## as for the others. Its optional "back" has the poses of every second stroke
+## of a blade that cuts both ways. The grip strikes along an "arc" bulging that far (m).
 ## When the swing will strike something, the strike pose is moved so that the
 ## tool's working edge meets the struck point, so the tool stops on the
 ## surface and never goes into it. Each hand closes around the handle from the
@@ -16,6 +17,7 @@ const KEYS: Array[String] = ["at", "handle", "edge"]
 const EDGE_M := 0.003
 ## The grip never comes nearer to the eye than this (m).
 const NEAREST_M := 0.12
+const BACK := ":back"
 ## Where the right forearm comes from (the left one's is mirrored).
 const ELBOW := Vector3(0.3, -0.6, 0.0)
 
@@ -41,7 +43,10 @@ func setup(cfg: Dictionary) -> bool:
 	_add_set("", cfg)
 	var classes: Dictionary = cfg.get("classes", {})
 	for name: String in classes:
-		_add_set(name, cfg.merged(classes[name], true))
+		var own := cfg.merged(classes[name], true)
+		_add_set(name, own)
+		if own.has("back"):
+			_add_set(name + BACK, own.merged(own.back, true))
 	if not errors.is_empty():
 		_sets.clear()
 		return false
@@ -50,9 +55,11 @@ func setup(cfg: Dictionary) -> bool:
 	return true
 
 
-## Shows the swings of `tool_class` from now on.
-func choose(tool_class: StringName) -> void:
-	_set = _sets.get(String(tool_class), _sets.get("", {}))
+## Shows the swings of `tool_class` from now on; `back`: the stroke the other
+## way, for a class that has one.
+func choose(tool_class: StringName, back := false) -> void:
+	var name := String(tool_class)
+	_set = _sets.get(name + BACK if back else name, _sets.get(name, _sets.get("", {})))
 
 
 func _add_set(name: String, cfg: Dictionary) -> void:
@@ -109,8 +116,13 @@ static func edge_of(item: Node3D, grip: Transform3D, pointed := false) -> Vector
 
 ## The grip in the view for the swing `motion` (x drawn back, y in the strike,
 ## from 1 to 2 on toward the follow pose);
-## `contact`: the point to strike in the view, or INF when there is none.
-func grip(motion: Vector2, contact := Vector3.INF) -> Transform3D:
+## `contact`: the point to strike in the view, or INF when there is none;
+## `reached`: how far the strike went, once the hand comes back from there
+## (ToolSwing.reached): it takes the short way, not the way it came.
+func grip(motion: Vector2, contact := Vector3.INF, reached := 0.0) -> Transform3D:
+	if reached > 0.0 and motion.y < reached:
+		var home := (_set.poses as Array[Transform3D])[0]
+		return grip(Vector2(0.0, reached), contact).interpolate_with(home, 1.0 - motion.y / reached)
 	var poses: Array[Transform3D] = _set.poses
 	var strike := poses[2]
 	if contact.is_finite():

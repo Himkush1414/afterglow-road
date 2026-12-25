@@ -125,3 +125,35 @@ func test_a_hand_closes_from_the_side_of_its_forearm() -> void:
 			var fingers := (grip.basis * Basis(Vector3.UP, turn) * hand.basis).y
 			var way := (grip.origin - elbow).slide(grip.basis.y)
 			check(fingers.angle_to(way) < 1e-3, "at %s, elbow %s" % [motion, elbow])
+
+
+func test_a_blade_goes_back_the_other_way() -> void:
+	var v := ToolView.new()
+	var cfg := CFG.duplicate()
+	var left := {"at": [-0.2, -0.1, -0.4], "handle": [-1, 1, 0], "edge": [0, 0, -1]}
+	var right := {"at": [0.4, -0.3, -0.4], "handle": [1, 0, -0.4], "edge": [0, -1, 0]}
+	cfg.classes = {"slash": {"back": {"draw": left, "strike": right, "follow": right}}}
+	check(v.setup(cfg), ", ".join(v.errors))
+	v.choose(&"slash")
+	var rest := v.grip(Vector2.ZERO)
+	var ahead := v.grip(Vector2(1.0, 0.0))
+	v.choose(&"slash", true)
+	check(v.grip(Vector2.ZERO).is_equal_approx(rest), "from the same rest, so nothing jumps")
+	check(v.grip(Vector2(1.0, 0.0)).origin.x < -0.1 and ahead.origin.x > 0.1, "the other side")
+	v.choose(&"mine", true)
+	check(v.grip(Vector2(1.0, 0.0)).is_equal_approx(ahead), "a class without one keeps its stroke")
+
+
+func test_it_comes_back_the_short_way() -> void:
+	var v := ToolView.new()
+	var cfg := CFG.duplicate()
+	cfg.follow = {"at": [-0.3, -0.4, -0.5], "handle": [-1, -0.2, -0.6], "edge": [0, -1, 0]}
+	check(v.setup(cfg), ", ".join(v.errors))
+	var far := v.grip(Vector2(0.0, 2.0))
+	check(v.grip(Vector2(0.0, 2.0), Vector3.INF, 2.0).is_equal_approx(far), "starts where it was")
+	check(
+		v.grip(Vector2.ZERO, Vector3.INF, 2.0).is_equal_approx(v.grip(Vector2.ZERO)), "ends at rest"
+	)
+	var half := v.grip(Vector2(0.0, 1.0), Vector3.INF, 2.0).origin
+	var mid := (far.origin + v.grip(Vector2.ZERO).origin) * 0.5
+	check(half.distance_to(mid) < 1e-4, "in a straight line")

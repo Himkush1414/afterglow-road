@@ -9,6 +9,8 @@ extends RefCounted
 ## How far the sphere is pushed into what it touched, so that the contact
 ## query sees it (just touching, it often reports nothing).
 const PUSH_M := 0.02
+## Between two looks of a sweep.
+const SWEEP_STEP_DEG := 12.0
 
 var reach_m := 2.5
 var radius_m := 0.15
@@ -29,6 +31,21 @@ func _init() -> void:
 func setup(cfg: Dictionary) -> void:
 	reach_m = float(cfg.get("reach_m", reach_m))
 	radius_m = float(cfg.get("hit_radius_m", radius_m))
+
+
+## What a blade meets that sweeps `arc_deg` across the view of `eye`: one
+## result of `cast` for each body.
+func sweep(space: PhysicsDirectSpaceState3D, eye: Transform3D, arc_deg: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var seen := {}
+	var n := ceili(arc_deg / SWEEP_STEP_DEG)
+	for i in n + 1:
+		var turn := deg_to_rad(arc_deg * (float(i) / n - 0.5))
+		var found := cast(space, eye.origin, -eye.basis.z.rotated(eye.basis.y, turn))
+		if not found.is_empty() and not seen.has(found.collider):
+			seen[found.collider] = true
+			out.append(found)
+	return out
 
 
 ## The first body hit from `origin` along unit `dir` in `space` (call in a

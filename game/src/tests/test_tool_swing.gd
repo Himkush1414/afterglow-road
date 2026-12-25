@@ -142,3 +142,23 @@ func test_a_strike_stops_on_the_target_and_a_miss_swings_on() -> void:
 		check(absf(y - last) < 0.14, "no jump at %.2f s" % (i * 0.01))
 		last = y
 	check_near(last, 0.0, 1e-4, "back in the hold at the end")
+
+
+func test_strokes_are_counted_while_held() -> void:
+	_swing.start(_pick, false)
+	check_eq(_swing.stroke, 0, "the first")
+	_swing.tick(1.25, false)
+	check_eq(_swing.stroke, 1, "the next without a pause")
+	_swing.holding = false
+	_swing.tick(1.3, false)
+	_swing.start(_pick, false)
+	check_eq(_swing.stroke, 0, "from the start after a pause")
+
+
+func test_the_way_back_knows_how_far_the_strike_went() -> void:
+	_swing.start(_pick, false)
+	_swing.stopped = true
+	check_eq(_swing.reached(0.3), 0.0, "still striking")
+	check_near(_swing.reached(1.0), 1.0, 1e-5, "from what it struck")
+	_swing.cancel()
+	check_eq(_swing.reached(1.0), 0.0, "no swing")

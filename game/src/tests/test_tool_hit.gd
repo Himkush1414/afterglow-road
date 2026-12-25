@@ -98,3 +98,15 @@ func test_no_swing_aimed_at_a_trunk_is_lost() -> void:
 		off += int(absf(Vector2(p.x, p.z).length() - 0.14) > 0.01)
 	check_eq(lost, 0, "aimed swings that touched nothing")
 	check_eq(off, 0, "contacts off the outer surface")
+
+
+func test_a_sweep_meets_every_body_once() -> void:
+	var left := _box(Vector3(-0.8, 0, -1.5), Vector3(0.5, 0.5, 0.2))
+	var ahead := _box(Vector3(0, 0, -1.5), Vector3(0.5, 0.5, 0.2))
+	_box(Vector3(2.0, 0, -0.2), Vector3(0.4, 0.4, 0.2))  # beside, outside the arc
+	await _cast()
+	var space := _root.get_world_3d().direct_space_state
+	var met := _hit.sweep(space, Transform3D.IDENTITY, 75.0)
+	check_eq(met.size(), 2, "each body once")
+	check(met.any(func(r: Dictionary) -> bool: return r.collider == left), "the one on the left")
+	check(met.any(func(r: Dictionary) -> bool: return r.collider == ahead), "the one ahead")
