@@ -44,6 +44,21 @@ class OuterRingTest(unittest.TestCase):
         base = stages.macro(x, z, sk, sk["world_seed"], True)
         np.testing.assert_allclose((h - base)[inland & (np.hypot(x - 1000.0, z + 600.0) >= 800.0)], 160.0)
 
+    def test_ridges_break_up_the_backdrop_but_not_the_seam(self):
+        sk = sketch()
+        a = outer.axis(sk)
+        x, z = np.meshgrid(a, a)
+        smooth = outer.heights(sk)
+        sk["outer"]["ridges"] = {"wavelength": 500, "share": 0.6, "edge_m": 300, "soft_m": 370, "top_m": 380, "spurs": {"length_m": 500, "depth_m": 30, "gain": 0.5, "octaves": 1, "slope": [0.03, 0.3]}}
+        h = outer.heights(sk)
+        inside = (x >= 0.0) & (x <= sk["size_m"]) & (z >= 0.0) & (z <= sk["size_m"])
+        np.testing.assert_array_equal(h[inside], smooth[inside], "the map and its edge")
+        np.testing.assert_allclose(h[np.hypot(x - 1000.0, z + 600.0) > 1100.0], smooth[np.hypot(x - 1000.0, z + 600.0) > 1100.0], atol=1e-9)
+        change = (h - smooth)[(z < -300.0) & (np.hypot(x - 1000.0, z + 600.0) < 500.0)]
+        self.assertLess(change.min(), -10.0)
+        self.assertGreater(np.std(change), 5.0)
+        self.assertLess(h[(z < -300.0)].max(), 380.0)
+
     def test_file_bytes(self):
         sk = sketch()
         raw = outer.outer_bytes(sk)
