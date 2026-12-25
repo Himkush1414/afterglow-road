@@ -9,8 +9,6 @@ extends Node3D
 const SHADER := "res://shaders/terrain.gdshader"
 const RESELECT_M := 4.0
 const RESELECT_DEG := 5.0
-## Mesh grid; the shader folds it to fewer quads per patch.
-const MESH_QUADS := 32
 ## Layer textures: <content>/<TEXTURE_DIR>/<TEXTURE_PREFIX><layer>_ah.png and _nra.png.
 const TEXTURE_DIR := "assets/textures/terrain"
 const TEXTURE_PREFIX := "terrain_"
@@ -87,9 +85,9 @@ func setup(world: WorldData) -> bool:
 	_material.set_shader_parameter("height_offset", -world.height_of_code(0))
 	_material.set_shader_parameter("r0", lod.r0)
 	_material.set_shader_parameter("morph_start", lod.morph_start)
-	_material.set_shader_parameter(
-		"base_quads", float(quads) if quads != null else float(TerrainLod.PATCH_QUADS)
-	)
+	var side := int(quads) if quads != null else TerrainLod.PATCH_QUADS
+	_material.set_shader_parameter("base_quads", float(side))
+	_material.set_shader_parameter("mesh_quads", float(side))
 	if not _setup_surface(world):
 		return false
 	if collision == null:
@@ -99,7 +97,7 @@ func setup(world: WorldData) -> bool:
 	_multimesh.instance_count = 0
 	_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_multimesh.use_custom_data = true
-	_multimesh.mesh = _patch_mesh()
+	_multimesh.mesh = patch_mesh(side)
 	_multimesh.instance_count = TerrainLod.MAX_INSTANCES
 	_multimesh.visible_instance_count = 0
 	if _draw == null:
@@ -453,15 +451,16 @@ static func culling_planes(cam: Camera3D) -> Array[Plane]:
 	return out
 
 
-static func _patch_mesh() -> ArrayMesh:
-	var n := MESH_QUADS + 1
+## A flat patch of 1 x 1 with `quads` quads along each side.
+static func patch_mesh(quads: int) -> ArrayMesh:
+	var n := quads + 1
 	var verts := PackedVector3Array()
 	for z in n:
 		for x in n:
-			verts.append(Vector3(float(x) / MESH_QUADS, 0.0, float(z) / MESH_QUADS))
+			verts.append(Vector3(float(x) / quads, 0.0, float(z) / quads))
 	var idx := PackedInt32Array()
-	for z in MESH_QUADS:
-		for x in MESH_QUADS:
+	for z in quads:
+		for x in quads:
 			var a := z * n + x
 			idx.append_array([a, a + 1, a + n, a + 1, a + n + 1, a + n])
 	var arrays := []
