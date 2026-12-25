@@ -424,6 +424,7 @@ func spawn_player() -> void:
 		player.consumer.use_slot(player.inventory, i, clock.now_gmin)
 	inventory_ui.register_action(&"eat", consume)
 	inventory_ui.register_action(&"use", consume)
+	inventory_ui.register_action(&"sharpen", ToolCare.sharpener(player.inventory, player.message))
 	inventory_ui.register_action(&"unequip", func(slot: StringName) -> void: player.unequip(slot))
 	inventory_ui.follow(player.inventory, player.equipment, player.vitals)
 	crafting.attach(player, inventory_ui, toasts, _saved_player.get("crafting"))

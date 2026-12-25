@@ -1,10 +1,11 @@
 class_name ItemActions
 extends RefCounted
 ## Which bag actions an item allows (12 §5, 18 §6, Q-159), in the written
-## order. Whether a slot is free for a split is the panel's check.
+## order. Whether a slot is free for a split and a whetstone is carried is the
+## panel's check.
 
 const ORDER: Array[StringName] = [
-	&"use", &"eat", &"drink", &"equip", &"place", &"split", &"drop", &"empty"
+	&"use", &"eat", &"drink", &"equip", &"place", &"sharpen", &"split", &"drop", &"empty"
 ]
 
 
@@ -18,6 +19,7 @@ static func allowed(s: ItemStack, now_gmin := 0.0) -> Array[StringName]:
 		&"drink": water,
 		&"equip": d.category in [&"clothing", &"bag"],
 		&"place": d.category == &"placeable" or d.place_piece != &"",
+		&"sharpen": ToolCare.is_dull(s, ToolCare.numbers()),
 		&"split": s.n >= 2,
 		&"drop": true,
 		&"empty": water,

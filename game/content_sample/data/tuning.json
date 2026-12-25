@@ -1057,6 +1057,10 @@
 		}
 	},
 	"gathering": {
+		"sharpen": {
+			"classes": ["chop", "cut"],
+			"share": 0.25
+		},
 		"snare_chance": 0.1,
 		"hit_s": {
 			"chop": 0.4,
