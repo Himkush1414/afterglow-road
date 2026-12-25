@@ -44,6 +44,22 @@ func test_setup_on_both_worlds() -> void:
 		check_eq(mat.multimesh.visible_instance_count, _terrain.instances)
 
 
+func test_the_patch_has_no_more_quads_than_are_drawn() -> void:
+	for quads: int in [16, 32]:
+		var mesh := Terrain.patch_mesh(quads)
+		check_eq(mesh.surface_get_array_index_len(0), quads * quads * 6, "%d a side" % quads)
+		check_near(mesh.get_aabb().end.x, 1.0, 1e-4, "one wide")
+		check_near(mesh.get_aabb().end.z, 1.0, 1e-4, "one deep")
+	if not _setup(WorldData.default_dir()):
+		return
+	var side: Variant = Quality.value("terrain_quads")
+	var want := int(side) if side != null else TerrainLod.PATCH_QUADS
+	var drawn := _terrain.draw_node().multimesh.mesh as ArrayMesh
+	check_eq(drawn.surface_get_array_index_len(0), want * want * 6, "as the preset says")
+	var mat := _terrain.draw_node().material_override as ShaderMaterial
+	check_eq(mat.get_shader_parameter("mesh_quads"), float(want), "and the shader knows it")
+
+
 func test_reselects_only_past_the_thresholds() -> void:
 	if not _setup(WorldData.default_dir()):
 		return

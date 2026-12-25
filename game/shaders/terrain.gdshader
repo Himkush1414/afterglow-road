@@ -104,7 +104,8 @@ uniform float wet_band_albedo : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 v_pos;
 
-const float MESH_QUADS = 32.0;
+// Quads along one side of the mesh that is drawn; base_quads or more.
+uniform float mesh_quads = 32.0;
 
 float h_at(ivec2 t) {
 	ivec2 last = textureSize(height_tex, 0) - ivec2(1);
@@ -127,7 +128,7 @@ void vertex() {
 	float quads = fract(INSTANCE_CUSTOM.w) > 0.25 ? base_quads * 0.5 : base_quads;
 	float range = r0 * exp2(level);
 	float step_idx = INSTANCE_CUSTOM.z / (quads * sample_m);
-	vec2 g = floor(round(VERTEX.xz * MESH_QUADS) * (quads / MESH_QUADS));
+	vec2 g = floor(round(VERTEX.xz * mesh_quads) * (quads / mesh_quads));
 	// Morph in the global grid: G = origin / step + g is an exact integer and
 	// step a power of two, so two patches with different origins that share a
 	// vertex compute it bit-identically (a local g would round differently).
