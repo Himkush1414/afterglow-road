@@ -120,13 +120,13 @@ func button_at(at: Vector2) -> StringName:
 	return best
 
 
-## Holds `intent` down or lets it go.
-func hold(intent: StringName, on: bool) -> void:
+## Holds `intent` down or lets it go; `long`: as if held for a while already.
+func hold(intent: StringName, on: bool, long := false) -> void:
 	if on and not intent in held:
 		held.append(intent)
 	elif not on:
 		held.erase(intent)
-	InputRouter.act(intent, on)
+	InputRouter.act(intent, on, long)
 	queue_redraw()
 
 

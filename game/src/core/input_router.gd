@@ -85,8 +85,9 @@ func press(name: StringName) -> void:
 
 
 ## Holds intent `name` down (`on`) or lets it go, for a control on the screen:
-## the same as its key would do.
-func act(name: StringName, on: bool) -> void:
+## the same as its key would do. `long`: it was held long enough already to be a
+## hold.
+func act(name: StringName, on: bool, long := false) -> void:
 	if on == Input.is_action_pressed(name):
 		return
 	if on:
@@ -97,6 +98,9 @@ func act(name: StringName, on: bool) -> void:
 	e.action = name
 	e.pressed = on
 	handle_event(e)
+	if long and _held.has(name):
+		_held[name] = -1.0
+		intent.emit(name, &"hold")
 
 
 ## Turns the view by a finger's way `relative` over the screen.

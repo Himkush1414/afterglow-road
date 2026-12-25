@@ -127,6 +127,59 @@ func test_two_fingers_turn_what_is_being_placed() -> void:
 	InputRouter.intent.disconnect(record)
 
 
+## A finger that rests on a thing points at it, then holds its action down.
+func test_a_long_press_does_what_holding_does() -> void:
+	var sent := []
+	var record := func(name: StringName, kind: StringName) -> void: sent.append([name, kind])
+	InputRouter.intent.connect(record)
+	var p := Player.new()
+	p.interactor = Interactor.new()
+	p.cam = PlayerCamera.new()
+	var thing := Interactable.new()
+	_ui.buttons.player = p
+	var at := _at(0.6, 0.35)
+	_ui.down(0, at)
+	_ui.advance(0.1)
+	check(not p.cam.aim.is_finite(), "a touch is no pointing yet")
+	_ui.advance(0.15)
+	check_eq(p.cam.aim, at, "what is under the finger")
+	_ui.advance(0.4)
+	check_eq(sent, [], "nothing there")
+	p.interactor.focused = thing
+	_ui.advance(0.01)
+	check_eq(sent, [], "nothing to hold on it")
+	thing.hold_key = "prompt.pack"
+	_ui.advance(0.01)
+	check_eq(sent, [[&"interact", &"hold"]], "at once, it rested long enough")
+	_ui.drag(0, at + Vector2(200, 0), Vector2(200, 0))
+	check_eq([p.cam.aim, InputRouter.consume_look_delta()], [at, Vector2.ZERO], "it stays on it")
+	_ui.up(0)
+	check_eq(sent.back(), [&"interact", &"release"])
+	check(not p.cam.aim.is_finite(), "let go")
+	sent.clear()
+	_ui.down(0, at)
+	_ui.drag(0, at + Vector2(_screen.y * 0.03, 0), Vector2(20, 0))
+	_ui.advance(1.0)
+	check_eq(sent, [], "a finger that moved looks around")
+	_ui.up(0)
+	thing.hold_intent = &"secondary"
+	_ui.down(0, at)
+	_ui.advance(0.6)
+	check(Input.is_action_pressed(&"secondary"), "held for as long as the finger is there")
+	UiState.set_mode(UiState.Mode.PANEL, &"bag")
+	_ui.advance(0.01)
+	check(
+		not Input.is_action_pressed(&"secondary") and not p.cam.aim.is_finite(),
+		"not behind a panel"
+	)
+	InputRouter.intent.disconnect(record)
+	_ui.buttons.player = null
+	thing.free()
+	p.interactor.free()
+	p.cam.free()
+	p.free()
+
+
 func test_a_panel_lets_everything_go() -> void:
 	_ui.down(0, _at(0.2, 0.7))
 	_ui.drag(0, _at(0.2, 0.7) + _far(1.0), Vector2.ZERO)

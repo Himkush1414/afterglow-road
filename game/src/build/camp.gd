@@ -81,6 +81,7 @@ func serve(player: Player) -> void:
 	player.place_piece = begin_held
 	player.shelter_at = shelter_at
 	player.work_on_building = _work.press
+	player.interactor.hold_else = _work.hold_intent
 
 
 ## [kind, enclosure 0..1] of the shelter at `pos` (Player.shelter_at).

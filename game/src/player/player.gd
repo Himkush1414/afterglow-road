@@ -932,7 +932,7 @@ func _feed_thermal() -> void:
 ## Picks the focus from the camera (physics state: call in a physics tick).
 func update_focus() -> void:
 	var space := get_world_3d().direct_space_state
-	interactor.update(space, cam.global_position, -cam.global_basis.z)
+	interactor.update(space, cam.global_position, cam.aim_dir())
 
 
 ## Sets the motor's wishes from the intents (see the file comment).

@@ -52,6 +52,9 @@ var lean_m := 0.0
 var kick := ViewKick.new()
 ## Read the look intents from InputRouter in _process (off in tests).
 var reads_input := true
+## The point of the screen a finger rests on, or INF: what is there is meant
+## then, not what is in the middle.
+var aim := Vector2.INF
 
 var _cfg := {}
 var _eye_m := 0.0
@@ -97,6 +100,11 @@ func look(d: Vector2) -> void:
 	var lo := deg_to_rad(float(_cfg.pitch_min_deg))
 	var hi := deg_to_rad(float(_cfg.pitch_max_deg))
 	pitch = clampf(pitch + d.y, lo, hi)
+
+
+## Where one points at things: ahead, or at the finger that rests on one.
+func aim_dir() -> Vector3:
+	return project_ray_normal(aim) if aim.is_finite() else -global_basis.z
 
 
 func _process(delta: float) -> void:
