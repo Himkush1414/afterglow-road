@@ -269,4 +269,6 @@ func _place() -> void:
 		x += pair.size.x + GAP_PX
 		if _device == InputRouter.Device.TOUCH:
 			var at := MOVE_AT if shown[i] == "move" else LOOK_AT
+			if Settings.get_value("controls", "left_handed"):
+				at.x = 1.0 - at.x
 			pair.position = screen * at - pair.size * 0.5

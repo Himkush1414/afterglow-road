@@ -11,7 +11,8 @@ extends Control
 ## What a finger does.
 enum Part { STICK, LOOK, BUTTON, TORCH, THING }
 
-## Shares of the safe area: where the thumb may start the stick.
+## Shares of the safe area: where the thumb may start the stick; on the other
+## side for a left hand.
 const STICK_ZONE := Rect2(0.0, 0.35, 0.4, 0.65)
 ## Shares of the screen's height.
 const STICK_RADIUS := 0.12
@@ -143,8 +144,7 @@ func down(finger: int, at: Vector2) -> void:
 	if slot >= 0:
 		_touch_belt(finger, slot)
 		return
-	var zone := Rect2(safe.position + safe.size * STICK_ZONE.position, safe.size * STICK_ZONE.size)
-	if zone.has_point(at) and not Part.STICK in fingers.values():
+	if stick_zone(safe).has_point(at) and not Part.STICK in fingers.values():
 		fingers[finger] = Part.STICK
 		stick_at = at
 		_push(at)
@@ -156,6 +156,14 @@ func down(finger: int, at: Vector2) -> void:
 		if _looking.size() == 1 and not InputRouter.placing:
 			_resting = finger
 			_rest_at = at
+
+
+## Where in `safe` the thumb may start the stick.
+func stick_zone(safe: Rect2) -> Rect2:
+	var at := STICK_ZONE.position
+	if buttons.left_handed:
+		at.x = 1.0 - STICK_ZONE.end.x
+	return Rect2(safe.position + safe.size * at, safe.size * STICK_ZONE.size)
 
 
 func _touch_belt(finger: int, slot: int) -> void:

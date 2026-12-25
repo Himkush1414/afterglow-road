@@ -2,7 +2,9 @@ class_name TouchButtons
 extends Control
 ## The round buttons of the touch controls (18 §3.4): where each one is, which
 ## intent it holds down, the word on it, and when it is there at all. Drawn
-## here; TouchControls brings the fingers.
+## here; TouchControls brings the fingers. The player may have moved a button,
+## changed its size or how clear it is, and use the other hand (settings
+## touch_layout and left_handed).
 
 ## Intent -> middle and size: x and y as shares of the safe area, the
 ## diameter as a share of the screen's height.
@@ -29,6 +31,9 @@ const WORDS := {
 	&"journal": "intent.journal",
 	&"pause": "intent.pause",
 }
+## What a player may make of a button's size and opacity.
+const SIZES: Array[float] = [0.6, 1.6]
+const OPACITIES: Array[float] = [0.2, 1.0]
 ## A finger may miss the drawn circle by this share of its radius.
 const NEAR := 1.3
 ## The word fills this share of the button; it is at most this share high.
@@ -41,6 +46,11 @@ const TEXT := Color(1.0, 1.0, 1.0, 0.92)
 
 ## Whose hands the buttons serve, or null.
 var player: Player
+## Intent -> [x, y, share of its usual size, opacity] of the buttons that the
+## player changed, always as for the right hand.
+var changed := {}
+## The buttons are on the left, the stick on the right.
+var left_handed := false
 ## The part of the screen they are placed in.
 var safe := Rect2()
 ## Intent -> the word on each button that is there now.
@@ -52,6 +62,46 @@ var held: Array[StringName] = []
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _enter_tree() -> void:
+	Settings.changed.connect(_on_setting)
+	read_settings()
+
+
+func _exit_tree() -> void:
+	Settings.changed.disconnect(_on_setting)
+
+
+func _on_setting(section: String, key: String) -> void:
+	if section == "controls" and key in ["touch_layout", "left_handed"]:
+		read_settings()
+
+
+## Takes the layout from the settings; what makes no sense there is left out.
+func read_settings() -> void:
+	left_handed = Settings.get_value("controls", "left_handed")
+	changed = {}
+	var saved: Dictionary = Settings.get_value("controls", "touch_layout")
+	for key: String in saved:
+		var v: Variant = saved[key]
+		if not LAYOUT.has(StringName(key)) or not v is Array or (v as Array).size() != 4:
+			continue
+		if (v as Array).all(func(n: Variant) -> bool: return n is float or n is int):
+			changed[StringName(key)] = [
+				clampf(v[0], 0.0, 1.0),
+				clampf(v[1], 0.0, 1.0),
+				clampf(v[2], SIZES[0], SIZES[1]),
+				clampf(v[3], OPACITIES[0], OPACITIES[1]),
+			]
+	queue_redraw()
+
+
+## `intent`'s button: [x, y, share of its usual size, opacity], as for the
+## right hand.
+func layout_of(intent: StringName) -> Array:
+	var usual: Vector3 = LAYOUT[intent]
+	return changed.get(intent, [usual.x, usual.y, 1.0, 1.0])
 
 
 ## Looks again which buttons are there.
@@ -100,12 +150,14 @@ func _to_hold(key: String) -> String:
 
 ## The middle of `intent`'s button.
 func middle(intent: StringName) -> Vector2:
-	var at: Vector3 = LAYOUT[intent]
-	return safe.position + safe.size * Vector2(at.x, at.y)
+	var at := layout_of(intent)
+	var x: float = 1.0 - at[0] if left_handed else at[0]
+	return safe.position + safe.size * Vector2(x, at[1])
 
 
 func radius(intent: StringName) -> float:
-	return (LAYOUT[intent] as Vector3).z * get_viewport_rect().size.y * 0.5
+	var share: float = layout_of(intent)[2]
+	return (LAYOUT[intent] as Vector3).z * share * get_viewport_rect().size.y * 0.5
 
 
 ## The button a finger at `at` means: the one it is relatively nearest to, or &"".
@@ -135,8 +187,10 @@ func _draw() -> void:
 	for intent: StringName in shown:
 		var at := middle(intent)
 		var r := radius(intent)
-		draw_circle(at, r, BACK_HELD if intent in held else BACK, true, -1.0, true)
-		draw_arc(at, r, 0.0, TAU, 40, RIM, maxf(r * 0.03, 1.0), true)
+		var clear := Color(1.0, 1.0, 1.0, float(layout_of(intent)[3]))
+		var back := BACK_HELD if intent in held else BACK
+		draw_circle(at, r, back * clear, true, -1.0, true)
+		draw_arc(at, r, 0.0, TAU, 40, RIM * clear, maxf(r * 0.03, 1.0), true)
 		var word: String = shown[intent]
 		var px := int(r * 2.0 * WORD_HIGH)
 		var wide := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
@@ -145,4 +199,4 @@ func _draw() -> void:
 			wide = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		var base := (font.get_ascent(px) - font.get_descent(px)) * 0.5
 		var from := at + Vector2(-wide * 0.5, base)
-		draw_string(font, from, word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, TEXT)
+		draw_string(font, from, word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, TEXT * clear)

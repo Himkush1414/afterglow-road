@@ -127,6 +127,35 @@ func test_two_fingers_turn_what_is_being_placed() -> void:
 	InputRouter.intent.disconnect(record)
 
 
+func test_the_player_arranges_the_buttons() -> void:
+	var b := _ui.buttons
+	var usual := _button(&"jump")
+	var size := b.radius(&"jump")
+	Settings.set_value(
+		"controls",
+		"touch_layout",
+		{"jump": [0.7, 0.3, 1.5, 0.5], "crouch": [0.5, 0.5, 9.0, 0.0], "use": "?", "drop": [1, 2]}
+	)
+	check(b.middle(&"jump").is_equal_approx(_at(0.7, 0.3)), "where it was put")
+	check_near(b.radius(&"jump"), size * 1.5, 0.01, "as large as wanted")
+	check_eq(b.button_at(_at(0.7, 0.3)), &"jump", "and there it is pressed")
+	check(b.button_at(usual) != &"jump", "no longer where it was")
+	check_eq(b.layout_of(&"crouch"), [0.5, 0.5, 1.6, 0.2], "within reason")
+	check_eq(b.changed.size(), 2, "nonsense is left out")
+	Settings.set_value("controls", "touch_layout", {})
+	check(b.middle(&"jump").is_equal_approx(usual), "back to the usual place")
+
+
+func test_the_left_hand_gets_the_buttons() -> void:
+	Settings.set_value("controls", "left_handed", true)
+	check(_button(&"primary").x < _screen.x * 0.5, "the buttons change sides")
+	_ui.down(0, _at(0.8, 0.7))
+	check_eq(_ui.fingers.values(), [TouchControls.Part.STICK], "so does the stick")
+	_ui.down(1, _at(0.35, 0.5))
+	check_eq(_ui.fingers[1], TouchControls.Part.LOOK)
+	Settings.set_value("controls", "left_handed", false)
+
+
 ## A finger that rests on a thing points at it, then holds its action down.
 func test_a_long_press_does_what_holding_does() -> void:
 	var sent := []
