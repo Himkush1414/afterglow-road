@@ -109,11 +109,15 @@ class MaskTest(unittest.TestCase):
         far = self.at(700, 900)
         self.assertEqual(int(far[1]), 0, "far from water, not wet biome")
 
-    def test_rock_where_steep(self):
-        nx, nz = derive.normals(self.ctx)
-        slope = np.degrees(np.arccos(np.sqrt(np.maximum(1 - nx * nx - nz * nz, 0))))
-        np.testing.assert_array_equal(self.m[..., 2] == 255, slope > 38.0)
-        self.assertTrue((self.m[..., 2] == 255).any(), "the scarp is rock")
+    def test_banks_of_earth(self):
+        self.assertEqual(int(self.m[..., 2].max()), 0, "none without a roadside group")
+        self.ctx.earth = np.zeros(self.ctx.layers["height"].shape, dtype=np.uint8)
+        self.ctx.earth[500:520, 400:420] = 255
+        try:
+            m = derive.mask_rgba(self.ctx)
+        finally:
+            self.ctx.earth = None
+        self.assertEqual((int((m[..., 2] == 255).sum()), int(m[252, 202, 2])), (100, 255))
 
 
 class MinMaxTest(unittest.TestCase):

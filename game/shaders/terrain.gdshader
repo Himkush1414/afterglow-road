@@ -285,13 +285,19 @@ void fragment() {
 				w[layer] += bw;
 			}
 		}
-		float slope = degrees(acos(clamp(n.y, -1.0, 1.0)));
+		// uneven, because the normals have cells wider than a bank
+		float slope = degrees(acos(clamp(n.y, -1.0, 1.0))) + (wander.x + wander.y) * 9.0;
+		vec4 m = use_mask ? texture(mask_tex, (map + wander * 1.6) / size_m) : vec4(0.0);
 		for (int s = 0; s < 2; s++) {
 			float half_band = max(slope_blend_deg * 0.5, 0.001);
-			pull(w, slope_layer[s], smoothstep(slope_deg[s] - half_band, slope_deg[s] + half_band, slope));
+			float steep = smoothstep(slope_deg[s] - half_band, slope_deg[s] + half_band, slope);
+			pull(w, slope_layer[s], steep * (1.0 - m.b));
+			// a bank of earth: bare soil between the grass
+			if (s == 0) {
+				pull(w, dirt_layer, steep * m.b * smoothstep(-0.05, 0.25, wander.y));
+			}
 		}
 		if (use_mask) {
-			vec4 m = texture(mask_tex, (map + wander * 1.6) / size_m);
 			pull(w, dirt_layer, m.r);
 			pull(w, mud_layer, m.g);
 			soaked = max(soaked, shore_wet * smoothstep(0.1, 0.7, m.g));

@@ -100,5 +100,7 @@ def _stage_relief(ctx):
         h[win] -= depth * np.square(np.maximum(1.0 - d * d, 0.0))
         ctx.pits.append([float(x), float(z), float(r), float(depth)])
     if "roadside" in ctx.sketch:
-        h += roadside.lift(ctx, freedom(ctx, beside_ways=True))
+        up = roadside.lift(ctx, freedom(ctx, beside_ways=True))
+        ctx.earth = (np.clip(np.abs(up) / 0.3, 0.0, 1.0) * 255.0).astype(np.uint8)
+        h += up
     ctx.layers["height"] = h
