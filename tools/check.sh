@@ -60,6 +60,11 @@ report() {
 			printf '\n--- %s (failures) ---\n' "${name}"
 			grep -A 8 '^FAIL  ' "${log}" | grep -E '^(FAIL  |      - |--$)'
 		fi
+		# The same for the Python suites, with the end of each traceback.
+		if grep -qE '^(FAIL|ERROR): ' "${log}"; then
+			printf '\n--- %s (failures) ---\n' "${name}"
+			grep -E -A 40 '^(FAIL|ERROR): ' "${log}" | grep -E '^(FAIL|ERROR): |^  File|^[A-Za-z_.]*(Error|Exception|Interrupt)\b' | head -n 60
+		fi
 		printf '\n--- %s (last 30 lines) ---\n' "${name}"
 		tail -n 30 "${log}"
 	done
