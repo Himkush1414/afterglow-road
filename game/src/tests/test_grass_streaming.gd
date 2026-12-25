@@ -191,6 +191,30 @@ func test_added_cells_draw_only_what_the_fade_shows() -> void:
 	check_eq(hidden_shown, 0, "no plant past a cut is one the fade shows")
 
 
+func test_far_cells_get_the_simpler_meshes() -> void:
+	var cfg := CFG.duplicate(true)
+	cfg["far_m"] = 10
+	if not _setup(cfg):
+		return
+	var simple: Array[Mesh] = []
+	for m in _field._meshes:
+		simple.append(BoxMesh.new() if m != null else null)
+	_field._far_meshes = simple
+	for x: float in [220.0, 260.0]:
+		var eye := _eye(x, 208.0)
+		if not check(_settle(eye), "settled"):
+			return
+		var seen := {true: 0, false: 0}
+		var m := _field._world.world_to_map(eye)
+		for c: Vector2i in _field.added_cells():
+			var far := _field._cell_distance(m, c) > 10.0
+			for pair: Array in _field._cells[c][2]:
+				var mesh := (pair[0] as MultiMesh).mesh
+				seen[far] += 1
+				check(mesh == (simple if far else _field._meshes)[pair[2]], "far %s" % far)
+		check(seen[true] > 0 and seen[false] > 0, "both kinds: %s" % seen)
+
+
 func test_nothing_grows_on_the_rocks_of_a_region() -> void:
 	if not _setup():
 		return

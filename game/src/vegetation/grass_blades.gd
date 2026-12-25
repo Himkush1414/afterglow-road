@@ -21,6 +21,11 @@ const STEM_SHARE := 0.26
 const STEM_SIDES := 3
 ## How far the leaflets of a frond face to their side.
 const FROND_FOLD := 0.45
+## Seen from afar: every how many-th blade is kept, how much wider it is, and
+## how much larger the fewer bells of a spire and leaflets of a frond are.
+const FAR_EVERY := 3
+const FAR_WIDE := 2.4
+const FAR_LARGE := 1.6
 ## Golden angle: spreads blades evenly round the plant.
 const TURN := 2.39996
 
@@ -36,8 +41,9 @@ const TURN := 2.39996
 ## cup (0..1) gives a flower broad petals that rise to a bowl; florets (a
 ## number) makes a spire of small bells round the upper spire_m of the stem.
 ## `segments`: parts a blade is bent in. The same `seed_value` gives the
-## same plant.
-static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3) -> ArrayMesh:
+## same plant. `far`: the same plant for a look from afar, with about a
+## quarter of the triangles (twigs with broad leaves stay as they are).
+static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3, far := false) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var st := SurfaceTool.new()
@@ -61,6 +67,9 @@ static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3) -> ArrayMe
 			lean *= 0.4
 		var side := out.cross(Vector3.UP).rotated(Vector3.UP, rng.randf_range(-0.7, 0.7))
 		var blade := Blade.new(root, out * lean, height, side, rng.randf())
+		if far and not cfg.has("leaf_width"):
+			_far_blade(st, blade, cfg, i)
+			continue
 		if leaflets > 0:
 			var longest := float(cfg.leaflet_m) * height / float(heights[1])
 			if cfg.has("leaf_width"):
@@ -138,6 +147,34 @@ static func _strip(st: SurfaceTool, b: Blade, width: float, segments: int) -> vo
 		_vertex(st, b, b.at(t0) - w0, t0, 0.0, -w0)
 		_vertex(st, b, b.at(t1) + w1, t1, 0.0, w1)
 		_vertex(st, b, b.at(t1) - w1, t1, 0.0, -w1)
+
+
+## Blade `i` of a plant seen from afar.
+static func _far_blade(st: SurfaceTool, b: Blade, cfg: Dictionary, i: int) -> void:
+	var leaflets := int(cfg.get("leaflets", 0))
+	var width := float(cfg.width_m) * FAR_WIDE
+	if leaflets > 0:
+		var longest := float(cfg.leaflet_m) * b.height / float(cfg.height_m[1])
+		_frond(st, b, ceili(leaflets * 0.5), longest * 1.2)
+	elif i >= int(cfg.get("heads", 0)):
+		if i % FAR_EVERY == 0:
+			_strip(st, b, width, 1)
+	else:
+		_strip(st, b, width * 0.6, 1)
+		var size := float(cfg.head_m)
+		if cfg.has("head_width"):
+			_club(st, b, size, float(cfg.head_width) * 0.5)
+		elif cfg.has("florets"):
+			var florets := ceili(int(cfg.florets) / 3.0)
+			_spire(st, b, florets, size * FAR_LARGE, float(cfg.spire_m))
+		elif int(cfg.get("petals", 0)) == 0:
+			_head(st, b, 0, size)
+		else:
+			var u := b.side * size
+			var v := (Vector3.UP + b.lean.normalized() * 0.5).cross(b.side).normalized() * size
+			var top := b.at(1.0)
+			for p: Vector3 in [u, v, -u, -u, -v, u]:
+				_vertex(st, b, top + p, 1.0, PETAL)
 
 
 ## A round stem as thick at the top as below: a blade's tip is so thin that

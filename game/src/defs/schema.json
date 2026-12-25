@@ -4308,6 +4308,11 @@
 		"tuning_grass": {
 			"type": "object",
 			"fields": {
+				"far_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
 				"patches": {
 					"type": "object",
 					"optional": true,
