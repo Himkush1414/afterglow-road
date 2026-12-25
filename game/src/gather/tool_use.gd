@@ -54,9 +54,24 @@ func power(tool: ItemDef, node_class: StringName, min_tier: int) -> float:
 		return tool.tool.power if tool != null and tool.tool != null else 0.0
 	if tool == null or tool.tool == null:
 		return hands if node_class == DIG and min_tier <= 0 else 0.0
-	if tool.tool.tool_class != node_class or tool.tool.tier < min_tier:
+	if not covers(tool.tool.tool_class, node_class) or tool.tool.tier < min_tier:
 		return 0.0
 	return tool.tool.power
+
+
+## Whether tools of `tool_class` do the work of `node_class`: their own, and
+## what the optional "works_as" of the tuning adds.
+func covers(tool_class: StringName, node_class: StringName) -> bool:
+	if tool_class == node_class:
+		return true
+	return String(node_class) in _cfg.get("works_as", {}).get(String(tool_class), [])
+
+
+## How wide a swing of `tool` sweeps, degrees (0: it only strikes ahead).
+func arc_deg(tool: ItemDef) -> float:
+	if tool == null or tool.tool == null:
+		return 0.0
+	return float(_cfg.get("arc_deg", {}).get(String(tool.tool.tool_class), 0.0))
 
 
 ## Charges one damaging hit to the tool stack `s` (null: bare hands); true
@@ -87,5 +102,7 @@ func resolve(s: ItemStack, target: ToolTarget, from := Vector3.ZERO) -> StringNa
 	if p <= 0.0:
 		return WRONG
 	target.struck.emit(p, from)
-	var used := def != null and def.tool != null and def.tool.tool_class == target.tool_class
+	var used := def != null and def.tool != null
+	if used and target.tool_class != HUNT:
+		used = covers(def.tool.tool_class, target.tool_class)
 	return BROKE if used and wear_hit(s) else HIT

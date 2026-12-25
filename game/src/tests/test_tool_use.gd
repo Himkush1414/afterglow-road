@@ -163,3 +163,24 @@ func test_a_strike_carries_the_hitter_position() -> void:
 	_use.resolve(ItemStack.of(_pick, 1), rock, Vector3(4, 5, 6))
 	check_eq(at, [Vector3(4, 5, 6)] as Array[Vector3])
 	rock.free()
+
+
+func test_a_class_may_do_the_work_of_another() -> void:
+	var sword := _tool(&"sword", &"slash", 2, 30.0, 200)
+	check_eq(_use.power(sword, &"cut", 1), 0.0, "not without the data")
+	check_eq(_use.arc_deg(sword), 0.0, "no sweep either")
+	var cfg: Dictionary = _use._cfg.duplicate()
+	cfg.merge({"works_as": {"slash": ["cut"]}, "arc_deg": {"slash": 70.0}})
+	check(_use.setup(cfg), ", ".join(_use.errors))
+	check_eq(_use.power(sword, &"cut", 1), 30.0, "cuts reeds")
+	check_eq(_use.power(sword, &"chop", 1), 0.0, "fells no tree")
+	check_eq(_use.arc_deg(sword), 70.0, "sweeps")
+	check_eq(_use.arc_deg(null), 0.0, "hands do not")
+
+
+func test_hunting_wears_the_weapon() -> void:
+	var animal := _target(ToolUse.HUNT, 0)
+	var axe := ItemStack.of(_axe, 1)
+	check_eq(_use.resolve(axe, animal), ToolUse.HIT)
+	check_eq(axe.dur, 119, "one point a hit")
+	animal.free()

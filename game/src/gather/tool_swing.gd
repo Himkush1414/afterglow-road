@@ -27,6 +27,9 @@ const AFTER_SHARE := 0.45
 var stopped := false
 ## Whether the swing action is held (the next swing follows).
 var holding := false
+## How many swings came before this one without a pause (a blade goes back the
+## other way on every second one).
+var stroke := 0
 var errors: PackedStringArray = []
 
 var _cfg := {}
@@ -91,12 +94,25 @@ func motion(ahead_s := 0.0) -> Vector2:
 	return Vector2(0.0, far * (1.0 - smoothstep(_hit_s + wait, _cycle_s, t)))
 
 
+## How far the strike went (as motion().y) once the hand is on its way back,
+## `ahead_s` after the last tick; 0 before that.
+func reached(ahead_s := 0.0) -> float:
+	var after := _cycle_s - _hit_s
+	if not busy() or after <= 0.0:
+		return 0.0
+	var wait := minf(float(_shape.stop_s if stopped else _shape.follow_s), after * AFTER_SHARE)
+	if _t + ahead_s < _hit_s + wait:
+		return 0.0
+	return 1.0 if stopped or wait <= 0.0 else 1.0 + float(_shape.follow)
+
+
 ## Starts swinging `tool` (null: bare hands) and holds; false while a
 ## swing is under way or when it does not swing.
 func start(tool: ItemDef, tired: bool) -> bool:
 	if busy() or not can_swing(tool):
 		return false
 	holding = true
+	stroke = 0
 	_begin(tool, tired, 0.0)
 	return true
 
@@ -120,6 +136,7 @@ func tick(delta: float, tired: bool) -> void:
 	var over := _t - _cycle_s
 	_t = -1.0
 	if holding:
+		stroke += 1
 		_begin(_tool, tired, over)
 
 
