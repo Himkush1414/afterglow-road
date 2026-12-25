@@ -7,6 +7,8 @@ extends WorldEnvironment
 ## over the minute's real length without any per-frame parameter change.
 
 const SHADER := "res://shaders/sky.gdshader"
+## The same with clouds one looks into (not on the mobile renderer).
+const DEEP_SHADER := "res://shaders/sky_deep.gdshader"
 ## Supported radiance sizes, in Sky.RadianceSize order.
 const RADIANCE_SIZES: Array[int] = [32, 64, 128, 256, 512, 1024, 2048]
 ## Sun elevations (degrees) where the stars start and finish fading in.
@@ -21,6 +23,10 @@ const HITCH_S := 0.2
 const HAZE_SKY := 0.3
 ## The dawn mist thins out over this height above mist_top_y (metres).
 const MIST_EDGE_M := 60.0
+## How much of its colour and of its light the sky loses under the darkest
+## clouds.
+const OVERCAST_GREY := 0.85
+const OVERCAST_DIM := 0.2
 ## Values blended by the shader, without their prev_/next_ prefix.
 ## Sky brightness (linear) at which bounced light starts to have its own
 ## colour, and from which it has all of it.
@@ -48,10 +54,12 @@ const GLOW_STEP_DEG := 0.25
 ## Cloud noise textures: side in pixels and FastNoiseLite settings
 ## (frequency per pixel, octaves, seed).
 const NOISE_SIDE := 512
-const CUMULUS_NOISE := [0.008, 5, 11]
+const CUMULUS_NOISE := [0.0125, 5, 11]
 const CIRRUS_NOISE := [0.006, 4, 23]
+const PUFF_NOISE := [0.07, 3, 37]
+const PUFF_SIDE := 64
 ## Metres per repeat of the cumulus noise, in the sky and in its shadow.
-const CUMULUS_TILE_M := 3600.0
+const CUMULUS_TILE_M := 5600.0
 
 var errors: PackedStringArray = []
 var material: ShaderMaterial
@@ -125,7 +133,8 @@ func setup(
 		errors.append("radiance size %d is not one of %s" % [radiance_size, RADIANCE_SIZES])
 		size_index = RADIANCE_SIZES.find(128)
 	material = ShaderMaterial.new()
-	material.shader = load(SHADER)
+	var deep := Water.uses_desktop_path()
+	material.shader = load(shader_path())
 	sky = Sky.new()
 	sky.sky_material = material
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -145,6 +154,8 @@ func setup(
 	material.set_shader_parameter("cumulus_tex", cumulus_texture)
 	material.set_shader_parameter("cirrus_tex", cirrus_texture)
 	material.set_shader_parameter("cumulus_tile_m", CUMULUS_TILE_M)
+	if deep:
+		material.set_shader_parameter("puff_tex", puff_texture(PUFF_NOISE))
 	RenderingServer.global_shader_parameter_set("cloud_shadow_tex", cumulus_texture)
 	RenderingServer.global_shader_parameter_set("cloud_shadow_tile_m", CUMULUS_TILE_M)
 	RenderingServer.global_shader_parameter_set("cloud_time_rollover_s", rollover)
@@ -277,9 +288,9 @@ func values_at(gmin: float) -> Dictionary:
 	var p := _clock.moon_phase(gmin)
 	var fade := clampf((STARS_FROM_DEG - e) / (STARS_FROM_DEG - STARS_FULL_DEG), 0.0, 1.0)
 	return {
-		"zenith": r.zenith,
-		"horizon": r.horizon,
-		"horizon_sun": r.horizon_sun,
+		"zenith": overcast(r.zenith, cloud_darkness),
+		"horizon": overcast(r.horizon, cloud_darkness),
+		"horizon_sun": overcast(r.horizon_sun, cloud_darkness),
 		"sun_colour": r.sun_colour,
 		"sun_dir": SkyLights.direction(e, _clock.sun_azimuth_deg(hours)),
 		"moon_dir":
@@ -291,6 +302,18 @@ func values_at(gmin: float) -> Dictionary:
 		"glow": glow_strength(e),
 		"ambient_energy": r.ambient_energy,
 	}
+
+
+## The sky shader for the renderer and preset in use.
+static func shader_path() -> String:
+	return DEEP_SHADER if Water.uses_desktop_path() else SHADER
+
+
+## Sky colour `c` under clouds as dark as `darkness` (0..1): greyer and dimmer.
+static func overcast(c: Color, darkness: float) -> Color:
+	var grey := c.srgb_to_linear().get_luminance()
+	var tone := Color(grey, grey, grey).linear_to_srgb()
+	return c.lerp(tone, OVERCAST_GREY * darkness).darkened(OVERCAST_DIM * darkness)
 
 
 ## Light thrown back by leaves and ground: the `colour` of the "bounce"
@@ -545,6 +568,26 @@ static func noise_texture(spec: Array) -> NoiseTexture2D:
 	tex.height = NOISE_SIDE
 	tex.seamless = true
 	tex.generate_mipmaps = true
+	tex.noise = noise
+	return tex
+
+
+## Tiling round billows: bright in the middle of each, dark between them.
+static func puff_texture(spec: Array) -> NoiseTexture3D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+	noise.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.frequency = float(spec[0])
+	noise.fractal_octaves = int(spec[1])
+	noise.seed = int(spec[2])
+	var tex := NoiseTexture3D.new()
+	tex.width = PUFF_SIDE
+	tex.height = PUFF_SIDE
+	tex.depth = PUFF_SIDE
+	tex.seamless = true
+	tex.invert = true
 	tex.noise = noise
 	return tex
 
