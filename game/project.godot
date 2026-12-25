@@ -56,6 +56,10 @@ locale/translations=PackedStringArray("res://ui/i18n/ui.en.translation")
 
 [shader_globals]
 
+frame_beat={
+"type": "float",
+"value": 0.0
+}
 cloud_shadow_tex={
 "type": "sampler2D",
 "value": ""

@@ -43,7 +43,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (!tree_dither_keep(vis, FRAGCOORD.xy)) {
+	if (!tree_dither_keep(vis, FRAGCOORD.xy, IN_SHADOW_PASS ? 0.0 : frame_beat)) {
 		discard;
 	}
 	vec4 c = texture(atlas_ca, cell_uv);

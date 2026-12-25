@@ -214,6 +214,7 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	play_seconds += delta
+	ShaderClock.tick(get_viewport().use_taa)
 	if vitals_hud != null and player != null:
 		vitals_hud.always = Settings.get_value("gameplay", "always_vitals") == true
 		vitals_hud.minimal = Settings.get_value("gameplay", "minimal_hud") == true
