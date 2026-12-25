@@ -29,6 +29,8 @@ uniform vec3 head_colour : source_color = vec3(0.6, 0.52, 0.35);
 uniform vec3 centre_colour : source_color = vec3(0.75, 0.6, 0.15);
 // Stones and twigs: no light shines through them.
 uniform bool solid = false;
+// 0 round, 1 broken: how far a stone's faces are flat.
+uniform float facets : hint_range(0.0, 1.0) = 0.0;
 uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
 // Mesh height at scale 1, in metres.
 uniform float blade_height_m = 0.5;
@@ -130,7 +132,11 @@ void fragment() {
 		vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		float spots = texture(wind_noise, at.xz * 0.9 + at.y * 0.7).r * 0.6;
 		spots += texture(wind_noise, at.zx * 3.1 - at.y).r * 0.4;
-		c *= tint * (0.45 + 1.1 * spots);
+		// each its own kind of stone: greyer and bluer, or warmer
+		float kind = fract(COLOR.b * 7.7) - 0.5;
+		c *= tint * (0.45 + 1.1 * spots) * (1.0 + kind * vec3(0.22, 0.04, -0.2));
+		vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		NORMAL = normalize(mix(NORMAL, face * sign(dot(face, NORMAL)), facets));
 	} else {
 		c = plant_colour(c * tint);
 	}
