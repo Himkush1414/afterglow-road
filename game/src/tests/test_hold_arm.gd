@@ -92,3 +92,20 @@ func test_a_skeleton_without_arms_is_refused() -> void:
 	bare.add_child(arm)
 	check(not arm.setup(), "refused")
 	bare.free()
+
+
+func test_the_shoulder_follows_the_view() -> void:
+	if not check(_arm.setup(), "arm found"):
+		return
+	var eye := Vector3(0.0, 1.65, 0.0)
+	var by := Basis(Vector3.RIGHT, deg_to_rad(70.0))
+	_arm.lean = Transform3D(by, eye - by * eye)
+	var target := eye + by * Vector3(-0.2, -0.27, 0.3)
+	await _solve(target, 1.0)
+	check_near(_hand.origin.distance_to(target), 0.0, 1e-3, "the hand is where it was")
+	check_near(_shoulder.distance_to(_arm.lean * SHOULDER), 0.0, 1e-3, "the shoulder went along")
+	await _solve(target, 0.0)
+	check_near(_shoulder.distance_to(SHOULDER), 0.0, 1e-3, "not without anything to hold")
+	_arm.reach = 1.0
+	await _solve(target, 0.0)
+	check_near(_shoulder.distance_to(_arm.lean * SHOULDER), 0.0, 1e-3, "but while it reaches")

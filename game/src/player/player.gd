@@ -716,6 +716,7 @@ func _attach_hands() -> bool:
 	if not hands.setup(body.skeleton, ContentDB.tuning("hands")):
 		errors.append_array(hands.errors)
 		return false
+	hands.arm = body.hold_arm
 	return true
 
 

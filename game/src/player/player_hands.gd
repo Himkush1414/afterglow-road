@@ -38,8 +38,12 @@ var held_pose := ""
 var held_edge := Vector3.ZERO
 ## The item in the left hand, or null.
 var held_left: Node3D
+## The solver that keeps the right hand in the view; its shoulder goes along
+## with the view while the hand reaches. Null: the shoulder stays.
+var arm: HoldArm
 ## The sleeves of both arms (first person only).
 var _sleeves: Array[MeshInstance3D] = []
+var _right_pole := Vector3.ZERO
 
 var _cfg := {}
 var _right_ik: TwoBoneIK3D
@@ -92,6 +96,7 @@ func setup(skel: Skeleton3D, cfg: Dictionary) -> bool:
 		for hand: BoneAttachment3D in [_attach, _attach_left]:
 			hand.add_child(_cuff(_cfg.cuff))
 	_right_ik = _arm_ik("RightArmIK", RIGHT_ARM, _reach_target)
+	_right_pole = _pole_of(_right_ik).position
 	_left_ik = _arm_ik("LeftArmIK", LEFT_ARM, null)
 	return true
 
@@ -228,6 +233,7 @@ func advance(delta: float) -> void:
 	var s := smoothstep(0.0, 1.0, _t)
 	_right_ik.active = true
 	_right_ik.influence = s if _phase == 1 else 1.0 - s
+	_lean_reach()
 	if _t < 1.0:
 		return
 	if _phase == 1:
@@ -238,6 +244,15 @@ func advance(delta: float) -> void:
 		_phase = 0
 		_right_ik.influence = 0.0
 		_right_ik.active = false
+		_lean_reach()
+
+
+## The shoulder and the elbow of the reaching arm go along with the view.
+func _lean_reach() -> void:
+	if arm == null:
+		return
+	arm.reach = _right_ik.influence
+	_pole_of(_right_ik).position = _right_pole.lerp(arm.lean * _right_pole, arm.reach)
 
 
 ## Shows the sleeves of the hands that are drawn (PlayerBody.hands_shown).
@@ -319,6 +334,10 @@ func _arm_ik(ik_name: String, bones: Array[String], target: Node3D) -> TwoBoneIK
 	ik.influence = 0.0
 	ik.active = false
 	return ik
+
+
+static func _pole_of(ik: TwoBoneIK3D) -> Node3D:
+	return ik.get_node(ik.get_pole_node(0)) as Node3D
 
 
 ## `node`'s transform relative to `ancestor`, from local transforms.

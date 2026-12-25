@@ -23,6 +23,12 @@ var pitch := 0.0
 ## tool, ToolView); only while `turn_set`.
 var turn := Quaternion.IDENTITY
 var turn_set := false
+## Moves the shoulder and the elbow with the view (skeleton space): while the
+## view looks down, an upright body has both in front of the eye.
+var lean := Transform3D.IDENTITY
+## 0..1: how far the shoulder goes along while the hand reaches for something
+## (PlayerHands solves that arm from where the shoulder is then).
+var reach := 0.0
 
 var _bones: Array[int] = []
 var _elbow := ELBOW
@@ -39,9 +45,14 @@ func setup(side := "Right") -> bool:
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var skel := get_skeleton()
-	if skel == null or amount <= 0.0 or _bones.is_empty() or -1 in _bones:
+	if skel == null or _bones.is_empty() or -1 in _bones:
 		return
-	var shoulder := _at(skel, 0)
+	var rest := _at(skel, 0)
+	if amount <= 0.0:
+		if reach > 0.0:
+			_move_shoulder(skel, (lean * rest - rest) * reach)
+		return
+	var shoulder := rest.lerp(lean * rest, amount)
 	var hand := _at(skel, 2)
 	var turned := (
 		Quaternion(Vector3.RIGHT, -pitch * amount)
@@ -51,15 +62,12 @@ func _process_modification_with_delta(_delta: float) -> void:
 		turned = skel.get_bone_global_pose(_bones[2]).basis.get_rotation_quaternion()
 		turned = turned.slerp(turn, amount)
 	var goal := hand.lerp(target, amount)
-	var upper := shoulder.distance_to(_at(skel, 1))
+	var upper := rest.distance_to(_at(skel, 1))
 	var lower := _at(skel, 1).distance_to(hand)
 	var shift := goal - reachable(shoulder, goal, upper, lower)
-	var parent := skel.get_bone_parent(_bones[0])
-	var frame := skel.get_bone_global_pose(parent).basis if parent >= 0 else Basis.IDENTITY
-	skel.set_bone_pose_position(
-		_bones[0], skel.get_bone_pose_position(_bones[0]) + frame.inverse() * shift
-	)
-	_aim(skel, 0, 1, shift + elbow_of(shoulder, goal - shift, upper, lower, _elbow))
+	_move_shoulder(skel, shoulder - rest + shift)
+	var elbow := _elbow.lerp(lean.basis * _elbow, amount)
+	_aim(skel, 0, 1, shift + elbow_of(shoulder, goal - shift, upper, lower, elbow))
 	_aim(skel, 1, 2, goal)
 	_set_rotation(skel, 2, turned)
 
@@ -85,6 +93,14 @@ static func elbow_of(
 
 func _at(skel: Skeleton3D, i: int) -> Vector3:
 	return skel.get_bone_global_pose(_bones[i]).origin
+
+
+## Moves the upper arm's bone by `way` (skeleton space).
+func _move_shoulder(skel: Skeleton3D, way: Vector3) -> void:
+	var parent := skel.get_bone_parent(_bones[0])
+	var frame := skel.get_bone_global_pose(parent).basis if parent >= 0 else Basis.IDENTITY
+	var at := skel.get_bone_pose_position(_bones[0])
+	skel.set_bone_pose_position(_bones[0], at + frame.inverse() * way)
 
 
 ## Turns bone `i` so that bone `child` lies toward `point`.
