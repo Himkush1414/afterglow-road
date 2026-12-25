@@ -133,10 +133,11 @@ func test_reach_blocked_and_rotation() -> void:
 	post.free()
 	var step := float(ContentDB.tuning("handling").place_step_deg)
 	_place.rotate_steps(2)
-	check_near(rad_to_deg(_place.yaw), step * 2.0, 1e-3, "two rotate steps")
+	check_near(rad_to_deg(_place.yaw), -step * 2.0, 1e-3, "two rotate steps")
 	await _aim(Vector3(-0.1, 0.0, -1.0))
 	var fwd := -_place.pose.basis.z
 	check_near(rad_to_deg(Vector3.FORWARD.angle_to(fwd)), step * 2.0, 0.1, "ghost turned")
+	check(fwd.x > 0.0, "clockwise: what faced away now faces right")
 
 
 func test_the_ghost_look_is_on_every_mesh_of_any_scene() -> void:
