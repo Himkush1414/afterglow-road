@@ -72,3 +72,16 @@ func test_ends_at_a_ceiling_as_dense_as_before() -> void:
 	check_near(s.lifetime, FireSmoke.LEAST_LIFE_S, 1e-6)
 	s.set_ceiling(INF)
 	check_near(s.lifetime, 3.0, 1e-6, "open sky")
+
+
+func test_a_puff_is_torn_and_clear_at_its_rim() -> void:
+	var img := FireSmoke.wisp()
+	var last := img.get_width() - 1
+	for i in img.get_width():
+		for at: Vector2i in [Vector2i(i, 0), Vector2i(i, last), Vector2i(0, i), Vector2i(last, i)]:
+			check(img.get_pixelv(at).a < 0.01, "clear at the rim: %s" % at)
+	var ring := []
+	for k in 24:
+		var p := Vector2(0.5, 0.5) + Vector2.from_angle(TAU * k / 24.0) * 0.27
+		ring.append(img.get_pixelv(Vector2i(p * last)).a)
+	check(ring.max() - ring.min() > 0.2, "uneven, not a round spot: %s" % [ring])

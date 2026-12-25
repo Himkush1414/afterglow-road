@@ -23,6 +23,10 @@ const KEYS: Array[String] = [
 
 ## The shortest life of a puff, however low the ceiling (s).
 const LEAST_LIFE_S := 0.5
+## A puff ends this many times as large as smoke_size_m, and turns slowly.
+const GROWN := 2.4
+const TURN_DEG_S := 22.0
+const WISP_PX := 64
 
 static var _draw: QuadMesh
 
@@ -105,16 +109,27 @@ static func _process_material(cfg: Dictionary) -> ParticleProcessMaterial:
 	pm.gravity = Vector3.ZERO
 	pm.angle_min = -180.0
 	pm.angle_max = 180.0
+	pm.angular_velocity_min = -TURN_DEG_S
+	pm.angular_velocity_max = TURN_DEG_S
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.6
+	pm.turbulence_noise_scale = 1.6
+	pm.turbulence_influence_min = 0.02
+	pm.turbulence_influence_max = 0.06
 	var grow := Curve.new()
+	grow.max_value = GROWN
 	grow.add_point(Vector2(0.0, 0.3))
-	grow.add_point(Vector2(1.0, 1.0))
+	grow.add_point(Vector2(1.0, GROWN))
 	var grow_tex := CurveTexture.new()
 	grow_tex.curve = grow
 	pm.scale_curve = grow_tex
 	var grey := Color.from_string(str(cfg.smoke_colour), Color.GRAY)
 	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
-	fade.colors = PackedColorArray([Color(grey, 0.0), grey, Color(grey, 0.0)])
+	# it thins out as it spreads
+	fade.offsets = PackedFloat32Array([0.0, 0.12, 0.4, 1.0])
+	fade.colors = PackedColorArray(
+		[Color(grey, 0.0), grey, Color(grey, grey.a * 0.45), Color(grey, 0.0)]
+	)
 	var fade_tex := GradientTexture1D.new()
 	fade_tex.gradient = fade
 	pm.color_ramp = fade_tex
@@ -130,17 +145,28 @@ static func _shared_draw(cfg: Dictionary) -> QuadMesh:
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 1.0
-	var soft := GradientTexture2D.new()
-	soft.fill = GradientTexture2D.FILL_RADIAL
-	soft.fill_from = Vector2(0.5, 0.5)
-	soft.fill_to = Vector2(1.0, 0.5)
-	soft.gradient = Gradient.new()
-	soft.gradient.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
-	soft.gradient.colors = PackedColorArray(
-		[Color(1.0, 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.45), Color(1.0, 1.0, 1.0, 0.0)]
-	)
-	mat.albedo_texture = soft
+	mat.albedo_texture = ImageTexture.create_from_image(wisp())
 	_draw = QuadMesh.new()
 	_draw.size = Vector2.ONE * float(cfg.smoke_size_m)
 	_draw.material = mat
 	return _draw
+
+
+## The look of one puff: a torn, uneven patch, clear at the rim, so that
+## several of them together read as one drifting cloud.
+static func wisp() -> Image:
+	var noise := FastNoiseLite.new()
+	noise.seed = 3
+	noise.frequency = 0.045
+	noise.fractal_octaves = 4
+	var img := Image.create_empty(WISP_PX, WISP_PX, true, Image.FORMAT_RGBA8)
+	var half := WISP_PX * 0.5
+	for y in WISP_PX:
+		for x in WISP_PX:
+			var r := Vector2(x + 0.5 - half, y + 0.5 - half).length() / half
+			var n := noise.get_noise_2d(x, y) * 0.5 + 0.5
+			var body := smoothstep(1.0, 0.1, r + (n - 0.5) * 0.9) * smoothstep(1.0, 0.75, r)
+			var tone := lerpf(0.82, 1.0, n)
+			img.set_pixel(x, y, Color(tone, tone, tone, body * lerpf(0.35, 1.0, n)))
+	img.generate_mipmaps()
+	return img
