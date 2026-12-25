@@ -45,6 +45,7 @@ static func apply(preset: String, viewport: Viewport) -> bool:
 	if fps >= 0:
 		v.frame_cap = fps
 	viewport.scaling_3d_scale = v.render_scale
+	viewport.mesh_lod_threshold = float(v.get("mesh_lod_px", 1.0))
 	viewport.scaling_3d_mode = SCALING[v.scaling_filter]
 	viewport.use_taa = v.aa == "taa"
 	viewport.msaa_3d = Viewport.MSAA_2X if v.aa == "msaa2_fxaa" else Viewport.MSAA_DISABLED

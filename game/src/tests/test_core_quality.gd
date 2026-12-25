@@ -33,6 +33,7 @@ func test_every_preset_value_is_applied_and_readable_back() -> void:
 		for key: String in p:
 			check_eq(Quality.value(key), p[key], "%s.%s" % [id, key])
 		check_near(_vp.scaling_3d_scale, p.render_scale, 1e-6, "%s scale" % id)
+		check_near(_vp.mesh_lod_threshold, p.get("mesh_lod_px", 1.0), 1e-6, "%s mesh detail" % id)
 		check_eq(_vp.scaling_3d_mode, Quality.SCALING[p.scaling_filter], "%s filter" % id)
 		check_eq(_vp.use_taa, p.aa == "taa", "%s taa" % id)
 		check_eq(_vp.msaa_3d == Viewport.MSAA_2X, p.aa == "msaa2_fxaa", "%s msaa" % id)

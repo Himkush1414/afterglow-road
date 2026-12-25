@@ -969,6 +969,11 @@
 					"min": 0,
 					"max": 2
 				},
+				"mesh_lod_px": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
 				"scaling_filter": {
 					"type": "string",
 					"enum": [
