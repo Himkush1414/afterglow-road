@@ -153,6 +153,30 @@ func test_a_steeper_slope_slides() -> void:
 
 ## Stairs up toward −Z from z = 0: `count` risers of `riser` m, treads of
 ## `tread` m, then a landing; the floor lies before them.
+func test_a_long_slide_is_no_free_fall() -> void:
+	if not _ready_motor():
+		return
+	_floor()
+	var angle := float(_cfg.walk_slope_deg) + 6.0
+	var length := 40.0
+	var tilt := deg_to_rad(angle)
+	var middle := Vector3(0.0, sin(tilt) * length * 0.5, -cos(tilt) * length * 0.5)
+	var off := Vector3(0.0, -cos(tilt), -sin(tilt)) * 0.5
+	_box(Vector3(20.0, 1.0, length), middle + off, angle)
+	var hits: Array[float] = []
+	_motor.landed.connect(func(ms: float, _hp: float) -> void: hits.append(ms))
+	await tree.physics_frame
+	var top := middle * 1.8
+	_motor.global_position = top + Vector3.UP * 0.4
+	_motor.velocity = Vector3.ZERO
+	_run(15.0)
+	check(_motor.is_on_floor() and _motor.global_position.y < 0.2, "slid all the way down")
+	if check(not hits.is_empty(), "landed"):
+		var free := sqrt(2.0 * float(_cfg.gravity_ms2) * top.y)
+		check(hits.max() < 0.6 * free, "%.1f m/s, a fall gives %.1f" % [hits.max(), free])
+		check(hits.max() > 1.0, "the speed of the slide counts: %.1f m/s" % hits.max())
+
+
 func _stairs(riser: float, tread: float, count: int) -> void:
 	_floor()
 	for i in count:

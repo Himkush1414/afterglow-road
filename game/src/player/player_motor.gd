@@ -142,8 +142,8 @@ var _carry_dir := Vector3.ZERO
 var _jump_buffer_s := 0.0
 ## True from a jump until the body stops rising: ground below does not count.
 var _rising := false
-## Highest feet height since the body last stood on the floor: the impact
-## speed of a landing is the free-fall speed from there.
+## Highest feet height since the body last stood on the floor or slid down a
+## slope: the impact speed of a landing is the free-fall speed from there.
 var _air_top_y := 0.0
 var _coyote_s := 0.0
 ## The mantle under way: [elapsed s, start, raised, landing].
@@ -269,6 +269,9 @@ func tick(delta: float) -> void:
 		var safe := float(_cfg.fall_safe_ms)
 		landed.emit(impact, maxf(0.0, impact - safe) * float(_cfg.fall_hp_per_ms))
 	_slope_normal = _sliding_normal()
+	if _slope_normal != Vector3.ZERO:  # the slope carries the body: only the speed it has counts
+		var down_ms := maxf(0.0, -velocity.y)
+		_air_top_y = global_position.y + down_ms * down_ms / (2.0 * float(_cfg.gravity_ms2))
 	step_offset_m = move_toward(step_offset_m, 0.0, float(_cfg.step_return_ms) * delta)
 	_rising = _rising and velocity.y > 0.0 and not is_on_floor()
 	state = State.GROUNDED if is_grounded() else State.AIRBORNE
