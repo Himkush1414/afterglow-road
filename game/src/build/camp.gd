@@ -27,6 +27,9 @@ const KINDS := {
 	&"mixing_trough": TROUGH,
 	&"snare": SNARE,
 }
+## Built of stone and clay: these stand upright on a slope, on a footing; the
+## others lie along it.
+const UPRIGHT: Array[StringName] = [&"hearth", &"furnace", &"kiln"]
 ## Layers: 2 world (stops walkers), 3 player pieces (keeps rain off), 9 wind.
 const SOLID := 1 << 1
 const PIECE := 1 << 2
@@ -262,7 +265,7 @@ func begin(recipe: RecipeDef) -> void:
 		{
 			"size": piece.size_m,
 			"slope_deg": BED_SLOPE_DEG if bed else SLOPE_DEG,
-			"upright": not bed,
+			"upright": UPRIGHT.has(piece.id),
 			"reach_m": REACH_M,
 			"step_deg": float(ContentDB.tuning("handling").get("place_step_deg", 15.0)),
 		},
@@ -356,6 +359,10 @@ func put(id: StringName, at: Transform3D, paid: Array, uid := 0, extra: Variant 
 		add_child(node)
 		node.global_transform = at
 	pieces[uid] = {"id": id, "node": node, "paid": paid.duplicate(true)}
+	if UPRIGHT.has(id):
+		var footing := Footing.build(piece.size_m, at, _game.world.height_at)
+		if footing != null:
+			node.add_child(footing)
 	_clear_ground()
 	return node
 
@@ -397,6 +404,7 @@ func _fire(piece: PieceDef, at: Transform3D, saved: Variant) -> Node3D:
 	if place == null:
 		return null
 	place.can_pack = true
+	place.visual.rise_upright()
 	place.station_used.connect(_open_station.bind(piece.id))
 	var flue := Flue.scene_of(piece)
 	if flue != "":
