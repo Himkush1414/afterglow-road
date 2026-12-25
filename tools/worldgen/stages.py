@@ -335,10 +335,10 @@ def lake_rim(h, x, z, lk, channel):
     return np.where(outside, np.maximum(h, np.minimum(top, channel)), h)
 
 
-def mouth_level(sk, pts):
-    """Level of the lake with a rim that a line ends in, else minus infinity."""
+def mouth_level(sk, pts, rim_only=True):
+    """Level of the lake (with a rim) that a line ends in, else minus infinity."""
     for lk in geometry.lakes(sk):
-        if "rim" in lk and geometry.lake_rho(pts[-1, 0], pts[-1, 1], lk) < 1.0:
+        if ("rim" in lk or not rim_only) and geometry.lake_rho(pts[-1, 0], pts[-1, 1], lk) < 1.0:
             return float(lk["level"])
     return -np.inf
 
@@ -375,7 +375,7 @@ def _stage_rivers(ctx):
                 "kind": ln["kind"],
                 "centre": np.round(pts, 3).tolist(),
                 "width": np.round(wl["width"], 3).tolist(),
-                "level": np.round(level, 3).tolist(),
+                "level": np.round(np.maximum(level, mouth_level(sk, pts, False)), 3).tolist(),
                 "max_incision_m": round(float((terrain - wl["depth"] - bed).max()), 3),
                 "end_terrain_m": round(float(terrain[-1]), 3),
             }

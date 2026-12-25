@@ -27,6 +27,17 @@ class WaterFileTest(unittest.TestCase):
             self.assertTrue(all(b <= a for a, b in zip(r["level"], r["level"][1:])), r["id"])
         self.assertEqual([lk["level"] for lk in doc["lakes"]], [sk["lake"]["level"]])
 
+    def test_a_river_ends_at_the_level_of_its_lake(self):
+        """Its bed goes on down to the bed of the lake, the water does not."""
+        sk = sketch()
+        lk = geometry.lakes(sk)[0]
+        brook = next(ln for ln in sk["lines"] if ln["id"] == "brook")
+        brook["points"] = [*brook["points"][:-1], [lk["x"], lk["z"]]]
+        r = next(r for r in water.document(sk)["rivers"] if r["id"] == "brook")
+        inside = geometry.lake_rho(*np.array(r["centre"]).T, lk) < 1.0
+        self.assertGreater(inside.sum(), 3)
+        self.assertGreaterEqual(np.array(r["level"])[inside].min(), lk["level"])
+
     def test_check_finds_a_rising_level_and_a_wrong_lake(self):
         sk = sketch()
         doc = copy.deepcopy(water.document(sk))

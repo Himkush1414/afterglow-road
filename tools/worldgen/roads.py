@@ -102,7 +102,7 @@ def water_data(sk, seed, with_noise):
     for wl in stages.water_lines(sk):
         terrain = stages.centre_profile(sk, seed, with_noise, wl["pts"])
         bed = stages.river_bed(sk, terrain, wl["depth"], wl["line"].get("start"))
-        out.append(dict(wl, bed=bed, level=stages.water_level(bed, wl["depth"])))
+        out.append(dict(wl, bed=bed, level=np.maximum(stages.water_level(bed, wl["depth"]), stages.mouth_level(sk, wl["pts"], False))))
     return out
 
 
