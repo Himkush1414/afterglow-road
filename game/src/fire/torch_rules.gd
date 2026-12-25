@@ -6,6 +6,10 @@ extends RefCounted
 ## in a row it goes out and can be lit again, for a full burn. A lit torch
 ## is a stack of one; lit, it gives light at its heat level (`level`).
 ## Numbers: the "torch" entry of the "fire" tuning.
+## Its optional "lamps" (item id -> numbers that differ) are lights that last:
+## a lamp's durability is its fuel in game minutes. It falls while the lamp
+## burns, one `fuel_item` fills it again, and it can be put out and lit
+## again with what is left.
 
 const KEYS: Array[String] = [
 	"item", "burn_gmin", "out_gmin", "rain_above", "level", "ground_reach_m"
@@ -29,14 +33,53 @@ func setup(cfg: Dictionary) -> bool:
 	return errors.is_empty()
 
 
-## The heat level a lit torch shows (its light).
-func level() -> int:
-	return int(_cfg.get("level", 0))
+## The numbers of light `id` in the "torch" entry `cfg`: its own for the torch,
+## a lamp's laid over them; empty for any other item.
+static func numbers_of(cfg: Dictionary, id: String) -> Dictionary:
+	if cfg.is_empty():
+		return {}
+	if id == str(cfg.get("item", "")):
+		return cfg
+	var lamps: Dictionary = cfg.get("lamps", {})
+	return cfg.merged(lamps[id], true) if lamps.has(id) else {}
 
 
-## Whether `def` is the torch item.
+## The numbers of light `def`; empty for any other item.
+func numbers(def: ItemDef) -> Dictionary:
+	return numbers_of(_cfg, str(def.id)) if def != null else {}
+
+
+## Whether `def` is the torch item or a lamp.
 func is_torch(def: ItemDef) -> bool:
-	return not _cfg.is_empty() and def != null and str(def.id) == str(_cfg.item)
+	return not numbers(def).is_empty()
+
+
+## The item that fills lamp `def` ("" for a torch and anything else).
+func fuel_of(def: ItemDef) -> String:
+	return str(numbers(def).get("fuel_item", ""))
+
+
+## The igniters that light it in the hands, away from a fire.
+func lit_with() -> Array:
+	return _cfg.get("lit_with", [])
+
+
+## Fills lamp stack `s` with one unit of its fuel.
+static func fill(s: ItemStack) -> void:
+	s.dur = s.def.tool.durability
+
+
+## Puts lit lamp stack `s` out at `now`; it keeps the fuel that is left.
+func put_out(s: ItemStack, now: float) -> void:
+	burn_down(s, now)
+	s.lit_until = -1.0
+	wet_gmin = 0.0
+
+
+## Brings the fuel of lit lamp stack `s` to what is left at `now`.
+func burn_down(s: ItemStack, now: float) -> void:
+	if s.lit_until >= 0.0 and fuel_of(s.def) != "":
+		s.dur = maxi(ceili(s.lit_until - now), 0)
 
 
 ## Whether stack `s` burns at game minute `now`.
@@ -49,7 +92,10 @@ static func is_lit(s: ItemStack, now: float) -> bool:
 func light(s: ItemStack, now: float) -> bool:
 	if s == null or not is_torch(s.def) or s.n != 1 or is_lit(s, now):
 		return false
-	s.lit_until = now + float(_cfg.burn_gmin)
+	var lamp := fuel_of(s.def) != ""
+	if lamp and s.dur <= 0:
+		return false
+	s.lit_until = now + (float(s.dur) if lamp else float(_cfg.burn_gmin))
 	wet_gmin = 0.0
 	return true
 
@@ -63,12 +109,11 @@ static func burnt_out(s: ItemStack, now: float) -> bool:
 ## `swimming` or `rain_load` is above rain_above; true when it went out
 ## (its lit_until is cleared).
 func tick_wet(s: ItemStack, dt_gmin: float, now: float, swimming: bool, rain_load: float) -> bool:
-	if not is_lit(s, now) or not (swimming or rain_load > float(_cfg.rain_above)):
+	if not is_lit(s, now) or not (swimming or rain_load > float(numbers(s.def).rain_above)):
 		wet_gmin = 0.0
 		return false
 	wet_gmin += dt_gmin
 	if wet_gmin < float(_cfg.out_gmin):
 		return false
-	s.lit_until = -1.0
-	wet_gmin = 0.0
+	put_out(s, now)
 	return true

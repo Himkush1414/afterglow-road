@@ -59,3 +59,47 @@ func test_wet_long_enough_puts_it_out_and_it_lights_again() -> void:
 	check(not _rules.tick_wet(s, 5.0, 11.0, true, 1.0), "an unlit torch does not go out again")
 	check(_rules.light(s, 11.0), "lit again")
 	check_near(s.lit_until, 61.0, 1e-6, "for a full burn")
+
+
+func _lamp_rules() -> TorchRules:
+	var cfg := CFG.duplicate()
+	cfg.lamps = {"lamp": {"fuel_item": "oil", "rain_above": 9.0, "level": 1}}
+	var r := TorchRules.new()
+	check(r.setup(cfg), ", ".join(r.errors))
+	return r
+
+
+func _lamp() -> ItemStack:
+	var d := ItemDef.new()
+	d.id = &"lamp"
+	d.tool = ItemDef.Tool.new()
+	d.tool.durability = 100
+	return ItemStack.of(d)
+
+
+func test_a_lamp_burns_its_fuel_and_keeps_what_is_left() -> void:
+	var r := _lamp_rules()
+	var s := _lamp()
+	check(r.is_torch(s.def) and r.fuel_of(s.def) == "oil", "a lamp is a light with fuel")
+	check_eq(r.fuel_of(_brand), "", "a torch takes none")
+	check(r.light(s, 10.0), "lit")
+	check_near(s.lit_until, 110.0, 1e-6, "as long as its fuel lasts")
+	r.burn_down(s, 40.0)
+	check_eq(s.dur, 70, "30 minutes burned")
+	r.put_out(s, 50.0)
+	check(not TorchRules.is_lit(s, 50.0) and s.dur == 60, "out, with 60 left")
+	check(r.light(s, 500.0), "lit again much later")
+	check_near(s.lit_until, 560.0, 1e-6, "for what was left")
+	r.put_out(s, 560.0)
+	check(not r.light(s, 600.0), "empty: it does not light")
+	TorchRules.fill(s)
+	check(r.light(s, 600.0) and s.lit_until > 699.0, "filled: it does")
+
+
+func test_rain_puts_out_a_torch_but_not_a_lamp() -> void:
+	var r := _lamp_rules()
+	var s := _lamp()
+	r.light(s, 0.0)
+	check(not r.tick_wet(s, 10.0, 10.0, false, 1.0), "rain does not reach the wick")
+	check(r.tick_wet(s, 10.0, 20.0, true, 0.0), "water does")
+	check_eq(s.dur, 80, "it keeps its fuel")

@@ -258,3 +258,43 @@ func test_an_attempt_from_the_panel_lights_at_once() -> void:
 	_player.held_stack = null
 	_player.fire_use.attempt(_place)
 	check_eq(_messages, ["fire.caught"] as Array[String], "empty hands: nothing")
+
+
+func test_a_lamp_is_filled_and_lit_in_the_hands_and_put_out_again() -> void:
+	if not _ready_scene():
+		return
+	var cfg := {
+		"item": "brand",
+		"burn_gmin": 50.0,
+		"out_gmin": 3.0,
+		"rain_above": 0.4,
+		"level": 2,
+		"ground_reach_m": 0.5,
+		"lit_with": ["spark"],
+		"lamps": {"lamp": {"fuel_item": str(ContentDB.ids("items")[0])}},
+	}
+	check(_player.torch_rules.setup(cfg), ", ".join(_player.torch_rules.errors))
+	var def := _item("lamp")
+	def.tool = ItemDef.Tool.new()
+	def.tool.durability = 100
+	var lamp := ItemStack.of(def)
+	lamp.dur = 0
+	var use := _player.fire_use
+	check(not use.light_in_hand(), "empty hands: not its business")
+	_hold_in_hands(lamp)
+	check(use.light_in_hand(), "it takes the press")
+	check_eq(_messages, ["msg.no_flame"] as Array[String], "nothing to light it with")
+	var spark := ItemStack.of(_item("spark"))
+	spark.dur = 2
+	_player.inventory.slots[4] = spark
+	check(use.light_in_hand())
+	check_eq(_messages[-1], "msg.no_ammo", "no fuel")
+	check_eq(spark.dur, 2, "nothing was struck")
+	_player.inventory.slots[5] = ItemStack.of(ContentDB.item(ContentDB.ids("items")[0]), 1)
+	check(use.light_in_hand())
+	check(TorchRules.is_lit(lamp, 0.0), "lit")
+	check_near(lamp.lit_until, 100.0, 1e-6, "full")
+	check_eq(spark.dur, 1, "struck once")
+	check(_player.inventory.slots[5] == null, "its fuel is used")
+	check(use.light_in_hand())
+	check(not TorchRules.is_lit(lamp, 0.0) and lamp.dur == 100, "put out, the fuel stays")

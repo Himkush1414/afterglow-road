@@ -357,7 +357,7 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 		else:
 			confirm_placement()
 	elif intent == &"primary" and kind == &"press":
-		if not _start_use() and not _drink_held():
+		if not _start_use() and not _drink_held() and not fire_use.light_in_hand():
 			tools.press()
 	elif intent == &"primary" and kind == &"release":
 		_use_left_s = -1.0  # let go before the use time: nothing consumed
@@ -841,16 +841,28 @@ func _tick_torches() -> void:
 	if held == null and TorchRules.is_lit(held_stack, now) and torch_rules.is_torch(held_stack.def):
 		held = held_stack
 	if held != null and torch_rules.tick_wet(held, dt, now, motor.is_swimming(), vitals.rain_on):
-		message.emit("msg.torch_out", {})
+		message.emit("msg.torch_out", {"item": tr(held.def.name_key)})
 	for i in inventory.slots.size():
 		var s: ItemStack = inventory.slots[i]
-		if s != null and torch_rules.is_torch(s.def) and TorchRules.burnt_out(s, now):
+		if _burnt_down(s, now):
 			inventory.remove(i)
-			message.emit("msg.torch_out", {})
-	if held_slot < 0 and held_stack != null and torch_rules.is_torch(held_stack.def):
-		if TorchRules.burnt_out(held_stack, now):
-			release_held()
-			message.emit("msg.torch_out", {})
+	if held_slot < 0 and _burnt_down(held_stack, now):
+		release_held()
+
+
+## Follows light `s` as it burns; true when it is used up. A lamp that ran
+## out of fuel stays.
+func _burnt_down(s: ItemStack, now: float) -> bool:
+	if s == null or s.lit_until < 0.0 or not torch_rules.is_torch(s.def):
+		return false
+	torch_rules.burn_down(s, now)
+	if not TorchRules.burnt_out(s, now):
+		return false
+	message.emit("msg.torch_out", {"item": tr(s.def.name_key)})
+	var lamp := torch_rules.fuel_of(s.def) != ""
+	if lamp:
+		torch_rules.put_out(s, now)
+	return not lamp
 
 
 ## Keeps the left hand showing the off-hand torch (its held_pose, mirrored;
@@ -890,7 +902,7 @@ func _torch_flame(look: Node3D, s: ItemStack, now: float) -> void:
 	var burns := look.get_node_or_null(^"TorchFlame") as TorchFlame
 	var lit := s != null and torch_rules.is_torch(s.def) and TorchRules.is_lit(s, now)
 	if lit and burns == null:
-		burns = TorchFlame.on(look)
+		burns = TorchFlame.on(look, torch_rules.numbers(s.def))
 	elif not lit and burns != null:
 		look.remove_child(burns)
 		burns.queue_free()
