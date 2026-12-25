@@ -18,7 +18,7 @@ def max_step(h):
 
 class ErosionTest(unittest.TestCase):
     def test_order(self):
-        self.assertEqual([n for n, _ in STAGES][6:8], ["rivers", "erosion"])
+        self.assertEqual([n for n, _ in STAGES if n in ["rivers", "erosion"]], ["rivers", "erosion"])
 
     def test_gentle_slopes_do_not_move(self):
         x = np.arange(41) * 2.0

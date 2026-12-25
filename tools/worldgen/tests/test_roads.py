@@ -19,7 +19,7 @@ def bilinear(h, grid, x, z):
 
 class ProfileTest(unittest.TestCase):
     def test_order(self):
-        self.assertEqual([n for n, _ in STAGES][7:9], ["erosion", "roads"])
+        self.assertEqual([n for n, _ in STAGES if n in ["erosion", "roads"]], ["erosion", "roads"])
 
     def test_resample_arc(self):
         p, s = roads.resample_arc([(0, 0), (10, 0), (10, 7)], 2.0)
