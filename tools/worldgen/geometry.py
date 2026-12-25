@@ -58,6 +58,16 @@ def polyline_distance(grid, poly, max_d):
     return out
 
 
+def points_polyline_distance(x, z, poly):
+    """Distance from any points to a short polyline, without a cap."""
+    out = np.full(np.shape(x), np.inf)
+    for (ax, az), (bx, bz) in zip(poly[:-1], poly[1:]):
+        dx, dz = bx - ax, bz - az
+        t = np.clip(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0.0, 1.0)
+        out = np.minimum(out, np.hypot(x - (ax + t * dx), z - (az + t * dz)))
+    return out
+
+
 def polyline_nearest(grid, poly, max_d):
     """Like polyline_distance, plus the nearest segment index (int, -1 where
     nothing is within max_d) and the position t (0..1) along it."""

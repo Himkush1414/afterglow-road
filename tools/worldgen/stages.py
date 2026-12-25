@@ -57,6 +57,10 @@ def _stage_ramp(ctx):
 @stage("bumps")
 def _stage_bumps(ctx):
     ctx.layers["height"] += bumps(ctx.x, ctx.z, ctx.sketch["bumps"])
+    h = ctx.layers["height"]
+    for j in range(0, len(h), 256):  # strips keep the memory for the noise low
+        s = slice(j, j + 256)
+        h[s] = summits(h[s], ctx.x[s], ctx.z[s], ctx.sketch, ctx.seed, ctx.noise)
 
 
 def coast_distance(x, z, c, seed, with_noise):
@@ -84,10 +88,40 @@ def _stage_coast(ctx):
     ctx.layers["height"] = coast(ctx.layers["height"], d, c)
 
 
+def summits(h, x, z, sk, seed, with_noise=True):
+    """Cuts the domes of the "summits" list to peaks: from the top the ground
+    falls steeply and then ever less, along arms and hollows that run outwards,
+    down to where it meets the dome again. The `keep` strips (a road on its
+    shoulder, a ridge to the top) hold the height they had."""
+    items = sk.get("summits", []) if with_noise else []
+    if not items:
+        return h
+    h, x, z = np.array(h, dtype=np.float64), np.asarray(x), np.asarray(z)
+    for i, s in enumerate(items):
+        r = np.hypot(np.hypot(x - s["x"], z - s["z"]), s["round_m"]) - s["round_m"]
+        fall = s["fall_m"] * (1.0 - np.exp(-r / s["reach_m"]))
+        lo, hi = s["arm_share"]
+        at = np.nonzero(h > s["top_m"] - fall * hi)  # the rest stays as it is
+        if not len(at[0]):
+            continue
+        px, pz, r, fall = x[at], z[at], r[at], fall[at]
+        away = s["arms_from_m"] / (r + s["round_m"]) + s["arms_wind"]  # noise by direction: arms from the top outwards
+        n = noise.smooth_fbm((px - s["x"]) * away, (pz - s["z"]) * away, s["arms_m"], seed + 1501 + i, 3, 0.45)
+        share = (lo + hi) / 2.0 + (hi - lo) / 2.0 * np.tanh(s["arm_gain"] * n)
+        over = np.maximum(h[at] - s["top_m"] + fall * share, 0.0)
+        over = over * over / (over + 12.0)
+        for k in s["keep"]:
+            d = geometry.points_polyline_distance(px, pz, geometry.catmull_rom(k["points"], k["step_m"]))
+            d = d * (1.0 + k["rough"] * noise.smooth_fbm(px, pz, k["rough_m"], seed + 1601 + i, 3))
+            over = over * smoothstep(k["inner_m"], k["outer_m"], d)
+        h[at] -= over
+    return h
+
+
 def macro(x, z, sk, seed, with_noise):
     """Stages 1-3 as one pure function (used where a stage needs the terrain
     outside its own grid)."""
-    h = ramp(x, z, sk["ramp"]) + bumps(x, z, sk["bumps"])
+    h = summits(ramp(x, z, sk["ramp"]) + bumps(x, z, sk["bumps"]), x, z, sk, seed, with_noise)
     return coast(h, coast_distance(x, z, sk["coast"], seed, with_noise), sk["coast"])
 
 
@@ -97,8 +131,9 @@ def _box(a, w, axis):
     return sliding_window_view(a, w, axis=axis).mean(axis=-1)
 
 
-def amplitude_maps(sk, grid, seed):
-    """Blended fBm and ridged amplitudes (metres) at the grid samples."""
+def amplitude_maps(sk, grid, seed, tables=None):
+    """Amplitudes per biome (metres), blended over the borders, at the grid
+    samples; by default those of the fBm and of the ridged noise."""
     from . import biome  # biome imports this module
 
     n = sk["noise"]
@@ -115,7 +150,7 @@ def amplitude_maps(sk, grid, seed):
     ids = biome.classify(sk, cg, macro(cx, cz, sk, seed, True), seed, True)
     by_name = biome.names(sk)
     out = []
-    for table in (n["amplitude"], n["ridged"]["amplitude"]):
+    for table in tables or (n["amplitude"], n["ridged"]["amplitude"]):
         a = np.zeros(ids.shape)
         for bid, name in by_name.items():
             a[ids == bid] = float(table.get(name, 0.0))
