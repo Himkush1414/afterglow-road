@@ -34,6 +34,8 @@ const BANK_SHARE := 0.75
 const BANK_TREES_M := 16.0
 ## Points either side used to smooth a river's grade for its flow speed.
 const GRADE_SMOOTH := 2
+## A lower step is only a ripple in the surface.
+const FALL_DROP_M := 0.6
 
 var errors: PackedStringArray = []
 var sea_level := 0.0
@@ -457,7 +459,10 @@ func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Arra
 		var halves: Array[float] = []
 		for i in range(start, end + 1):
 			var t := (c[mini(i + 1, c.size() - 1)] - c[maxi(i - 1, 0)]).normalized()
-			var half := width[i] * 0.5 + bank_m
+			var half := width[i] * 0.5
+			var last := i == c.size() - 1
+			if last or not is_fall(level[i] - level[i + 1], along[i + 1] - along[i]):
+				half += bank_m  # at a crest the ground beside the water falls away
 			var n := Vector2(-t.y, t.x) * half
 			halves.append(half)
 			for side: float in [-1.0, 1.0]:
@@ -466,6 +471,10 @@ func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Arra
 				verts.append(Vector3(p.x, level[i], p.z))
 				uvs.append(Vector2(side * half, along[i]))
 		for q in end - start:
+			if is_fall(
+				level[start + q] - level[start + q + 1], along[start + q + 1] - along[start + q]
+			):
+				continue  # Falls draws the water there
 			for k: int in [0, 2, 1, 1, 2, 3]:
 				var v := q * 2 + k
 				st.set_normal(Vector3.UP)
@@ -475,6 +484,11 @@ func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Arra
 		out.append(st.commit())
 		start = end
 	return out
+
+
+## True where a stream drops steeper than it can run.
+static func is_fall(drop_m: float, run_m: float) -> bool:
+	return drop_m > FALL_DROP_M and drop_m > run_m * 0.7
 
 
 static func _region(m: Vector2) -> Vector2i:

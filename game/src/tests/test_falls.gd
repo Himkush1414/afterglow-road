@@ -45,3 +45,9 @@ func test_mist_only_near_and_not_on_low_steps() -> void:
 	check(_falls.mist[0].emitting and _falls.mist[0].visible, "near")
 	_falls.show_mist(Vector3(30, 2, 10 + Falls.MIST_M * 2.0))
 	check(not _falls.mist[0].emitting and not _falls.mist[0].visible, "far")
+
+
+func test_where_the_stream_surface_ends_at_a_crest() -> void:
+	check(Water.is_fall(2.0, 1.5), "a fall")
+	check(not Water.is_fall(0.4, 1.5), "a ripple")
+	check(not Water.is_fall(2.0, 8.0), "a rapid runs on")

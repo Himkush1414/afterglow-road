@@ -41,13 +41,18 @@ void fragment() {
 	} else {
 		// it runs ever faster, so the strands draw out on the way down
 		float down = UV.y / (1.0 + COLOR.g * 1.4);
-		float n = strands(vec2(UV.x * 3.4, down * 0.9 - TIME * speed * 0.55));
-		float wide = value(vec2(UV.x * 0.9, down * 0.25 - TIME * speed * 0.18));
-		white = smoothstep(0.30, 0.72, n * 0.7 + wide * 0.35 + COLOR.g * 0.22);
-		float side = smoothstep(0.0, 0.35 + n * 0.45, COLOR.r);
-		thick = side * mix(0.62, 0.95, white) * smoothstep(0.0, 0.10, COLOR.g + 0.04);
+		float run = TIME * speed;
+		float fine = value(vec2(UV.x * 9.0, down * 0.8 - run * 0.34));
+		float n = strands(vec2(UV.x * 3.1 + fine * 0.25, down * 0.55 - run * 0.30));
+		float wide = value(vec2(UV.x * 0.8 + 3.0, down * 0.12 - run * 0.07));
+		white = smoothstep(0.34, 0.80, n * 0.62 + fine * 0.20 + wide * 0.22 + COLOR.g * 0.16);
+		// clear tongues of water at the crest, torn threads at the sides
+		white *= smoothstep(0.02, 0.35, COLOR.g + n * 0.22);
+		float side = smoothstep(0.04, 0.5, COLOR.r + (n - 0.5) * 0.7);
+		float gap = smoothstep(0.20, 0.42, wide * 0.7 + n * 0.45);
+		thick = side * mix(0.42, 0.93, white) * mix(1.0, gap, COLOR.g);
 	}
-	ALBEDO = mix(water, foam, white);
+	ALBEDO = mix(water, foam, pool ? 0.85 : white * 0.85);
 	ROUGHNESS = mix(0.12, 0.8, white);
 	SPECULAR = 0.4;
 	BACKLIGHT = foam * 0.35;
