@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from . import geometry, noise, openfield, stages
+from . import geometry, massif, noise, openfield, stages
 from .grid import Grid
 from .pipeline import stage
 
@@ -168,6 +168,11 @@ def strata(h, x, z, cfg, seed, keep):
     face, rise = float(cfg["face"]), float(cfg["rise"])
     g = np.where(f < 1.0 - face, f * (1.0 - rise) / (1.0 - face), (1.0 - rise) + (f - 1.0 + face) * rise / face)
     return keep * size[i] * (g - f)
+
+
+@stage("headlands")
+def _stage_headlands(ctx):
+    ctx.layers["height"] = massif.headlands(ctx.layers["height"], ctx.x, ctx.z, ctx.sketch, ctx.seed)
 
 
 @stage("landform")
