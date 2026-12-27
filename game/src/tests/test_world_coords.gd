@@ -5,6 +5,8 @@ extends TestCase
 
 const DIR := "user://tests/world_coords_saves"
 const BOUND := 4200.0
+## Scenery that says it stands outside the map ends with the outer ring.
+const FAR_BOUND := OuterRing.CELLS * OuterRing.CELL_M * 0.5
 ## Vector3 is float32 here: adding and removing the offset rounds near 8,192.
 const ROUND_TRIP_M := 0.001
 
@@ -64,14 +66,18 @@ func test_the_running_game_stays_within_the_bound() -> void:
 		return
 	var far: Array[String] = []
 	var stack: Array[Node] = [game]
+	var outside := {}  # far scenery and what hangs on it
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
 		stack.append_array(node.get_children())
+		if node.is_in_group(OuterRing.FAR_GROUP) or outside.has(node.get_parent()):
+			outside[node] = true
 		if node is Node3D:
 			var p := (node as Node3D).global_position
-			if absf(p.x) > BOUND or absf(p.y) > BOUND or absf(p.z) > BOUND:
+			var bound := FAR_BOUND if outside.has(node) else BOUND
+			if absf(p.x) > bound or absf(p.y) > BOUND or absf(p.z) > bound:
 				far.append("%s %s" % [node.get_path(), p])
-	check(far.is_empty(), "nodes beyond ±%d: %s" % [int(BOUND), ", ".join(far)])
+	check(far.is_empty(), "nodes out of bounds: %s" % ", ".join(far))
 
 
 func test_no_origin_constant_outside_world_data() -> void:

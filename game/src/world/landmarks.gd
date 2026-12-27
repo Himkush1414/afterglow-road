@@ -42,6 +42,8 @@ func setup(world: WorldData, items: Array, root: String) -> bool:
 		# outside the map there is no ground to stand on: the item says how high
 		var ground := float(item.y_m) if item.has("y_m") else world.height_at(at.x, at.z)
 		at.y = ground - float(item.get("sink_m", 0.0))
+		if item.has("y_m"):
+			node.add_to_group(OuterRing.FAR_GROUP)
 		node.position = at
 		node.rotation.y = deg_to_rad(float(item.get("yaw_deg", 0.0)))
 		add_child(node)
