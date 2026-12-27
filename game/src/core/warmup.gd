@@ -33,6 +33,7 @@ const SHADERS: Array[String] = [
 	"res://shaders/ground_bird.gdshader",
 	"res://shaders/impostor.gdshader",
 	"res://shaders/lily.gdshader",
+	"res://shaders/pond_fish.gdshader",
 	"res://shaders/mirror.gdshader",
 	"res://shaders/outer_ring.gdshader",
 	"res://shaders/rain_sheet.gdshader",

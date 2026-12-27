@@ -145,6 +145,7 @@ func _ready() -> void:
 		)
 		grass_field = GroundCover.add_to(self)
 		Landmarks.add_to(self, world)
+		PondFish.add_to(self, world, water)
 		terrain_collision = TerrainCollision.new()
 		terrain_collision.name = "TerrainCollision"
 		add_child(terrain_collision)
