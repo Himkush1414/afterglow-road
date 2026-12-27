@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Kinds the terrain shader has room for.
 const MAX_KINDS := 12
+## Fields with flowers of their own the terrain shader has room for.
+const SETS := 2
 ## A second, finer noise is added so that kinds do not always follow each other
 ## in the same order (the shader has the same two numbers).
 const FINE_SHARE := 0.22
@@ -62,7 +64,23 @@ static func _sample(u: float, v: float, channel: int) -> float:
 	return lerpf(a, b, fy) / 255.0
 
 
-## Numbers for the terrain shader from the whole tuning group `cfg`: per kind
+## Numbers for the terrain shader from up to SETS tuning groups, side by side.
+static func shader_sets(cfgs: Array[Dictionary]) -> Dictionary:
+	var sets: Array[Dictionary] = []
+	for i in SETS:
+		sets.append(shader_params(cfgs[i] if i < cfgs.size() else {}))
+	var kinds := PackedVector4Array()
+	for s in sets:
+		kinds.append_array(s.drift_kinds as PackedVector4Array)
+	var out := {"drift_kinds": kinds}
+	for key: String in ["drift_biome", "drift_count"]:
+		out[key] = Vector2i(int(sets[0][key]), int(sets[1][key]))
+	for key: String in ["drift_size_m", "drift_mix", "drift_share", "drift_far"]:
+		out[key] = Vector2(float(sets[0].get(key, 1.0)), float(sets[1].get(key, 1.0)))
+	return out
+
+
+## The numbers of one tuning group `cfg`: per kind
 ## its colour and the upper end of its share.
 static func shader_params(cfg: Dictionary) -> Dictionary:
 	var rows := PackedVector4Array()
@@ -90,4 +108,5 @@ static func shader_params(cfg: Dictionary) -> Dictionary:
 		"drift_size_m": float(drifts.size_m),
 		"drift_mix": maxf(float(drifts.mix), 0.01),
 		"drift_share": float(drifts.ground_share),
+		"drift_far": float(drifts.get("far_share", 0.3)),
 	}

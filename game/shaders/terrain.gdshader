@@ -82,12 +82,15 @@ uniform float cover_from_m = 0.0;
 uniform float cover_to_m = 0.0;
 // A field of flowers (FlowerDrifts): its biome (-1: none), per kind its
 // colour and the upper end of its share, and how much of the ground they hide.
-uniform int drift_biome = -1;
-uniform vec4 drift_kinds[12];
-uniform int drift_count = 0;
-uniform float drift_size_m = 400.0;
-uniform float drift_mix = 0.1;
-uniform float drift_share = 0.0;
+// Two sets of flowers, each with a biome of its own and 12 kinds.
+uniform ivec2 drift_biome = ivec2(-1);
+uniform vec4 drift_kinds[24];
+uniform ivec2 drift_count = ivec2(0);
+uniform vec2 drift_size_m = vec2(400.0);
+uniform vec2 drift_mix = vec2(0.1);
+uniform vec2 drift_share = vec2(0.0);
+// How much of their share is left in the far distance.
+uniform vec2 drift_far = vec2(0.3);
 // How large its single spots look (pixels), and how clearly they stand apart.
 uniform float speck_px = 4.0;
 uniform float speck_contrast : hint_range(0.0, 1.0) = 0.8;
@@ -286,15 +289,15 @@ vec2 specks(vec2 map) {
 
 // The flowers that grow at `map`: as FlowerDrifts.at, mixed at the borders.
 // `pick` (0..1): which of the kinds in reach this spot shows.
-vec3 drift_colour(vec2 map, float dist, float pick) {
-	float stray = drift_mix + dist * 0.0009;  // far patches run into each other
-	float v = texture(ground_noise, map / drift_size_m).r;
-	v = fract(v + 0.22 * texture(ground_noise, map / (drift_size_m * 0.37)).g);
+vec3 drift_colour(int set, vec2 map, float dist, float pick) {
+	float stray = drift_mix[set] + dist * 0.0009;  // far patches run into each other
+	float v = texture(ground_noise, map / drift_size_m[set]).r;
+	v = fract(v + 0.22 * texture(ground_noise, map / (drift_size_m[set] * 0.37)).g);
 	v += (pick - 0.5) * stray;
 	stray *= 0.35;
 	vec4 sum = vec4(0.0);
 	float low = 0.0;
-	for (int i = 0; i < drift_count; i++) {
+	for (int i = set * 12; i < set * 12 + drift_count[set]; i++) {
 		float high = drift_kinds[i].a;
 		float in_reach = max(min(v + stray * 0.5, high) - max(v - stray * 0.5, low), 0.0);
 		sum += vec4(drift_kinds[i].rgb, 1.0) * in_reach;
@@ -317,7 +320,7 @@ void fragment() {
 	float soaked = wetness;
 	float puddle = 0.0;
 	vec4 cover = vec4(0.0);
-	float bloom = 0.0;
+	vec2 blooms = vec2(0.0);
 	if (layer_count > 0) {
 		float w[MAX_LAYERS];
 		for (int i = 0; i < MAX_LAYERS; i++) {
@@ -339,7 +342,7 @@ void fragment() {
 			if (layer >= 0) {
 				w[layer] += bw;
 			}
-			bloom += id == drift_biome ? bw : 0.0;
+			blooms += vec2(equal(ivec2(id), drift_biome)) * bw;
 		}
 		// uneven, because the normals have cells wider than a bank
 		float slope = degrees(acos(clamp(n.y, -1.0, 1.0))) + (wander.x + wander.y) * 9.0;
@@ -356,7 +359,7 @@ void fragment() {
 		if (use_mask) {
 			pull(w, dirt_layer, m.r);
 			pull(w, mud_layer, m.g);
-			bloom *= (1.0 - m.r) * (1.0 - m.g);
+			blooms *= (1.0 - m.r) * (1.0 - m.g);
 			soaked = max(soaked, shore_wet * smoothstep(0.1, 0.7, m.g));
 		}
 		for (int p = 0; p < MAX_PATCHES; p++) {
@@ -444,15 +447,17 @@ void fragment() {
 		float plants = smoothstep(cover_from_m, cover_to_m, distance(v_pos, CAMERA_POSITION_WORLD));
 		plants *= clamp(cover.a + (tufts - 0.5) * 0.7, 0.0, 1.0);
 		albedo = mix(albedo, cover.rgb / cover.a * (0.75 + 0.5 * tufts), plants);
+		float bloom = max(blooms.x, blooms.y);
 		if (bloom > 0.01) {
 			// far away all colours together would look like bare soil: more and more green
 			float off = distance(v_pos, CAMERA_POSITION_WORLD);
 			vec2 spot = specks(map);
-			float share = drift_share * mix(1.0, 0.3, smoothstep(60.0, 450.0, off));
+			int set = blooms.y > blooms.x ? 1 : 0;
+			float share = drift_share[set] * mix(1.0, drift_far[set], smoothstep(60.0, 450.0, off));
 			share *= mix(1.0, 2.2 * smoothstep(0.35, 0.75, spot.r), speck_contrast);
 			plants *= smoothstep(0.72, 0.9, n.y);  // none on steep banks
 			albedo = mix(albedo, albedo * vec3(0.78, 1.0, 0.7), bloom * plants);
-			albedo = mix(albedo, drift_colour(map, off, spot.g), clamp(share + (tufts - 0.5) * 2.0 * share, 0.0, 1.0) * bloom * plants);
+			albedo = mix(albedo, drift_colour(set, map, off, spot.g), clamp(share + (tufts - 0.5) * 2.0 * share, 0.0, 1.0) * bloom * plants);
 		}
 	}
 	nw = normalize(mix(nw, n, far));
