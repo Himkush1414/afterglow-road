@@ -127,6 +127,7 @@ func test_stars_fade_with_the_sun_and_clouds() -> void:
 	check_near(float(_dome.values_at(0.0).stars), 1.0, 1e-9, "midnight")
 	check_near(float(_dome.values_at(720.0).stars), 0.0, 1e-9, "noon")
 	_dome.cloud_cover = 0.75
+	_dome.cloud_darkness = 0.85
 	check_near(float(_dome.values_at(0.0).stars), 0.25, 1e-9, "overcast")
 
 

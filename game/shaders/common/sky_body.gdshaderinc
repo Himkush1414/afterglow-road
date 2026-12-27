@@ -39,12 +39,12 @@ uniform float sun_halo_deg = 8.0;
 uniform float moon_radius_deg = 0.7;
 uniform vec3 moon_albedo : source_color = vec3(0.8, 0.8, 0.78);
 uniform float moon_intensity = 2.0;
-uniform float star_cells = 60.0;
-uniform float star_share = 0.09;
 uniform float star_intensity = 3.0;
-uniform float milky_intensity = 0.06;
+uniform float milky_intensity = 0.17;
 // The milky band: the great circle whose plane has this normal (in star space).
 uniform vec3 milky_normal = vec3(0.35, 0.2, 0.915);
+// Where along the band its bright heart lies, radians.
+uniform float milky_heart = 1.2;
 
 // Compass azimuth (radians) of the band's bright end.
 uniform float glow_azimuth = 0.785;
@@ -261,28 +261,58 @@ float noise3(vec3 p) {
 	return mix(a, b, f.z);
 }
 
-// Stars: one candidate per cell of a 3-D grid, kept with probability
-// star_share; three sizes; slight twinkle.
-vec3 stars(vec3 dir) {
-	vec3 p = dir * star_cells;
-	vec3 cell = floor(p);
-	vec3 h = hash33(cell);
-	if (h.x > star_share) {
+// One layer of stars: a candidate per cell of a 3-D grid, kept with the
+// probability `share`, moved onto the sphere; `size` is its radius in radians,
+// never below about a pixel, or it would flicker.
+vec3 star_layer(vec3 dir, float cells, float share, float size, float seed) {
+	vec3 cell = floor(dir * cells);
+	vec3 h = hash33(cell + seed);
+	if (h.x > share) {
 		return vec3(0.0);
 	}
-	vec3 centre = cell + 0.25 + 0.5 * hash33(cell + 5.0);
-	float d = length(p - centre);
-	float size = h.y < 0.7 ? 0.05 : (h.y < 0.95 ? 0.08 : 0.12);
-	float twinkle = 0.85 + 0.15 * sin(TIME * (2.0 + 3.0 * h.z) + h.z * 40.0);
-	vec3 tint = mix(vec3(0.8, 0.85, 1.0), vec3(1.0, 0.9, 0.8), h.z);
-	return tint * smoothstep(size, 0.0, d) * twinkle * (0.3 + h.y);
+	vec3 at = normalize(cell + 0.2 + 0.6 * hash33(cell + seed + 5.0));
+	float d = length(dir - at) / size;
+	float bright = 0.25 + 0.75 * h.y * h.y * h.y;
+	float twinkle = 0.82 + 0.18 * sin(TIME * (1.5 + 3.0 * h.z) + h.z * 40.0);
+	vec3 tint = h.z < 0.55 ? mix(vec3(0.68, 0.80, 1.0), vec3(1.0), h.z / 0.55)
+			: mix(vec3(1.0), vec3(1.0, 0.76, 0.52), (h.z - 0.55) / 0.45);
+	return tint * exp(-d * d) * bright * twinkle;
 }
 
-vec3 milky(vec3 dir) {
-	float off = dot(dir, normalize(milky_normal));
-	float core = exp(-off * off / 0.006);
-	float clumps = noise3(dir * 6.0) * 0.6 + noise3(dir * 17.0) * 0.4;
-	return vec3(0.75, 0.8, 0.95) * core * clumps * milky_intensity;
+// The band of the galaxy at `dir`: colour (rgb) and how dense its stars are.
+// Two samples of the cloud noise give clouds of stars and the dark lanes that
+// split the band along its middle.
+vec4 galaxy(vec3 dir) {
+	vec3 n = normalize(milky_normal);
+	vec3 u = normalize(cross(n, vec3(0.0, 1.0, 0.0)));
+	float along = atan(dot(dir, cross(n, u)), dot(dir, u));
+	float off = asin(clamp(dot(dir, n), -1.0, 1.0));
+	if (abs(off) > 0.62) {
+		return vec4(0.0);
+	}
+	// 2 and 5 repeats round the sky, so that the ends meet.
+	float turn = along / (2.0 * PI);
+	float broad = textureLod(cirrus_tex, vec2(turn * 2.0, off * 0.55 + 0.2), 1.0).r;
+	float fine = textureLod(cumulus_tex, vec2(turn * 5.0, off * 1.1 + 0.6), 0.0).r;
+	off += (broad - 0.5) * 0.16;
+	float heart = 0.5 + 0.5 * cos(along - milky_heart);
+	float wide = exp(-off * off / mix(0.022, 0.05, heart));
+	float core = exp(-off * off / 0.0055);
+	float glow = (wide * 0.42 + core * mix(0.35, 0.95, heart * heart)) * (0.45 + 1.1 * fine);
+	float lane = smoothstep(0.44, 0.70, broad * 0.45 + fine * 0.5 + 0.20 * exp(-off * off / 0.002));
+	glow *= 1.0 - 0.82 * lane * smoothstep(0.0, 0.35, wide);
+	vec3 tint = mix(vec3(0.40, 0.56, 1.0), vec3(1.0, 0.74, 0.54), clamp(core * (0.35 + 0.75 * heart), 0.0, 1.0));
+	tint = mix(tint, vec3(1.0, 0.45, 0.68), 0.4 * smoothstep(0.52, 0.72, fine) * core);
+	return vec4(tint * glow * milky_intensity, glow);
+}
+
+vec3 night(vec3 dir) {
+	vec4 g = galaxy(dir);
+	vec3 out_c = g.rgb;
+	out_c += star_layer(dir, 24.0, 0.05, 0.0019, 0.0) * star_intensity * 2.0;
+	out_c += star_layer(dir, 62.0, 0.07, 0.0012, 31.0) * star_intensity * 0.55;
+	out_c += star_layer(dir, 150.0, 0.03 + 0.4 * g.a, 0.0009, 67.0) * star_intensity * 0.26;
+	return out_c;
 }
 
 // Threads that run along the glow band: thin bright lines with wider dark
@@ -381,7 +411,7 @@ void sky() {
 
 	if (!AT_CUBEMAP_PASS && star_fade > 0.0 && dir.y > -0.05) {
 		vec3 star_dir = rotate_about(dir, normalize(pole), -star_angle);
-		col += (stars(star_dir) * star_intensity + milky(star_dir)) * star_fade;
+		col += night(star_dir) * star_fade;
 	}
 
 	vec4 m = moon(dir, moon_dir, sun_dir);
