@@ -10,6 +10,7 @@ render_mode world_vertex_coords, cull_disabled;
 // Lighting is the shared cloud_direct_light (cloud shadows dim the sun).
 
 #include "res://shaders/common/cloud_shadow.gdshaderinc"
+#include "res://shaders/common/land_colour.gdshaderinc"
 
 uniform sampler2D height_tex : filter_nearest, repeat_disable;
 uniform sampler2D normal_tex : filter_linear, repeat_disable;
@@ -48,6 +49,8 @@ uniform int mud_layer = -1;
 uniform int triplanar_layer = -1;
 // Colour of each layer times this; 1 = as painted.
 uniform vec3 layer_tint[12];
+// How far a layer takes the leaf colour of the land: the leaves lying there.
+uniform float layer_land[12];
 // Metres one repeat of each layer's texture covers.
 uniform float layer_tile[12];
 // Layers that lie in patches inside another one (litter and moss in the
@@ -385,13 +388,17 @@ void fragment() {
 			}
 		}
 		float total = 0.0;
+		// single leaves come from trees a few metres apart, so the colours mix
+		vec2 blown = vec2(texture(ground_noise, map / 2.9).g, texture(ground_noise, map / 3.7 + 0.4).g) - 0.5;
+		vec4 fallen = land_colour(v_pos.xz + blown * 26.0, 0.5);
 		vec4 a = vec4(0.0);
 		vec3 t_sum = vec3(0.0);
 		vec4 nra = vec4(0.0);
 		for (int i = 0; i < MAX_LAYERS; i++) {
 			if (i < layer_count && w[i] > 0.001) {
 				float bw = max(ah[i].a + w[i] - top + height_blend, 0.0) + 1e-4 * w[i];
-				a += vec4(ah[i].rgb * layer_tint[i], ah[i].a) * bw;
+				vec3 ground = land_coloured(ah[i].rgb, vec4(fallen.rgb, fallen.a * layer_land[i]));
+				a += vec4(ground * layer_tint[i], ah[i].a) * bw;
 				t_sum += layer_tint[i] * bw;
 				cover += vec4(layer_cover[i].rgb * layer_cover[i].a, layer_cover[i].a) * bw;
 				nra += sample_layer(layer_nra, i, v_pos, n, i == triplanar_layer, hide, dpx, dpy) * bw;

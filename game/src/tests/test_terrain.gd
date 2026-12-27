@@ -152,6 +152,12 @@ func test_surface_rules_follow_the_tuning() -> void:
 		check_eq(mat.get_shader_parameter("wetness"), 1.0, "wetness clamped")
 
 
+func test_layer_shares_follow_the_layer_order() -> void:
+	var shares := Terrain.layer_shares(["a", "b", "c"], {"b": 0.5, "x": 1.0})
+	check_eq(shares.size(), Terrain.MAX_LAYERS, "one per slot")
+	check_eq(Array(shares).slice(0, 4), [0.0, 0.5, 0.0, 0.0], "listed layers only")
+
+
 func test_layer_tints_follow_the_layer_order() -> void:
 	var tints := Terrain.layer_tints(
 		["moss", "clay"], {"clay": [0.5, 1.0, 1.5], "other": [0, 0, 0]}

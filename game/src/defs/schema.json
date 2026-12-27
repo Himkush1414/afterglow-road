@@ -1355,6 +1355,15 @@
 					"min": 0,
 					"optional": true
 				},
+				"layer_land": {
+					"type": "map",
+					"values": {
+						"type": "number",
+						"min": 0,
+						"max": 1
+					},
+					"optional": true
+				},
 				"layer_tint": {
 					"type": "map",
 					"values": {
