@@ -2,8 +2,8 @@ class_name ExploreMode
 extends RefCounted
 ## A developer's way to look at the world in peace: started with the argument
 ## "--explore" (tools/explore.bat), needs, stamina, damage and the weight of
-## the bag do not count, their meters are hidden, and a new game begins awake
-## at a place of its own (the "explore" tuning group). It exists only where
+## the bag do not count, their meters are hidden, and every game, new or
+## continued, begins awake at one place (the "explore" tuning group). It exists only where
 ## App.is_dev() is true and is never saved: without the argument the game is
 ## as always.
 
@@ -23,14 +23,14 @@ static func apply(player: Player) -> void:
 	player.stamina.endless = on()
 
 
-## Map position where a new game begins; `usual` when it is off or the
+## Map position where a game begins; `usual` when it is off or the
 ## content names no place.
 static func start(usual: Vector3) -> Vector3:
 	var at: Array = ContentDB.tuning("explore").get("start", [])
 	return Vector3(float(at[0]), 0.0, float(at[1])) if on() and at.size() == 2 else usual
 
 
-## The direction a new game looks in, from map position `from`.
+## The direction a game looks in at first, from map position `from`.
 static func yaw(from: Vector3) -> float:
 	var to: Array = ContentDB.tuning("explore").get("look_to", [])
 	return atan2(from.x - float(to[0]), from.z - float(to[1])) if on() and to.size() == 2 else 0.0

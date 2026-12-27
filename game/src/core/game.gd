@@ -331,7 +331,7 @@ func spawn_player() -> void:
 		return
 	var ground := str(_saved_player.get("ground", ""))
 	var pos: Variant = _saved_player.get("pos")
-	if pos is Array and (pos as Array).size() == 3:
+	if pos is Array and (pos as Array).size() == 3 and not ExploreMode.on():
 		player.motor.global_position = WorldMatch.place(world, pos, ground)
 		player.cam.yaw = float(_saved_player.get("yaw", 0.0))
 		player.cam.pitch = float(_saved_player.get("pitch", 0.0))
