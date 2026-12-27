@@ -102,6 +102,10 @@ class MaskTest(unittest.TestCase):
         self.assertTrue(np.all(self.m[..., 0][~any_way] == 0))
         self.assertTrue(np.all(self.m[..., 0][~free] == 0), "never inside a lot core")
 
+    def test_ground_high_above_a_lake_is_dry(self):
+        lift = derive.above_shore(np.array([49.0, 50.0, 50.9, 52.0, 64.0]), {"level": 50})
+        self.assertEqual(lift.tolist(), [0.0, 0.0, 0.0, 12.0, 156.0])
+
     def test_wetness(self):
         lk = self.sk["lake"]
         self.assertEqual(int(self.at(lk["x"], lk["z"])[1]), 255, "in the lake")
