@@ -7725,6 +7725,70 @@
 		}
 	},
 	"files": {
+		"landmarks.json": {
+			"required": false,
+			"spec": {
+				"type": "object",
+				"fields": {
+					"landmarks": {
+						"type": "list",
+						"of": {
+							"type": "object",
+							"fields": {
+								"id": {
+									"type": "string"
+								},
+								"model": {
+									"type": "string"
+								},
+								"bark": {
+									"type": "string"
+								},
+								"leaf": {
+									"type": "string"
+								},
+								"map": {
+									"type": "list",
+									"min_len": 2,
+									"of": {
+										"type": "number",
+										"min": 0
+									}
+								},
+								"yaw_deg": {
+									"type": "number",
+									"optional": true
+								},
+								"sink_m": {
+									"type": "number",
+									"optional": true
+								},
+								"height_m": {
+									"type": "number",
+									"min": 0.1
+								},
+								"flex": {
+									"type": "number",
+									"min": 0
+								},
+								"tiers_m": {
+									"type": "list",
+									"min_len": 2,
+									"of": {
+										"type": "number",
+										"min": 1
+									}
+								},
+								"solid": {
+									"type": "bool",
+									"optional": true
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"customization.json": {
 			"required": false,
 			"spec": {

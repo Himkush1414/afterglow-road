@@ -1,0 +1,85 @@
+extends TestCase
+## Landmarks: placing, distance tiers and errors, with a small made-up model.
+
+const DIR := "user://landmark_test"
+
+var _world: WorldData
+var _marks: Landmarks
+
+
+func before_each() -> void:
+	_world = WorldData.new()
+	_marks = Landmarks.new()
+	tree.root.add_child(_marks)
+	check(_world.load_dir(ContentDB.SAMPLE_ROOT + "/world"), ", ".join(_world.errors))
+
+
+func after_each() -> void:
+	_marks.free()
+	_world.free()
+	if DirAccess.dir_exists_absolute(DIR):
+		for f: String in DirAccess.get_files_at(DIR):
+			DirAccess.remove_absolute(DIR.path_join(f))
+		DirAccess.remove_absolute(DIR)
+
+
+## A scene with `tiers` boxes named like the tiers of a model.
+func _model(tiers: int) -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	var scene := Node3D.new()
+	for k in tiers:
+		var part := MeshInstance3D.new()
+		part.name = "big_t%d" % k
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+		part.mesh = mesh
+		scene.add_child(part)
+		part.owner = scene
+	var packed := PackedScene.new()
+	packed.pack(scene)
+	ResourceSaver.save(packed, DIR + "/big_%d.tscn" % tiers)
+	scene.free()
+
+
+func _item(model: String) -> Dictionary:
+	return {
+		"id": "big",
+		"model": model,
+		"bark": "bark",
+		"leaf": "leaf",
+		"map": [40.0, 60.0],
+		"yaw_deg": 90.0,
+		"sink_m": 0.5,
+		"height_m": 30.0,
+		"flex": 0.5,
+		"tiers_m": [90.0, 400.0],
+	}
+
+
+func test_tier_ranges() -> void:
+	check_eq(Landmarks.tier_range([90, 400], 0), Vector2(0, 90), "nearest")
+	check_eq(Landmarks.tier_range([90, 400], 1), Vector2(90, 400), "middle")
+	check_eq(Landmarks.tier_range([90, 400], 2), Vector2(400, 0), "farthest has no end")
+
+
+func test_stands_on_the_ground_with_tiers_and_a_solid_shape() -> void:
+	_model(3)
+	_marks.setup(_world, [_item("big_3.tscn")], DIR)
+	if not check_eq(_marks.get_child_count(), 1, "one landmark"):
+		return
+	var node := _marks.get_child(0) as Node3D
+	var at := _world.map_to_world(Vector3(40.0, 0.0, 60.0))
+	check_near(node.position.x, at.x, 0.001, "x")
+	check_near(node.position.z, at.z, 0.001, "z")
+	check_near(node.position.y, _world.height_at(at.x, at.z) - 0.5, 0.001, "sunk a little")
+	var parts := node.find_children("*", "MeshInstance3D", true, false)
+	check_eq(parts.size(), 4, "three tiers and the near shadow")
+	check_eq(node.find_children("*", "StaticBody3D", true, false).size(), 1, "solid")
+
+
+func test_errors_name_what_is_missing() -> void:
+	_model(2)
+	check(not _marks.setup(_world, [_item("nowhere.glb")], DIR), "no such model")
+	check(_marks.errors[0].contains("nowhere.glb"), "named")
+	check(not _marks.setup(_world, [_item("big_2.tscn")], DIR), "too few tiers")
+	check_eq(_marks.get_child_count(), 0, "nothing placed")
