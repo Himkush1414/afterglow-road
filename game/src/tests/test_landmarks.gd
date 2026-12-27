@@ -82,4 +82,43 @@ func test_errors_name_what_is_missing() -> void:
 	check(not _marks.setup(_world, [_item("nowhere.glb")], DIR), "no such model")
 	check(_marks.errors[0].contains("nowhere.glb"), "named")
 	check(not _marks.setup(_world, [_item("big_2.tscn")], DIR), "too few tiers")
+	var bare := _item("big_2.tscn")
+	bare.erase("tiers_m")
+	check(not _marks.setup(_world, [bare], DIR), "a tree without its distances")
+	check(_marks.errors[0].contains("tiers_m"), "named")
 	check_eq(_marks.get_child_count(), 0, "nothing placed")
+
+
+func test_an_object_wears_its_looks() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+	var own := StandardMaterial3D.new()
+	own.resource_name = "stone"
+	mesh.surface_set_material(0, own)
+	var scene := Node3D.new()
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position.y = 2.0
+	scene.add_child(part)
+	part.owner = scene
+	var packed := PackedScene.new()
+	packed.pack(scene)
+	ResourceSaver.save(packed, DIR + "/slab.tscn")
+	scene.free()
+	var item := {"id": "slab", "model": "slab.tscn", "map": [40.0, 60.0], "gone_m": 200.0}
+	item["looks"] = {"stone": {"colour": "#ff0000", "roughness": 0.5}}
+	check(_marks.setup(_world, [item], DIR), ", ".join(_marks.errors))
+	var shown := _marks.find_children("*", "MeshInstance3D", true, false)
+	if not check_eq(shown.size(), 1, "one part"):
+		return
+	var show := shown[0] as MeshInstance3D
+	var look := show.get_surface_override_material(0) as StandardMaterial3D
+	check_eq(look.albedo_color, Color.RED, "colour")
+	check_near(look.roughness, 0.5, 0.001, "roughness")
+	check_near(show.position.y, 2.0, 0.001, "keeps its place in the model")
+	check_eq(show.visibility_range_end, 200.0, "gone far away")
+	check_eq(_marks.find_children("*", "StaticBody3D", true, false).size(), 1, "solid")
+	item["looks"] = {"wood": {}}
+	check(not _marks.setup(_world, [item], DIR), "a material without a look")
+	check(_marks.errors[0].contains("stone"), "named")

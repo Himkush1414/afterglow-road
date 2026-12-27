@@ -2,11 +2,14 @@ class_name Landmarks
 extends Node3D
 ## Single large models at set places, such as one very big tree: each with
 ## its own three detail tiers by distance and a solid shape from its middle
-## tier, so limbs can be stood on. Data: landmarks.json of the content.
+## tier, so limbs can be stood on. An entry with "looks" is a plain object,
+## such as a carved stone: all meshes of its model as they are, each surface
+## with the look named like its material. Data: landmarks.json of the content.
 
 const FILE := "landmarks.json"
 const FOLIAGE := "res://shaders/foliage.gdshader"
 const TIERS := 3
+const TREE_KEYS := ["bark", "leaf", "height_m", "flex", "tiers_m"]
 ## Share of a tier's distance by which it holds on, against flicker.
 const HOLD := 0.04
 
@@ -32,7 +35,7 @@ func setup(world: WorldData, items: Array, root: String) -> bool:
 	for child in get_children():
 		child.free()
 	for item: Dictionary in items:
-		var node := _build(item, root)
+		var node := _object(item, root) if item.has("looks") else _build(item, root)
 		if node == null:
 			continue
 		var at := world.map_to_world(Vector3(float(item.map[0]), 0.0, float(item.map[1])))
@@ -49,12 +52,77 @@ static func tier_range(tiers_m: Array, k: int) -> Vector2:
 	return Vector2(from, float(tiers_m[k]) if k < tiers_m.size() else 0.0)
 
 
-func _build(item: Dictionary, root: String) -> Node3D:
+func _scene(item: Dictionary, root: String) -> Node:
 	var path := root.path_join(String(item.model))
 	if not ResourceLoader.exists(path):
 		errors.append("%s: missing" % path)
 		return null
-	var scene := (load(path) as PackedScene).instantiate()
+	return (load(path) as PackedScene).instantiate()
+
+
+func _object(item: Dictionary, root: String) -> Node3D:
+	var scene := _scene(item, root)
+	if scene == null:
+		return null
+	var node := Node3D.new()
+	node.name = String(item.id)
+	var looks := {}
+	for look: String in item.looks:
+		looks[look] = _look(item.looks[look], root)
+	for found: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		var show := MeshInstance3D.new()
+		show.mesh = found.mesh
+		show.transform = found.transform
+		show.visibility_range_end = float(item.get("gone_m", 0.0))
+		for k in found.mesh.get_surface_count():
+			var own := found.mesh.surface_get_material(k)
+			var look := own.resource_name if own != null else ""
+			if looks.has(look):
+				show.set_surface_override_material(k, looks[look])
+			else:
+				errors.append("%s: no look for the material '%s'" % [item.id, look])
+		node.add_child(show)
+		if item.get("solid", true):
+			var body := StaticBody3D.new()
+			var shape := CollisionShape3D.new()
+			shape.shape = found.mesh.create_trimesh_shape()
+			body.add_child(shape)
+			body.transform = found.transform
+			node.add_child(body)
+	scene.free()
+	return node
+
+
+func _look(look: Dictionary, root: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color.html(String(look.get("colour", "#ffffff")))
+	m.roughness = float(look.get("roughness", 0.9))
+	m.metallic = float(look.get("metallic", 0.0))
+	m.albedo_texture = _texture(look, "albedo", root)
+	m.normal_texture = _texture(look, "normal", root)
+	m.normal_enabled = m.normal_texture != null
+	return m
+
+
+func _texture(look: Dictionary, key: String, root: String) -> Texture2D:
+	if not look.has(key):
+		return null
+	var path := root.path_join(String(look[key]))
+	if ResourceLoader.exists(path):
+		return load(path)
+	errors.append("%s: missing" % path)
+	return null
+
+
+func _build(item: Dictionary, root: String) -> Node3D:
+	for key: String in TREE_KEYS:
+		if not item.has(key):
+			errors.append("%s: neither looks nor %s" % [item.id, key])
+			return null
+	var path := root.path_join(String(item.model))
+	var scene := _scene(item, root)
+	if scene == null:
+		return null
 	var meshes: Array[Mesh] = []
 	for k in TIERS:
 		var found := scene.find_children("*_t%d" % k, "MeshInstance3D", true, false)
