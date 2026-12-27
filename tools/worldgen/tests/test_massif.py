@@ -84,6 +84,13 @@ class MassifTest(unittest.TestCase):
         h = massif.bowl(np.full(4, 60.0), at(1000, 1190, 1300, 1501), np.full(4, 1000.0), BOWL, 1)
         self.assertTrue(np.allclose(h, [50.0, 50.0, 70.0, 60.0]))
 
+    def test_mesa(self):
+        m = {"id": "m", "x": 1000, "z": 1000, "r_m": 10, "top_y": 40, "wall": 2.5, "ramp": 0.4, "ramp_deg": 90, "ragged_m": 0}
+        h = massif.mesa(np.full(5, 28.0), at(1000, 1008, 1020, 986, 1200), np.full(5, 1000.0), m, 1)
+        self.assertTrue(np.allclose(h, [40.0, 40.0, 36.0, 30.0, 28.0]), h)  # east is the ramp, west the wall
+        high = massif.mesa(np.full(2, 90.0), at(1000, 1008), np.full(2, 1000.0), m, 1)
+        self.assertTrue((high == 90.0).all(), "never lowers the ground")
+
     def test_part_of_the_base_terrain(self):
         sk = dict(copy.deepcopy(SAMPLE), bowls=[BOWL])
         self.assertAlmostEqual(float(stages.macro(at(1000), at(1000), sk, 11, True)[0]), 50.0, places=6)
