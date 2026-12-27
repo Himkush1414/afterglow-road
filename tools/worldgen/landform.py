@@ -90,7 +90,7 @@ def macro_slope(sk, x, z, seed):
     e = 4.0
 
     def f(px, pz):
-        return stages.summits(stages.ramp(px, pz, sk["ramp"]) + stages.bumps(px, pz, sk["bumps"]), px, pz, sk, seed)
+        return stages.forms(stages.ramp(px, pz, sk["ramp"]) + stages.bumps(px, pz, sk["bumps"]), px, pz, sk, seed)
 
     return (f(x + e, z) - f(x - e, z)) / (2.0 * e), (f(x, z + e) - f(x, z - e)) / (2.0 * e)
 
