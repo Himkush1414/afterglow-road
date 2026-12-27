@@ -39,7 +39,9 @@ func setup(world: WorldData, items: Array, root: String) -> bool:
 		if node == null:
 			continue
 		var at := world.map_to_world(Vector3(float(item.map[0]), 0.0, float(item.map[1])))
-		at.y = world.height_at(at.x, at.z) - float(item.get("sink_m", 0.0))
+		# outside the map there is no ground to stand on: the item says how high
+		var ground := float(item.y_m) if item.has("y_m") else world.height_at(at.x, at.z)
+		at.y = ground - float(item.get("sink_m", 0.0))
 		node.position = at
 		node.rotation.y = deg_to_rad(float(item.get("yaw_deg", 0.0)))
 		add_child(node)

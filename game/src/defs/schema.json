@@ -8168,6 +8168,10 @@
 										"min": 1
 									}
 								},
+								"y_m": {
+									"type": "number",
+									"optional": true
+								},
 								"gone_m": {
 									"type": "number",
 									"optional": true,
