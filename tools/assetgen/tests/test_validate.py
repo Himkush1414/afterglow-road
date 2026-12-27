@@ -216,6 +216,17 @@ class ItemTest(unittest.TestCase):
             errors = validate.check_items(d)
             self.assertEqual([e.split(": ")[-1] for e in errors], ["201 triangles (budget 200)", "missing"])
 
+    def test_an_item_may_have_a_budget_of_its_own(self):
+        with tempfile.TemporaryDirectory() as d:
+            models = self._content(d)
+            preset = {"category": "item", "budgets": {"resource": 200, "tool": 800}, "items": [{"id": "a", "budget": 300}, {"id": "b"}, {"id": "c"}]}
+            with open(os.path.join(d, "assetgen", "items.json"), "w") as f:
+                json.dump(preset, f)
+            for name, tris in (("a_1", 301), ("b_1", 10), ("c_1", 201)):
+                _write_glb(os.path.join(models, f"item_{name}.glb"), [("m", [("bark", tris, True)])], ["grip_r", "grip_l"])
+            errors = validate.check_items(d)
+            self.assertEqual([e.split(": ")[-1] for e in errors], ["301 triangles (budget 300)", "201 triangles (budget 200)"])
+
     def test_preset_gaps_are_reported(self):
         with tempfile.TemporaryDirectory() as d:
             models = self._content(d)
