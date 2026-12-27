@@ -46,7 +46,7 @@ func test_every_key_round_trips_through_the_file() -> void:
 
 func test_missing_file_gives_defaults() -> void:
 	check_eq(_a.load_file(), OK)
-	check_eq(_a.get_value("gameplay", "head_bob"), 0.25)
+	check_eq(_a.get_value("gameplay", "head_bob"), 0.0, "a steady view")
 	check_eq(_a.get_value("video", "preset"), "")
 	check_eq(_a.get_value("gameplay", "minimal_hud"), not OS.has_feature("mobile"), "minimal HUD")
 
