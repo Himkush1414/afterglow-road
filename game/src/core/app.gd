@@ -108,4 +108,6 @@ func start_game(slot: String, is_new: bool, look: Dictionary = {}) -> Error:
 	if err != OK:
 		Log.error("app", "cannot start %s (%s)" % [slot, error_string(err)])
 		await show_title()
+	elif is_new and slot == pending_slot:  # begun from the title
+		OpeningScene.play(Game.current)
 	return err

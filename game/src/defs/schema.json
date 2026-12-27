@@ -4122,6 +4122,32 @@
 				}
 			}
 		},
+		"tuning_opening": {
+			"type": "object",
+			"fields": {
+				"look_up_at": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"look_out_to": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"skip_after_s": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				}
+			}
+		},
 		"tuning_birds": {
 			"type": "object",
 			"fields": {
@@ -8129,6 +8155,10 @@
 					},
 					"pond_fish": {
 						"type": "tuning_pond_fish",
+						"optional": true
+					},
+					"opening": {
+						"type": "tuning_opening",
 						"optional": true
 					},
 					"birds": {
