@@ -80,16 +80,18 @@ func test_the_sea_covers_ground_below_sea_level() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
 	var seen := 0
+	var low := 0
 	for k in 4000:
 		var p := _at(rng.randf() * _world.size_m, rng.randf() * _world.size_m)
 		var bed := _world.height_at(p.x, p.z)
 		var kind := _water.kind_at(p)
+		low += 1 if bed < _water.sea_level else 0
 		if bed < _water.sea_level and kind == Water.SEA:
 			seen += 1
 			check_eq(_water.surface_y(p), _water.sea_level)
 		elif kind == Water.SEA:
 			fail("sea over ground at %.2f m" % bed)
-	check(seen > 0 or ContentDB.root == ContentDB.SAMPLE_ROOT, "random points found sea")
+	check(seen > 0 or low == 0, "ground below the sea level has sea")
 
 
 func test_surface_is_above_the_ground_or_absent() -> void:
