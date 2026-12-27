@@ -45,6 +45,16 @@ func test_the_ground_gets_the_kinds_with_their_shares() -> void:
 	check_eq((p.drift_kinds as PackedVector4Array).size(), FlowerDrifts.MAX_KINDS)
 
 
+func test_two_fields_lie_side_by_side_for_the_shader() -> void:
+	var p := FlowerDrifts.shader_sets([{}, CFG])
+	check_eq(p.drift_biome, Vector2i(-1, 3), "the first is not there")
+	check_eq(p.drift_count, Vector2i(0, 2))
+	var kinds: PackedVector4Array = p.drift_kinds
+	check_eq(kinds.size(), FlowerDrifts.MAX_KINDS * FlowerDrifts.SETS)
+	check_eq(kinds[FlowerDrifts.MAX_KINDS], Vector4(1, 0, 0, 0.75))
+	check_near((p.drift_far as Vector2).y, 0.3, 1e-6, "as before unless it is set")
+
+
 func test_a_field_grows_in_its_biome_only_and_one_kind_to_a_patch() -> void:
 	var world := WorldData.new()
 	check(world.load_dir(ContentDB.SAMPLE_ROOT + "/world"))
