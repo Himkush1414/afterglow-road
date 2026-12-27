@@ -67,6 +67,18 @@ class RiverTest(unittest.TestCase):
             self.assertAlmostEqual(bed[foot], bed[end])
             self.assertGreater(bed[crest] - bed[foot], 4.0)
 
+    def test_falls_share_the_drop_evenly(self):
+        falls = [(0, 1, 4), (4, 5, 8), (8, 9, 12)]
+        late = np.concatenate([np.full(11, 40.0), [35.0, 31.0, 30.0]])  # level land, then a drop
+        bed = stages.step_bed(late, falls)
+        np.testing.assert_allclose([bed[c] - bed[f] for c, f, _ in falls], [3.0, 3.0, 3.0])
+        np.testing.assert_allclose(bed[[4, 8, 12]], [37.0, 34.0, 31.0])
+        self.assertEqual(bed[13], 30.0, "after the last pool the land is followed again")
+        early = np.concatenate([[40.0, 30.0], np.full(11, 28.0)])  # a drop, then level land
+        self.assertTrue(np.all(stages.step_bed(early, falls) <= early))
+        apart = stages.step_bed(np.linspace(40.0, 27.0, 14), [(0, 1, 4), (6, 7, 10)])
+        self.assertAlmostEqual(apart[4], 36.0, msg="separate falls do not share")
+
     def test_the_water_file_names_the_falls(self):
         sk = self._stepped()
         rivers = {r["id"]: r for r in water.document(sk)["rivers"]}
