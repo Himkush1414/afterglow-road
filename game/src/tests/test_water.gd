@@ -170,6 +170,14 @@ func test_the_game_sets_up_its_water() -> void:
 		check(not game.water.rivers().is_empty(), "water loaded in the game")
 
 
+func _at_a_crest(p: Vector3) -> bool:
+	for f: Dictionary in _water.falls:
+		var at: Vector3 = f.at
+		if Vector2(p.x - at.x, p.z - at.z).length() < float(f.width_m):
+			return true
+	return false
+
+
 func test_build_makes_sea_lake_and_river_surfaces() -> void:
 	for dir: String in [WorldData.default_dir(), ContentDB.SAMPLE_ROOT + "/world"]:
 		if not _load(dir):
@@ -189,6 +197,8 @@ func test_build_makes_sea_lake_and_river_surfaces() -> void:
 			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
 			for k in verts.size():
+				if _at_a_crest(verts[k]):
+					continue  # the surface has no banks there
 				points += 1
 				# a vertex on the edge of the drawn bank, moved to the ribbon's edge: just
 				# inside it the water is at that level
