@@ -135,6 +135,36 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class SetTreesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sk = sketch()
+        cls.ctx = run(cls.sk, Grid.full(cls.sk["size_m"], 2), cls.sk["world_seed"])
+        cls.gd = placement.ground(cls.ctx)
+
+    def _place(self, trees):
+        self.sk["placement"]["set_trees"] = trees
+        self.ctx.sketch["placement"]["set_trees"] = trees
+        return placement.place_trees(self.ctx, TABLE, self.gd)
+
+    def test_stand_at_their_spot_with_room_round_them(self):
+        dense = np.argwhere(self.gd["usable"] & (self.gd["factor"] > 0.9))
+        row, col = dense[len(dense) // 2]
+        x, z = float(self.gd["x"][row, col]), float(self.gd["z"][row, col])
+        rec = self._place([{"model": "oak_old", "x": x, "z": z, "clear_m": 14}])
+        at = np.flatnonzero(rec["rule"] == "set")
+        self.assertEqual(at.size, 1)
+        self.assertEqual(TABLE[rec["model"][at[0]]]["id"], "oak_old")
+        self.assertEqual((rec["x"][at[0]], rec["z"][at[0]]), (x, z))
+        d = np.hypot(rec["x"] - x, rec["z"] - z)
+        self.assertGreater(np.delete(d, at[0]).min(), 14.0)
+
+    def test_two_on_one_spot_are_an_error(self):
+        one = {"model": "oak_old", "x": 60, "z": 60}
+        with self.assertRaises(ValueError):
+            self._place([one, dict(one, x=60.5)])
+
+
 class ChunkFileTest(unittest.TestCase):
     def test_records_round_trip_and_files_check(self):
         import os

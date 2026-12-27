@@ -209,12 +209,15 @@ def place_trees(ctx, table, gd=None, cell_m=CELL_M):
     max_canopy = max(r["canopy_r_m"] for r in table)
     max_trunk = max(r["trunk_r_m"] for r in table)
     index = _Index(cell=8.0)
-    reach = max(factor_k * max_canopy, 2 * max_trunk + TRUNK_GAP_M)
+    clear = max([float(t.get("clear_m", 0.0)) for t in cfg.get("set_trees", [])], default=0.0)
+    reach = max(factor_k * max_canopy, max(max_trunk, clear) + max_trunk + TRUNK_GAP_M)
     out = {"model": [], "x": [], "z": [], "biome": [], "rule": []}
     stunted = {b["id"] for b in sk["biomes"] if b.get("stunted")}
     expect = expected_counts(sk, gd, cell_m)
     has_vista = "vista" in sk
     flat_ok = (gd["usable"] & (gd["factor"] > 0)).ravel()
+    fit = _Fitter(index, reach, factor_k, table, gd, cell_m, sk)
+    _set_trees(out, fit, table, cfg)
     for (bid, sp), n in sorted(expect.items()):
         if n <= 0 or sp not in models:
             continue
@@ -256,7 +259,6 @@ def place_trees(ctx, table, gd=None, cell_m=CELL_M):
                 placed += 1
                 if placed == n:
                     break
-    fit = _Fitter(index, reach, factor_k, table, gd, cell_m, sk)
     _vista(rng, out, fit, models, sk, gd, cell_m)
     _hazel_edges(rng, out, fit, models, sk, cfg, gd, cell_m)
     _hedgerows(rng, out, fit, models, sk, cfg, gd)
@@ -312,11 +314,23 @@ class _Fitter:
                 return False
         return True
 
-    def add(self, out, x, z, model, bid, rule):
+    def add(self, out, x, z, model, bid, rule, clear_m=0.0):
         r = self.table[model]
-        self.index.add((x, z, r["species"], r["canopy_r_m"], r["trunk_r_m"]))
+        self.index.add((x, z, r["species"], r["canopy_r_m"], max(r["trunk_r_m"], clear_m)))
         for key, v in (("model", model), ("x", x), ("z", z), ("biome", bid), ("rule", rule)):
             out[key].append(v)
+
+
+def _set_trees(out, fit, table, cfg):
+    """The trees the sketch wants at exact spots: placement.set_trees =
+    [{"model", "x", "z", "clear_m"}]. They come first, so the rest of the wood
+    grows round them, no nearer than clear_m."""
+    ids = {r["id"]: i for i, r in enumerate(table)}
+    for t in cfg.get("set_trees", []):
+        x, z, model = float(t["x"]), float(t["z"]), ids[t["model"]]
+        if not fit.fits(x, z, model, vista=True):
+            raise ValueError(f"set tree {t['model']} at {x}, {z}: too near to another one")
+        fit.add(out, x, z, model, fit.usable(x, z)[1], "set", float(t.get("clear_m", 0.0)))
 
 
 def vista_strip(sk):
