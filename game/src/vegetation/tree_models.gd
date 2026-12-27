@@ -46,6 +46,8 @@ func load_all(root: String, defs: Array, cfg: Dictionary) -> void:
 	models.clear()
 	var flexes := PackedFloat32Array()
 	flexes.resize(CELLS)
+	var lands := PackedFloat32Array()
+	lands.resize(CELLS)
 	if manifest is Dictionary:
 		var entries: Dictionary = manifest.get("models", {})
 		for d: Dictionary in defs:
@@ -60,6 +62,9 @@ func load_all(root: String, defs: Array, cfg: Dictionary) -> void:
 				flexes[clampi(int(e.cell), 0, CELLS - 1)] = TreeShading.flex(
 					_cfg, String(d.species)
 				)
+				lands[clampi(int(e.cell), 0, CELLS - 1)] = LandColours.share(
+					_cfg, String(d.species)
+				)
 			variants.append(options)
 		material.set_shader_parameter("atlas_ca", load(atlas % "ca"))
 		material.set_shader_parameter("atlas_n", load(atlas % "n"))
@@ -72,6 +77,7 @@ func load_all(root: String, defs: Array, cfg: Dictionary) -> void:
 		material.set_shader_parameter("atlas_n", _plain(Color(0.5, 0.5, 1.0)))
 		material.set_shader_parameter("atlas_grid", 1.0)
 	material.set_shader_parameter("cell_flex", flexes)
+	material.set_shader_parameter("cell_land", lands)
 
 
 ## One surface holding all of a mesh's surfaces (bark and leaf cards share
@@ -102,6 +108,7 @@ func _load_model(root: String, stem: String, e: Dictionary, d: Dictionary) -> in
 		return -1
 	var dir := root.path_join(TEXTURE_DIR)
 	var flex := TreeShading.flex(_cfg, String(d.species))
+	var land := LandColours.share(_cfg, String(d.species))
 	for tier in 3:
 		meshes[tier] = merged_surfaces(meshes[tier])
 	# The T2 mesh again, faded as T1: the shadow caster of the T1 instances;
@@ -119,6 +126,7 @@ func _load_model(root: String, stem: String, e: Dictionary, d: Dictionary) -> in
 		m.set_shader_parameter("tier", [T0, T1, T2, T1, T0][tier])
 		m.set_shader_parameter("height_m", float(d.height_m))
 		m.set_shader_parameter("flex", flex)
+		m.set_shader_parameter("land_share", land)
 		m.set_shader_parameter("twig_dark", twigs)
 		m.set_shader_parameter("bark_albedo", _texture(dir, "tree_%s_bark_ah.png" % bark))
 		m.set_shader_parameter("bark_nra", _texture(dir, "tree_%s_bark_nra.png" % bark))

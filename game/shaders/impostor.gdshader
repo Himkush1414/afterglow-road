@@ -8,18 +8,22 @@ render_mode cull_disabled;
 #include "res://shaders/common/tree_wind.gdshaderinc"
 #include "res://shaders/common/tree_fade.gdshaderinc"
 #include "res://shaders/common/plant_look.gdshaderinc"
+#include "res://shaders/common/land_colour.gdshaderinc"
 
 uniform sampler2D atlas_ca : source_color, filter_linear_mipmap;
 uniform sampler2D atlas_n : filter_linear_mipmap;
 uniform float atlas_grid = 8.0;
 // Trunk lean of the model in each cell (metres at the top at the reference wind).
 uniform float cell_flex[64];
+// How far the leaves of the model in each cell take the colour of the land.
+uniform float cell_land[64];
 uniform float roughness_value : hint_range(0.0, 1.0) = 0.85;
 uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
 
 varying flat vec2 vis;
 varying flat float tint;
 varying vec2 cell_uv;
+varying flat vec4 land;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -40,6 +44,8 @@ void vertex() {
 	cell_uv = (vec2(mod(float(cell), g), floor(float(cell) / g)) + UV) / g;
 	vis = tree_tier_visibility(3, origin);
 	tint = INSTANCE_CUSTOM.g;
+	land = land_colour(origin.xz, INSTANCE_CUSTOM.r);
+	land.a *= cell_land[clamp(cell, 0, 63)];
 }
 
 void fragment() {
@@ -47,7 +53,8 @@ void fragment() {
 		discard;
 	}
 	vec4 c = texture(atlas_ca, cell_uv);
-	ALBEDO = plant_colour(tree_tinted(c.rgb, tint));
+	vec3 leaf = land_coloured(c.rgb, vec4(land.rgb, land.a * leaf_part(c.rgb)));
+	ALBEDO = plant_colour(tree_tinted(leaf, tint));
 	BACKLIGHT = ALBEDO * plant_look.z;
 	SPECULAR = plant_look.w;
 	ALPHA = c.a;
