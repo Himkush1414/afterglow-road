@@ -95,6 +95,10 @@ var _share_type: Array[PackedInt32Array] = []
 var _type_draw := PackedInt32Array()
 var _type_variants := PackedInt32Array()
 var _type_depth := PackedFloat32Array()
+## Type index -> where it grows in beds (FlowerDrifts) and the share of the
+## ground they take; null for a plant that grows everywhere.
+var _type_beds: Array[FlowerDrifts] = []
+var _type_bed_share := PackedFloat32Array()
 ## Steepest ground of a type: rise in metres per metre, squared.
 var _type_rise2 := PackedFloat32Array()
 var _type_scale_lo := PackedFloat32Array()
@@ -233,6 +237,8 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 	_type_scale_lo.clear()
 	_type_scale_hi.clear()
 	_type_depth.clear()
+	_type_beds.clear()
+	_type_bed_share.clear()
 	_type_rise2.clear()
 	var type_index := {}
 	var types: Dictionary = cfg.types
@@ -245,6 +251,15 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 		_type_scale_lo.append(float(scale[0]))
 		_type_depth.append(float(t.get("water_depth_max_m", cfg.water_depth_max_m)))
 		_type_scale_hi.append(float(scale[1]))
+		var beds: Dictionary = t.get("beds", {})
+		_type_beds.append(
+			(
+				null
+				if beds.is_empty()
+				else FlowerDrifts.create({"biomes": [], "size_m": beds.size_m, "mix": 0.0})
+			)
+		)
+		_type_bed_share.append(float(beds.get("share", 1.0)))
 		var steepest := deg_to_rad(clampf(float(t.get("slope_max_deg", 89.0)), 0.0, 89.0))
 		_type_rise2.append(pow(tan(steepest), 2.0))
 		for v in int(t.variants):
@@ -427,6 +442,10 @@ func _build_cell(
 					e += 1
 				var ti := _share_type[li][e]
 				var variants := _type_variants[ti]
+				if _type_beds[ti] != null:
+					var spot := _world.world_to_map(origin + Vector3(lx, 0.0, lz))
+					if _type_beds[ti].at(spot.x, spot.z) >= _type_bed_share[ti]:
+						continue
 				var draw := _type_draw[ti] + mini(int(vpick * variants), variants - 1)
 				if not cell_holes.is_empty() and _in_hole(cell_holes, origin.x + lx, origin.z + lz):
 					continue

@@ -4580,6 +4580,21 @@
 					"min": 0,
 					"optional": true
 				},
+				"beds": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"size_m": {
+							"type": "number",
+							"min": 1
+						},
+						"share": {
+							"type": "number",
+							"min": 0,
+							"max": 1
+						}
+					}
+				},
 				"slope_max_deg": {
 					"type": "number",
 					"min": 0,

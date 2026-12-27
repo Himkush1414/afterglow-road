@@ -262,6 +262,24 @@ func test_a_type_may_keep_off_steep_ground() -> void:
 	check_eq(g.build_cell(CELL)[0].size(), kept[0].size(), "no water: as before")
 
 
+func test_a_type_may_grow_in_beds() -> void:
+	var cfg := CFG.duplicate(true)
+	var name: String = (cfg.types as Dictionary).keys()[0]
+	var counts: Array[int] = []
+	for share: float in [1.0, 0.4, 0.0]:
+		cfg.types[name]["beds"] = {"size_m": 30.0, "share": share}
+		var field := _field(1.0, cfg)
+		var n := 0
+		for x in 6:
+			for z in 6:
+				for i in field.draws.size():
+					if field.draws[i][0] == name:
+						n += field.build_cell(Vector2i(x, z))[i].size()
+		counts.append(n)
+	check(counts[0] > 0 and counts[2] == 0, "everywhere and nowhere: %s" % [counts])
+	check(counts[1] > 0 and counts[1] < counts[0] * 0.8, "in places: %s" % [counts])
+
+
 func test_unknown_layer_or_type_is_an_error() -> void:
 	var cfg := CFG.duplicate(true)
 	cfg.layers["lava"] = {"density": 1.0, "types": {"tuft": 1.0}}
