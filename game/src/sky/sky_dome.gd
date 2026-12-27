@@ -51,6 +51,9 @@ const KEYS: Array[String] = [
 ## The glow band's azimuth and end are handed to the shader again only
 ## when they move by more than this (degrees).
 const GLOW_STEP_DEG := 0.25
+## Share of the fair weather clouds left once the sun is this far down.
+const NIGHT_CLOUD_SHARE := 0.4
+const NIGHT_CLOUDS_DEG := -9.0
 ## Cloud noise textures: side in pixels and FastNoiseLite settings
 ## (frequency per pixel, octaves, seed).
 const NOISE_SIDE := 512
@@ -260,7 +263,7 @@ func show_minute(gmin: int) -> void:
 	RenderingServer.global_shader_parameter_set("cloud_shadow_drift", _drift)
 	RenderingServer.global_shader_parameter_set("cloud_shadow_wind", wind)
 	RenderingServer.global_shader_parameter_set("cloud_shadow_t0", t0)
-	RenderingServer.global_shader_parameter_set("cloud_shadow_cover", cloud_cover)
+	RenderingServer.global_shader_parameter_set("cloud_shadow_cover", now.cloud_cover)
 	material.set_shader_parameter("blend_s", _clock.gmin_real_s() / scale)
 	material.set_shader_parameter("blend_t0", t0)
 	environment.ambient_light_energy = float(now.ambient_energy)
@@ -280,6 +283,14 @@ func show_minute(gmin: int) -> void:
 		_measure_time.call_deferred()
 
 
+## Fair weather clouds melt away after sunset; those of bad weather
+## (`darkness`) stay. `sun_deg`: height of the sun.
+static func night_cover(cover: float, darkness: float, sun_deg: float) -> float:
+	var night := 1.0 - smoothstep(NIGHT_CLOUDS_DEG, 0.0, sun_deg)
+	var fair := 1.0 - smoothstep(0.25, 0.6, darkness)
+	return cover * (1.0 - (1.0 - NIGHT_CLOUD_SHARE) * night * fair)
+
+
 ## Sky values at `gmin` game minutes since day 1, 00:00.
 func values_at(gmin: float) -> Dictionary:
 	var hours := fmod(gmin, GameClock.GMIN_PER_DAY) / 60.0
@@ -295,9 +306,9 @@ func values_at(gmin: float) -> Dictionary:
 		"sun_dir": SkyLights.direction(e, _clock.sun_azimuth_deg(hours)),
 		"moon_dir":
 		SkyLights.direction(_clock.moon_elevation_deg(hours, p), _clock.moon_azimuth_deg(hours, p)),
-		"stars": fade * (1.0 - cloud_cover),
+		"stars": fade * (1.0 - night_cover(cloud_cover, cloud_darkness, e)),
 		"star_angle": star_angle(gmin),
-		"cloud_cover": cloud_cover,
+		"cloud_cover": night_cover(cloud_cover, cloud_darkness, e),
 		"cloud_darkness": cloud_darkness,
 		"glow": glow_strength(e),
 		"ambient_energy": r.ambient_energy,

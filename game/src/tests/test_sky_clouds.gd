@@ -15,6 +15,14 @@ func test_the_sky_turns_grey_under_dark_clouds() -> void:
 	check(grey.s < 0.3 and grey.v < blue.v, "greyer and dimmer: %s" % grey)
 
 
+func test_fair_weather_clouds_melt_away_at_night() -> void:
+	check_near(SkyDome.night_cover(0.5, 0.0, 30.0), 0.5, 1e-6, "by day as the weather says")
+	check_near(SkyDome.night_cover(0.5, 0.0, 0.0), 0.5, 1e-6, "at sunset too")
+	var night := SkyDome.night_cover(0.5, 0.0, -20.0)
+	check_near(night, 0.5 * SkyDome.NIGHT_CLOUD_SHARE, 1e-6, "few at night")
+	check_near(SkyDome.night_cover(1.0, 0.85, -20.0), 1.0, 1e-6, "a storm stays closed")
+
+
 ## The formulas of cloud_shape.gdshaderinc, measured on the real noise.
 func test_cover_is_about_the_share_of_sky_hidden() -> void:
 	var tex := SkyDome.noise_texture(SkyDome.CUMULUS_NOISE)
