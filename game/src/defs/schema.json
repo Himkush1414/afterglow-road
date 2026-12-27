@@ -4032,6 +4032,96 @@
 				}
 			}
 		},
+		"tuning_pond_fish": {
+			"type": "object",
+			"fields": {
+				"shoals": {
+					"type": "list",
+					"of": {
+						"type": "object",
+						"fields": {
+							"map": {
+								"type": "list",
+								"of": {
+									"type": "number",
+									"min": 0
+								},
+								"min_len": 2
+							},
+							"count": {
+								"type": "int",
+								"min": 1,
+								"max": 40
+							},
+							"range_m": {
+								"type": "number",
+								"min": 1
+							}
+						}
+					}
+				},
+				"length_m": {
+					"type": "list",
+					"of": {
+						"type": "number",
+						"min": 0.05
+					},
+					"min_len": 2
+				},
+				"depth_m": {
+					"type": "list",
+					"of": {
+						"type": "number",
+						"min": 0
+					},
+					"min_len": 2
+				},
+				"clear_m": {
+					"type": "number",
+					"min": 0.1
+				},
+				"speed_mps": {
+					"type": "number",
+					"min": 0
+				},
+				"turn_deg_s": {
+					"type": "number",
+					"min": 1
+				},
+				"see_m": {
+					"type": "number",
+					"min": 5
+				},
+				"coats": {
+					"type": "list",
+					"of": {
+						"type": "object",
+						"fields": {
+							"ground": {
+								"type": "string"
+							},
+							"patch": {
+								"type": "string"
+							},
+							"mark": {
+								"type": "string"
+							},
+							"patch_share": {
+								"type": "number",
+								"min": 0,
+								"max": 1
+							},
+							"mark_share": {
+								"type": "number",
+								"min": 0,
+								"max": 1
+							}
+						}
+					},
+					"min_len": 1
+				}
+			}
+		},
 		"tuning_birds": {
 			"type": "object",
 			"fields": {
@@ -7993,6 +8083,10 @@
 					},
 					"mist": {
 						"type": "tuning_mist",
+						"optional": true
+					},
+					"pond_fish": {
+						"type": "tuning_pond_fish",
 						"optional": true
 					},
 					"birds": {
