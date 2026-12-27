@@ -277,13 +277,19 @@ def _stage_lake(ctx):
 
 
 WATER_KINDS = ("river", "stream")
+FALL_RUN_M = 1.5  # how far a fall reaches forward
+MIN_FALL_M = 0.3  # less is only a ripple
 
 
 def water_lines(sk):
     """Resampled water centre lines with width and depth per vertex. Lines
-    that share a `chain` id ramp width and depth over their joint length."""
+    that share a `chain` id ramp width and depth over their joint length. A line
+    with "steps" gets a point at the crest and the foot of every fall."""
     lines = [ln for ln in sk.get("lines", []) if ln["kind"] in WATER_KINDS]
     pts = {ln["id"]: geometry.catmull_rom(ln["points"]) for ln in lines}
+    falls = {}
+    for ln in lines:
+        pts[ln["id"]], falls[ln["id"]] = with_falls(pts[ln["id"]], ln.get("steps", []))
     arc = {k: np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(v, axis=0).T))]) for k, v in pts.items()}
     offset, total = {}, {}
     for ln in lines:
@@ -294,7 +300,63 @@ def water_lines(sk):
     for ln in lines:
         f = (offset[ln["id"]] + arc[ln["id"]]) / max(total[ln.get("chain", ln["id"])], 1e-9)
         (w0, w1), (d0, d1) = ln["width_m"], ln["depth_m"]
-        out.append({"line": ln, "pts": pts[ln["id"]], "width": w0 + (w1 - w0) * f, "depth": d0 + (d1 - d0) * f})
+        out.append({"line": ln, "pts": pts[ln["id"]], "width": w0 + (w1 - w0) * f, "depth": d0 + (d1 - d0) * f, "falls": falls[ln["id"]]})
+    return out
+
+
+def _arc(pts):
+    return np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+
+
+def with_falls(pts, steps):
+    """(points, falls) of a line whose "steps" = [{"from": [x, z], "to": [x, z],
+    "count", "run_m"}] turn the way between two spots into `count` falls with
+    level water between them. falls: [(crest, foot, end)] point indices, where
+    `end` is the crest of the next fall (or the spot "to")."""
+    if not steps:
+        return pts, []
+    arc = _arc(pts)
+
+    def along(p):
+        step = np.diff(pts, axis=0)
+        t = np.clip(((np.asarray(p, dtype=np.float64) - pts[:-1]) * step).sum(1) / (step ** 2).sum(1), 0.0, 1.0)
+        k = int(np.argmin(np.hypot(*(pts[:-1] + step * t[:, None] - p).T)))
+        return float(arc[k] + t[k] * (arc[k + 1] - arc[k]))
+
+    marks = []
+    for st in steps:
+        a, b, n = along(st["from"]), along(st["to"]), int(st["count"])
+        run, tread = float(st.get("run_m", FALL_RUN_M)), (b - a) / n
+        if tread <= run:
+            raise ValueError(f"steps from {st['from']}: {n} falls do not fit into {b - a:.0f} m")
+        marks += [(a + k * tread, a + k * tread + run, a + (k + 1) * tread) for k in range(n)]
+    s = np.unique(np.round(np.concatenate([arc, np.array(marks).ravel()]), 6))
+    out = np.column_stack([np.interp(s, arc, pts[:, 0]), np.interp(s, arc, pts[:, 1])])
+    index = {v: i for i, v in enumerate(s)}
+    return out, [tuple(index[round(v, 6)] for v in m) for m in marks]
+
+
+def step_bed(bed, falls):
+    """The bed of a line with falls: behind each it lies as low as it was at
+    the fall's end, so the water stands level there and never above the land."""
+    out = bed.copy()
+    for crest, foot, end in falls:
+        out[crest + 1 : end] = np.minimum(out[crest + 1 : end], bed[end])
+        out[crest + 1 : foot] = np.interp(np.arange(crest + 1, foot), [crest, foot], [bed[crest], bed[end]])
+    # a crest is the end of the pool before it
+    return np.minimum.accumulate(out)
+
+
+def fall_records(falls, pts, level, width):
+    """What the water file says about each fall: crest, direction, the water
+    levels above and below, width."""
+    out = []
+    for crest, foot, _ in falls:
+        d = pts[foot] - pts[crest]
+        d = d / max(float(np.hypot(*d)), 1e-9)
+        top, bottom = float(level[crest]), float(level[foot])
+        if top - bottom >= MIN_FALL_M:
+            out.append({"x": round(float(pts[crest][0]), 3), "z": round(float(pts[crest][1]), 3), "dir": [round(float(v), 4) for v in d], "top": round(top, 3), "bottom": round(bottom, 3), "width": round(float(width[crest]), 3)})
     return out
 
 
@@ -357,7 +419,7 @@ def _stage_rivers(ctx):
     for wl in water_lines(sk):
         ln, pts = wl["line"], wl["pts"]
         terrain = centre_profile(sk, ctx.seed, ctx.noise, pts)
-        bed = river_bed(sk, terrain, wl["depth"], ln.get("start"))
+        bed = step_bed(river_bed(sk, terrain, wl["depth"], ln.get("start")), wl["falls"])
         level = water_level(bed, wl["depth"])
         valley = ln["kind"] == "river"
         reach = max(cfg["valley_m"] if valley else 0.0, wl["width"].max() / 2.0 + cfg["max_incision_m"] / tan_b)
@@ -384,6 +446,7 @@ def _stage_rivers(ctx):
                 "level": np.round(np.maximum(level, mouth_level(sk, pts, False)), 3).tolist(),
                 "max_incision_m": round(float((terrain - wl["depth"] - bed).max()), 3),
                 "end_terrain_m": round(float(terrain[-1]), 3),
+                "falls": fall_records(wl["falls"], pts, np.maximum(level, mouth_level(sk, pts, False)), wl["width"]),
             }
         )
     for lk in geometry.lakes(sk):
