@@ -56,8 +56,16 @@ var reads_input := true
 ## then, not what is in the middle.
 var aim := Vector2.INF
 
+## Eye height while the player rests on the ground, metres; 0: on their feet.
+var rest_eye_m := 0.0
+
 var _cfg := {}
 var _eye_m := 0.0
+## How fast the eye sinks to rest and rises again (m/s); 0: as for crouching.
+var _rest_ms := 0.0
+## The pitch the gaze goes to by itself, and the seconds left for it.
+var _gaze_pitch := 0.0
+var _gaze_s := 0.0
 var _head_bob := 0.0
 
 
@@ -94,6 +102,20 @@ func apply_settings() -> void:
 	_head_bob = clampf(float(Settings.get_value("gameplay", "head_bob")), 0.0, 0.5)
 
 
+## Lets the eye sink to `eye_m` above the ground at `speed_ms`; it rises
+## again with that speed when rest_eye_m is set to 0.
+func rest(eye_m: float, speed_ms: float) -> void:
+	rest_eye_m = eye_m
+	_rest_ms = speed_ms
+
+
+## Lets the gaze go to `to_pitch` (radians) within `seconds`, unless the
+## player looks elsewhere.
+func gaze_to(to_pitch: float, seconds: float) -> void:
+	_gaze_pitch = to_pitch
+	_gaze_s = seconds
+
+
 ## Turns the view by `d` radians (x: yaw to the right, y: pitch up).
 func look(d: Vector2) -> void:
 	yaw = wrapf(yaw - d.x, -PI, PI)
@@ -113,7 +135,13 @@ func _process(delta: float) -> void:
 	if reads_input:
 		var px := InputRouter.consume_look_delta() * float(_cfg.mouse_rad_per_px)
 		var stick := InputRouter.look_rate() * deg_to_rad(float(_cfg.stick_deg_s)) * delta
-		look(Vector2(px.x, -px.y) + Vector2(stick.x, -stick.y))
+		var turn := Vector2(px.x, -px.y) + Vector2(stick.x, -stick.y)
+		if turn != Vector2.ZERO:
+			_gaze_s = 0.0
+		look(turn)
+	if _gaze_s > 0.0:
+		pitch = lerpf(pitch, _gaze_pitch, clampf(delta / _gaze_s * 2.0, 0.0, 1.0))
+		_gaze_s -= delta
 	update_view(delta)
 
 
@@ -121,7 +149,9 @@ func _process(delta: float) -> void:
 func update_view(delta: float) -> void:
 	var target := _eye_target()
 	var rate := absf(float(_cfg.stand_eye_m) - float(_cfg.crouch_eye_m)) / float(_cfg.eye_blend_s)
-	_eye_m = move_toward(_eye_m, target, rate * delta)
+	_eye_m = move_toward(_eye_m, target, (_rest_ms if _rest_ms > 0.0 else rate) * delta)
+	if rest_eye_m <= 0.0 and _eye_m == target:
+		_rest_ms = 0.0
 	var base := motor.get_global_transform_interpolated().origin
 	var f := Engine.get_physics_interpolation_fraction()
 	var step := lerpf(motor.step_offset_prev_m, motor.step_offset_m, f)
@@ -156,4 +186,6 @@ func eye_height_m() -> float:
 
 
 func _eye_target() -> float:
+	if rest_eye_m > 0.0:
+		return rest_eye_m
 	return float(_cfg.crouch_eye_m if motor.crouched else _cfg.stand_eye_m)

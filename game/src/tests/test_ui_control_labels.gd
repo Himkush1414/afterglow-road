@@ -60,6 +60,27 @@ func test_a_control_shows_up_when_it_is_of_use() -> void:
 	check_eq(_ui.shown, [] as Array[String], "used")
 
 
+func test_standing_still_shows_how_to_rest() -> void:
+	_ui.advance(0.1)
+	_ui.learn("move")
+	_ui.learn("look")
+	_ui.advance(ControlLabels.STILL_S - 0.5)
+	check(not "rest" in _ui.shown, "not at once")
+	_ui.advance(1.0)
+	check_eq(_ui.shown, ["rest"] as Array[String])
+	check(_ui.keys_of("rest") != "", "with its key")
+	InputRouter.touch_move = Vector2.UP
+	_ui.advance(0.1)
+	check(not "rest" in _ui.shown, "gone while walking on")
+	InputRouter.touch_move = Vector2.ZERO
+	_ui.advance(ControlLabels.STILL_S + 0.1)
+	check("rest" in _ui.shown, "comes back")
+	_player.rest.pose = PlayerRest.Pose.SIT
+	_ui.advance(0.1)
+	_ui.advance(0.1)
+	check(not "rest" in _ui.shown, "done once: known")
+
+
 func test_what_was_used_stays_known_on_that_device_only() -> void:
 	_ui.advance(0.1)
 	_ui.learn("move")

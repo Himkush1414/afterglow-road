@@ -7,7 +7,7 @@ extends Control
 
 ## In the order they are shown; at most MAX at a time.
 const ALL: Array[String] = [
-	"move", "look", "bag", "belt", "use", "jump", "sprint", "build", "journal"
+	"move", "look", "bag", "belt", "use", "jump", "sprint", "build", "journal", "rest"
 ]
 const ON_TOUCH: Array[String] = ["move", "look"]
 const TEXTS := {
@@ -20,6 +20,7 @@ const TEXTS := {
 	"sprint": "label.sprint",
 	"build": "label.build",
 	"journal": "intent.journal",
+	"rest": "label.rest",
 }
 ## The intent whose key stands before the name, and whose press uses it up.
 const INTENTS := {
@@ -31,15 +32,19 @@ const INTENTS := {
 	"build": &"build",
 	"journal": &"journal",
 }
+## The intent that has to be held; doing it, not the press, uses the label up.
+const HELD := {"rest": &"crouch"}
 const WAYS: Array[StringName] = [&"move_forward", &"move_left", &"move_back", &"move_right"]
 const MAX := 2
 ## Moving and looking count as known after this long.
 const KNOWN_S := 2.0
 ## Jogging this long shows sprinting, standing against something this long
-## shows jumping, playing this long shows the journal.
+## shows jumping, playing this long shows the journal, standing still this
+## long shows sitting down.
 const JOG_S := 30.0
 const STUCK_S := 0.7
 const JOURNAL_S := 120.0
+const STILL_S := 5.0
 const STUCK_MS := 0.4
 ## Height of the row, and where the words stand on a touch screen, as shares
 ## of the screen.
@@ -132,6 +137,13 @@ func _watch(delta: float) -> void:
 	var goes := InputRouter.move_vector() != Vector2.ZERO
 	if _for("move", goes, delta, KNOWN_S):
 		learn("move")
+	if goes:
+		_spent["still"] = 0.0
+		due.erase("rest")
+	elif knows("move") and _for("still", true, delta, STILL_S):
+		due["rest"] = true
+	if is_instance_valid(player) and player.rest.resting():
+		learn("rest")
 	if not is_instance_valid(player) or player.motor == null or player.cam == null:
 		return
 	var view := Vector2(player.cam.yaw, player.cam.pitch)
@@ -216,7 +228,7 @@ func keys_of(id: String) -> String:
 		return " ".join(keys)
 	if id == "belt" and _device == InputRouter.Device.GAMEPAD:
 		return InputRouter.glyph_text(&"belt_next")
-	return InputRouter.glyph_text(INTENTS[id])
+	return InputRouter.glyph_text(HELD.get(id, INTENTS.get(id)))
 
 
 func _build() -> void:
