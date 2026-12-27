@@ -109,29 +109,44 @@ def _bent(x, z, lk, k):
     return f + sh["rough"] * free * noise.smooth_fbm(x, z, 0.6 * r, s + 2, 4, 0.55)
 
 
+def _piece(m):
+    """The largest connected piece (over sides) of a mask; of equal ones the
+    first. Whole runs of cells in a row are joined, not single cells."""
+    edge = np.diff(np.pad(m, ((0, 0), (1, 1))).astype(np.int8), axis=1)
+    row, start = np.nonzero(edge > 0)
+    end = np.nonzero(edge < 0)[1]  # one past the last cell; same order as the starts
+    root = list(range(len(row)))
+
+    def find(k):
+        while root[k] != k:
+            root[k] = root[root[k]]
+            k = root[k]
+        return k
+
+    first = np.searchsorted(row, np.arange(m.shape[0] + 1)).tolist()
+    s, e = start.tolist(), end.tolist()
+    for j in range(1, m.shape[0]):
+        p, k = first[j - 1], first[j]
+        while p < first[j] and k < first[j + 1]:
+            if s[p] < e[k] and s[k] < e[p]:
+                a, b = find(p), find(k)
+                root[max(a, b)] = min(a, b)
+            if e[p] <= e[k]:
+                p += 1
+            else:
+                k += 1
+    of = np.array([find(k) for k in range(len(row))], dtype=np.int64)
+    best = np.argmax(np.bincount(of, weights=end - start)) if len(of) else -1
+    marks = np.zeros((m.shape[0], m.shape[1] + 1), dtype=np.int8)
+    keep = of == best
+    marks[row[keep], start[keep]] += 1
+    marks[row[keep], end[keep]] -= 1
+    return np.cumsum(marks, axis=1)[:, :-1].astype(bool)
+
+
 def _largest(mask):
     """The largest connected piece of a mask, without holes."""
-
-    def label(m):
-        seen, best = np.zeros(m.shape, dtype=bool), []
-        for j, i in zip(*np.nonzero(m)):
-            if seen[j, i]:
-                continue
-            seen[j, i], todo, piece = True, [(j, i)], []
-            while todo:
-                q, p = todo.pop()
-                piece.append((q, p))
-                for v, u in ((q + 1, p), (q - 1, p), (q, p + 1), (q, p - 1)):
-                    if 0 <= v < m.shape[0] and 0 <= u < m.shape[1] and m[v, u] and not seen[v, u]:
-                        seen[v, u] = True
-                        todo.append((v, u))
-            if len(piece) > len(best):
-                best = piece
-        out = np.zeros(m.shape, dtype=bool)
-        out[tuple(np.array(best).T)] = True
-        return out
-
-    m = label(mask)
+    m = _piece(mask)
     while True:  # pieces that only touch at a corner would tie the outline in a knot
         a, b, c, d = m[:-1, :-1], m[:-1, 1:], m[1:, :-1], m[1:, 1:]
         k1, k2 = a & d & ~b & ~c, b & c & ~a & ~d
@@ -139,7 +154,7 @@ def _largest(mask):
             break
         m[:-1, 1:] |= k1
         m[:-1, :-1] |= k2
-    return ~label(~m)  # the outside is the largest piece of what is dry
+    return ~_piece(~m)  # the outside is the largest piece of what is dry
 
 
 def _trace(m, x0, z0, c, step):
