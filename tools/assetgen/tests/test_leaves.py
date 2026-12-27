@@ -30,6 +30,14 @@ class LeavesTest(unittest.TestCase):
         a3, _ = leaves.paint_atlas(needle, SIZE)
         self.assertGreater((a3[..., 3] >= 128).mean(), 0.02)
 
+    def test_flowers_have_petals_and_stay_in_their_cell(self):
+        flower = dict(ATLAS, shape="flower", leaf_px=[20, 8], petals=5, eye_px=3, twigs=1, twig_px=0.5, count=6, grid=1)
+        few, _ = leaves.paint_atlas(dict(flower, petals=2), SIZE)
+        five, _ = leaves.paint_atlas(flower, SIZE)
+        self.assertGreater((five[..., 3] >= 128).sum(), 1.3 * (few[..., 3] >= 128).sum())
+        m = int(np.ceil(ATLAS["margin"] * SIZE))
+        self.assertEqual(int(five[:m, :, 3].max()), 0)
+
     def test_cells_keep_their_margin_and_hold_a_clump(self):
         ca, _ = leaves.paint_atlas(ATLAS, SIZE)
         n = SIZE // ATLAS["grid"]

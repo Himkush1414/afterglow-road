@@ -18,7 +18,7 @@ the trunk on the ground; "roots" swells its foot into lobes; "stems" > 1 grows s
 may name a "shape" other than its species (two shapes of one species).
 A shape's "sizes" maps a tree size to overrides (tools/assetgen/shapes.py).
 
-A crown is one of two kinds ("crown": {"kind"}):
+A crown is one of three kinds ("crown": {"kind"}):
 - "clouds": leaf clouds fill the outline "profile" ([height 0-1 of the crown,
   radius 0-1 of canopy_r_m], from "base" x height_m up); "clouds" of them,
   each "cloud_r" x canopy_r_m wide and "squash" as high as wide, sit in a
@@ -28,6 +28,11 @@ A crown is one of two kinds ("crown": {"kind"}):
   with "twigs" thinner branches into the cloud. Cards lie on the clouds.
 - "sprays": "branches" stand around the trunk from "base" up, as long as the
   outline allows, bent by "droop" and "rise"; flat cards lie along them.
+- "spread": a wide low dome for old single trees. "limbs" heavy limbs leave
+  the trunk between the "fork" shares of the height, rise ("limbs": "rise")
+  and come down again to the rim, whose foliage hangs "rim" x height_m above
+  the ground; "dome" is the power of the outline (2: round, more: flat on
+  top). "clouds" of leaves cover the dome, each on a bough of the nearest limb.
 Cards point "hang" (-1 down .. 1 up), are "aspect" times as high as wide and
 "card_m" [T0, T1, T2] wide before they are scaled to cover the same area.
 
@@ -285,6 +290,68 @@ def cloud_crown(rnd, branches, tree, sp):
     return out
 
 
+def spread_crown(rnd, branches, tree, sp):
+    """Leaf clouds over a wide dome, on boughs of a few heavy limbs."""
+    c, limb = sp["crown"], sp["limbs"]
+    height, wide, trunk = tree["height_m"], tree["canopy_r_m"], branches[0]
+    rim = c["rim"]
+
+    def dome(r):
+        return height * (rim + (1.0 - rim) * (1.0 - min(r, 1.0) ** c["dome"]))
+
+    limbs = []
+    turn = rnd.uniform(0.0, 2.0 * math.pi)
+    for i in range(c["limbs"]):
+        a = turn + (i + rnd.uniform(-0.18, 0.18)) * 2.0 * math.pi / c["limbs"]
+        far = rnd.uniform(0.84, 0.95)
+        start, r_at, _ = crown_axis(trunk, height * rnd.uniform(*c["fork"]))
+        end = Vector((math.cos(a) * wide * far, math.sin(a) * wide * far, max(dome(far) - 0.14 * height, 0.12 * height)))
+        aside = a + rnd.uniform(-0.45, 0.45)  # sets out beside its goal, so it curves
+        first = Vector((math.cos(aside), math.sin(aside), limb.get("rise", 0.6)))
+        b = Branch(1, rnd.uniform(PHASE_MIN, 1.0))
+        r0 = r_at * limb["share"] * rnd.uniform(0.85, 1.1)
+        reach_to(rnd, b, start, first, end, r0, 0.16 * r0, limb, 0.0)
+        trunk.children += 1
+        limbs.append(b)
+    branches += limbs
+    out = []
+    for i in range(c["clouds"]):
+        share = math.sqrt((i + 0.5) / c["clouds"])
+        a = i * 2.39996 + rnd.uniform(-0.25, 0.25)
+        r = wide * c["cloud_r"] * rnd.uniform(0.75, 1.25)
+        up = r * c.get("squash", 0.5)
+        off = share * (wide - 0.7 * r)
+        z = max(dome(off / wide) - up * rnd.uniform(0.9, 2.2), rim * height + up)
+        centre = Vector((math.cos(a) * off, math.sin(a) * off, z))
+        # the bough leaves its limb nearer to the trunk than the cloud lies
+        best = None
+        for b in limbs:
+            for t in (0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.86, 0.95):
+                p, d, pr, preach = point_at(b, t)
+                back = math.hypot(p.x, p.y) - 0.8 * off
+                cost = (p - centre).length + 1.5 * max(back, 0.0) + 2.0 * max(p.z - centre.z, 0.0)
+                if best is None or cost < best[0]:
+                    best = (cost, p, d, pr, preach, b)
+        _, p, d, pr, preach, parent = best
+        toward = (centre - p).normalized() if (centre - p).length > 1e-3 else UP
+        bough = Branch(2, rnd.uniform(PHASE_MIN, 1.0))
+        r0 = max(limb["min_r_m"], pr * limb.get("bough", 0.45))
+        reach_to(rnd, bough, p, d * 0.7 + toward + UP * 0.2, centre, r0, max(limb["min_r_m"] * 0.6, 0.3 * r0), limb, preach)
+        parent.children += 1
+        branches.append(bough)
+        out.append({"c": centre, "r": Vector((r, r, up)), "phase": bough.phase, "reach": bough.reach[-1]})
+        for _ in range(limb.get("twigs", 3)):
+            q, qd, qr, qreach = point_at(bough, rnd.uniform(0.4, 0.92))
+            v = unit_random(rnd)
+            v.z *= 0.6
+            twig = Branch(3, bough.phase)
+            end = centre + Vector((v.x * r, v.y * r, v.z * up)) * 0.85
+            reach_to(rnd, twig, q, qd + v * 0.6, end, max(limb["min_r_m"] * 0.6, qr * 0.5), limb["min_r_m"] * 0.4, limb, qreach)
+            bough.children += 1
+            branches.append(twig)
+    return out
+
+
 def spray_crown(rnd, branches, tree, sp):
     """Branches with flat sprays along them: [{b, len}]."""
     c, limb = sp["crown"], sp["limbs"]
@@ -307,6 +374,9 @@ def spray_crown(rnd, branches, tree, sp):
         trunk.children += 1
         out.append({"b": b, "len": max(length, 0.15)})
     return out
+
+
+CROWNS = {"clouds": cloud_crown, "spread": spread_crown, "sprays": spray_crown}
 
 
 def fit(branches, tree, sp):
@@ -522,7 +592,7 @@ def build_tier(rnd, branches, cl, tier, budget, tree, sp, k):
     room = target - bark.tris()
     if room < 2:
         raise ValueError(f"{tree['id']} {tier}: bark uses {bark.tris()} of {budget} triangles")
-    draw = cloud_cards if sp["crown"]["kind"] == "clouds" else spray_cards
+    draw = spray_cards if sp["crown"]["kind"] == "sprays" else cloud_cards
     draw(leaves, rnd, cl, room // 2, sp, k, max_reach, centre, half)
     return [bark, leaves]
 
@@ -649,7 +719,7 @@ def main():
             branches = skeleton(rnd, tree, sp)
             cl = []
             if "crown" in sp:
-                cl = (cloud_crown if sp["crown"]["kind"] == "clouds" else spray_crown)(rnd, branches, tree, sp)
+                cl = CROWNS[sp["crown"]["kind"]](rnd, branches, tree, sp)
             else:
                 fit(branches, tree, sp)
             name = f"{preset['category']}_{model['id']}_{n}"
