@@ -22,6 +22,8 @@ def expected_sizes(sk):
     if "outer" in sk:
         k = int(sk["outer"]["cells"]) + 1
         sizes["outer.bin"] = k * k * 2
+    if "crowns" in sk:
+        sizes["crowns.bin"] = int(round(sk["size_m"] / sk["crowns"]["cell_m"])) ** 2 * 4
     return sizes, t4
 
 
