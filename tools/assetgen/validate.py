@@ -25,8 +25,8 @@ with a "skin" group, skin_albedo.png and skin_nra.png of its size in
 Item meshes (22 §3, T-22-4), when <content>/assetgen/items.json exists:
 every item of <content>/data/items.json has a preset entry and a
 <content>/assets/models/items/<category>_<id>_<n>.glb within the triangle
-budget the preset gives its category, with vertex colour (COLOR_0) on every
-surface, a grip_r node and, for two-handed items (hold "2h"), a grip_l node.
+budget the preset gives its category (or the item's own "budget"), with
+vertex colour (COLOR_0) on every surface, a grip_r node and, for two-handed items (hold "2h"), a grip_l node.
 Item icons (22 §3), when the item preset gives "icon_size": every item has
 <content>/assets/icons/items/<category>_<id>.png, RGBA, icon_size square.
 Engine side (unless --no-engine): the imported models are checked headless
@@ -342,7 +342,7 @@ def check_items(content):
         if not os.path.exists(path):
             errors.append(f"{path}: missing")
             continue
-        budget = preset["budgets"].get(item["category"])
+        budget = specs[item["id"]].get("budget", preset["budgets"].get(item["category"]))
         tris = glb.stats(path)["triangles"]
         if budget is None:
             errors.append(f"{item['id']}: no budget for category '{item['category']}'")
