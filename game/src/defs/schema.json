@@ -7751,10 +7751,12 @@
 									"type": "string"
 								},
 								"bark": {
-									"type": "string"
+									"type": "string",
+									"optional": true
 								},
 								"leaf": {
-									"type": "string"
+									"type": "string",
+									"optional": true
 								},
 								"map": {
 									"type": "list",
@@ -7774,18 +7776,57 @@
 								},
 								"height_m": {
 									"type": "number",
-									"min": 0.1
+									"min": 0.1,
+									"optional": true
 								},
 								"flex": {
 									"type": "number",
-									"min": 0
+									"min": 0,
+									"optional": true
 								},
 								"tiers_m": {
 									"type": "list",
+									"optional": true,
 									"min_len": 2,
 									"of": {
 										"type": "number",
 										"min": 1
+									}
+								},
+								"gone_m": {
+									"type": "number",
+									"optional": true,
+									"min": 0
+								},
+								"looks": {
+									"type": "map",
+									"optional": true,
+									"values": {
+										"type": "object",
+										"fields": {
+											"albedo": {
+												"type": "string",
+												"optional": true
+											},
+											"normal": {
+												"type": "string",
+												"optional": true
+											},
+											"colour": {
+												"type": "string",
+												"optional": true
+											},
+											"roughness": {
+												"type": "number",
+												"optional": true,
+												"min": 0
+											},
+											"metallic": {
+												"type": "number",
+												"optional": true,
+												"min": 0
+											}
+										}
 									}
 								},
 								"solid": {
