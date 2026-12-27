@@ -7892,6 +7892,114 @@
 				}
 			}
 		},
+		"memories.json": {
+			"required": false,
+			"spec": {
+				"type": "object",
+				"fields": {
+					"memories": {
+						"type": "list",
+						"of": {
+							"type": "object",
+							"fields": {
+								"id": {
+									"type": "string"
+								},
+								"writing": {
+									"type": "object",
+									"fields": {
+										"map": {
+											"type": "list",
+											"of": {
+												"type": "number",
+												"min": 0
+											},
+											"min_len": 2
+										},
+										"size_m": {
+											"type": "list",
+											"of": {
+												"type": "number",
+												"min": 0.05
+											},
+											"min_len": 3
+										},
+										"yaw_deg": {
+											"type": "number",
+											"optional": true
+										},
+										"name": {
+											"type": "string"
+										},
+										"action": {
+											"type": "string"
+										},
+										"lines": {
+											"type": "list",
+											"of": {
+												"type": "string"
+											},
+											"min_len": 1
+										}
+									},
+									"optional": true
+								},
+								"spirit": {
+									"type": "object",
+									"fields": {
+										"map": {
+											"type": "list",
+											"of": {
+												"type": "number",
+												"min": 0
+											},
+											"min_len": 2
+										},
+										"near_m": {
+											"type": "number",
+											"min": 1
+										},
+										"body": {
+											"type": "string"
+										},
+										"parts": {
+											"type": "list",
+											"of": {
+												"type": "string"
+											},
+											"min_len": 1
+										},
+										"lost": {
+											"type": "list",
+											"of": {
+												"type": "string"
+											},
+											"optional": true
+										},
+										"lines": {
+											"type": "list",
+											"of": {
+												"type": "string"
+											},
+											"min_len": 1
+										},
+										"gives": {
+											"type": "string",
+											"optional": true
+										},
+										"relic": {
+											"type": "string",
+											"optional": true
+										}
+									},
+									"optional": true
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"landmarks.json": {
 			"required": false,
 			"spec": {

@@ -41,6 +41,7 @@ const SHADERS: Array[String] = [
 	"res://shaders/rock.gdshader",
 	"res://shaders/ruin.gdshader",
 	"res://shaders/screen_effects.gdshader",
+	"res://shaders/spirit.gdshader",
 	"res://shaders/sky.gdshader",
 	"res://shaders/sky_deep.gdshader",
 	"res://shaders/terrain.gdshader",
