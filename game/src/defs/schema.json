@@ -8137,8 +8137,7 @@
 									"type": "list",
 									"min_len": 2,
 									"of": {
-										"type": "number",
-										"min": 0
+										"type": "number"
 									}
 								},
 								"yaw_deg": {

@@ -14,6 +14,8 @@ const CELL_M := 128.0
 const LO_M := -6144.0
 ## The ring is cut like a cake, so that what is behind the viewer is not drawn.
 const SECTORS := 12
+## Nodes of this group are meant to stand outside the map, on the outer ring.
+const FAR_GROUP := &"far_scenery"
 ## Fields of flowers the shader has room for.
 const MAX_FIELDS := 6
 ## Colour of a layer without a texture (sample content).
@@ -107,6 +109,7 @@ static func _lake(cfg: Dictionary, world: WorldData) -> MeshInstance3D:
 	sheet.material = look
 	var out := MeshInstance3D.new()
 	out.name = "FarLake"
+	out.add_to_group(FAR_GROUP)
 	out.mesh = sheet
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.position = world.map_to_world(Vector3(float(cfg.x), float(cfg.level_m), float(cfg.z)))

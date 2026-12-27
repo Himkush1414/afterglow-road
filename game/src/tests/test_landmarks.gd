@@ -66,6 +66,7 @@ func test_an_entry_may_say_its_height_itself() -> void:
 	var node := _marks.get_child(0) as Node3D
 	check_near(node.position.y, 179.5, 1e-4, "its height less what is sunk")
 	check_near(node.position.x, _world.map_to_world(Vector3(-4000, 0, 0)).x, 1e-3)
+	check(node.is_in_group(OuterRing.FAR_GROUP), "says that it stands outside")
 
 
 func test_tier_ranges() -> void:
