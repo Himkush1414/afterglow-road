@@ -72,7 +72,7 @@ func _ready_player() -> bool:
 		return false
 	_player.motor.process_mode = Node.PROCESS_MODE_DISABLED
 	_player.cam.reads_input = false
-	_player.cam.pitch = -0.7  # looking down at the ground ahead
+	_player.cam.pitch = -0.8  # looking down at the ground ahead, well within reach
 	_player.message.connect(func(k: String, _a: Dictionary) -> void: _messages.append(k))
 	for i in 3:
 		await tree.process_frame
