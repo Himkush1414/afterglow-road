@@ -13,3 +13,27 @@ func test_the_sky_turns_grey_under_dark_clouds() -> void:
 	check_eq(SkyDome.overcast(blue, 0.0), blue, "white clouds change nothing")
 	var grey := SkyDome.overcast(blue, 1.0)
 	check(grey.s < 0.3 and grey.v < blue.v, "greyer and dimmer: %s" % grey)
+
+
+## The formulas of cloud_shape.gdshaderinc, measured on the real noise.
+func test_cover_is_about_the_share_of_sky_hidden() -> void:
+	var tex := SkyDome.noise_texture(SkyDome.CUMULUS_NOISE)
+	var image := tex.noise.get_seamless_image(
+		tex.width, tex.height, false, false, tex.seamless_blend_skirt
+	)
+	var values: Array[float] = []
+	for i in 6000:
+		var uv := Vector2(fposmod(i * 0.7548777, 1.0), fposmod(i * 0.5698403, 1.0)) * 40.0
+		values.append(_at(image, uv) + (_at(image, uv * 0.19 + Vector2(0.31, 0.31)) - 0.5) * 0.55)
+	for cover: float in [0.15, 0.35, 0.6, 0.9]:
+		var edge := 0.73 - 0.54 * cover + 0.3 * (1.0 - smoothstep(0.0, 0.12, cover))
+		edge -= 0.25 * smoothstep(0.85, 1.0, cover)
+		var hidden := 0.0
+		for n in values:
+			hidden += smoothstep(edge - 0.08, edge + 0.12, n)
+		check_near(hidden / values.size(), cover, 0.12, "cover %.2f" % cover)
+
+
+func _at(image: Image, uv: Vector2) -> float:
+	var side := image.get_width()
+	return image.get_pixel(posmod(int(uv.x * side), side), posmod(int(uv.y * side), side)).r

@@ -59,7 +59,7 @@ const CIRRUS_NOISE := [0.006, 4, 23]
 const PUFF_NOISE := [0.07, 3, 37]
 const PUFF_SIDE := 64
 ## Metres per repeat of the cumulus noise, in the sky and in its shadow.
-const CUMULUS_TILE_M := 5600.0
+const CUMULUS_TILE_M := 8200.0
 
 var errors: PackedStringArray = []
 var material: ShaderMaterial

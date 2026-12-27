@@ -7,6 +7,13 @@ float cloud_edge(float cover) {
 			- 0.25 * smoothstep(0.85, 1.0, cover);
 }
 
+// The cumulus noise at `uv` (in repeats): single clouds gathered in banks
+// with open sky between them, which also hides the repeat.
+float cloud_noise(sampler2D tex, vec2 uv, float lod) {
+	float bank = textureLod(tex, uv * 0.19 + 0.31, 1.0).r - 0.5;
+	return textureLod(tex, uv, lod).r + bank * 0.55;
+}
+
 float cloud_amount(float n, float cover) {
 	float edge = cloud_edge(cover);
 	return smoothstep(edge - 0.08, edge + 0.12, n);

@@ -30,7 +30,7 @@ float cloud_shadow(vec3 world) {
 		d -= cloud_time_rollover_s;
 	}
 	vec2 drift = cloud_shadow_drift + cloud_shadow_wind * max(d, 0.0);
-	float n = texture(cloud_shadow_tex, (world.xz + drift) / max(cloud_shadow_tile_m, 1.0)).r;
+	float n = cloud_noise(cloud_shadow_tex, (world.xz + drift) / max(cloud_shadow_tile_m, 1.0), 1.0);
 	return cloud_amount(n, cloud_shadow_cover);
 }
 
