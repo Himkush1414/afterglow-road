@@ -1335,6 +1335,55 @@
 					},
 					"optional": true
 				},
+				"outer_fields": {
+					"type": "list",
+					"of": {
+						"type": "object",
+						"fields": {
+							"x": {
+								"type": "number"
+							},
+							"z": {
+								"type": "number"
+							},
+							"full_m": {
+								"type": "number",
+								"min": 0
+							},
+							"none_m": {
+								"type": "number",
+								"min": 1
+							}
+						}
+					},
+					"optional": true
+				},
+				"outer_lakes": {
+					"type": "list",
+					"of": {
+						"type": "object",
+						"fields": {
+							"x": {
+								"type": "number"
+							},
+							"z": {
+								"type": "number"
+							},
+							"a_m": {
+								"type": "number",
+								"min": 1
+							},
+							"b_m": {
+								"type": "number",
+								"min": 1
+							},
+							"level_m": {
+								"type": "number"
+							}
+						}
+					},
+					"optional": true
+				},
 				"outer_skirt_m": {
 					"type": "number",
 					"min": 0,

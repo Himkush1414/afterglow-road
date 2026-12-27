@@ -14,6 +14,8 @@ const CELL_M := 128.0
 const LO_M := -6144.0
 ## The ring is cut like a cake, so that what is behind the viewer is not drawn.
 const SECTORS := 12
+## Fields of flowers the shader has room for.
+const MAX_FIELDS := 6
 ## Colour of a layer without a texture (sample content).
 const FALLBACK := Color(0.45, 0.45, 0.42)
 
@@ -57,6 +59,7 @@ func setup(world: WorldData, layers: Array, means: Array[Color]) -> bool:
 	triangles = whole.surface_get_array_index_len(0) / 3
 	var mat := ShaderMaterial.new()
 	mat.shader = load(SHADER)
+	_paint(mat, world, cfg)
 	for old in get_children():
 		old.free()
 	for part in sectors(whole, SECTORS):
@@ -65,8 +68,49 @@ func setup(world: WorldData, layers: Array, means: Array[Color]) -> bool:
 		piece.material_override = mat
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(piece)
+	for lake: Dictionary in cfg.get("outer_lakes", []):
+		add_child(_lake(lake, world))
 	visible = true
 	return true
+
+
+## Fields of flowers that go on outside the map (tuning terrain.outer_fields).
+func _paint(mat: ShaderMaterial, world: WorldData, cfg: Dictionary) -> void:
+	var rows := PackedVector4Array()
+	rows.resize(MAX_FIELDS)
+	var fields: Array = cfg.get("outer_fields", [])
+	for i in mini(fields.size(), MAX_FIELDS):
+		var f: Dictionary = fields[i]
+		rows[i] = Vector4(float(f.x), float(f.z), float(f.full_m), float(f.none_m))
+	mat.set_shader_parameter("fields", rows)
+	mat.set_shader_parameter("field_count", mini(fields.size(), MAX_FIELDS))
+	mat.set_shader_parameter("origin_offset", world.origin_offset_m)
+	if fields.is_empty():
+		return
+	mat.set_shader_parameter("ground_noise", ImageTexture.create_from_image(Terrain.noise_image()))
+	var sets := FlowerDrifts.shader_sets(
+		[ContentDB.tuning("bloom"), ContentDB.tuning("field_bloom")]
+	)
+	for key: String in sets:
+		mat.set_shader_parameter(key, sets[key])
+
+
+## A sheet of still water outside the map (tuning terrain.outer_lakes): too far
+## away for waves, it only mirrors the sky. The land rises through its edge.
+static func _lake(cfg: Dictionary, world: WorldData) -> MeshInstance3D:
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(float(cfg.a_m), float(cfg.b_m)) * 2.0
+	var look := StandardMaterial3D.new()
+	look.albedo_color = Color(0.05, 0.10, 0.14)
+	look.roughness = 0.08
+	look.metallic = 0.4
+	sheet.material = look
+	var out := MeshInstance3D.new()
+	out.name = "FarLake"
+	out.mesh = sheet
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.position = world.map_to_world(Vector3(float(cfg.x), float(cfg.level_m), float(cfg.z)))
+	return out
 
 
 ## Linear mean colour of an image with mipmaps: its 1 x 1 mip.

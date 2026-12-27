@@ -61,7 +61,6 @@ uniform int patch_in[8];
 uniform int patch_layer[8];
 uniform vec3 patch_shape[8];
 // Tiling noise (r, g: two fields, both spread evenly over 0..1).
-uniform sampler2D ground_noise : filter_linear_mipmap, repeat_enable;
 // Borders between biome cells wander by this many metres.
 uniform float border_wander_m = 0.0;
 // Broad lighter and darker areas: strength 0..1.
@@ -82,15 +81,7 @@ uniform float cover_from_m = 0.0;
 uniform float cover_to_m = 0.0;
 // A field of flowers (FlowerDrifts): its biome (-1: none), per kind its
 // colour and the upper end of its share, and how much of the ground they hide.
-// Two sets of flowers, each with a biome of its own and 12 kinds.
-uniform ivec2 drift_biome = ivec2(-1);
-uniform vec4 drift_kinds[24];
-uniform ivec2 drift_count = ivec2(0);
-uniform vec2 drift_size_m = vec2(400.0);
-uniform vec2 drift_mix = vec2(0.1);
-uniform vec2 drift_share = vec2(0.0);
-// How much of their share is left in the far distance.
-uniform vec2 drift_far = vec2(0.3);
+#include "res://shaders/common/flower_drifts.gdshaderinc"
 // How large its single spots look (pixels), and how clearly they stand apart.
 uniform float speck_px = 4.0;
 uniform float speck_contrast : hint_range(0.0, 1.0) = 0.8;
@@ -285,27 +276,6 @@ vec2 specks(vec2 map) {
 	vec2 fine = textureGrad(ground_noise, map / size, dx * 0.3 / size, dy * 0.3 / size).rg;
 	vec2 wide = textureGrad(ground_noise, map / (size * 2.0) + 0.37, dx * 0.15 / size, dy * 0.15 / size).rg;
 	return mix(fine, wide, fract(level));
-}
-
-// The flowers that grow at `map`: as FlowerDrifts.at, mixed at the borders.
-// `pick` (0..1): which of the kinds in reach this spot shows.
-vec3 drift_colour(int set, vec2 map, float dist, float pick) {
-	float stray = drift_mix[set] + dist * 0.0009;  // far patches run into each other
-	float v = texture(ground_noise, map / drift_size_m[set]).r;
-	v = fract(v + 0.22 * texture(ground_noise, map / (drift_size_m[set] * 0.37)).g);
-	v += (pick - 0.5) * stray;
-	stray *= 0.35;
-	vec4 sum = vec4(0.0);
-	float low = 0.0;
-	for (int i = set * 12; i < set * 12 + drift_count[set]; i++) {
-		float high = drift_kinds[i].a;
-		float in_reach = max(min(v + stray * 0.5, high) - max(v - stray * 0.5, low), 0.0);
-		sum += vec4(drift_kinds[i].rgb, 1.0) * in_reach;
-		low = high;
-	}
-	vec3 c = sum.rgb / max(sum.a, 0.0001);
-	// seen from the side the flowers shade each other, and light passes through them
-	return max(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.35), vec3(0.0)) * 0.5;
 }
 
 void fragment() {

@@ -116,3 +116,19 @@ func test_setup_on_the_worlds() -> void:
 			check(not ring.visible and ring.get_child_count() == 0, "%s: no file, no ring" % dir)
 		ring.free()
 		world.free()
+
+
+func test_far_lakes_lie_at_their_place_and_level() -> void:
+	var world := WorldData.new()
+	world.origin_offset_m = 1000.0
+	var cfg := {"x": 400, "z": -900, "a_m": 300, "b_m": 200, "level_m": 57}
+	var lake := OuterRing._lake(cfg, world)
+	check_eq(lake.position, Vector3(-600.0, 57.0, -1900.0), "engine coordinates")
+	check_eq((lake.mesh as PlaneMesh).size, Vector2(600.0, 400.0), "half axes")
+	lake.free()
+	world.free()
+
+
+func test_the_shader_has_room_for_the_fields() -> void:
+	var code := FileAccess.get_file_as_string(OuterRing.SHADER)
+	check(code.contains("const int FIELDS = %d;" % OuterRing.MAX_FIELDS), "same number in both")
