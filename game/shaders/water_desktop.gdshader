@@ -101,7 +101,10 @@ void fragment() {
 	if (textureLod(depth_tex, bent, 0.0).r > FRAGCOORD.z) {
 		bent = SCREEN_UV;
 	}
-	vec3 clear = water_clearness(depth, view) * (1.0 - foam);
+	// The water dims what is seen by how deep that lies, not by the bed below
+	// it: a fish or a stone near the surface stays bright over deep water.
+	float seen_depth = clamp(dot(VERTEX - seen_at(bent, INV_PROJECTION_MATRIX), normalize(VIEW_MATRIX[1].xyz)), 0.0, depth);
+	vec3 clear = water_clearness(seen_depth, view) * (1.0 - foam);
 	float mirror = 0.02 + 0.98 * pow(1.0 - clamp(view.y, 0.0, 1.0), 5.0);
 	ALBEDO = albedo * (vec3(1.0) - clear);
 	vec2 lean = (nm.xy * 2.0 - 1.0) * MIRROR_BEND;
