@@ -46,6 +46,7 @@ import json
 import os
 import sys
 
+from . import crowns
 from . import sketch as sketch_io
 from . import lots as lots_io
 from . import roads as roads_io
@@ -216,6 +217,9 @@ def generate(args):
             print(f"  {e}  FAIL")
             bad += 1
         out["outer.bin"] = files.compress(outer.outer_bytes(sk, ground=ctx.layers["height"]))
+    colours = crowns.rgba(sk, sk["world_seed"])
+    if colours is not None:
+        out["crowns.bin"] = files.compress(colours.tobytes())
     for line in tree_lines:
         print(line)
     if tree_index is not None:
