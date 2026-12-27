@@ -104,6 +104,9 @@ var fire_at: Callable = func(_pos: Vector3, _enclosure: float) -> Array: return 
 ## until structures exist).
 var in_structure_at: Callable = func(_pos: Vector3) -> bool: return false
 
+## Sitting and lying on the ground.
+var rest := PlayerRest.new()
+
 ## The last fire_at answer.
 var _fire: Array = [0.0, 0.0, 0.0]
 var _crouch_latched := false
@@ -152,6 +155,7 @@ func setup(look: Dictionary, cust: Dictionary) -> bool:
 	if not motor.setup(movement) or not cam.setup(motor, ContentDB.tuning("camera")):
 		errors.append_array(motor.errors + cam.errors)
 		return false
+	rest.setup(cam, ContentDB.tuning("rest"))
 	breath = BreathPuffs.new()
 	breath.name = "Breath"
 	cam.add_child(breath)
@@ -950,9 +954,17 @@ func apply_intents() -> void:
 	motor.yaw = cam.yaw
 	motor.walk = Input.is_action_pressed(&"walk")
 	motor.jump_held = Input.is_action_pressed(&"jump")
-	if _pressed(&"jump"):
+	var jump := _pressed(&"jump")
+	var was_resting := rest.resting()
+	var can := motor.is_grounded() and not motor.is_swimming() and not motor.is_wading()
+	var held := Input.is_action_pressed(&"crouch")
+	if rest.update(held, jump or move != Vector2.ZERO, can, get_physics_process_delta_time()):
+		_crouch_latched = true
+	elif was_resting:
+		_crouch_latched = false
+	if jump and not was_resting:
 		motor.press_jump()
-	if _pressed(&"crouch"):
+	if _pressed(&"crouch") and not was_resting:
 		_crouch_latched = not _crouch_latched
 	var hold := Input.is_action_pressed(&"crouch_hold")
 	var hold_pressed := _pressed(&"crouch_hold")
