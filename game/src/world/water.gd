@@ -42,6 +42,9 @@ var sea_level := 0.0
 var sea: Node3D
 var lake_meshes: Array[MeshInstance3D] = []
 var river_meshes: Array[MeshInstance3D] = []
+## Where streams fall: [{at (engine position at the crest), dir, drop_m,
+## width_m}].
+var falls: Array[Dictionary] = []
 
 var _world: WorldData
 var _lakes: Array[Dictionary] = []
@@ -59,6 +62,7 @@ func setup(world: WorldData) -> bool:
 	_world = world
 	_lakes.clear()
 	_rivers.clear()
+	falls.clear()
 	_cells.clear()
 	_bank_reach = float(ContentDB.tuning("water").get("bank_m", 0.0)) * BANK_SHARE
 	var text := world.read_text("water.json")
@@ -96,6 +100,17 @@ func setup(world: WorldData) -> bool:
 			}
 		)
 		_index_river(_rivers.size() - 1)
+		for f: Dictionary in river.get("falls", []):
+			var at := _world.map_to_world(Vector3(float(f.x), 0.0, float(f.z)))
+			at.y = float(f.top)
+			falls.append(
+				{
+					"at": at,
+					"dir": Vector2(float(f.dir[0]), float(f.dir[1])),
+					"drop_m": float(f.top) - float(f.bottom),
+					"width_m": float(f.width)
+				}
+			)
 	return true
 
 
@@ -137,6 +152,7 @@ func build(ground: Texture2D) -> void:
 			var node := _mesh_node(piece, flowing)
 			add_child(node)
 			river_meshes.append(node)
+	Falls.add_to(self, self)
 
 
 ## Slow waves need room to grow: their share of the full height on a lake.
