@@ -56,6 +56,18 @@ func _item(model: String) -> Dictionary:
 	}
 
 
+func test_an_entry_may_say_its_height_itself() -> void:
+	_model(3)
+	var far := _item("big_3.tscn")
+	far.map = [-4000.0, -2500.0]
+	far["y_m"] = 180.0
+	_marks.setup(_world, [far], DIR)
+	check_eq(_marks.get_child_count(), 1, "outside the map")
+	var node := _marks.get_child(0) as Node3D
+	check_near(node.position.y, 179.5, 1e-4, "its height less what is sunk")
+	check_near(node.position.x, _world.map_to_world(Vector3(-4000, 0, 0)).x, 1e-3)
+
+
 func test_tier_ranges() -> void:
 	check_eq(Landmarks.tier_range([90, 400], 0), Vector2(0, 90), "nearest")
 	check_eq(Landmarks.tier_range([90, 400], 1), Vector2(90, 400), "middle")
