@@ -137,7 +137,7 @@ func _make_defaults() -> Dictionary:
 		{
 			"hud_scale": 1.15 if phone and _is_small_screen() else 1.0,
 			"hints": true,
-			"head_bob": 0.25,
+			"head_bob": 0.0,  # the head of the walking body trembles; so did the view
 			"camera_shake": 1.0,
 			"show_map_marker": true,
 			"minimal_hud": not phone,  # 18 §4: off on phones for the touch controls
