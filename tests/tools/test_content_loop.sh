@@ -63,6 +63,12 @@ expect("travel: 497 m track + 3 m join + 20 km road = 42.7 gh", "20,500 m = 42.7
 expect("beacon: 2 batches (2 rock) + 1 bar to bring = 4 kg", "4 kg" in lines[2], lines)
 expect("ore is abundant, so the bar is", any("bar" in l and "abundant" in l for l in lines), lines)
 
+had = ROADS["ways"]
+ROADS["ways"] = []
+lines, bad = write(BASE)
+expect("no ways: the straight line and a third more", "27,008 m = 56.3 gh" in lines[1] and bad == 0, lines)
+ROADS["ways"] = had
+
 def variant(path, value):
     d = copy.deepcopy(BASE)
     node = d
