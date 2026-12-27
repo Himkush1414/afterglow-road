@@ -4,8 +4,8 @@
 
 Each atlas is a grid x grid set of cells; each cell holds one clump: thin
 twigs fanning up from the middle of the cell's bottom edge, and leaves
-("leaf": ellipses) or needle bundles ("needle": fans of thin strokes) along
-them. Leaves facing the top and the outside of the clump take the lighter
+("leaf": ellipses), needle bundles ("needle": fans of thin strokes) or
+flowers ("flower": "petals" ellipses round a small dark "eye_px") along them. Leaves facing the top and the outside of the clump take the lighter
 palette colours. Colour is reduced to the preset palette (6-10 colours),
 smoothed with the Kuwahara filter and varied with broad brush noise, as in
 paint.py. Nothing is drawn within `margin` of a cell edge, and colour is
@@ -90,7 +90,15 @@ def paint_cell(rng, n, a):
         height = 1.0 - (p[1] - top) / span
         value = np.clip(0.25 + 0.35 * height + 0.35 * z + rng.normal(0.0, 0.08), 0.0, 1.0)
         direction = math.atan2(out[1], out[0])
-        if a["shape"] == "needle":
+        if a["shape"] == "flower":
+            turn, flat = rng.uniform(0.0, 2.0 * math.pi), rng.uniform(0.6, 1.0)  # seen more or less from the side
+            r = lp * size * 0.5
+            for j in range(a["petals"]):
+                ang = turn + 2.0 * math.pi * j / a["petals"]
+                cx, cy = p[0] + math.cos(ang) * r * 0.55, p[1] + math.sin(ang) * r * 0.55 * flat
+                _stamp(canvas, depth, cx, cy, r, wp * size, ang, value + rng.normal(0.0, 0.05), z)
+            _stamp(canvas, depth, p[0], p[1], a["eye_px"], a["eye_px"], 0.0, value - 0.35, z)
+        elif a["shape"] == "needle":
             fan = math.radians(a.get("bundle_fan_deg", 50))
             heading = math.atan2(out[1], out[0]) + rng.uniform(-0.6, 0.6)
             for j in range(a.get("bundle", 7)):
