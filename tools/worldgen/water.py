@@ -16,7 +16,7 @@ def document(sketch, seed=None, noise=True):
         "sea_level_y": float(sketch.get("sea_level_y", 0.0)),
         "lakes": ctx.water.get("lakes", []),
         "rivers": [
-            {k: r[k] for k in ("id", "kind", "centre", "width", "level")} for r in ctx.water.get("rivers", [])
+            {k: r[k] for k in ("id", "kind", "centre", "width", "level", "falls") if k != "falls" or r[k]} for r in ctx.water.get("rivers", [])
         ],
     }
 

@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from tools.worldgen import geometry, stages
+from tools.worldgen import geometry, stages, water
 from tools.worldgen.grid import Grid
 from tools.worldgen.pipeline import STAGES
 from tools.worldgen.tests.sample import run, sketch
@@ -45,6 +45,40 @@ class RiverTest(unittest.TestCase):
         lake = stages.river_bed(sk, terrain + 40.0, depth, "lake")
         self.assertEqual(lake[0], sk["lake"]["level"] - 0.5)
         self.assertTrue(np.all(np.diff(lake) <= 0))
+
+    def _stepped(self, count=3):
+        sk = sketch()
+        brook = next(ln for ln in sk["lines"] if ln["id"] == "brook")
+        brook["steps"] = [{"from": [1550.0, 1000.0], "to": [1310.0, 1010.0], "count": count}]
+        return sk
+
+    def test_steps_make_level_pools_and_sharp_falls(self):
+        sk = self._stepped()
+        plain, w = lines()["brook"], next(w for w in stages.water_lines(sk) if w["line"]["id"] == "brook")
+        self.assertEqual(len(w["falls"]), 3)
+        self.assertLessEqual(len(w["pts"]), len(plain["pts"]) + 7)
+        slope = np.linspace(90.0, 60.0, len(w["pts"]))  # an even slope
+        bed = stages.step_bed(slope, w["falls"])
+        self.assertTrue(np.all(np.diff(bed) <= 0))
+        self.assertTrue(np.all(bed <= slope + 1e-9), "never above the land")
+        for crest, foot, end in w["falls"]:
+            self.assertAlmostEqual(float(np.hypot(*(w["pts"][foot] - w["pts"][crest]))), stages.FALL_RUN_M, places=2)
+            self.assertAlmostEqual(bed[foot], slope[end])
+            self.assertAlmostEqual(bed[foot], bed[end])
+            self.assertGreater(bed[crest] - bed[foot], 4.0)
+
+    def test_the_water_file_names_the_falls(self):
+        sk = self._stepped()
+        rivers = {r["id"]: r for r in water.document(sk)["rivers"]}
+        self.assertNotIn("falls", rivers["rill"])
+        for f in rivers["brook"].get("falls", []):
+            self.assertGreaterEqual(f["top"] - f["bottom"], stages.MIN_FALL_M)
+            self.assertAlmostEqual(f["dir"][0], -1.0, places=2)
+        self.assertEqual(water.check(water.document(sk), sk), [])
+
+    def test_too_many_steps_are_an_error(self):
+        with self.assertRaises(ValueError):
+            stages.water_lines(self._stepped(count=400))
 
     def test_level_never_rises_and_stays_above_the_bed(self):
         bed = np.array([10.0, 9.0, 9.0, 9.0, 8.0])
