@@ -171,6 +171,7 @@ func setup(world: WorldData, defs: Array, cfg: Dictionary, tiers: Array, root: S
 	if world.index_of(FOLDER).is_empty():
 		errors.append("%s/index.json: missing or changed" % FOLDER)
 	TreeShading.push(cfg, tiers)
+	LandColours.push(world, cfg)
 	_quad = unit_quad()
 	_setup_models(root if root != "" else String(ContentDB.root))
 	if trunks == null:

@@ -11,6 +11,7 @@ render_mode cull_disabled;
 #include "res://shaders/common/plant_look.gdshaderinc"
 #include "res://shaders/common/trunk_foot.gdshaderinc"
 #include "res://shaders/common/crown_gaps.gdshaderinc"
+#include "res://shaders/common/land_colour.gdshaderinc"
 
 uniform int tier : hint_range(0, 2) = 0;
 uniform sampler2D bark_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -22,6 +23,8 @@ uniform float flex = 0.0;
 uniform float alpha_cut : hint_range(0.0, 1.0) = 0.5;
 // Off for a single tree drawn outside the tiers (a falling tree): always shown.
 uniform bool tier_fade = true;
+// How far the leaves take the colour of the land (0..1, per species).
+uniform float land_share : hint_range(0.0, 1.0) = 0.0;
 
 // Share of the leaf cards that cast no shadow: a crown lies in its own shadow
 // many times over, and each card costs in every cascade.
@@ -40,6 +43,7 @@ varying vec3 foot_pos;
 varying float foot_up;
 varying vec2 across_light;
 varying flat float tree_id;
+varying flat vec4 land;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -54,6 +58,11 @@ void vertex() {
 	tree_id = INSTANCE_CUSTOM.r;
 	vis = tier_fade ? tree_tier_visibility(tier, origin) : vec2(1.0);
 	tint = INSTANCE_CUSTOM.g;
+	land = vec4(0.0);
+	if (!IN_SHADOW_PASS && land_share > 0.0) {
+		land = land_colour(origin.xz, tree_id);
+		land.a *= land_share;
+	}
 	leaf = COLOR.g > 0.25 ? 1.0 : 0.0;
 	twig = COLOR.b;
 	shade = crown_shade(COLOR.a);
@@ -92,7 +101,7 @@ void fragment() {
 			n = textureGrad(bark_nra, UV, dx, dy);
 			a.rgb *= mix(vec3(1.0), TWIG, twig_dark * smoothstep(0.0, 0.35, twig));
 		}
-		vec3 c = tree_tinted(a.rgb, tint);
+		vec3 c = tree_tinted(is_leaf ? land_coloured(a.rgb, land) : a.rgb, tint);
 		if (!is_leaf && tier_fade && foot_up < 3.0) {
 			c = trunk_foot(c, foot_pos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, foot_up, a.a);
 		}

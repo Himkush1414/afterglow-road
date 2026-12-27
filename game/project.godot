@@ -200,6 +200,14 @@ plant_crown_depth={
 "type": "float",
 "value": 0.0
 }
+crown_map={
+"type": "sampler2D",
+"value": ""
+}
+crown_map_area={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 crown_gaps={
 "type": "vec2",
 "value": Vector2(0, 0)
