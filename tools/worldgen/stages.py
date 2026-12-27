@@ -337,13 +337,22 @@ def with_falls(pts, steps):
 
 
 def step_bed(bed, falls):
-    """The bed of a line with falls: behind each it lies as low as it was at
-    the fall's end, so the water stands level there and never above the land."""
+    """The bed of a line with falls. Falls that follow each other share the
+    height between the first crest and the end of the last pool evenly, but a
+    pool never lies higher than the land at its end."""
     out = bed.copy()
-    for crest, foot, end in falls:
-        out[crest + 1 : end] = np.minimum(out[crest + 1 : end], bed[end])
-        out[crest + 1 : foot] = np.interp(np.arange(crest + 1, foot), [crest, foot], [bed[crest], bed[end]])
-    # a crest is the end of the pool before it
+    first = 0
+    for i, (_, _, end) in enumerate(falls):
+        if i + 1 < len(falls) and falls[i + 1][0] == end:
+            continue
+        run = falls[first : i + 1]
+        top, low, at = bed[run[0][0]], bed[end], bed[run[0][0]]
+        for k, (crest, foot, stop) in enumerate(run):
+            pool = min(bed[stop], top + (low - top) * (k + 1) / len(run))
+            out[crest : foot + 1] = np.interp(np.arange(crest, foot + 1), [crest, foot], [at, pool])
+            out[foot : stop + 1] = pool
+            at = pool
+        first = i + 1
     return np.minimum.accumulate(out)
 
 
