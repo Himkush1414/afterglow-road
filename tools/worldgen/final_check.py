@@ -43,7 +43,8 @@ def max_encodable(sk):
 
 def report(ctx):
     """(lines, failures) of the final-field part of T-05-10: way grades,
-    river incision, sea mouths, the highest point."""
+    river incision, sea mouths, the highest point (which must be the peak
+    place if the checks name one)."""
     sk, ck = ctx.sketch, ctx.sketch["checks"]
     lines, bad = [], 0
 
@@ -63,9 +64,10 @@ def report(ctx):
     for m in mouths(ctx, ck["sea_mouths"]):
         row(f"mouth {m['id']:<23} terrain {m['y']:7.2f} m (sea {sea:g} m)", m["y"] < sea)
     top, x, z = highest(ctx)
-    peak = next(p for p in sk["pois"] if p["id"] == ck["peak_poi"])
-    d = math.hypot(x - peak["x"], z - peak["z"])
-    row(f"highest point {top:.2f} m at ({x:g},{z:g}), {d:.1f} m from the peak place (limit {ck['peak_within_m']:g} m)", d <= float(ck["peak_within_m"]))
+    if "peak_poi" in ck:
+        peak = next(p for p in sk["pois"] if p["id"] == ck["peak_poi"])
+        d = math.hypot(x - peak["x"], z - peak["z"])
+        row(f"highest point {top:.2f} m at ({x:g},{z:g}), {d:.1f} m from the peak place (limit {ck['peak_within_m']:g} m)", d <= float(ck["peak_within_m"]))
     room = max_encodable(sk) - top
     row(f"headroom below the largest encodable height {room:.2f} m (limit {ck['peak_headroom_m']:g} m)", room >= float(ck["peak_headroom_m"]))
     return lines, bad

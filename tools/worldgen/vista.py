@@ -113,8 +113,11 @@ def tree_blockers(grid, h, eye, target, trees, table):
 
 
 def report(world_dir, sk, table):
-    """(lines, failures) of the data part of T-05-8."""
+    """(lines, failures) of the data part of T-05-8; nothing to check in a
+    world without a peak place."""
     ck = sk["checks"]
+    if "peak_poi" not in ck:
+        return ["  no peak place"], 0
     grid, h = load_height(world_dir, sk)
     eye, target = ends(sk, grid, h)
     hx, hz, hy = horizon(grid, h, eye, target)

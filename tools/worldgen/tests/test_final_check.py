@@ -2,7 +2,7 @@
 import copy
 import unittest
 
-from tools.worldgen import final_check
+from tools.worldgen import final_check, vista
 from tools.worldgen.grid import Grid
 from tools.worldgen.tests.sample import run, sketch
 
@@ -46,6 +46,14 @@ class FinalCheckTest(unittest.TestCase):
         self.assertGreater(depth["rill"], 14.0)
         (m,) = final_check.mouths(self.ctx, ["brook_low"])
         self.assertLess(m["y"], 0.0)
+
+    def test_a_world_without_a_peak_place(self):
+        ctx = self.with_checks(self.planted())
+        del ctx.sketch["checks"]["peak_poi"]
+        lines, _ = final_check.report(ctx)
+        self.assertFalse([ln for ln in lines if "highest point" in ln])
+        self.assertTrue([ln for ln in lines if "headroom" in ln])
+        self.assertEqual(vista.report("nowhere", ctx.sketch, []), (["  no peak place"], 0))
 
     def test_T_05_10_report_passes_and_sees_faults(self):
         ctx = self.with_checks(self.planted())
