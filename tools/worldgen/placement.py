@@ -266,6 +266,7 @@ def place_trees(ctx, table, gd=None, cell_m=CELL_M):
     rec = {k: np.asarray(v) for k, v in out.items()}
     rec["planted"] = rec["model"].copy()  # before dead wood replaces some
     _dead_wood(rng, rec, table, sk, cfg)
+    rec = _groves(np.random.default_rng([int(ctx.seed), 14, 1]), rec, table, cfg)
     count = rec["model"].size
     rec["yaw"] = rng.integers(0, 256, count, dtype=np.uint8)
     rec["scale"] = rng.integers(0, 256, count, dtype=np.uint8)
@@ -285,6 +286,34 @@ def on_dry_ground(x, z, height, sample_m, sk):
     h = (height[r, c] * (1 - u) + height[r, c + 1] * u) * (1 - v) + (height[r + 1, c] * (1 - u) + height[r + 1, c + 1] * u) * v
     dry = h >= float(sk.get("sea_level_y", 0.0)) + float(sk["placement"]["shore_m"])
     return dry & (geometry.lakes_rho(np.asarray(x), np.asarray(z), geometry.lakes(sk)) >= 1.0)
+
+
+def _groves(rng, rec, table, cfg):
+    """Woods of another kind: placement.groves = [{"x", "z", "r_m", "edge_m",
+    "trees": {species: share}, "sizes": {size: size}, "keep": share}]. Inside
+    r_m, less and less over the edge_m beyond, a tree becomes one of the
+    grove's species in its size (or the size "sizes" gives for it; one the
+    species lacks: the tree stays), and only the share `keep` of them stands.
+    Set trees, dead wood and shrubs stay; "planted" keeps what was planned."""
+    ids = {(r["species"], r["size"]): i for i, r in enumerate(table)}
+    stay = np.ones(rec["model"].size, dtype=bool)
+    for g in cfg.get("groves", []):
+        d = np.hypot(rec["x"] - float(g["x"]), rec["z"] - float(g["z"]))
+        inside = np.clip(1.0 - (d - float(g["r_m"])) / max(float(g.get("edge_m", 0.0)), 1e-6), 0.0, 1.0)
+        names = sorted(g["trees"])
+        share = np.array([float(g["trees"][n]) for n in names])
+        draw = rng.random(d.size)
+        kind = rng.choice(len(names), size=d.size, p=share / share.sum())
+        lot = rng.random(d.size)
+        for i in np.flatnonzero((draw < inside) & (rec["rule"] != "set")):
+            size = table[rec["model"][i]]["size"]
+            if size in ("dead", "shrub"):
+                continue
+            to = ids.get((names[kind[i]], g.get("sizes", {}).get(size, size)))
+            if to is not None:
+                rec["model"][i] = to
+            stay[i] = lot[i] < float(g.get("keep", 1.0))
+    return {k: v[stay] for k, v in rec.items()}
 
 
 class _Fitter:
