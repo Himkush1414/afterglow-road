@@ -20,7 +20,7 @@ import math
 
 import numpy as np
 
-from . import biome, derive, geometry, roads
+from . import biome, derive, geometry, roads, woods
 from .grid import Grid
 
 CELL_M = 4.0
@@ -52,7 +52,7 @@ def tree_table(path):
 
 def ground(ctx, cell_m=CELL_M):
     """Per texel: biome id, height, usable (bool) and the density factor of
-    a tree-limit band (1 outside any band)."""
+    a tree-limit band (1 outside any band) and of the shape of the woods."""
     sk = ctx.sketch
     cfg = sk["placement"]
     idx, count = derive.texel_samples(ctx, cell_m)
@@ -82,6 +82,10 @@ def ground(ctx, cell_m=CELL_M):
             sel = bio == b["id"]
             lo, hi = float(lim["full_below"]), float(lim["none_above"])
             factor[sel] = np.clip((hi - h[sel]) / (hi - lo), 0.0, 1.0)
+    if "woods" in cfg:
+        by_name = {v: k for k, v in names.items()}
+        sel = np.isin(bio, [by_name[n] for n in cfg["woods"]["biomes"]])
+        factor[sel] *= woods.share(x[sel], z[sel], cfg["woods"], ctx.seed, sk["size_m"])
     return {"grid": g, "x": x, "z": z, "biome": bio, "height": h, "usable": usable, "factor": factor, "names": names, "vista": vista, "slope": slope, "open": open_ground, "water": water, "normal": (nx, nz)}
 
 
