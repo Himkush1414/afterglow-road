@@ -11,6 +11,8 @@ The sketch's "crowns" block:
   palettes              {name: [[[r, g, b], share], ...]}; neighbours in the list
                         lie side by side on the land, each on its share of it
   base                  palette of the open land
+  far                   {"share", "dark"}: how far closed woods take these colours in
+                        the far ground colour, and how dark a wood looks from afar
   places [{palette, x, z, full_m, none_m}, ...]
                         round a place another palette takes over: wholly within
                         full_m, not at all beyond none_m, tree by tree between
@@ -48,6 +50,19 @@ def grain(x, z, cell, seed):
     i = np.floor(np.asarray(x) / cell).astype(np.int64)
     k = np.floor(np.asarray(z) / cell).astype(np.int64)
     return noise._lattice(i, k, seed) * 0.5 + 0.5
+
+
+def on_ground(ground, colours, cover, cfg):
+    """The far ground colour (rows, cols, 3; uint8 sRGB) with the crowns of
+    the trees on it, by their cover (0..255 per texel). The colours may lie
+    on a coarser grid."""
+    far = cfg.get("far")
+    if not far:
+        return ground
+    k = ground.shape[0] // colours.shape[0]
+    crown = np.repeat(np.repeat(colours[..., :3], k, axis=0), k, axis=1) * float(far["dark"])
+    t = (cover / 255.0 * float(far["share"]))[..., None]
+    return np.clip(np.floor(ground * (1.0 - t) + crown * t + 0.5), 0, 255).astype(np.uint8)
 
 
 def rgba(sk, seed):
