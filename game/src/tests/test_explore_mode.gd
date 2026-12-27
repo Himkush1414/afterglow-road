@@ -62,4 +62,10 @@ func test_a_new_game_in_explore_mode() -> void:
 		var at := g.world.world_to_map(g.player.motor.global_position)
 		var place := ExploreMode.start(at)
 		check_near(Vector2(at.x, at.z).distance_to(Vector2(place.x, place.z)), 0.0, 1.0, "place")
+		# a game saved elsewhere begins at the same place
+		g.player.motor.global_position += Vector3(40.0, 0.0, 0.0)
+		check_eq(SaveGame.save_slot("slot_1"), OK, "saved")
+		check_eq(await App.start_game("slot_1", false), OK, "continued")
+		var again := Game.current.world.world_to_map(Game.current.player.motor.global_position)
+		check_near(Vector2(again.x - place.x, again.z - place.z).length(), 0.0, 1.0, "again")
 	await App.show_title()
