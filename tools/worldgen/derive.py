@@ -6,6 +6,9 @@ import numpy as np
 from . import biome, crowns, geometry, stages
 from .grid import Grid
 
+DAMP_M = 1.0  # ground up to this high above a lake is as damp as its shore
+DRY_M_PER_M = 12.0  # every metre more counts like this many metres away from it
+
 
 def _require_full_map(ctx):
     g, sk = ctx.grid, ctx.sketch
@@ -75,6 +78,12 @@ def pit_mud(ctx, g, x, z):
     return out
 
 
+def above_shore(height, lk):
+    """Metres to add to the distance from a lake for ground high above it: a
+    cliff at the water is dry on top."""
+    return DRY_M_PER_M * np.maximum(height - float(lk["level"]) - DAMP_M, 0.0)
+
+
 def mask_rgba(ctx, cell_m=4.0):
     """RGBA8 per texel (rows, cols, 4): R way surface (255 inside a way's flat
     cross-section, never inside a lot core; soft along footpaths), G wetness
@@ -106,9 +115,11 @@ def mask_rgba(ctx, cell_m=4.0):
         near = seg >= 0
         half = (w["width"][seg[near]] * (1 - t[near]) + w["width"][seg[near] + 1] * t[near]) / 2.0
         wet[near] = np.minimum(wet[near], np.maximum(d[near] - half, 0.0))
-    inside = geometry.lakes_rho(x, z, geometry.lakes(sk)) < 1.0
-    edge = geometry.lakes_edge_distance(x, z, geometry.lakes(sk))
-    wet = np.minimum(wet, np.where(inside, 0.0, edge))
+    height = ctx.layers["height"][np.ix_(idx, idx)]
+    for lk in geometry.lakes(sk):
+        inside = geometry.lakes_rho(x, z, [lk]) < 1.0
+        edge = np.where(inside, 0.0, geometry.lakes_edge_distance(x, z, [lk]))
+        wet = np.minimum(wet, edge + above_shore(height, lk))
     gval = 255.0 * (1.0 - stages.smoothstep(0.0, reach, wet))
     names = biome.names(sk)
     wet_ids = [i for i, n in names.items() if n == cfg["wet_biome"]]
