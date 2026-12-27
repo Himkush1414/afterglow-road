@@ -5,7 +5,7 @@ import math
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-from . import geometry, lakeshape, noise
+from . import geometry, lakeshape, massif, noise
 from .grid import Grid
 from .pipeline import stage
 
@@ -60,7 +60,7 @@ def _stage_bumps(ctx):
     h = ctx.layers["height"]
     for j in range(0, len(h), 256):  # strips keep the memory for the noise low
         s = slice(j, j + 256)
-        h[s] = summits(h[s], ctx.x[s], ctx.z[s], ctx.sketch, ctx.seed, ctx.noise)
+        h[s] = forms(h[s], ctx.x[s], ctx.z[s], ctx.sketch, ctx.seed, ctx.noise)
 
 
 def coast_distance(x, z, c, seed, with_noise):
@@ -118,10 +118,16 @@ def summits(h, x, z, sk, seed, with_noise=True):
     return h
 
 
+def forms(h, x, z, sk, seed, with_noise=True):
+    """Ridges, peaks, clefts and bowls on the ground of ramp and bumps."""
+    h = summits(h + massif.ridges(x, z, sk, seed), x, z, sk, seed, with_noise)
+    return massif.cuts(h, x, z, sk, seed)
+
+
 def macro(x, z, sk, seed, with_noise):
     """Stages 1-3 as one pure function (used where a stage needs the terrain
     outside its own grid)."""
-    h = summits(ramp(x, z, sk["ramp"]) + bumps(x, z, sk["bumps"]), x, z, sk, seed, with_noise)
+    h = forms(ramp(x, z, sk["ramp"]) + bumps(x, z, sk["bumps"]), x, z, sk, seed, with_noise)
     return coast(h, coast_distance(x, z, sk["coast"], seed, with_noise), sk["coast"])
 
 
