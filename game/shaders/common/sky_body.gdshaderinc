@@ -105,16 +105,17 @@ float blend_w() {
 
 #ifdef DEEP_CLOUDS
 // How dense the cumulus is at world `xz` and height `h` (0 base .. 1 top):
-// a flat base, higher where the cloud is thicker, eaten into by billows.
+// a flat base, steep sides and a round top, eaten into by billows, more so
+// toward the top.
 float cumulus_density(vec2 xz, float h, float edge, float lod) {
-	float n = textureLod(cumulus_tex, xz / cumulus_tile_m, max(lod, 2.4)).r;
+	float n = cloud_noise(cumulus_tex, xz / cumulus_tile_m, max(lod, 2.4));
 	float column = clamp((n - edge + 0.055) / 0.22, 0.0, 1.0);
 	if (column <= 0.0) {
 		return 0.0;
 	}
-	float top = pow(column, 0.75);
-	float shape = min(column * 3.0, 1.0) * smoothstep(0.0, 0.12, h)
-			* clamp((top - h) / 0.5, 0.0, 1.0);
+	float top = sqrt(column * (2.0 - column)) * mix(0.45, 1.0, column);
+	float shape = min(column * 5.0, 1.0) * smoothstep(0.0, 0.05, h)
+			* clamp((top - h) / 0.3, 0.0, 1.0);
 	if (shape <= 0.0) {
 		return 0.0;
 	}
@@ -124,7 +125,7 @@ float cumulus_density(vec2 xz, float h, float edge, float lod) {
 	float fine = 0.45 * clamp(1.6 - 0.5 * lod, 0.0, 1.0);
 	puff = mix(puff, textureLod(puff_tex, at * 3.7 + 0.4, 0.0).r, fine);
 	puff = smoothstep(0.24, 0.66, puff);  // the values crowd round 0.47
-	return clamp((shape - (1.0 - puff) * 0.85) * 5.0, 0.0, 1.0);
+	return clamp((shape - (1.0 - puff) * mix(0.55, 0.9, clamp(h * 2.5, 0.0, 1.0))) * 5.0, 0.0, 1.0);
 }
 
 // The cumulus along `dir`, colour times opacity and opacity.
@@ -216,14 +217,14 @@ vec4 clouds(vec3 dir, vec3 sun_dir, vec3 sun_colour, vec3 zenith, vec3 horizon, 
 	uv_cu += warp * 0.06;
 	// Small billows eat into the edges of the large shapes.
 	float billow = texture(cumulus_tex, uv_cu * 5.3 + 0.21).r - 0.5;
-	float base = texture(cumulus_tex, uv_cu).r;
+	float base = cloud_noise(cumulus_tex, uv_cu, max(log2(length(flat_dir) * 1.2), 0.0));
 	float n = base + billow * 0.2;
 	float edge = cloud_edge(cover);
 	float cu_a = cloud_amount(n, cover) * fade;
 	float thick = smoothstep(edge, edge + 0.3, n);
 	// The side toward the sun is lit: there the cloud thins out that way.
 	vec2 to_sun = sun_dir.xz / max(sun_dir.y, 0.3) * 0.03;
-	float ahead = texture(cumulus_tex, uv_cu + to_sun).r;
+	float ahead = cloud_noise(cumulus_tex, uv_cu + to_sun, 1.0);
 	// A wide step, or the shaded parts would be flat plates with a rim.
 	float shade = smoothstep(-0.2, 0.26, ahead - base + billow * 0.34);
 	vec3 under = mix(lit * 0.62, mix(zenith, horizon, 0.6) * 0.8, 0.45) * (1.0 - 0.5 * dark);
