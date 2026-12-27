@@ -45,6 +45,8 @@ var regen_mult := 1.0
 var drowning := false
 ## At 0 until back at recover_at: no sprint, no jump.
 var exhausted := false
+## Nothing costs stamina (ExploreMode).
+var endless := false
 
 var _cfg := {}
 var _since_drain_s := 0.0
@@ -100,7 +102,7 @@ func _on_mantle(rise_m: float) -> void:
 
 ## Takes `amount` at once (sprint, jump, mantle: P6-10); counts as drain.
 func spend(amount: float) -> void:
-	value = maxf(0.0, value - amount)
+	value = max_value if endless else maxf(0.0, value - amount)
 	_since_drain_s = 0.0
 
 
@@ -119,7 +121,9 @@ func tick(delta: float) -> void:
 		rate = lerpf(float(_cfg.climb_ps), float(_cfg.climb_steep_ps), motor.climb_steep)
 	elif motor.sprinting:
 		rate = float(_cfg.sprint_ps)
-	if rate > 0.0:
+	if endless:
+		value = max_value
+	elif rate > 0.0:
 		value = maxf(0.0, value - rate * delta)
 		_since_drain_s = 0.0
 	else:

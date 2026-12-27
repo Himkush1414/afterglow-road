@@ -74,6 +74,8 @@ var felt_c := 0.0
 ## per game minute for effects timed in real seconds.
 var effects: StatusEffects
 var gmin_real_s := 2.0
+## Health and needs stay full, nothing hurts (ExploreMode).
+var held := false
 
 var _cfg := {}
 var _at_gmin := -1.0  # game minute run_to reached; -1: not yet
@@ -107,6 +109,11 @@ func reset() -> void:
 		set(v, float(_cfg.start[v]))
 
 
+func _fill() -> void:
+	for v in VALUES:
+		set(v, 0.0 if v == "wetness" else float(_cfg.max))
+
+
 ## Runs `gmin` game minutes in sub-steps of at most step_gmin.
 func advance(gmin: float) -> void:
 	var step := float(_cfg.step_gmin)
@@ -119,7 +126,9 @@ func advance(gmin: float) -> void:
 ## Runs to game minute `now`. The first call, or a `now` before the last
 ## one (a load moved the clock back), only takes the time.
 func run_to(now: float) -> void:
-	if _at_gmin >= 0.0 and now > _at_gmin:
+	if held:
+		_fill()
+	elif _at_gmin >= 0.0 and now > _at_gmin:
 		_clock_gmin = _at_gmin
 		advance(now - _at_gmin)
 	_at_gmin = now
@@ -150,6 +159,8 @@ func add(name: String, amount: float) -> void:
 
 ## Takes `hp` of damage (falls, drowning), scaled by damage_mult.
 func hurt(hp: float) -> void:
+	if held:
+		return
 	health = clampf(health - hp * damage_mult, 0.0, float(_cfg.max))
 	hurts += 1
 

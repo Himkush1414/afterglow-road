@@ -200,6 +200,7 @@ func _setup_helpers(look: Dictionary, cust: Dictionary) -> bool:
 	motor.landed.connect(func(_impact_ms: float, hp: float) -> void: vitals.hurt(hp))
 	stamina.drown_damage.connect(vitals.hurt)
 	vitals.effects = effects
+	ExploreMode.apply(self)
 	drank.connect(
 		func(thirst: float, illness: float) -> void:
 			consumer.drink(thirst, illness, clock_now.call())
@@ -265,7 +266,7 @@ func _show_worn() -> void:
 ## The movement rules follow the carried load (12 §5, 10 §4.1): the
 ## inventory and the worn items over the capacity.
 func _on_inventory_changed() -> void:
-	motor.load_ratio = load_ratio()
+	motor.load_ratio = 0.0 if vitals.held else load_ratio()
 
 
 ## The bag on the back sets the inventory's size and capacity (12 §5);

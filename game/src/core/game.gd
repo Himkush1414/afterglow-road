@@ -337,6 +337,7 @@ func spawn_player() -> void:
 		player.cam.pitch = float(_saved_player.get("pitch", 0.0))
 	else:
 		player.motor.global_position = start_position()
+		player.cam.yaw = ExploreMode.yaw(world.world_to_map(player.motor.global_position))
 	var worn: Variant = _saved_player.get("equipment")
 	if worn is Dictionary:  # before the inventory: a worn bag sets its size (Q-161)
 		player.equipment.load_save(worn, ContentDB.item)
@@ -491,6 +492,7 @@ func spawn_player() -> void:
 		vitals_hud.top = float(ContentDB.tuning("vitals").get("max", 100.0))
 		if not vitals_hud.setup(ContentDB.tuning("hud")):
 			Log.warn("hud", "hud tuning missing: no vitals HUD")
+		vitals_hud.visible = not ExploreMode.on()
 		$UI.add_child(vitals_hud)
 		$UI.move_child(vitals_hud, 0)  # under every panel
 		screen_fx = ScreenEffects.new()
@@ -528,7 +530,7 @@ func start_position() -> Vector3:
 			if String(p.get("id", "")) == id:
 				at = Vector3(float(p.x), 0.0, float(p.z))
 				break
-	var node := world.map_to_world(at)
+	var node := world.map_to_world(ExploreMode.start(at))
 	node.y = world.height_at(node.x, node.z) + SPAWN_LIFT_M
 	return node
 

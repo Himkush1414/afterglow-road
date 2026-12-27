@@ -4210,6 +4210,27 @@
 				}
 			}
 		},
+		"tuning_explore": {
+			"type": "object",
+			"fields": {
+				"start": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				},
+				"look_to": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0
+					}
+				}
+			}
+		},
 		"tuning_opening": {
 			"type": "object",
 			"fields": {
@@ -8379,6 +8400,10 @@
 					},
 					"rest": {
 						"type": "tuning_rest",
+						"optional": true
+					},
+					"explore": {
+						"type": "tuning_explore",
 						"optional": true
 					},
 					"opening": {
