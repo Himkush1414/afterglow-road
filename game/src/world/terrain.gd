@@ -210,6 +210,7 @@ func _setup_surface(world: WorldData) -> bool:
 		"dirt_layer": index.get(cfg.get("dirt_layer", ""), -1),
 		"mud_layer": index.get(cfg.get("mud_layer", ""), -1),
 		"layer_tint": tints,
+		"layer_land": layer_shares(layers, cfg.get("layer_land", {})),
 		"layer_tile": layer_tiles(layers, cfg),
 		"border_wander_m": float(cfg.get("border_wander_m", 0.0)),
 		"broad_variation": float(cfg.get("broad_variation", 0.0)),
@@ -246,6 +247,15 @@ static func layer_tints(layers: Array, tints: Dictionary) -> PackedVector3Array:
 		if tints.has(layers[i]):
 			var t: Array = tints[layers[i]]
 			out[i] = Vector3(float(t[0]), float(t[1]), float(t[2]))
+	return out
+
+
+## A number of each of `layers` from {layer: number}; 0 for the others.
+static func layer_shares(layers: Array, shares: Dictionary) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(MAX_LAYERS)
+	for i in mini(layers.size(), MAX_LAYERS):
+		out[i] = float(shares.get(layers[i], 0.0))
 	return out
 
 
