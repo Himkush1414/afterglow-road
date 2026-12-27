@@ -7824,6 +7824,48 @@
 		}
 	},
 	"files": {
+		"places.json": {
+			"required": false,
+			"spec": {
+				"type": "object",
+				"fields": {
+					"places": {
+						"type": "list",
+						"of": {
+							"type": "object",
+							"fields": {
+								"id": {
+									"type": "string"
+								},
+								"map": {
+									"type": "list",
+									"min_len": 2,
+									"of": {
+										"type": "number",
+										"min": 0
+									}
+								},
+								"r_m": {
+									"type": "number",
+									"min": 1
+								},
+								"title": {
+									"type": "string"
+								},
+								"line": {
+									"type": "string",
+									"optional": true
+								},
+								"tint": {
+									"type": "string",
+									"optional": true
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"landmarks.json": {
 			"required": false,
 			"spec": {
