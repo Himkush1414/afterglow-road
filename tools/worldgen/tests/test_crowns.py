@@ -67,6 +67,18 @@ class CrownsTest(unittest.TestCase):
         self.assertTrue((a == crowns.rgba(sketch(value=0.2, strength=0.5), 11)).all())
         self.assertFalse((a == crowns.rgba(sketch(value=0.2, strength=0.5), 12)).all())
 
+    def test_far_ground_takes_the_crowns_where_trees_stand(self):
+        ground = np.full((4, 4, 3), 100, dtype=np.uint8)
+        colours = np.zeros((2, 2, 4), dtype=np.uint8)
+        colours[0, 1] = [200, 40, 30, 255]
+        cover = np.zeros((4, 4))
+        cover[0, 2:] = 255, 51
+        got = crowns.on_ground(ground, colours, cover, {"far": {"share": 1.0, "dark": 0.5}})
+        self.assertEqual(got[0, 2].tolist(), [100, 20, 15])
+        self.assertEqual(got[0, 3].tolist(), [100, 84, 83])
+        self.assertEqual(got[2, 2].tolist(), [100, 100, 100])
+        self.assertIs(crowns.on_ground(ground, colours, cover, {}), ground)
+
     def test_wrong_numbers_are_refused(self):
         with self.assertRaises(ValueError):
             crowns.rgba(sketch(places=[{"palette": "place", "x": 0, "z": 0, "full_m": 5, "none_m": 5}]), 11)

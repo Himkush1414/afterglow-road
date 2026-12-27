@@ -199,13 +199,14 @@ def generate(args):
             tree_lines.append(f"  objects {name:<16} expected {want:>7} placed {have:>7}{'  FAIL' if off else ''}")
         region_index = objects.write_region_files(objects.region_documents(objs, sk, ctx.layers["height"]), args.out)
         tree_lines.append(f"  objects total {len(objs)} in {len(json.loads(region_index)['files'])} region files")
+    colours = crowns.rgba(sk, sk["world_seed"])
     out = {
         "height.bin": files.compress(encoded.tobytes()),
         "minmax.bin": files.compress(derive.minmax_bytes(ctx, encoded)),
         "normal.bin": files.compress(derive.normal_bytes(ctx)),
         "biome.bin": files.compress(derive.biome_bytes(ctx)),
         "mask.bin": files.compress(mask.tobytes()),
-        "macro.png": derive.macro_png(ctx, mask),
+        "macro.png": derive.macro_png(ctx, mask, colours=colours),
         "water.json": water_io.dumps(water_io.document(sk)).encode("ascii"),
         "roads.json": water_io.dumps(roads_io.document(ctx)).encode("ascii"),
         "pois.json": water_io.dumps(reach.pois_document(ctx)).encode("ascii"),
@@ -217,7 +218,6 @@ def generate(args):
             print(f"  {e}  FAIL")
             bad += 1
         out["outer.bin"] = files.compress(outer.outer_bytes(sk, ground=ctx.layers["height"]))
-    colours = crowns.rgba(sk, sk["world_seed"])
     if colours is not None:
         out["crowns.bin"] = files.compress(colours.tobytes())
     for line in tree_lines:

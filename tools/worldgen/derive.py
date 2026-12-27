@@ -3,7 +3,7 @@
 centre, matching the shader UV (xz + 4096) / 8192)."""
 import numpy as np
 
-from . import biome, geometry, stages
+from . import biome, crowns, geometry, stages
 from .grid import Grid
 
 
@@ -206,12 +206,16 @@ def macro_rgb(ctx, mask, cell_m=4.0):
     return np.clip(np.floor(out + 0.5), 0, 255).astype(np.uint8)
 
 
-def macro_png(ctx, mask, cell_m=4.0):
-    """PNG bytes (8-bit RGB, sRGB values) of the macro colour map."""
+def macro_png(ctx, mask, cell_m=4.0, colours=None):
+    """PNG bytes (8-bit RGB, sRGB values) of the macro colour map, with the
+    leaf colours of the woods (crowns.rgba) if given."""
     import io
 
     from PIL import Image
 
     buf = io.BytesIO()
-    Image.fromarray(macro_rgb(ctx, mask, cell_m), "RGB").save(buf, format="PNG", compress_level=9)
+    rgb = macro_rgb(ctx, mask, cell_m)
+    if colours is not None:
+        rgb = crowns.on_ground(rgb, colours, mask[..., 3], ctx.sketch["crowns"])
+    Image.fromarray(rgb, "RGB").save(buf, format="PNG", compress_level=9)
     return buf.getvalue()
