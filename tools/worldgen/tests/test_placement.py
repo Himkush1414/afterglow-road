@@ -165,6 +165,42 @@ class SetTreesTest(unittest.TestCase):
             self._place([one, dict(one, x=60.5)])
 
 
+class GrovesTest(unittest.TestCase):
+    """Woods of another kind inside a circle."""
+
+    IDS = {r["id"]: i for i, r in enumerate(TABLE)}
+
+    def _woods(self, model="oak_mature", rule="density"):
+        x, z = [v.ravel() for v in np.meshgrid(np.arange(0.0, 400.0, 8.0), np.arange(0.0, 400.0, 8.0))]
+        n = x.size
+        return {"model": np.full(n, self.IDS[model]), "x": x, "z": z, "biome": np.full(n, 2), "rule": np.full(n, rule), "planted": np.full(n, self.IDS[model])}
+
+    def _grow(self, rec, **grove):
+        cfg = {"groves": [dict({"x": 200, "z": 200, "r_m": 80, "edge_m": 40, "trees": {"birch": 1}}, **grove)]}
+        return placement._groves(np.random.default_rng(1), rec, TABLE, cfg)
+
+    def test_the_species_changes_inside_and_fades_at_the_edge(self):
+        rec = self._grow(self._woods())
+        d = np.hypot(rec["x"] - 200, rec["z"] - 200)
+        birch = rec["model"] == self.IDS["birch_mature"]
+        self.assertTrue(birch[d < 80].all())
+        self.assertFalse(birch[d > 120].any())
+        self.assertTrue(0.2 < birch[(d > 85) & (d < 115)].mean() < 0.8)
+        self.assertTrue((rec["planted"] == self.IDS["oak_mature"]).all())
+
+    def test_other_sizes_and_fewer_trees(self):
+        rec = self._grow(self._woods(), sizes={"mature": "old"}, keep=0.5)
+        d = np.hypot(rec["x"] - 200, rec["z"] - 200)
+        self.assertTrue((rec["model"][d < 80] == self.IDS["birch_old"]).all())
+        share = (d < 80).sum() / (np.pi * 80 ** 2 / 64)
+        self.assertTrue(0.4 < share < 0.6, share)
+
+    def test_set_trees_stay(self):
+        rec = self._grow(self._woods(rule="set"), keep=0.0)
+        self.assertEqual(rec["model"].size, 2500)
+        self.assertTrue((rec["model"] == self.IDS["oak_mature"]).all())
+
+
 class ChunkFileTest(unittest.TestCase):
     def test_records_round_trip_and_files_check(self):
         import os
