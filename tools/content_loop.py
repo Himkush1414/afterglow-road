@@ -76,6 +76,10 @@ def snare_share(c):
     return catches * qty * effect(c, s["food"])["hunger"] / daily_hunger(c)
 
 
+# How much longer a walk across the land is than the straight line.
+DETOUR = 1.35
+
+
 def way_graph(ways, join_m):
     """Vertices (x, z) and adjacency {i: [(j, metres)]}: consecutive points of
     a way, and each way's end joined to the nearest vertex of another way
@@ -127,13 +131,16 @@ def shortest(pts, adj, start, goal):
 
 
 def travel(c):
+    """(metres, game hours at a jog) between the two places of the loop:
+    along the ways, or in a world without ways across the land."""
     t = c["tuning"]["loop"]["travel"]
     world = c["root"] / "world"
     ways = json.loads((world / "roads.json").read_text(encoding="ascii"))["ways"]
     pois = {p["id"]: p for p in json.loads((world / "pois.json").read_text(encoding="ascii"))["pois"]}
     pts, adj = way_graph(ways, t["join_m"])
     a, b = pois[t["from"]], pois[t["to"]]
-    metres = shortest(pts, adj, (a["x"], a["z"]), (b["x"], b["z"]))
+    start, goal = (a["x"], a["z"]), (b["x"], b["z"])
+    metres = shortest(pts, adj, start, goal) if pts else math.dist(start, goal) * DETOUR
     gh = metres / c["tuning"]["movement"]["jog_ms"] / c["tuning"]["clock"]["gmin_real_s"] / 60.0
     return metres, gh
 
