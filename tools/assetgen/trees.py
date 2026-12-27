@@ -432,12 +432,13 @@ def root_swell(roots, height, angle, phase):
     return 1.0 + roots["reach"] * fall * (0.3 + 0.7 * lobe * lobe)
 
 
-def tube(s, b, radial, ring_m, uv_m, max_reach, height, centre, half, roots=None):
+def tube(s, b, radial, ring_m, uv_m, max_reach, height, centre, half, roots=None, ends=False):
     """A tapered tube along a branch; the tip closes in a point. The bark
     texture goes round a whole number of times, the same all the way up, so
     it neither twists as the branch tapers nor shows a seam. A trunk with
     `roots` ("count", "height_m", "reach") swells into lobes at its foot and
-    goes on "depth_m" below the ground."""
+    goes on "depth_m" below the ground. With `ends` both ends of a trunk are
+    closed (one that lies on the ground shows them)."""
     places = ring_places(b, ring_m, roots)
     turns = max(1, round(2.0 * math.pi * b.radii[0] / uv_m))
     along = max(2.0 * math.pi * b.radii[0] / turns, 0.25 * uv_m)  # metres per repeat
@@ -479,6 +480,30 @@ def tube(s, b, radial, ring_m, uv_m, max_reach, height, centre, half, roots=None
         last = base + (rings - 1) * (radial + 1)
         for i in range(radial):
             s.faces.append((last + i, last + i + 1, k))
+    if ends:
+        cut_end(s, base, radial, uv_m, False)
+        cut_end(s, base + (rings - 1) * (radial + 1), radial, uv_m, True)
+
+
+def cut_end(s, ring, radial, uv_m, far):
+    """Closes the ring of a tube that starts at vertex `ring` with a flat cut.
+    The texture runs in circles round the middle, like the rings of a tree."""
+    edge = [s.verts[ring + i] for i in range(radial + 1)]
+    middle = sum(edge[:radial], Vector()) / radial
+    out = (edge[1] - edge[0]).cross(edge[radial // 2] - edge[0]).normalized()
+    out = out if far else -out
+    k = len(s.verts)
+    for i, p in enumerate(edge):
+        s.verts.append(p.copy())
+        s.normals.append(out)
+        s.uvs.append(((p - middle).length * 4.0 / uv_m, i / radial * 0.25))
+        s.colors.append(s.colors[ring + i])
+    s.verts.append(middle)
+    s.normals.append(out)
+    s.uvs.append((0.0, 0.125))
+    s.colors.append(s.colors[ring])
+    for i in range(radial):
+        s.faces.append((k + i, k + i + 1, k + radial + 1) if far else (k + i + 1, k + i, k + radial + 1))
 
 
 def card(s, rnd, sp, p, normal, up, size, soft, phase, reach, ao):
@@ -582,7 +607,7 @@ def build_tier(rnd, branches, cl, tier, budget, tree, sp, k):
     for b in branches:
         if b.level <= tier["levels"]:
             radial = tier["radial"] if b.level == 0 else max(3, tier["radial"] // (2 * b.level))
-            tube(bark, b, radial, tier["ring_m"] * (1 + b.level), sp["uv_m"], max_reach, tree["height_m"], centre, half, roots if b.level == 0 else None)
+            tube(bark, b, radial, tier["ring_m"] * (1 + b.level), sp["uv_m"], max_reach, tree["height_m"], centre, half, roots if b.level == 0 else None, b.level == 0 and "lie_length_m" in sp["trunk"])
     target = int(budget * tier.get("fill", sp["fill"]))  # a tier may use less than its maximum
     if bark.tris() > target:
         raise ValueError(f"{tree['id']} {tier}: bark uses {bark.tris()} of {target} triangles")
