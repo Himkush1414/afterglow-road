@@ -1,6 +1,6 @@
 """Large land forms drawn as lines and discs, part of the smooth base terrain
 (so rivers, ways and slopes know them): mountain ridges with passes, clefts
-with steep walls, and round bowls behind a rim. Pure in x and z.
+with steep walls, round bowls behind a rim, and mesas. Pure in x and z.
 
   "ridges": [{"id", "points": [[x, z, top_m], ...],  height above the base
               "left_m", "right_m",    foot distance on each side, seen along the line
@@ -14,6 +14,9 @@ with steep walls, and round bowls behind a rim. Pure in x and z.
   "clefts": [{"id", "points": [[x, z, floor_y], ...], "width_m": [narrow, wide],
               "wall": rise per metre, "deep_m": usual depth, "ledge_m", "wind_m"}]
   "bowls":  [{"id", "x", "z", "r_m", "floor_y", "rim_m", "slope_m", "reach_m", "ragged_m"}]
+  "mesas":  [{"id", "x", "z", "r_m", "top_y",     a flat top that falls by "wall" (rise per
+              "wall", "ramp", "ramp_deg", "ragged_m"}]   metre), but only by "ramp" towards the
+              compass bearing "ramp_deg", so that one side can be walked
 
 Ridges are laid out once on a coarse table over the map and read back with a
 smooth (C1) spline: distance to a long line at every sample would cost minutes.
@@ -27,7 +30,7 @@ import numpy as np
 from . import geometry, noise
 from .grid import Grid
 
-SEED_RIDGE, SEED_CREST, SEED_CLEFT, SEED_BOWL, SEED_WIND = 1701, 1741, 1781, 1821, 1861
+SEED_RIDGE, SEED_CREST, SEED_CLEFT, SEED_BOWL, SEED_WIND, SEED_MESA = 1701, 1741, 1781, 1821, 1861, 1881
 TABLE_M = 32.0
 MARGIN_M = 256.0
 JOIN = 3.0  # ridges that meet: the higher wins, softly
@@ -171,11 +174,33 @@ def bowl(h, x, z, b, seed):
     return h
 
 
+def mesa(h, x, z, m, seed):
+    """Raises a flat top with a steep side and a side to walk up."""
+    dx, dz = x - m["x"], z - m["z"]
+    low = min(float(m["wall"]), float(m["ramp"]))
+    lowest = float(np.min(h)) if np.size(h) else 0.0
+    at = np.nonzero(np.hypot(dx, dz) < m["r_m"] + 2.0 * m["ragged_m"] + max(m["top_y"] - lowest, 0.0) / low)
+    if not len(at[0]):
+        return h
+    h = np.array(h, dtype=np.float64)
+    px, pz, dx, dz = x[at], z[at], dx[at], dz[at]
+    r = np.hypot(dx, dz)
+    r = r + m["ragged_m"] * noise.smooth_fbm(px, pz, 2.0 * m["r_m"] + 6.0, seed + SEED_MESA, 3) * np.clip(r / m["r_m"], 0.0, 1.0)
+    b = math.radians(m["ramp_deg"])
+    towards = (dx * math.sin(b) - dz * math.cos(b)) / np.maximum(np.hypot(dx, dz), 1e-6)  # 1 on the ramp's bearing
+    t = np.clip((0.75 - towards) / 0.6, 0.0, 1.0)
+    fall = m["ramp"] + (m["wall"] - m["ramp"]) * t * t * (3.0 - 2.0 * t)
+    h[at] = np.maximum(h[at], m["top_y"] - fall * np.maximum(r - m["r_m"], 0.0))
+    return h
+
+
 def cuts(h, x, z, sk, seed):
-    """Clefts, then bowls, in the order of the sketch."""
+    """Clefts, then bowls, then mesas, in the order of the sketch."""
     x, z = np.broadcast_arrays(np.asarray(x, dtype=np.float64), np.asarray(z, dtype=np.float64))
     for i, c in enumerate(sk.get("clefts", [])):
         h = cleft(h, x, z, c, seed + 17 * i)
     for i, b in enumerate(sk.get("bowls", [])):
         h = bowl(h, x, z, b, seed + 19 * i)
+    for i, m in enumerate(sk.get("mesas", [])):
+        h = mesa(h, x, z, m, seed + 23 * i)
     return h
