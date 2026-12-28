@@ -73,7 +73,7 @@ func test_shares_and_shader_value_from_the_tuning() -> void:
 	check(_world.load_dir(ContentDB.SAMPLE_ROOT + "/world"), ", ".join(_world.errors))
 	var a := LandColours.area(_world, CFG)
 	check(
-		a.is_equal_approx(Vector4(_world.size_m, _world.origin_offset_m, 0.12, 9.0)),
+		a.is_equal_approx(Vector4(_world.size_m, _world.grid_offset_m, 0.12, 9.0)),
 		"side, offset, leaf light, reach"
 	)
 	check_eq(LandColours.area(_world, {}), Vector4.ZERO, "off without a tuning")

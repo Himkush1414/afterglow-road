@@ -91,7 +91,7 @@ class Runner:
 
 	func _camera(game: Game, cfg: Dictionary) -> Camera3D:
 		var doc: Variant = JSON.parse_string(
-			game.world.read_text("pois.json") if game.world.has_layer("pois.json") else ""
+			game.world.read_text("pois.json") if game.world.hashes.has("pois.json") else ""
 		)
 		if not doc is Dictionary:
 			return null

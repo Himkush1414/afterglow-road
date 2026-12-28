@@ -9,6 +9,7 @@ extends Node3D
 const FILE := "outer.bin"
 const SHADER := "res://shaders/outer_ring.gdshader"
 ## Grid of 04 §2: 160 cells of 128 m; the first grid line at map -6144.
+## Another world says its own (meta "outer_cells" and "outer_corner_m").
 const CELLS := 160
 const CELL_M := 128.0
 const LO_M := -6144.0
@@ -31,9 +32,9 @@ var triangles := 0
 func setup(world: WorldData, layers: Array, means: Array[Color]) -> bool:
 	errors.clear()
 	visible = false
-	if not world.has_layer(FILE):
+	if not world.hashes.has(FILE):
 		return true
-	var n := CELLS + 1
+	var n := world.outer_cells + 1
 	var raw := world.read_layer(FILE, n * n * 2)
 	if raw.is_empty():
 		errors.append_array(world.errors)
@@ -52,7 +53,8 @@ func setup(world: WorldData, layers: Array, means: Array[Color]) -> bool:
 	var shape := {
 		"n": n,
 		"cell_m": CELL_M,
-		"lo_m": LO_M,
+		"lo_m": world.outer_corner_m,
+		"map_lo_m": world.corner_m,
 		"map_m": world.size_m,
 		"origin": world.origin_offset_m,
 		"skirt_m": float(cfg.get("outer_skirt_m", 0.0)),
@@ -83,10 +85,11 @@ func _paint(mat: ShaderMaterial, world: WorldData, cfg: Dictionary) -> void:
 	var fields: Array = cfg.get("outer_fields", [])
 	for i in mini(fields.size(), MAX_FIELDS):
 		var f: Dictionary = fields[i]
-		rows[i] = Vector4(float(f.x), float(f.z), float(f.full_m), float(f.none_m))
+		var at := Vector2(float(f.x), float(f.z)) - Vector2.ONE * world.corner_m
+		rows[i] = Vector4(at.x, at.y, float(f.full_m), float(f.none_m))
 	mat.set_shader_parameter("fields", rows)
 	mat.set_shader_parameter("field_count", mini(fields.size(), MAX_FIELDS))
-	mat.set_shader_parameter("origin_offset", world.origin_offset_m)
+	mat.set_shader_parameter("origin_offset", world.grid_offset_m)
 	if fields.is_empty():
 		return
 	mat.set_shader_parameter("ground_noise", ImageTexture.create_from_image(Terrain.noise_image()))
@@ -203,8 +206,9 @@ static func build_mesh(
 	var cell: float = shape.cell_m
 	var lo: float = shape.lo_m
 	var origin: float = shape.origin
-	var inner0 := int(round((0.0 - lo) / cell))
-	var inner1 := int(round((float(shape.map_m) - lo) / cell))
+	var inner := float(shape.get("map_lo_m", 0.0)) - lo
+	var inner0 := int(round(inner / cell))
+	var inner1 := int(round((inner + float(shape.map_m)) / cell))
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colours := PackedColorArray()

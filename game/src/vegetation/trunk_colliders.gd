@@ -98,9 +98,7 @@ func untrack(body: Node3D) -> void:
 ## Tree `tree_id` changed (felled): its chunk is read again, after any read
 ## already running, and every pool selects again at its next update.
 func forget(tree_id: int) -> void:
-	var ci := tree_id >> TreeField.RECORD_BITS
-	var n := WorldData.TREE_CHUNKS_PER_SIDE
-	var c := Vector2i(ci % n, ci / n)
+	var c := _world.tree_chunk_by_index(tree_id >> TreeField.RECORD_BITS)
 	if _tasks.has(c):
 		WorkerThreadPool.wait_for_task_completion(_tasks[c])
 		_tasks.erase(c)
@@ -142,7 +140,7 @@ func _notification(what: int) -> void:
 ## Selects again when `body` moved RESELECT_M since the last selection.
 func update(body: Node3D) -> void:
 	var pool: Dictionary = _pools[body]
-	var m := _world.world_to_map(body.global_position)
+	var m := _world.world_to_grid(body.global_position)
 	var at := Vector2(m.x, m.z)
 	var last: Vector2 = pool.at
 	if not is_nan(last.x) and at.distance_to(last) < RESELECT_M:
@@ -155,8 +153,8 @@ func update(body: Node3D) -> void:
 ## each the STRIDE values of a tree.
 func trees_near(at: Vector2) -> Array:
 	var found := []
-	var lo := WorldData.tree_chunk_of_map(Vector3(at.x - RADIUS_M, 0.0, at.y - RADIUS_M))
-	var hi := WorldData.tree_chunk_of_map(Vector3(at.x + RADIUS_M, 0.0, at.y + RADIUS_M))
+	var lo := _world.tree_chunk_at(Vector3(at.x - RADIUS_M, 0.0, at.y - RADIUS_M))
+	var hi := _world.tree_chunk_at(Vector3(at.x + RADIUS_M, 0.0, at.y + RADIUS_M))
 	for cz in range(lo.y, hi.y + 1):
 		for cx in range(lo.x, hi.x + 1):
 			var data := _chunk(Vector2i(cx, cz))
@@ -196,9 +194,9 @@ func _prefetch() -> void:
 	var want := {}
 	var reach := RADIUS_M + PREFETCH_M
 	for body: Node3D in _pools.keys():
-		var m := _world.world_to_map(body.global_position)
-		var lo := WorldData.tree_chunk_of_map(m - Vector3(reach, 0.0, reach))
-		var hi := WorldData.tree_chunk_of_map(m + Vector3(reach, 0.0, reach))
+		var m := _world.world_to_grid(body.global_position)
+		var lo := _world.tree_chunk_at(m - Vector3(reach, 0.0, reach))
+		var hi := _world.tree_chunk_at(m + Vector3(reach, 0.0, reach))
 		for cz in range(lo.y, hi.y + 1):
 			for cx in range(lo.x, hi.x + 1):
 				want[Vector2i(cx, cz)] = true
@@ -244,7 +242,7 @@ func _read(c: Vector2i) -> PackedFloat64Array:
 	if c.x < 0 or c.y < 0:
 		return data
 	var raw := _field.chunk_records(c)
-	var ci := WorldData.tree_chunk_index(c)
+	var ci := _world.tree_chunk_index(c)
 	for i in raw.size() / TreeField.RECORD_BYTES:
 		var r := TreeField.decode(raw, c, i)
 		var size: Array = _sizes[r.model] if r.model < _sizes.size() else []
@@ -407,7 +405,7 @@ func _assign(bodies: Array[StaticBody3D], trees: Array) -> void:
 		var height := maxf(float(t[3]), radius * 2.0)
 		shape.radius = radius
 		shape.height = height
-		var pos := _world.map_to_world(Vector3(t[0], 0.0, t[1]))
+		var pos := _world.grid_to_world(Vector3(t[0], 0.0, t[1]))
 		var ground := _world.height_at(pos.x, pos.z)
 		var up := Vector3(t[7], 1.0, t[8]).normalized()
 		var basis := Basis(Quaternion(Vector3.UP, up))

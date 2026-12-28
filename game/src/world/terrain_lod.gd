@@ -22,7 +22,7 @@ const MAX_INSTANCES := 512
 const FLOATS_PER_INSTANCE := 16
 
 var errors: PackedStringArray = []
-## Number of levels (L = 0 .. levels - 1); the roots are 2 x 2 nodes.
+## Number of levels (L = 0 .. levels - 1); the roots are 2 x 2 or 3 x 3 nodes.
 var levels := 0
 var r0 := R0_M
 var morph_start := MORPH_START
@@ -48,13 +48,16 @@ var _world: WorldData
 ## `errors` when the file is missing or the map size does not fit the tree.
 func setup(world: WorldData) -> bool:
 	errors.clear()
-	var roots := world.size_m / (2.0 * LEAF_M)
-	levels = int(round(log(roots) / log(2.0))) + 1
-	if roots < 1.0 or not is_equal_approx(LEAF_M * pow(2.0, levels - 1) * 2.0, world.size_m):
-		errors.append("terrain: map size %.0f m is not 2 x 2 roots of 64 m * 2^L" % world.size_m)
+	var side := world.size_m / LEAF_M
+	levels = 1
+	while side > 3.0:
+		side *= 0.5
+		levels += 1
+	if side != 2.0 and side != 3.0:
+		errors.append("terrain: map size %.0f m is not 2 or 3 roots of 64 m * 2^L" % world.size_m)
 		return false
 	_world = world
-	_offset = world.origin_offset_m
+	_offset = world.grid_offset_m
 	_per_side.clear()
 	var nodes := 0
 	for level in levels:

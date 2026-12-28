@@ -12,7 +12,7 @@ const CELL_M := 8.0
 ## The colour image of a loaded world; null when it has none or it fails its
 ## check (then the world's `errors` say why).
 static func image(world: WorldData) -> Image:
-	if not world.has_layer(FILE):
+	if not world.hashes.has(FILE):
 		return null
 	var side := int(round(world.size_m / CELL_M))
 	var data := world.read_layer(FILE, side * side * 4)
@@ -33,7 +33,7 @@ static func area(world: WorldData, cfg: Dictionary) -> Vector4:
 	var land: Dictionary = (cfg.get("look", {}) as Dictionary).get("land", {})
 	if land.is_empty():
 		return Vector4.ZERO
-	return Vector4(world.size_m, world.origin_offset_m, float(land.leaf_light), float(land.reach_m))
+	return Vector4(world.size_m, world.grid_offset_m, float(land.leaf_light), float(land.reach_m))
 
 
 ## Hands the world's colours to the shaders; crowns keep their painted ones

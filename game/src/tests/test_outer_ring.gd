@@ -107,7 +107,7 @@ func test_setup_on_the_worlds() -> void:
 		var ring := OuterRing.new()
 		var none: Array[Color] = []
 		check(ring.setup(world, [], none), "%s: %s" % [dir, ring.errors])
-		if world.has_layer(OuterRing.FILE):
+		if world.hashes.has(OuterRing.FILE):
 			check(
 				ring.visible and ring.triangles > 40000,
 				"%s: ring drawn (%d)" % [dir, ring.triangles]

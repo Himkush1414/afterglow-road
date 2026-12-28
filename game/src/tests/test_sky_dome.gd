@@ -401,7 +401,7 @@ func test_a_world_without_places_has_no_glow_target() -> void:
 	var dome := _glow_dome()
 	var world := WorldData.new()
 	check(world.load_dir(ContentDB.SAMPLE_ROOT + "/world"), "sample world: %s" % [world.errors])
-	check(not world.has_layer("pois.json"), "the sample world lists no places")
+	check(not world.hashes.has("pois.json"), "the sample world lists no places")
 	dome.has_glow_target = true
 	dome.find_glow_target(world)
 	check(not dome.has_glow_target, "no target")

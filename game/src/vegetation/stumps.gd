@@ -90,7 +90,7 @@ func add(id: int, map: Vector2, yaw: float, radius_m: float, species: StringName
 	var i := id & ((1 << TreeField.RECORD_BITS) - 1)
 	var variant := TreeField.record_hash(ci, i) % _meshes.size()
 	var key := "%d:%s:%d" % [ci, species, variant]
-	var at := _world.map_to_world(Vector3(map.x, 0.0, map.y))
+	var at := _world.grid_to_world(Vector3(map.x, 0.0, map.y))
 	at.y = _world.height_at(at.x, at.z)
 	var xform := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(radius_m, 1.0, radius_m)), at)
 	if not _groups.has(key):
@@ -155,15 +155,15 @@ func update(body: Node3D) -> void:
 		return
 	pool.at = at
 	var near: Array = []
-	var m := _world.world_to_map(at)
-	var n := WorldData.TREE_CHUNKS_PER_SIDE
+	var m := _world.world_to_grid(at)
+	var n := _world.tree_chunks_per_side
 	var c := Vector2i(floori(m.x / WorldData.TREE_CHUNK_M), floori(m.z / WorldData.TREE_CHUNK_M))
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
 			var cc := c + Vector2i(dx, dz)
 			if cc.x < 0 or cc.y < 0 or cc.x >= n or cc.y >= n:
 				continue
-			for id: int in _by_chunk.get(WorldData.tree_chunk_index(cc), []):
+			for id: int in _by_chunk.get(_world.tree_chunk_index(cc), []):
 				var spot: Vector3 = _spots[id][0]
 				var d := Vector2(spot.x - at.x, spot.z - at.z).length()
 				if d <= COLLIDER_M:

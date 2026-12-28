@@ -56,7 +56,7 @@ func test_tile_buffer_places_billboards_on_the_ground() -> void:
 	check_eq(result[1], 3, "all three sample trees")
 	check_eq(buf.size(), 3 * TreeField.STRIDE)
 	var r := TreeField.decode(_field.chunk_records(Vector2i(0, 0)), Vector2i(0, 0), 0)
-	var pos := _world.map_to_world(Vector3(20.0, 0.0, 30.0))
+	var pos := _world.grid_to_world(Vector3(20.0, 0.0, 30.0))
 	check_near(buf[3], pos.x, 1e-3, "x")
 	check_near(buf[11], pos.z, 1e-3, "z")
 	check_near(buf[7], _world.height_at(pos.x, pos.z), 1e-3, "on the ground (stand-in bottom 0)")
@@ -71,18 +71,18 @@ func test_tile_buffer_places_billboards_on_the_ground() -> void:
 func test_tiles_follow_the_far_range() -> void:
 	if not _setup():
 		return
-	var centre := _world.map_to_world(Vector3(256.0, 0.0, 256.0))
+	var centre := _world.grid_to_world(Vector3(256.0, 0.0, 256.0))
 	check_eq(_field.tiles_within(centre, _field.reach_m()), [Vector2i(0, 0)])
-	var edge := _world.map_to_world(Vector3(256.0, 0.0, 512.0 + 2399.0))
+	var edge := _world.grid_to_world(Vector3(256.0, 0.0, 512.0 + 2399.0))
 	check_eq(_field.tiles_within(edge, _field.reach_m()), [Vector2i(0, 0)], "just inside")
-	var far := _world.map_to_world(Vector3(256.0, 0.0, 512.0 + 2401.0))
+	var far := _world.grid_to_world(Vector3(256.0, 0.0, 512.0 + 2401.0))
 	check_eq(_field.tiles_within(far, _field.reach_m()), [], "just outside")
 
 
 func test_streaming_builds_and_frees_a_tile() -> void:
 	if not _setup():
 		return
-	var centre := _world.map_to_world(Vector3(256.0, 0.0, 256.0))
+	var centre := _world.grid_to_world(Vector3(256.0, 0.0, 256.0))
 	for i in 300:
 		_field.update_for(centre)
 		if _field.is_settled() and not _field.built_tiles().is_empty():
@@ -90,7 +90,7 @@ func test_streaming_builds_and_frees_a_tile() -> void:
 		await tree.process_frame
 	check_eq(_field.built_tiles(), [Vector2i(0, 0)])
 	check_eq(_field.instances, 3)
-	_field.update_for(_world.map_to_world(Vector3(256.0, 0.0, 512.0 + 2400.0 + 400.0)))
+	_field.update_for(_world.grid_to_world(Vector3(256.0, 0.0, 512.0 + 2400.0 + 400.0)))
 	check_eq(_field.built_tiles(), [], "freed beyond the range + keep margin")
 	check_eq(_field.instances, 0)
 
@@ -98,7 +98,7 @@ func test_streaming_builds_and_frees_a_tile() -> void:
 func test_mid_tier_chunks_reach_into_the_t2_range() -> void:
 	if not _setup():
 		return
-	var centre := _world.map_to_world(Vector3(256.0, 0.0, 256.0))
+	var centre := _world.grid_to_world(Vector3(256.0, 0.0, 256.0))
 	check_eq(_field.mid_chunks(centre).size(), 16, "all 16 chunks of the sample reach into T2")
 	check_eq(_field.chunk_buffers(Vector2i(0, 0)), {}, "no models in the sample: no T2 instances")
 	_field.tiers_m = [40.0, 300.0, 450.0, 2400.0]

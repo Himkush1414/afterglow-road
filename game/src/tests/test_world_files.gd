@@ -29,7 +29,7 @@ func test_tree_chunk_files_decode() -> void:
 		var first := PackedByteArray()
 		for name: String in index.files:
 			var e: Dictionary = index.files[name]
-			var data := FileAccess.get_file_as_bytes(world.folder() + "/trees/" + name)
+			var data := FileAccess.get_file_as_bytes(world.dir + "/trees/" + name)
 			var ctx := HashingContext.new()
 			ctx.start(HashingContext.HASH_SHA256)
 			ctx.update(data)

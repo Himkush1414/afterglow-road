@@ -68,8 +68,8 @@ func test_selection_tiles_the_map_once() -> void:
 			cover.resize(cells * cells)
 			for a in n:
 				var p := _patch(a)
-				var i0 := int((p[0] + _world.origin_offset_m) / TerrainLod.LEAF_M)
-				var j0 := int((p[1] + _world.origin_offset_m) / TerrainLod.LEAF_M)
+				var i0 := int((p[0] + _world.grid_offset_m) / TerrainLod.LEAF_M)
+				var j0 := int((p[1] + _world.grid_offset_m) / TerrainLod.LEAF_M)
 				var k := int(p[2] / TerrainLod.LEAF_M)
 				for j in range(j0, j0 + k):
 					for i in range(i0, i0 + k):
@@ -108,8 +108,8 @@ func _crack_check(cameras: int) -> Vector2i:
 		var lines := {}
 		for a in n:
 			var p := _patch(a)
-			var ox := int(round((p[0] + _world.origin_offset_m) / _world.sample_m))
-			var oz := int(round((p[1] + _world.origin_offset_m) / _world.sample_m))
+			var ox := int(round((p[0] + _world.grid_offset_m) / _world.sample_m))
+			var oz := int(round((p[1] + _world.grid_offset_m) / _world.sample_m))
 			var s := int(round(p[2] / _world.sample_m))
 			_add_side(lines, Vector3i(0, ox, 0), [a, "W", oz, oz + s])
 			_add_side(lines, Vector3i(0, ox + s, 1), [a, "E", oz, oz + s])
@@ -141,8 +141,8 @@ func _add_side(lines: Dictionary, key: Vector3i, side: Array) -> void:
 
 
 func _random_eye(rng: RandomNumberGenerator) -> Vector3:
-	var x := rng.randf_range(0.05, 0.95) * _world.size_m - _world.origin_offset_m
-	var z := rng.randf_range(0.05, 0.95) * _world.size_m - _world.origin_offset_m
+	var x := rng.randf_range(0.05, 0.95) * _world.size_m - _world.grid_offset_m
+	var z := rng.randf_range(0.05, 0.95) * _world.size_m - _world.grid_offset_m
 	var up: float = EYE_HEIGHTS[rng.randi_range(0, EYE_HEIGHTS.size() - 1)]
 	return Vector3(x, _world.height_at(x, z) + up, z)
 
@@ -178,13 +178,13 @@ func _side_points(a: int, side: String, eye: Vector3) -> Array[Vector3]:
 func _vertex(p: PackedFloat32Array, quads: int, g: Vector2, eye: Vector3) -> Vector3:
 	var s := _world.sample_m
 	var origin := Vector2(
-		round((p[0] + _world.origin_offset_m) / s), round((p[1] + _world.origin_offset_m) / s)
+		round((p[0] + _world.grid_offset_m) / s), round((p[1] + _world.grid_offset_m) / s)
 	)
 	var step := p[2] / (quads * s)
 	var rng_m: float = _lod.ranges[int(p[3])]
 	var grid := origin / step + g
 	var idx := grid * step
-	var map_eye := _world.world_to_map(eye)
+	var map_eye := _world.world_to_grid(eye)
 	var d := Vector3(idx.x * s - map_eye.x, _lod.lift, idx.y * s - map_eye.z).length()
 	var k := clampf((d - _lod.morph_start * rng_m) / ((1.0 - _lod.morph_start) * rng_m), 0.0, 1.0)
 	grid.x -= fposmod(grid.x * 0.5, 1.0) * 2.0 * k

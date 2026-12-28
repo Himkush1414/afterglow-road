@@ -25,7 +25,7 @@ func _setup() -> bool:
 
 
 func _id(chunk: Vector2i, i: int) -> int:
-	return (WorldData.tree_chunk_index(chunk) << TreeField.RECORD_BITS) | i
+	return (_world.tree_chunk_index(chunk) << TreeField.RECORD_BITS) | i
 
 
 func test_stumps_group_by_chunk_and_stand_on_the_ground() -> void:
@@ -42,8 +42,8 @@ func test_stumps_group_by_chunk_and_stand_on_the_ground() -> void:
 		total += int(_stumps.groups()[key])
 		check(
 			(
-				key.begins_with("%d:" % WorldData.tree_chunk_index(Vector2i(0, 0)))
-				or key.begins_with("%d:" % WorldData.tree_chunk_index(Vector2i(1, 1)))
+				key.begins_with("%d:" % _world.tree_chunk_index(Vector2i(0, 0)))
+				or key.begins_with("%d:" % _world.tree_chunk_index(Vector2i(1, 1)))
 			),
 			"a chunk group: %s" % key
 		)
@@ -52,7 +52,7 @@ func test_stumps_group_by_chunk_and_stand_on_the_ground() -> void:
 	var found := false
 	for key: String in _stumps.groups():
 		for x: Transform3D in _stumps.transforms(key):
-			var map := _world.world_to_map(x.origin)
+			var map := _world.world_to_grid(x.origin)
 			if Vector2(map.x, map.z).distance_to(Vector2(20.0, 30.0)) < 0.01:
 				found = true
 				check_near(
@@ -77,7 +77,7 @@ func test_the_stand_in_stands_on_the_ground() -> void:
 func _body(map: Vector2) -> Node3D:
 	var b := Node3D.new()
 	tree.root.add_child(b)
-	var at := _world.map_to_world(Vector3(map.x, 0.0, map.y))
+	var at := _world.grid_to_world(Vector3(map.x, 0.0, map.y))
 	b.global_position = Vector3(at.x, _world.height_at(at.x, at.z) + 1.0, at.z)
 	_stumps.track(b)
 	return b
@@ -102,10 +102,10 @@ func test_near_stumps_get_colliders() -> void:
 		var cyl := (col.get_child(0) as CollisionShape3D).shape as CylinderShape3D
 		check_near(cyl.radius, 0.35, 1e-5, "trunk radius")
 		check_near(cyl.height, Stumps.STAND_IN_HEIGHT_M, 1e-5, "stump height")
-		var at := _world.world_to_map(col.global_position)
+		var at := _world.world_to_grid(col.global_position)
 		check(Vector2(at.x, at.z).distance_to(Vector2(26.0, 30.0)) < 0.01, "at the stump")
 	# Moving reselects; a new stump near the body gets one at the next update.
-	var at := _world.map_to_world(Vector3(58.0, 0.0, 30.0))
+	var at := _world.grid_to_world(Vector3(58.0, 0.0, 30.0))
 	body.global_position = Vector3(at.x, body.global_position.y, at.z)
 	_stumps.update(body)
 	check_eq(_stumps.colliders_of(body), [far], "only the far one now")

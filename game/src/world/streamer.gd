@@ -36,7 +36,7 @@ func setup(world: WorldData) -> void:
 	for r: Vector2i in _regions.keys():
 		_unload(r)
 	_world = world
-	_per_side = ceili(world.size_m / WorldData.REGION_M)
+	_per_side = world.regions_per_side
 	var budget: Variant = Quality.value("region_budget_ms")
 	budget_ms = float(budget) if budget != null else DEFAULT_BUDGET_MS
 
@@ -119,7 +119,7 @@ func _entry_of(w: WorldItem, at: Transform3D) -> Dictionary:
 	}
 
 
-## Distance in the map plane from map point `m` to the box of `region`.
+## Distance in the map plane from grid point `m` to the box of `region`.
 func distance_to_region(m: Vector2, region: Vector2i) -> float:
 	var lo := Vector2(region) * WorldData.REGION_M
 	var hi := lo + Vector2(WorldData.REGION_M, WorldData.REGION_M)
@@ -137,18 +137,26 @@ func update() -> void:
 	var points: Array[Vector2] = []
 	for b in _bodies:
 		if is_instance_valid(b):
-			var m := _world.world_to_map(b.global_position)
+			var m := _world.world_to_grid(b.global_position)
 			points.append(Vector2(m.x, m.z))
-	for rz in _per_side:
-		for rx in _per_side:
-			var r := Vector2i(rx, rz)
-			var near := INF
-			for p in points:
-				near = minf(near, distance_to_region(p, r))
-			if near <= LOAD_M and not _regions.has(r):
-				_request(r)
-			elif near > UNLOAD_M and _regions.has(r):
-				_unload(r)
+	for p in points:
+		var lo := Vector2i(((p - Vector2.ONE * LOAD_M) / WorldData.REGION_M).floor()).max(
+			Vector2i.ZERO
+		)
+		var hi := Vector2i(((p + Vector2.ONE * LOAD_M) / WorldData.REGION_M).floor()).min(
+			Vector2i.ONE * (_per_side - 1)
+		)
+		for rz in range(lo.y, hi.y + 1):
+			for rx in range(lo.x, hi.x + 1):
+				var r := Vector2i(rx, rz)
+				if not _regions.has(r) and distance_to_region(p, r) <= LOAD_M:
+					_request(r)
+	for r: Vector2i in _regions.keys():
+		var near := INF
+		for p in points:
+			near = minf(near, distance_to_region(p, r))
+		if near > UNLOAD_M:
+			_unload(r)
 	var start := Time.get_ticks_usec()
 	while not _queue.is_empty():
 		var region: Region = _regions[_queue[0]]

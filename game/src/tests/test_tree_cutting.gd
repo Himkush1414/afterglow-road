@@ -64,12 +64,12 @@ func _setup() -> bool:
 
 
 func _first_id() -> int:
-	return WorldData.tree_chunk_index(Vector2i(0, 0)) << TreeField.RECORD_BITS
+	return _world.tree_chunk_index(Vector2i(0, 0)) << TreeField.RECORD_BITS
 
 
 ## Engine position at map (x, z), 1.6 m up.
 func _eye(map: Vector2) -> Vector3:
-	return _world.map_to_world(Vector3(map.x, 1.6, map.y))
+	return _world.grid_to_world(Vector3(map.x, 1.6, map.y))
 
 
 func test_a_tree_record_by_id() -> void:
@@ -192,7 +192,7 @@ func _ground() -> StaticBody3D:
 	var shape := CollisionShape3D.new()
 	shape.shape = WorldBoundaryShape3D.new()
 	g.add_child(shape)
-	var at := _world.map_to_world(Vector3(TREE.x, 0.0, TREE.y))
+	var at := _world.grid_to_world(Vector3(TREE.x, 0.0, TREE.y))
 	g.position = Vector3(at.x, _world.height_at(at.x, at.z), at.z)
 	tree.root.add_child(g)
 	return g
@@ -223,7 +223,7 @@ func test_a_felled_tree_falls_and_lands() -> void:
 	var body: FallingTree = _cut.awake()[0] if _cut.awake().size() == 1 else null
 	if body != null:
 		check_eq(body.tree_id, id)
-		var at := _world.world_to_map(body.global_position)
+		var at := _world.world_to_grid(body.global_position)
 		check(Vector2(at.x, at.z).distance_to(TREE) < 0.01, "in the tree's place")
 	for _i in 60 * 8:
 		await tree.physics_frame
@@ -300,7 +300,7 @@ func test_a_young_tree_turns_into_poles_and_sticks() -> void:
 	check_eq(_cut.felling.state(id), TreeFelling.REMOVED)
 	check_eq(placed.size(), 4, "1 pole and 3 sticks")
 	check(not is_instance_valid(body), "the body is gone")
-	var base := _world.map_to_world(Vector3(TREE.x, 0.0, TREE.y))
+	var base := _world.grid_to_world(Vector3(TREE.x, 0.0, TREE.y))
 	base.y = _world.height_at(base.x, base.z)
 	for p: Array in placed:
 		var d := Vector2(

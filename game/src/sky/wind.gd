@@ -121,7 +121,7 @@ func exposure_at(pos: Vector3) -> float:
 	var biome := -1
 	if biome_of.is_valid():
 		biome = int(biome_of.call(pos))
-	elif world != null and world.is_loaded():
+	elif world != null and world.is_loaded:
 		biome = world.biome_at(pos.x, pos.z)
 	var k := 1.0
 	var lengths: Array = _cfg.ray_lengths_m

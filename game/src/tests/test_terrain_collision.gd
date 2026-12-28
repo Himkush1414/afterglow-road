@@ -42,8 +42,8 @@ func _target(pos: Vector3) -> Node3D:
 
 func _random_land(rng: RandomNumberGenerator) -> Vector3:
 	for attempt in 1000:
-		var x := rng.randf_range(0.02, 0.98) * _world.size_m - _world.origin_offset_m
-		var z := rng.randf_range(0.02, 0.98) * _world.size_m - _world.origin_offset_m
+		var x := rng.randf_range(0.02, 0.98) * _world.size_m - _world.grid_offset_m
+		var z := rng.randf_range(0.02, 0.98) * _world.size_m - _world.grid_offset_m
 		var y := _world.height_at(x, z)
 		if y > 0.0:
 			return Vector3(x, y, z)
@@ -146,7 +146,7 @@ func test_recentring_refills_only_new_chunks() -> void:
 	if not _load(WorldData.default_dir()):
 		return
 	# chunk (2, 2): the window and two moves east and south stay on any map of 8+ chunks
-	var at := _world.map_to_world(Vector3(2.5, 0.0, 2.5) * TerrainCollision.CHUNK_M)
+	var at := _world.grid_to_world(Vector3(2.5, 0.0, 2.5) * TerrainCollision.CHUNK_M)
 	var body := _target(at)
 	_col.track(body)
 	check_eq(_col.fills, 25, "first window")
@@ -177,7 +177,7 @@ func test_window_stays_on_the_map() -> void:
 	for dir: String in [WorldData.default_dir(), ContentDB.SAMPLE_ROOT + "/world"]:
 		if not _load(dir):
 			continue
-		var body := _target(_world.map_to_world(Vector3(1.0, 0.0, _world.size_m - 1.0)))
+		var body := _target(_world.grid_to_world(Vector3(1.0, 0.0, _world.size_m - 1.0)))
 		_col.track(body)
 		var last := int(round(_world.size_m / TerrainCollision.CHUNK_M)) - 1
 		var window := mini(TerrainCollision.WINDOW, last + 1)

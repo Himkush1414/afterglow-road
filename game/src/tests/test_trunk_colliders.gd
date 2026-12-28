@@ -38,7 +38,7 @@ func _setup() -> bool:
 func _marker(map: Vector2) -> Node3D:
 	var n := Node3D.new()
 	_field.add_child(n)
-	n.global_position = _world.map_to_world(Vector3(map.x, 0.0, map.y))
+	n.global_position = _world.grid_to_world(Vector3(map.x, 0.0, map.y))
 	return n
 
 
@@ -62,7 +62,7 @@ func test_the_nearest_trees_get_capsules() -> void:
 	check(_trees_within(TREE + Vector2(2.0, 0.0)) > 0, "the sample has a tree in range")
 	check_eq(cols.size(), _trees_within(TREE + Vector2(2.0, 0.0)), "one capsule per tree")
 	var r := TreeField.decode(_field.chunk_records(Vector2i(0, 0)), Vector2i(0, 0), 0)
-	var id := WorldData.tree_chunk_index(Vector2i(0, 0)) << TreeField.RECORD_BITS
+	var id := _world.tree_chunk_index(Vector2i(0, 0)) << TreeField.RECORD_BITS
 	var first: StaticBody3D = null
 	for b in cols:
 		if b.get_meta(&"tree_id") == id:
@@ -73,7 +73,7 @@ func test_the_nearest_trees_get_capsules() -> void:
 	var shape := (first.get_child(0) as CollisionShape3D).shape as CapsuleShape3D
 	check_near(shape.radius, 0.15 * r.scale, 1e-4, "trunk radius x scale")
 	check_near(shape.height, 8.0 * r.scale, 1e-4, "height x scale")
-	var at := _world.map_to_world(Vector3(TREE.x, 0.0, TREE.y))
+	var at := _world.grid_to_world(Vector3(TREE.x, 0.0, TREE.y))
 	check_near(first.global_position.x, at.x, 1e-3, "x")
 	check_near(first.global_position.z, at.z, 1e-3, "z")
 	var bottom := first.global_position.y - shape.height * 0.5
@@ -86,11 +86,11 @@ func test_the_selection_follows_the_body() -> void:
 	var body := _marker(Vector2(400.0, 400.0))
 	_field.trunks.track(body)
 	check_eq(_field.trunks.colliders_of(body).size(), 0, "no tree within 14 m")
-	body.global_position = _world.map_to_world(Vector3(TREE.x + 2.0, 0.0, TREE.y))
+	body.global_position = _world.grid_to_world(Vector3(TREE.x + 2.0, 0.0, TREE.y))
 	_field.trunks.update(body)
 	check(_field.trunks.colliders_of(body).size() > 0, "capsules after moving to the trees")
 	var far := TrunkColliders.RADIUS_M + 0.5
-	body.global_position = _world.map_to_world(Vector3(TREE.x + far, 0.0, TREE.y))
+	body.global_position = _world.grid_to_world(Vector3(TREE.x + far, 0.0, TREE.y))
 	_field.trunks.update(body)
 	var still := _field.trunks.colliders_of(body).size()
 	body.global_position += Vector3(0.4, 0.0, 0.0)
@@ -103,8 +103,8 @@ func test_the_selection_follows_the_body() -> void:
 ## Walks a capsule body 6 m toward the first tree from 3 m away; returns its
 ## final horizontal distance to the trunk centre.
 func _walk_into_trunk(body: CharacterBody3D) -> float:
-	var at := _world.map_to_world(Vector3(TREE.x, 0.0, TREE.y))
-	var start := _world.map_to_world(Vector3(TREE.x - 3.0, 0.0, TREE.y))
+	var at := _world.grid_to_world(Vector3(TREE.x, 0.0, TREE.y))
+	var start := _world.grid_to_world(Vector3(TREE.x - 3.0, 0.0, TREE.y))
 	start.y = _world.height_at(at.x, at.z) + 1.5
 	body.global_position = start
 	await tree.physics_frame
@@ -191,7 +191,7 @@ func test_a_struck_trunk_reports_its_tree() -> void:
 	_field.trunks.chopped.connect(
 		func(id: int, p: float, from: Vector3) -> void: got.append([id, p, from])
 	)
-	var id := WorldData.tree_chunk_index(Vector2i(0, 0)) << TreeField.RECORD_BITS
+	var id := _world.tree_chunk_index(Vector2i(0, 0)) << TreeField.RECORD_BITS
 	var held: StaticBody3D = null
 	var free: StaticBody3D = null
 	for b: Node in _field.trunks.get_children():
@@ -261,14 +261,14 @@ func test_a_leaning_trunk_is_hit_where_it_is_drawn() -> void:
 	var body := _marker(TREE + Vector2(2.0, 0.0))
 	_field.trunks.track(body)
 	var r := TreeField.decode(_field.chunk_records(Vector2i(0, 0)), Vector2i(0, 0), 0)
-	var foot := _world.map_to_world(Vector3(TREE.x, 0.0, TREE.y))
+	var foot := _world.grid_to_world(Vector3(TREE.x, 0.0, TREE.y))
 	foot.y = _world.height_at(foot.x, foot.z)
 	var drawn := foot + Basis(Vector3.UP, r.yaw) * Vector3(0.5, 2.0, -0.3) * float(r.scale)
 	await tree.physics_frame
 	await tree.physics_frame
 	var side := Vector3(-0.3, 0.0, -0.5).normalized().rotated(Vector3.UP, r.yaw)
 	var hit := ToolHit.new().cast(body.get_world_3d().direct_space_state, drawn + side * 1.5, -side)
-	var id := WorldData.tree_chunk_index(Vector2i(0, 0)) << TreeField.RECORD_BITS
+	var id := _world.tree_chunk_index(Vector2i(0, 0)) << TreeField.RECORD_BITS
 	if check(not hit.is_empty(), "a swing at the drawn trunk hits"):
 		check_eq((hit.collider as Object).get_meta(&"tree_id"), id, "that tree")
 		var off := (hit.point as Vector3).distance_to(drawn)

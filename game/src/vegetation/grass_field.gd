@@ -227,7 +227,7 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 		_patches.frequency = 1.0 / float(stretches.size_m)
 		_least = float(stretches.least)
 	mask = world.mask()
-	mask_side = world.mask_side() if not mask.is_empty() else 0
+	mask_side = world.mask_side if not mask.is_empty() else 0
 	var layers: Array = terrain.get("layers", [])
 	var index := {}
 	_layer_names = PackedStringArray(layers)
@@ -372,14 +372,14 @@ func _fill_patterns(cap: int) -> void:
 
 ## Map cell (cx, cz) holding an engine position.
 func cell_of(pos: Vector3) -> Vector2i:
-	var m := _world.world_to_map(pos)
+	var m := _world.world_to_grid(pos)
 	return Vector2i(floori(m.x / cell_m), floori(m.z / cell_m))
 
 
 ## Engine position of a cell's map corner (its lowest x and z) at y = 0;
 ## build_cell's transforms are relative to it in x and z, absolute in y.
 func cell_origin(cell: Vector2i) -> Vector3:
-	return _world.map_to_world(Vector3(cell.x * cell_m, 0.0, cell.y * cell_m))
+	return _world.grid_to_world(Vector3(cell.x * cell_m, 0.0, cell.y * cell_m))
 
 
 ## The cell's instances, one PackedFloat32Array of STRIDE floats per
@@ -432,7 +432,7 @@ func _build_cell(
 			var water := _water_near(origin + Vector3(x0, 0.0, z0), mw.y)
 			var drift := 0.0
 			if _drifts != null:
-				var on_map := _world.world_to_map(origin + Vector3(x0 + 1.0, 0.0, z0 + 1.0))
+				var on_map := _world.world_to_grid(origin + Vector3(x0 + 1.0, 0.0, z0 + 1.0))
 				drift = _drifts.at(on_map.x, on_map.z)
 			var shore := -1  # whether water stands here, once it is asked for
 			var base := (rng.randi() % PATTERNS) * _cap
@@ -460,7 +460,7 @@ func _build_cell(
 				var ti := _share_type[li][e]
 				var variants := _type_variants[ti]
 				if _type_beds[ti] != null:
-					var spot := _world.world_to_map(origin + Vector3(lx, 0.0, lz))
+					var spot := _world.world_to_grid(origin + Vector3(lx, 0.0, lz))
 					if _type_beds[ti].at(spot.x, spot.z) >= _type_bed_share[ti]:
 						continue
 				var draw := _type_draw[ti] + mini(int(vpick * variants), variants - 1)
@@ -571,7 +571,7 @@ func fade_bucket(near_m: float) -> int:
 ## the corner (the cell corner lies on a sample when cell_m is a multiple of
 ## sample_m).
 func _height_grid(origin: Vector3) -> PackedFloat32Array:
-	var m := _world.world_to_map(origin)
+	var m := _world.world_to_grid(origin)
 	var i0 := floori(m.x / _world.sample_m)
 	var j0 := floori(m.z / _world.sample_m)
 	var side := ceili(cell_m / _world.sample_m) + 2
@@ -608,7 +608,7 @@ func main_layer(pos: Vector3) -> StringName:
 ## mask's way and wet values there (0..1 each).
 func _weights(pos: Vector3, w: PackedFloat32Array) -> Vector2:
 	w.fill(0.0)
-	var m := _world.world_to_map(pos)
+	var m := _world.world_to_grid(pos)
 	var grown := 1.0 if _drifts == null else 0.0  # share of the biomes that count
 	var c := Vector2(m.x, m.z) / WorldData.BIOME_CELL_M - Vector2(0.5, 0.5)
 	var c0 := Vector2i(floori(c.x), floori(c.y))
@@ -620,8 +620,8 @@ func _weights(pos: Vector3, w: PackedFloat32Array) -> Vector2:
 		var bx := clampi(c0.x + ox, 0, last)
 		var bz := clampi(c0.y + oz, 0, last)
 		var id := _world.biome_at(
-			(bx + 0.5) * WorldData.BIOME_CELL_M - _world.origin_offset_m,
-			(bz + 0.5) * WorldData.BIOME_CELL_M - _world.origin_offset_m
+			(bx + 0.5) * WorldData.BIOME_CELL_M - _world.grid_offset_m,
+			(bz + 0.5) * WorldData.BIOME_CELL_M - _world.grid_offset_m
 		)
 		var layer := _biome_layer[id] if id < _biome_layer.size() else -1
 		var share := (f.x if ox == 1 else 1.0 - f.x) * (f.y if oz == 1 else 1.0 - f.y)
@@ -717,7 +717,7 @@ func load_meshes(root: String, lod: String, texture_set: String) -> Array[Mesh]:
 	make.radius_m = radius_m
 	make.ground_texture = ground_texture
 	if _world != null:
-		make.ground_map = Vector2(_world.origin_offset_m, _world.size_m)
+		make.ground_map = Vector2(_world.grid_offset_m, _world.size_m)
 	var out := make.load_all(draws, root, lod, texture_set)
 	errors.append_array(make.errors)
 	_far_meshes = make.far_of(draws, out) if _far_m < INF else ([] as Array[Mesh])
@@ -744,7 +744,7 @@ func start(meshes: Array[Mesh]) -> void:
 ## The cells reaching within `r` metres of engine `eye` (in x and z),
 ## nearest first.
 func cells_within(eye: Vector3, r: float) -> Array[Vector2i]:
-	var m := _world.world_to_map(eye)
+	var m := _world.world_to_grid(eye)
 	# One cell more below: a cell whose far edge lies exactly r away counts.
 	var lo := Vector2i(floori((m.x - r) / cell_m) - 1, floori((m.z - r) / cell_m) - 1)
 	var hi := Vector2i(floori((m.x + r) / cell_m), floori((m.z + r) / cell_m))
@@ -770,7 +770,7 @@ func update(eye: Vector3) -> void:
 	if Vector2(eye.x - _last_eye.x, eye.z - _last_eye.z).length() >= RESELECT_M:
 		_last_eye = eye
 		_wanted = cells_within(eye, radius_m)
-		var m := _world.world_to_map(eye)
+		var m := _world.world_to_grid(eye)
 		for c: Vector2i in _cells.keys():
 			if _cell_distance(m, c) > radius_m + KEEP_EXTRA_M:
 				_free_cell(c)
@@ -945,7 +945,7 @@ func _assemble_step() -> void:
 ## (fade_cut at the cell's nearest point, CUT_STEP_M nearer), worked out
 ## again when the eye moved CUT_STEP_M or a cell was added.
 func _cut_cells(eye: Vector3) -> void:
-	var m := _world.world_to_map(eye)
+	var m := _world.world_to_grid(eye)
 	if Vector2(m.x - _cut_eye.x, m.z - _cut_eye.z).length() < CUT_STEP_M:
 		return
 	var t0 := Time.get_ticks_usec()

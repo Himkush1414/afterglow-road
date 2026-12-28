@@ -112,7 +112,7 @@ func _run() -> void:
 
 
 func _settle(map: Vector3) -> void:
-	var eye := _world.map_to_world(map)
+	var eye := _world.grid_to_world(map)
 	eye.y = _world.height_at(eye.x, eye.z) + 1.62
 	for i in SETTLE_FRAMES:
 		_field.update_for(eye)
@@ -128,8 +128,8 @@ func _check_tiers(map: Vector3, step: int) -> int:
 	var chunks := _field.built_chunks()
 	var windows := [_field.near_window(TreeField.T0), _field.near_window(TreeField.T1)]
 	var per := int(TreeField.TILE_M / WorldData.TREE_CHUNK_M)
-	var lo := WorldData.tree_chunk_of_map(map - Vector3(reach, 0.0, reach))
-	var hi := WorldData.tree_chunk_of_map(map + Vector3(reach, 0.0, reach))
+	var lo := _world.tree_chunk_at(map - Vector3(reach, 0.0, reach))
+	var hi := _world.tree_chunk_at(map + Vector3(reach, 0.0, reach))
 	var trees := 0
 	var wrong_count := 0
 	var not_held := 0
@@ -238,7 +238,7 @@ func _densest_chunk() -> Vector2i:
 
 
 func _frame(start: Vector3, heading: float, path: String) -> void:
-	var eye := _world.map_to_world(start)
+	var eye := _world.grid_to_world(start)
 	eye.y = _world.height_at(eye.x, eye.z) + 1.62
 	await _settle(start)
 	var cam := Camera3D.new()

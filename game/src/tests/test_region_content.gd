@@ -115,7 +115,9 @@ func test_active_world_cliff_counts_match_the_file() -> void:
 	var most := 0
 	var index: Dictionary = JSON.parse_string(_world.read_text("regions/index.json"))
 	for name: String in index.files:
-		var doc: Dictionary = JSON.parse_string(_world.read_indexed("regions", name))
+		var doc: Dictionary = JSON.parse_string(
+			_world.read_indexed_bytes("regions", name).get_string_from_utf8()
+		)
 		var n := 0
 		for rows: Array in (doc.objects.get("cliff", {}) as Dictionary).values():
 			n += rows.size()

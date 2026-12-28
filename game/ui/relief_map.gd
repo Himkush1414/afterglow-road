@@ -196,7 +196,8 @@ func _process(delta: float) -> void:
 ## its middle.
 func look(at: Vector3, yaw: float) -> void:
 	var m := _world.world_to_map(at)
-	_material.set_shader_parameter("focus", Vector3(m.x, m.z, m.y))
+	var from := _world.corner_m
+	_material.set_shader_parameter("focus", Vector3(m.x - from, m.z - from, m.y))
 	_material.set_shader_parameter("exaggerate", 1.35)
 	var tilt := BIG_TILT if big else SMALL_TILT
 	var away := radius_m() / tan(deg_to_rad(FOV * 0.5)) * 1.12

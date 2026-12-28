@@ -45,7 +45,7 @@ func _run() -> void:
 		get_tree().quit(2)
 		return
 	var map := Vector3(float(args[1]), 0.0, float(args[2]))
-	var eye := _world.map_to_world(map)
+	var eye := _world.grid_to_world(map)
 	eye.y = _world.height_at(eye.x, eye.z) + 1.62
 	var t0 := Time.get_ticks_msec()
 	for i in SETTLE_FRAMES:
@@ -75,7 +75,7 @@ func _run() -> void:
 		drawn += int(_field.tile_buffer(t)[1])
 	var per := int(TreeField.TILE_M / WorldData.TREE_CHUNK_M)
 	var t3_end := float(tiers[TreeField.T3])
-	var side := WorldData.TREE_CHUNKS_PER_SIDE
+	var side := _world.tree_chunks_per_side
 	for cz in side:
 		for cx in side:
 			var chunk := Vector2i(cx, cz)

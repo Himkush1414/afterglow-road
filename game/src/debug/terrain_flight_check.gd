@@ -203,7 +203,9 @@ static func cliff_views(world: WorldData) -> Dictionary:
 	var ranked := []
 	if index is Dictionary:
 		for name: String in index.files:
-			var doc: Variant = JSON.parse_string(world.read_indexed("regions", name))
+			var doc: Variant = JSON.parse_string(
+				world.read_indexed_bytes("regions", name).get_string_from_utf8()
+			)
 			var rows: Array = []
 			for r: Array in ((doc as Dictionary).objects.get("cliff", {}) as Dictionary).values():
 				rows.append_array(r)
