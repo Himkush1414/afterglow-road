@@ -7422,6 +7422,11 @@
 								"type": "number",
 								"min": 0
 							}
+						},
+						"fall_m": {
+							"type": "number",
+							"optional": true,
+							"min": 0
 						}
 					}
 				},
@@ -7482,6 +7487,33 @@
 						"thunder_far_m": {
 							"type": "number",
 							"min": 1
+						},
+						"night_wind": {
+							"type": "number",
+							"optional": true,
+							"min": 0,
+							"max": 1
+						},
+						"night_insects": {
+							"type": "number",
+							"optional": true,
+							"min": 0,
+							"max": 1
+						},
+						"spells": {
+							"type": "object",
+							"optional": true,
+							"fields": {
+								"gap_s": {
+									"type": "number",
+									"min": 1
+								},
+								"share": {
+									"type": "number",
+									"min": 0,
+									"max": 1
+								}
+							}
 						}
 					}
 				},

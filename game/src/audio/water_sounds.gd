@@ -2,7 +2,8 @@ class_name WaterSounds
 extends Node
 ## Water that is heard from its shore (19 §2.2): around the ear rings of
 ## points are asked for water, and the nearest of each kind gets one loop
-## that moves along with it. Event names by kind of water and the radii: the
+## that moves along with it. The kind FALL is heard from the nearest of the
+## points in `falls` within "fall_m". Event names by kind of water and the radii: the
 ## "water" object of the "audio" tuning.
 
 const KEYS: Array[String] = ["by_kind", "rings_m"]
@@ -12,11 +13,14 @@ const POINTS := 2
 const FADE_S := 1.5
 ## The sound goes this share of the way to the nearest point per look.
 const FOLLOW := 0.7
+const FALL := &"fall"
 
 ## Callable() -> Vector3: where one hears from.
 var ear: Callable
 ## Callable(pos) -> StringName: the kind of water there, &"" when dry.
 var kind_at: Callable
+## Where falling water lands (engine positions).
+var falls := PackedVector3Array()
 
 var _cfg := {}
 ## Kind -> {node, now, want, at}.
@@ -75,9 +79,24 @@ func _ask(at: Vector3) -> void:
 	_sums = {}
 	_ring += 1
 	if _ring >= rings.size():
+		var fall := nearest_fall(at)
+		if fall != Vector3.INF:
+			_found[FALL] = fall
 		_place()
 		_found = {}
 		_ring = 0
+
+
+## The nearest fall that is heard at `at`; Vector3.INF when none is.
+func nearest_fall(at: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var far := float(_cfg.get("fall_m", 0.0))
+	for f in falls:
+		var d := f.distance_to(at)
+		if d < far:
+			far = d
+			best = f
+	return best
 
 
 func _place() -> void:
