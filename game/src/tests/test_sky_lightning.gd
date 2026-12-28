@@ -79,6 +79,20 @@ func test_intervals_distances_and_thunder_timing() -> void:
 		check_eq(_thunders[i].y, _strikes[i].z)
 
 
+func test_the_bolt_dies_down_after_the_flash() -> void:
+	check_eq(_l.bolt_glow(0.1), 1.0, "full with the flash")
+	check_eq(_l.bolt_glow(0.15), 0.0, "without bolt_s it goes with the flash")
+	var longer: Dictionary = CFG.duplicate()
+	longer.bolt_s = 0.55
+	check(_l.configure(longer), "configure: %s" % [_l.errors])
+	check(_l.bolt_glow(0.17) > _l.bolt_glow(0.5), "weaker toward its end")
+	check(_l.bolt_glow(0.3) >= 0.0 and _l.bolt_glow(0.3) < 1.0, "flickers")
+	check_eq(_l.bolt_glow(0.55), 0.0, "over")
+	_l.strike(90.0, 2000.0)
+	_l.advance(0.2)
+	check(_l.bolt.visible and not _l.light.visible, "still seen when the flash is over")
+
+
 func test_light_and_bolt_follow_the_strike() -> void:
 	_l.strike(90.0, 1700.0)  # from the east
 	check(_l.light.visible and _l.bolt.visible, "shown during the flash")

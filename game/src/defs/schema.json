@@ -4377,6 +4377,11 @@
 					"min": 0,
 					"max": 89
 				},
+				"bolt_s": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
 				"bolt_draw_m": {
 					"type": "number",
 					"min": 1
