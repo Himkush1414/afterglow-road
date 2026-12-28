@@ -72,6 +72,12 @@ func test_the_map_key_opens_and_closes_it() -> void:
 		return
 	InputRouter.intent.emit(&"map", &"press")
 	check(map.big, "large")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	for i in 20:
+		map._unhandled_input(wheel)
+	check(map.big_m >= Game.current.world.size_m * 0.7, "the whole world fits: %d m" % map.big_m)
 	InputRouter.intent.emit(&"map", &"press")
 	check(not map.big, "small again")
 	await App.show_title()
