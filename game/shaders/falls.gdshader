@@ -2,7 +2,8 @@ shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_opaque, shadows_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
 // Falling water, and with `pool` the foam where it lands. UV: metres across
 // and along (pool: metres from the middle). COLOR.r: 0 at the sides, 1 in the
-// middle; COLOR.g: how far down, 0 at the crest, 1 at the foot.
+// middle; COLOR.g: how far down, 0 at the crest, 1 at the foot; COLOR.b: wet,
+// 0 on rock that stands out of the water; COLOR.a: how hard it lands here.
 
 uniform bool pool = false;
 uniform vec3 water : source_color = vec3(0.32, 0.52, 0.56);
@@ -33,15 +34,21 @@ void fragment() {
 	float thick;
 	vec2 tilt = vec2(0.0);
 	if (pool) {
+		// Foam streams away from where the water lands and breaks into flakes.
 		float r = length(UV);
 		float turn = atan(UV.y, UV.x);
-		float n = strands(vec2(turn * 3.0, r * 1.6 - TIME * 0.9)) * 0.6 + strands(UV * 1.7 + TIME * 0.12) * 0.4;
-		float near = 1.0 - smoothstep(0.25, 1.0, r / radius);
-		thick = smoothstep(0.62, 0.30, n - near * 0.45 + 0.12) * near;
+		float n = strands(vec2(turn * 4.0, r * 1.4 - TIME * 0.8)) * 0.45 + strands(UV * 2.6 + TIME * 0.15) * 0.55;
+		float near = 1.0 - smoothstep(0.1, 1.0, r / radius);
+		float flakes = strands(UV * 7.0 - normalize(UV + 1e-4) * TIME * 0.5);
+		thick = smoothstep(0.66, 0.34, n - near * 0.38 + 0.16) * near;
+		thick *= mix(0.45 + 0.55 * smoothstep(0.35, 0.6, flakes), 1.0, near * near);
 		white = 1.0;
 	} else {
 		// It runs ever faster, so the strands draw out on the way down. Long
-		// threads over broad tongues, torn open more and more towards the foot.
+		// threads over broad tongues, torn open more and more towards the foot;
+		// where it strikes the rock it bursts into white.
+		float wet = COLOR.b;
+		float hit = COLOR.a;
 		float down = UV.y / (1.0 + COLOR.g * 1.4);
 		float run = TIME * speed;
 		float fine = value(vec2(UV.x * 13.0, down * 0.9 - run * 0.34));
@@ -49,13 +56,16 @@ void fragment() {
 		float n = strands(vec2(UV.x * 3.4 + fine * 0.35, down * 0.5 - run * 0.30));
 		float wide = value(vec2(UV.x * 0.9 + 3.0, down * 0.12 - run * 0.07));
 		float thread = n * 0.45 + fine * 0.25 + hair * 0.2 + wide * 0.25;
-		white = smoothstep(0.42, 0.82, thread + COLOR.g * 0.10);
+		float spray = strands(vec2(UV.x * 5.0, down * 3.0 - run * 0.5));
+		white = smoothstep(0.42, 0.82, thread + COLOR.g * 0.06);
 		// clear tongues of water at the crest
 		white *= smoothstep(0.0, 0.3, COLOR.g + n * 0.15 - 0.03);
+		white = max(white, hit * smoothstep(0.25, 0.6, spray + hit * 0.3));
 		float side = smoothstep(0.02, 0.42, COLOR.r + (n - 0.55) * 0.55 + (fine - 0.5) * 0.25);
-		float gap = smoothstep(0.30, 0.52, thread);
-		thick = side * mix(0.30, 0.92, white) * mix(1.0, gap, 0.35 + 0.65 * COLOR.g);
+		float gap = smoothstep(0.34, 0.60, thread + hit * 0.25);
+		thick = side * mix(0.2, 0.82, white) * mix(1.0, gap, 0.45 + 0.55 * COLOR.g);
 		thick *= smoothstep(0.0, 0.05, COLOR.g);  // it leaves the stream unseen
+		thick *= smoothstep(0.15, 0.7, wet + (fine - 0.5) * 0.5);  // it parts round what stands in it
 		tilt = vec2(fine - 0.5, hair - 0.5);
 	}
 	ALBEDO = mix(water, foam, pool ? 0.85 : white * 0.85);
