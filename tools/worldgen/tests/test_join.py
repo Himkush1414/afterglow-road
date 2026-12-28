@@ -147,3 +147,19 @@ class JoinTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_bare_land_gets_crags_and_the_parts_keep_theirs(self):
+        parts = join.load(self.plan)
+        plain = join.join_heights(parts, self.plan, 2.0)
+        rough = join.join_heights(parts, dict(self.plan, bare={"rough_m": 8.0, "per_m": 60.0}), 2.0)
+        np.testing.assert_array_equal(rough[256 + 30 : 500, 256 + 30 : 500], plain[256 + 30 : 500, 256 + 30 : 500])
+        self.assertGreater(np.abs(rough[:200] - plain[:200]).max(), 0.2)
+
+    def test_the_land_of_a_part_can_go_on_where_its_map_ends(self):
+        parts = join.load(self.plan)
+        near = join.shared_land(parts, self.plan, -512.0, 8)
+        parts[1].land = [-512.0, -512.0, 35.0, 512.0]
+        wide = join.shared_land(parts, self.plan, -512.0, 8)
+        own = join.ring_heights(parts[1], -512.0, 8)
+        self.assertLess(np.abs(wide - own)[0, 0], np.abs(near - own)[0, 0] + 1e-9)
+        np.testing.assert_allclose(wide[0, 0], own[0, 0], atol=1e-6)
