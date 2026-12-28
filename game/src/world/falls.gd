@@ -19,8 +19,14 @@ const SPREAD := 0.05
 ## The sheet begins this far before the crest and ends this deep in the pool.
 const LEAD_M := 0.45
 const SINK_M := 0.25
+## A strand feels this far to its sides for the lower way, and how strongly it
+## goes there.
+const FEEL_M := 0.25
+const ASIDE_MS2 := 9.0
 ## Farther than this it is not drawn, and farther than MIST_M without mist.
 const GONE_M := 420.0
+## Falls are made this much before they come in sight.
+const AHEAD_M := 120.0
 const MIST_M := 75.0
 const MIST_LOOK_S := 0.5
 ## Lower falls make no mist.
@@ -31,6 +37,10 @@ const GRAVITY := 9.8
 var mist: Array[CPUParticles3D] = []
 
 var _wait := 0.0
+var _rock: ShaderMaterial
+var _waiting: Array[Dictionary] = []
+var _making := {}
+var _task := -1
 
 
 ## Adds the falls of `water` to `parent`; nothing without any.
@@ -46,6 +56,8 @@ static func add_to(parent: Node, water: Water, ground := Callable()) -> void:
 ## Draws `falls`: [{at (engine position at the crest), dir, drop_m, width_m}].
 ## `ground`: height at engine x, z; unset, they fall freely.
 func build(falls: Array[Dictionary], ground := Callable()) -> void:
+	_exit_tree()
+	_waiting.clear()
 	mist.clear()
 	for child in get_children():
 		child.free()
@@ -55,27 +67,123 @@ func build(falls: Array[Dictionary], ground := Callable()) -> void:
 		var dir: Vector2 = f.dir
 		node.rotation.y = atan2(-dir.x, -dir.y)  # the water leaps towards its -Z
 		add_child(node)
-		var drop: float = f.drop_m
-		var wide: float = f.width_m
-		var under := Callable()
+		var at := node.transform
+		var work := {"node": node, "at": at, "wide": f.width_m, "drop": f.drop_m, "ground": ground}
 		if ground.is_valid():
-			under = _under.bind(node.transform, ground)
-		var paths := paths_of(wide, drop, under)
-		var land := Vector3.ZERO
-		for path in paths:
-			land += path[-1] / paths.size()
-		node.add_child(_shown(sheet(paths), {"speed": sqrt(2.0 * GRAVITY * drop) + 1.0}))
-		var foam := _shown(_disc(foam_radius(wide, drop)), {"pool": true})
-		(foam.material_override as ShaderMaterial).set_shader_parameter(
-			"radius", foam_radius(wide, drop)
-		)
-		foam.position = Vector3(land.x, 0.04 - drop, land.z - 0.2)
-		node.add_child(foam)
-		if drop >= MIST_DROP_M:
-			var spray := _mist(wide, drop)
-			spray.position = foam.position + Vector3.UP * 0.2
-			node.add_child(spray)
-			mist.append(spray)
+			_waiting.append(work)
+		else:
+			_shape(work)
+			_place(work)
+
+
+## Makes the falls near `eye`, the nearest first, one at a time in the
+## background: their rock takes a while to work out.
+func make_near(eye: Vector3) -> void:
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		finish()
+	var next := -1
+	var least := GONE_M + AHEAD_M
+	for i in _waiting.size():
+		var away: float = eye.distance_to(_waiting[i].at.origin)
+		if away < least:
+			least = away
+			next = i
+	if next >= 0:
+		_making = _waiting.pop_at(next)
+		_task = WorkerThreadPool.add_task(_shape.bind(_making), false, "a fall")
+
+
+## Waits for the fall being made, if any, and shows it.
+func finish() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		_place(_making)
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+## Works out the rock and the water of one fall: adds "bed" (null without
+## ground) with its "rock", the "sheet" and where the water "land"s.
+static func _shape(work: Dictionary) -> void:
+	var at: Transform3D = work.at
+	var ground: Callable = work.ground
+	var under := Callable()
+	var columns := COLUMNS
+	var rows := ROWS
+	work.bed = null
+	if ground.is_valid():
+		var key := int(absf(at.origin.x) * 7.0 + absf(at.origin.z))
+		var bed := FallBed.new(work.wide, work.drop, key)
+		work.bed = bed
+		work.rock = bed.mesh()
+		under = _over_bed.bind(bed, at, ground)
+		columns = clampi(roundi(work.wide * 4.0), 14, 44)
+		rows = clampi(roundi(20.0 + work.drop * 7.0), ROWS, 110)
+	var paths := paths_of(work.wide, work.drop, under, columns)
+	var land := Vector3.ZERO
+	for path in paths:
+		land += path[-1] / paths.size()
+	work.sheet = sheet(paths, rows)
+	work.land = land
+
+
+func _place(work: Dictionary) -> void:
+	var node: Node3D = work.node
+	var drop: float = work.drop
+	var wide: float = work.wide
+	if work.bed != null:
+		_lay_bed(node, work.rock, drop)
+	node.add_child(_shown(work.sheet, {"speed": sqrt(2.0 * GRAVITY * drop) + 1.0}))
+	var radius := foam_radius(wide, drop)
+	var foam := _shown(_disc(radius), {"pool": true, "radius": radius})
+	foam.position = Vector3(work.land.x, 0.04 - drop, work.land.z - 0.2)
+	node.add_child(foam)
+	if drop >= MIST_DROP_M:
+		var spray := _mist(wide, drop)
+		spray.position = foam.position + Vector3.UP * 0.2
+		node.add_child(spray)
+		mist.append(spray)
+
+
+## The rock of a fall: seen, and solid to stand on.
+func _lay_bed(node: Node3D, mesh: Mesh, drop_m: float) -> void:
+	var one := MultiMesh.new()  # the look of large rocks reads its numbers from an instance
+	one.transform_format = MultiMesh.TRANSFORM_3D
+	one.use_custom_data = true
+	one.mesh = mesh
+	one.instance_count = 1
+	one.set_instance_transform(0, Transform3D.IDENTITY)
+	one.set_instance_custom_data(0, Color(0.75, 0.35, 0.02, -drop_m - 4.0))
+	var rock := MultiMeshInstance3D.new()
+	rock.name = "Rock"
+	rock.multimesh = one
+	rock.material_override = _rock_look()
+	rock.visibility_range_end = GONE_M
+	node.add_child(rock)
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = mesh.create_trimesh_shape()
+	body.add_child(shape)
+	node.add_child(body)
+
+
+func _rock_look() -> ShaderMaterial:
+	if _rock == null:
+		_rock = RockKit.new().crag_material()
+	return _rock
+
+
+## Height at x, z from the crest: the rock of the fall or the ground,
+## whichever is higher.
+static func _over_bed(x: float, z: float, bed: FallBed, at: Transform3D, ground: Callable) -> float:
+	return maxf(bed.height(x, -z), _under(x, z, at, ground))
 
 
 static func foam_radius(wide_m: float, drop_m: float) -> float:
@@ -89,15 +197,15 @@ static func _under(x: float, z: float, at: Transform3D, ground: Callable) -> flo
 	return float(ground.call(p.x, p.z)) - at.origin.y
 
 
-## The way of the water in COLUMNS + 1 strands, crest at the origin, falling
+## The way of the water in `columns` + 1 strands, crest at the origin, falling
 ## towards -Z: it leaps, and slides on wherever `under` (height at x, z) is in
-## its way, to SINK_M under the pool.
+## its way, aside from what stands in it, to SINK_M under the pool.
 static func paths_of(
-	wide_m: float, drop_m: float, under := Callable()
+	wide_m: float, drop_m: float, under := Callable(), columns := COLUMNS
 ) -> Array[PackedVector3Array]:
 	var out: Array[PackedVector3Array] = []
-	for c in COLUMNS + 1:
-		var u := float(c) / COLUMNS
+	for c in columns + 1:
+		var u := float(c) / columns
 		var side := absf(u * 2.0 - 1.0)
 		var x := (u - 0.5) * wide_m
 		# a crest is never straight: here the water leaps further, there less
@@ -106,24 +214,29 @@ static func paths_of(
 		var path := PackedVector3Array([Vector3(x, 0.03, LEAD_M), Vector3(x, 0.03, 0.0)])
 		var y := 0.03
 		var fall_ms := 0.0
+		var side_ms := 0.0
 		var gone := 0.0
 		while y > -drop_m - SINK_M and gone < RUN_M:
 			gone += STEP_M
 			var t := STEP_M / speed
 			var free := y - fall_ms * t - 0.5 * GRAVITY * t * t
 			fall_ms += GRAVITY * t
-			var at := x * (1.0 + SPREAD * gone)
+			x += side_ms * t + (u - 0.5) * wide_m * SPREAD * STEP_M
 			if under.is_valid():
-				var bed := float(under.call(at, -gone)) + OVER_M
+				var bed := float(under.call(x, -gone)) + OVER_M
 				if bed > free:
 					fall_ms = clampf((y - bed) / t, 0.0, fall_ms)
 					free = bed
+					var left := float(under.call(x - FEEL_M, -gone))
+					var right := float(under.call(x + FEEL_M, -gone))
+					side_ms += clampf((left - right) / FEEL_M, -1.5, 1.5) * ASIDE_MS2 * t
+				side_ms *= 0.86
 			y = free
-			path.append(Vector3(at, maxf(y, -drop_m - SINK_M), -gone))
+			path.append(Vector3(x, maxf(y, -drop_m - SINK_M), -gone))
 		out.append(path)
 	# At the sides the ground may keep the water from the pool: there it ends
 	# where the middle has landed.
-	var reach := -out[COLUMNS / 2][-1].z + 0.6
+	var reach := -out[columns / 2][-1].z + 0.6
 	for c in out.size():
 		var n := out[c].size()
 		while n > 4 and -out[c][n - 1].z > reach:
@@ -132,35 +245,59 @@ static func paths_of(
 	return out
 
 
+## For every point of `path` how wet it is (x: 0 where rock stands higher than
+## the water has already sunk, so that it must pass beside it) and how hard it
+## lands there (y: 0..1).
+static func look_of(path: PackedVector3Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var low := INF
+	var hit := 0.0
+	var steep := 0.0
+	for i in path.size():
+		low = minf(low, path[i].y)
+		if i > 0:
+			var now := (path[i - 1].y - path[i].y) / STEP_M
+			hit = maxf(hit * 0.8, clampf((steep - now) * 0.45, 0.0, 1.0))
+			steep = now
+		out.append(Vector2(1.0 - smoothstep(0.05, 0.22, path[i].y - low), hit))
+	return out
+
+
 ## The sheet along `paths`. COLOR.r: from the sides to the middle, COLOR.g:
-## the share of the way down.
-static func sheet(paths: Array[PackedVector3Array]) -> ArrayMesh:
+## the share of the way down, COLOR.b and COLOR.a: see look_of.
+static func sheet(paths: Array[PackedVector3Array], rows := ROWS) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lines: Array[PackedVector3Array] = []
+	var looks: Array[PackedVector2Array] = []
 	var lengths := PackedFloat32Array()
 	for path in paths:
 		var way := PackedFloat32Array([0.0])
 		for i in range(1, path.size()):
 			way.append(way[i - 1] + path[i - 1].distance_to(path[i]))
 		var line := PackedVector3Array()
+		var look := PackedVector2Array()
+		var own := look_of(path)
 		var i := 0
-		for r in ROWS + 1:
-			var at := way[-1] * r / ROWS
+		for r in rows + 1:
+			var at := way[-1] * r / rows
 			while i < path.size() - 2 and way[i + 1] < at:
 				i += 1
-			var step := maxf(way[i + 1] - way[i], 1e-5)
-			line.append(path[i].lerp(path[i + 1], clampf((at - way[i]) / step, 0.0, 1.0)))
+			var share := clampf((at - way[i]) / maxf(way[i + 1] - way[i], 1e-5), 0.0, 1.0)
+			line.append(path[i].lerp(path[i + 1], share))
+			look.append(own[i].lerp(own[i + 1], share))
 		lines.append(line)
+		looks.append(look)
 		lengths.append(way[-1])
 	var last := paths.size() - 1
-	for r in ROWS + 1:
+	for r in rows + 1:
 		for c in paths.size():
-			var t := float(r) / ROWS
-			st.set_color(Color(1.0 - absf(float(c) / last * 2.0 - 1.0), t, 0.0))
+			var t := float(r) / rows
+			var look := looks[c][r]
+			st.set_color(Color(1.0 - absf(float(c) / last * 2.0 - 1.0), t, look.x, look.y))
 			st.set_uv(Vector2(lines[c][0].x, t * lengths[c]))
 			st.add_vertex(lines[c][r])
-	for r in ROWS:
+	for r in rows:
 		for c in last:
 			var k := r * paths.size() + c
 			for i: int in [k, k + 1, k + last + 1, k + 1, k + last + 2, k + last + 1]:
@@ -240,6 +377,8 @@ func _mist(wide_m: float, drop_m: float) -> CPUParticles3D:
 func _process(delta: float) -> void:
 	_wait -= delta
 	var cam := get_viewport().get_camera_3d()
+	if cam != null and (_task >= 0 or not _waiting.is_empty()):
+		make_near(cam.global_position)
 	if _wait > 0.0 or cam == null:
 		return
 	_wait = MIST_LOOK_S

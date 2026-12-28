@@ -35,6 +35,22 @@ func test_a_fall_looks_where_the_stream_goes() -> void:
 	check(foam.global_position.x > 10.5, "ahead of the crest")
 
 
+func test_falls_over_ground_are_made_when_one_comes_near() -> void:
+	var ground := func(_x: float, z: float) -> float: return 49.0 if z < 0.0 else 45.0
+	var near := {"at": Vector3(0, 50, 0), "dir": Vector2(0, 1), "drop_m": 4.0, "width_m": 4.0}
+	var far := near.duplicate()
+	far.at = Vector3(5000, 50, 0)
+	_falls.build([far, near], ground)
+	check_eq(_falls.get_child(1).get_child_count(), 0, "nothing yet")
+	_falls.make_near(Vector3(0, 50, 30))
+	_falls.finish()
+	check(_falls.get_child(1).has_node("Rock"), "the near one stands on its rock")
+	check_eq(_falls.mist.size(), 1, "with its mist")
+	_falls.make_near(Vector3(0, 50, 30))
+	_falls.finish()
+	check_eq(_falls.get_child(0).get_child_count(), 0, "the far one waits")
+
+
 func test_mist_only_near_and_not_on_low_steps() -> void:
 	var low := {"at": Vector3.ZERO, "dir": Vector2(0, 1), "drop_m": 0.5, "width_m": 2.0}
 	var high := {"at": Vector3(30, 0, 0), "dir": Vector2(0, 1), "drop_m": 4.0, "width_m": 5.0}
