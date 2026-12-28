@@ -189,14 +189,14 @@ def opening(s, w, o, foot, kind, patch):
         half = len(line) // 2
         for corner, part in (((u0, y1), line[1 : half + 1]), ((u1, y1), line[half:-1])):
             for p, q in zip(part, part[1:]):
-                patch([p, q, corner][::-1])
+                patch([p, q, corner])
     around = line + [line[0]]
     for i, (p, q) in enumerate(zip(around, around[1:])):  # the reveals
         if o.get("through") and i == len(around) - 2:
             continue
         a, b = w.at(*p), w.at(*q)
         c, d = w.at(q[0], q[1], -deep), w.at(p[0], p[1], -deep)
-        s.quad([a, b, c, d], kind, light=0.72, up=[p[1] - foot, q[1] - foot] * 2)
+        s.quad([d, c, b, a], kind, light=0.72, up=[p[1] - foot, q[1] - foot, q[1] - foot, p[1] - foot])
     if o.get("through"):
         return
     back = [w.at(u, y, -deep) for u, y in line]
@@ -222,15 +222,16 @@ def opening(s, w, o, foot, kind, patch):
         for p, q in zip(line, line[1:]):
             p2, q2 = wider(p), wider(q)
             a, b = w.at(*p, 0.16), w.at(*q, 0.16)
-            s.quad([a, w.at(*p2, 0.16), w.at(*q2, 0.16), b], kind, shade=0.75)
-            s.quad([w.at(*p2, 0.16), w.at(*p2), w.at(*q2), w.at(*q2, 0.16)], kind, shade=0.7)
-            s.quad([a, b, w.at(*q), w.at(*p)], kind, shade=0.6, light=0.8)
+            s.quad([b, w.at(*q2, 0.16), w.at(*p2, 0.16), a], kind, shade=0.75)
+            s.quad([w.at(*q2, 0.16), w.at(*q2), w.at(*p2), w.at(*p2, 0.16)], kind, shade=0.7)
+            s.quad([w.at(*p), w.at(*q), b, a], kind, shade=0.6, light=0.8)
         pbox(s, w, u0 - t, u1 + t, y0 - 0.32, y0, 0.0, 0.3, kind)
 
 
-def pbox(s, w, u0, u1, y0, y1, o0, o1, kind="ashlar", shade=None, light=1.0, taper=0.0, under=True):
+def pbox(s, w, u0, u1, y0, y1, o0, o1, kind="ashlar", shade=None, light=1.0, taper=0.0, under=True, back=False):
     """A box on a wall: along u0..u1, up y0..y1, standing out from o0 to o1;
-    taper: how much less it stands out at its foot (a corbel)."""
+    taper: how much less it stands out at its foot (a corbel); back: a face on
+    the side of the wall too, for what stands free."""
     shade = s_rnd.random() if shade is None else shade
     f0 = o1 - taper
     a, b, c, d = w.at(u0, y0, f0), w.at(u1, y0, f0), w.at(u1, y1, o1), w.at(u0, y1, o1)
@@ -240,6 +241,8 @@ def pbox(s, w, u0, u1, y0, y1, o0, o1, kind="ashlar", shade=None, light=1.0, tap
     s.face([b, f, g, c], kind, [(o1, y0), (o0, y0), (o0, y1), (o1, y1)], **more)
     s.face([e, a, d, h], kind, [(o0, y0), (o1, y0), (o1, y1), (o0, y1)], **more)
     s.face([d, c, g, h], kind, [(u0, o1), (u1, o1), (u1, o0), (u0, o0)], **more)
+    if back:
+        s.face([f, e, h, g], kind, [(u1, y0), (u0, y0), (u0, y1), (u1, y1)], **more)
     if under:
         s.face([e, f, b, a], kind, [(u0, o0), (u1, o0), (u1, o1), (u0, o1)], shade=shade, light=0.6)
 
@@ -581,19 +584,21 @@ def block(s, rnd, p):
         u = wide * (k + 0.7) / (p["chimneys"] + 0.4)
         w = walls[0] if k % 2 else walls[2]
         base = eave + rise * 0.35
-        pbox(s, w, u - 0.9, u + 0.9, base, eave + rise + 2.6, -deep * 0.30, -deep * 0.30 + 1.3)
-        pbox(s, w, u - 1.05, u + 1.05, eave + rise + 2.6, eave + rise + 3.0, -deep * 0.30 - 0.15, -deep * 0.30 + 1.45)
+        pbox(s, w, u - 0.9, u + 0.9, base, eave + rise + 2.6, -deep * 0.30, -deep * 0.30 + 1.3, back=True)
+        pbox(s, w, u - 1.05, u + 1.05, eave + rise + 2.6, eave + rise + 3.0, -deep * 0.30 - 0.15, -deep * 0.30 + 1.45, back=True)
 
 
 def spire(s, w, u, y0, eave, high):
     """A stepped buttress with a pinnacle on its head."""
-    for lo, hi, out in ((y0, y0 + (eave - y0) * 0.5, 2.2), (y0 + (eave - y0) * 0.5, eave + 0.8, 1.4)):
-        pbox(s, w, u - 0.8, u + 0.8, lo, hi, -0.3, out, shade=0.55)
+    k = min(1.0, (eave - y0) / 16.0)  # small houses have small ones
+    for lo, hi, out in ((y0, y0 + (eave - y0) * 0.5, 2.2 * k), (y0 + (eave - y0) * 0.5, eave + 0.8 * k * (high > 0), 1.4 * k)):
+        pbox(s, w, u - 0.8 * k, u + 0.8 * k, lo, hi, -0.3, out, shade=0.55, back=True)
         if s.near:
-            pbox(s, w, u - 0.95, u + 0.95, hi - 0.35, hi, -0.3, out + 0.15, shade=0.7)
+            pbox(s, w, u - 0.95 * k, u + 0.95 * k, hi - 0.35 * k, hi, -0.3, out + 0.15 * k, shade=0.7)
     if high:
-        y, m = eave + 0.8, 0.7
-        ring = [w.at(u - 0.6, y, m - 0.6), w.at(u - 0.6, y, m + 0.6), w.at(u + 0.6, y, m + 0.6), w.at(u + 0.6, y, m - 0.6)]
+        y, m = eave + 0.8 * k, 0.7 * k
+        f = 0.6 * k
+        ring = [w.at(u + a, y, m + b) for a, b in ((-f, -f), (-f, f), (f, f), (f, -f))]
         tip = w.at(u, y + high, m)
         for k in range(4):
             s.face([ring[k], ring[(k + 1) % 4], tip], "ashlar", [(0, 0), (1.2, 0), (0.6, high)], 0.65)
@@ -609,10 +614,10 @@ def gable(s, w, eave, rise, steps, kind, hole=None):
         for i in range(n):
             u0, u1 = long / 2.0 * i / n, long - long / 2.0 * i / n
             lo, hi = eave + rise * i / n, eave + rise * (i + 1) / n + 0.9
-            pbox(s, w, u0, u1, lo, hi, -0.9, 0.05, kind, shade=0.5, under=False)
+            pbox(s, w, u0, u1, lo, hi, -0.9, 0.05, kind, shade=0.5, under=False, back=True)
             if s.near:
                 for a, b in ((u0, min(u0 + long / 2.0 / n, long / 2)), (max(u1 - long / 2.0 / n, long / 2), u1)):
-                    pbox(s, w, a - 0.12, b + 0.12, hi, hi + 0.22, -1.05, 0.2, kind, shade=0.75)
+                    pbox(s, w, a - 0.12, b + 0.12, hi, hi + 0.22, -1.05, 0.2, kind, shade=0.75, back=True)
     if hole and s.near:
         o = window(hole, long / 2.0, eave + rise * 0.18, 0.8)
         pbox(s, w, o["u0"] - 0.2, o["u1"] + 0.2, o["y0"], o["y1"], 0.0, 0.14, kind, shade=0.8)
@@ -638,8 +643,10 @@ def slopes(s, rnd, p, walls, eave, rise, roof):
             q = 1.0 - q if flip else q
 
             def up(u, t):  # a point t up the slope over u
-                lo = pull * t
-                return w.at(min(max(u, lo), wide - lo), eave - drop + (rise + drop) * t, over - (deep / 2.0 + over) * t)
+                if roof == "hip":
+                    lo = (pull + over) * t - over
+                    u = lo + (wide - 2.0 * lo) * u / wide
+                return w.at(u, eave - drop + (rise + drop) * t, over - (deep / 2.0 + over) * t)
 
             broken = gone is not None and gone[0] + rag[i] * 0.4 < q < gone[1] + rag[i] * 0.4
             tops = 1.0
@@ -652,7 +659,7 @@ def slopes(s, rnd, p, walls, eave, rise, roof):
                 for j in range(k):
                     t0, t1 = tops * j / k, tops * (j + 1) / k
                     s.face([up(e0, t0), up(e1, t0), up(e1, t1), up(e0, t1)], "slate", [(e0, t0 * long), (e1, t0 * long), (e1, t1 * long), (e0, t1 * long)], 0.4 + 0.02 * (i % 3))
-                    if broken:
+                    if gone is not None:
                         s.face([up(e1, t0), up(e0, t0), up(e0, t1), up(e1, t1)], "wood", [(0, 0), (1, 0), (1, 1), (0, 1)], light=0.6)
         every = p.get("dormers_m", 0.0)
         if every and s.near:
@@ -668,6 +675,12 @@ def slopes(s, rnd, p, walls, eave, rise, roof):
             a, b = w.at(-over, eave - drop, over), w.at(w.length + over, eave - drop, over)
             t = w.at(half, ridge, -pull)
             s.face([a, b, t], "slate", [(0, 0), (2 * half, 0), (half, long)], 0.4)
+    if gone is not None:  # what one sees through the holes
+        c = [walls[0].at(0, eave - 0.4), walls[0].at(wide, eave - 0.4), walls[2].at(0, eave - 0.4), walls[2].at(wide, eave - 0.4)]
+        s.quad(c, "wood", light=0.4)
+        for w in (walls[1], walls[3]) if roof == "gable" else ():
+            m = w.length / 2.0
+            s.face([w.at(w.length, eave, -0.5), w.at(0, eave, -0.5), w.at(m, ridge, -0.5)], "rubble", [(0, 0), (2 * m, 0), (m, rise)], light=0.55)
     # the ridge
     w = walls[0]
     for i in range(n):
