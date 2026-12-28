@@ -141,6 +141,11 @@ func set_water_levels(levels: Image, sea_level: float) -> void:
 	_material.set_shader_parameter("wet_band_albedo", float(band.albedo))
 
 
+## A value of the ground's shader, such as a texture other views can use.
+func surface(key: String) -> Variant:
+	return _material.get_shader_parameter(key)
+
+
 ## Number of ground layers drawn (0 when the layer textures are missing).
 func layer_count() -> int:
 	return int(_material.get_shader_parameter("layer_count"))

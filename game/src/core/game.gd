@@ -418,6 +418,7 @@ func spawn_player() -> void:
 	player.message.connect(toasts.show_key)
 	DevTools.add_to(self)
 	PlaceNotice.add_to($UI, world, func() -> Vector3: return player.motor.global_position)
+	ReliefMap.add_to(self)
 	touch_controls = TouchControls.add_to($UI, player)
 	ControlLabels.add_to($UI, player, crafting.rules)
 	if inventory_ui == null:

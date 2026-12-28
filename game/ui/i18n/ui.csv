@@ -683,3 +683,5 @@ glyph.axis.2,Right stick,right stick across
 glyph.axis.3,Right stick,right stick up/down
 glyph.axis.4,LT,left trigger
 glyph.axis.5,RT,right trigger
+map.dark_in,Night in {h} h {m} min,time left until it is dark
+map.light_in,Daylight in {h} h {m} min,time left until it is light
