@@ -388,7 +388,7 @@ vec4 moon(vec3 dir, vec3 moon_dir, vec3 sun_dir) {
 	float ground = mix(0.5, 0.95, smoothstep(0.38, 0.62, plains));
 	vec3 surface = moon_albedo * ground * (0.86 + 0.28 * noise3(ball * 15.0));
 	float edge = smoothstep(1.0, 0.97, rr);
-	return vec4(surface * (lit * moon_intensity + 0.01), edge);
+	return vec4(surface * lit * moon_intensity, edge);
 }
 
 void sky() {
@@ -429,13 +429,16 @@ void sky() {
 	float halo = exp(-pow(ang / radians(sun_halo_deg), 2.0)) * 0.6;
 	col += sun_colour * halo * smoothstep(-0.1, 0.05, sun_dir.y);
 
+	vec3 air = col;
 	if (!AT_CUBEMAP_PASS && star_fade > 0.0 && dir.y > -0.05) {
 		vec3 star_dir = rotate_about(dir, normalize(pole), -star_angle);
 		col += night(star_dir) * star_fade;
 	}
 
 	vec4 m = moon(dir, moon_dir, sun_dir);
-	col = mix(col, m.rgb, m.a * step(0.0, moon_dir.y + 0.02));
+	// The air shines in front of the moon: its dark side hides the stars, but
+	// it is never darker than the sky around it.
+	col = mix(col, air + m.rgb, m.a * step(0.0, moon_dir.y + 0.02));
 
 	float disc = smoothstep(radians(sun_radius_deg) * 1.1, radians(sun_radius_deg) * 0.9, ang);
 	col += sun_colour * sun_intensity * disc * step(-0.02, sun_dir.y);
