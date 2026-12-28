@@ -408,7 +408,7 @@ func follow_glow(viewer: Vector3) -> void:
 ## Finds the band's target place in the world's pois.json.
 func find_glow_target(world: WorldData) -> void:
 	has_glow_target = false
-	if _glow.is_empty() or not world.has_layer("pois.json"):
+	if _glow.is_empty() or not world.hashes.has("pois.json"):
 		return
 	var doc: Variant = JSON.parse_string(world.read_text("pois.json"))
 	if not doc is Dictionary:

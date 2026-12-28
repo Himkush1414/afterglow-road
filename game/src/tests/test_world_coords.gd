@@ -4,7 +4,7 @@ extends TestCase
 ## appears nowhere in src/ outside WorldData; spike code is exempt).
 
 const DIR := "user://tests/world_coords_saves"
-const BOUND := 4200.0
+const BOUND := 8400.0
 ## Scenery that says it stands outside the map ends with the outer ring.
 const FAR_BOUND := OuterRing.CELLS * OuterRing.CELL_M * 0.5
 ## Vector3 is float32 here: adding and removing the offset rounds near 8,192.
@@ -48,21 +48,43 @@ func _check_conversions(dir: String) -> void:
 		points.append(Vector3(rng.randf() * size, rng.randf() * 300.0, rng.randf() * size))
 	var worst := 0.0
 	for m: Vector3 in points:
-		var e := _world.map_to_world(m)
+		var e := _world.grid_to_world(m)
+		worst = maxf(worst, (_world.grid_to_world(_world.world_to_grid(e)) - e).length())
 		worst = maxf(worst, (_world.map_to_world(_world.world_to_map(e)) - e).length())
-		check_eq(_world.region_of(e), WorldData.region_of_map(m), "%s region at %s" % [dir, m])
-		check_eq(
-			_world.tree_chunk_of(e), WorldData.tree_chunk_of_map(m), "%s chunk at %s" % [dir, m]
-		)
 		check(absf(e.x) <= BOUND and absf(e.z) <= BOUND, "%s: %s within the bound" % [dir, e])
 	check(worst <= ROUND_TRIP_M, "%s: round trip off by %.6f m" % [dir, worst])
+
+
+## A map that grew to the north and west: its corner is not at 0, 0.
+func test_a_new_corner_leaves_every_place_where_it_was() -> void:
+	var from := ContentDB.SAMPLE_ROOT + "/world"
+	DirAccess.make_dir_recursive_absolute(DIR)
+	for name: String in ["height.bin", "biome.bin"]:
+		DirAccess.copy_absolute(from + "/" + name, DIR + "/" + name)
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(from + "/meta.json"))
+	meta.corner_m = -100.0
+	var out := FileAccess.open(DIR + "/meta.json", FileAccess.WRITE)
+	out.store_string(JSON.stringify(meta))
+	out.close()
+	var old := WorldData.new()
+	check(old.load_dir(from), "the sample world")
+	check(_world.load_dir(DIR), "its copy: %s" % ", ".join(_world.errors))
+	var place := Vector3(150.0, 0.0, 180.0)
+	var at := _world.map_to_world(place)
+	check_eq(at, old.map_to_world(place), "places stay")
+	var moved := old.map_to_world(place + Vector3(100.0, 0.0, 100.0))
+	check_near(
+		_world.height_at(at.x, at.z), old.height_at(moved.x, moved.z), 1e-4, "the land counts anew"
+	)
+	check_eq(_world.region_of(_world.map_to_world(Vector3(-99.0, 0.0, -99.0))), Vector2i.ZERO)
+	old.free()
 
 
 func test_the_running_game_stays_within_the_bound() -> void:
 	check_eq(await App.start_game("slot_1", true), OK)
 	await tree.process_frame
 	var game := Game.current
-	if not check(game != null and Game.world_of().is_loaded(), "game with a loaded world"):
+	if not check(game != null and Game.world_of().is_loaded, "game with a loaded world"):
 		return
 	var far: Array[String] = []
 	var stack: Array[Node] = [game]

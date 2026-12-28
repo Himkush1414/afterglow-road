@@ -147,7 +147,7 @@ func test_surface_rules_follow_the_tuning() -> void:
 					)
 				)
 		check_eq(_terrain.layer_count(), layers.size() if have_all else 0, "%s layers" % dir)
-		check_eq(mat.get_shader_parameter("use_mask"), _world.has_layer("mask.bin"))
+		check_eq(mat.get_shader_parameter("use_mask"), _world.hashes.has("mask.bin"))
 		_terrain.set_wetness(2.0)
 		check_eq(mat.get_shader_parameter("wetness"), 1.0, "wetness clamped")
 

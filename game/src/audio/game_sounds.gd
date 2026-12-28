@@ -89,7 +89,7 @@ func _scene(needle_biomes: Array) -> Ambience.Scene:
 	var shelter: Array = p.shelter_at.call(pos)
 	s.roof = shelter[0]
 	s.enclosure = shelter[1]
-	if _game.world.is_loaded():
+	if _game.world.is_loaded:
 		s.cover = _cover(pos)
 		s.needles = float(_game.world.biome_at(pos.x, pos.z)) in needle_biomes
 	s.grass = 1.0 if steps.layer_at.call(pos) == &"grass_meadow" else 0.3

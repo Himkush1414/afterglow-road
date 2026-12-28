@@ -528,7 +528,7 @@ func spawn_player() -> void:
 func start_position() -> Vector3:
 	var id := String((ContentDB.tuning("loop").get("travel", {}) as Dictionary).get("from", ""))
 	var doc: Variant = JSON.parse_string(world.read_text("pois.json"))
-	var at := Vector3(world.size_m * 0.5, 0.0, world.size_m * 0.5)
+	var at := Vector3(1.0, 0.0, 1.0) * (world.corner_m + world.size_m * 0.5)
 	if doc is Dictionary:
 		for p: Dictionary in (doc as Dictionary).get("pois", []):
 			if String(p.get("id", "")) == id:
@@ -691,7 +691,7 @@ func _setup_fire_spread() -> void:
 	spread.clock_now = func() -> float: return clock.now_gmin
 	spread.weather_at = _weather_at
 	spread.region_of = func(pos: Vector3) -> Vector2i: return world.region_of(pos)
-	if world.is_loaded():
+	if world.is_loaded:
 		spread.scorched.connect(streamer.add_scorch)
 	add_child(spread)
 	fire_spread = spread

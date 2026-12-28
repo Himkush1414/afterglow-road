@@ -24,7 +24,7 @@ static func _cfg() -> Dictionary:
 
 
 func before_each() -> void:
-	check(_world.is_loaded() or _world.load_dir(ContentDB.SAMPLE_ROOT + "/world"))
+	check(_world.is_loaded or _world.load_dir(ContentDB.SAMPLE_ROOT + "/world"))
 	_spots = ResourceSpots.new()
 	_spots.layer_at = func(p: Vector3) -> StringName: return &"ground" if p.x < 60.0 else &"other"
 	_spots.depth_of = func(p: Vector3) -> float: return 1.0 if p.z > 30.0 else 0.0

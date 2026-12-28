@@ -55,7 +55,7 @@ func _setup(cfg: Dictionary = CFG) -> bool:
 
 
 func _eye(map_x: float, map_z: float) -> Vector3:
-	return _world.map_to_world(Vector3(map_x, 0.0, map_z))
+	return _world.grid_to_world(Vector3(map_x, 0.0, map_z))
 
 
 ## Updates until settled (at most `steps` updates); false if it never does.
@@ -84,7 +84,7 @@ func test_cells_within_the_radius_nearest_first() -> void:
 	# the four cells two away in line (48 m); (2, 1) is 50.6 m away.
 	check_eq(cells.size(), 13, "3 x 3 and four in line")
 	check_eq(cells[0], Vector2i(6, 6), "own cell first")
-	var m := _world.world_to_map(eye)
+	var m := _world.world_to_grid(eye)
 	var last := 0.0
 	for c in cells:
 		var x := clampf(m.x, c.x * 32.0, c.x * 32.0 + 32.0)
@@ -111,7 +111,7 @@ func test_streams_cells_around_the_eye() -> void:
 	check(plants > 0, "plants")
 	var far := _eye(400.0, 400.0)
 	check(_settle(far), "settles after a move")
-	var m := _world.world_to_map(far)
+	var m := _world.world_to_grid(far)
 	for c: Vector2i in _field.added_cells():
 		var x := clampf(m.x, c.x * 32.0, c.x * 32.0 + 32.0)
 		var z := clampf(m.z, c.y * 32.0, c.y * 32.0 + 32.0)
@@ -205,7 +205,7 @@ func test_far_cells_get_the_simpler_meshes() -> void:
 		if not check(_settle(eye), "settled"):
 			return
 		var seen := {true: 0, false: 0}
-		var m := _field._world.world_to_map(eye)
+		var m := _field._world.world_to_grid(eye)
 		for c: Vector2i in _field.added_cells():
 			var far := _field._cell_distance(m, c) > 10.0
 			for pair: Array in _field._cells[c][2]:

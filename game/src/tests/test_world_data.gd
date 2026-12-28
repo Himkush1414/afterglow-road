@@ -33,7 +33,7 @@ func test_T_05_2() -> void:
 		check_eq(points.size(), 1000, "point count")
 		var worst := 0.0
 		for p: Array in points:
-			var pos := _world.map_to_world(Vector3(float(p[0]), 0.0, float(p[1])))
+			var pos := _world.grid_to_world(Vector3(float(p[0]), 0.0, float(p[1])))
 			worst = maxf(worst, absf(_world.height_at(pos.x, pos.z) - float(p[2])))
 		check(worst <= 0.01, "%s: height_at differs by %.4f m (limit 0.01)" % [dir, worst])
 
@@ -66,7 +66,7 @@ func test_a_place_saved_in_another_world_is_put_on_the_ground() -> void:
 	var p := [half, -500.0, half]
 	check_eq(
 		WorldMatch.place(_world, p, id),
-		_world.map_to_world(Vector3(half, -500.0, half)),
+		_world.grid_to_world(Vector3(half, -500.0, half)),
 		"the same world: as saved"
 	)
 	for ground: String in ["", "another"]:
@@ -87,7 +87,7 @@ func test_a_changed_file_is_refused() -> void:
 	out.close()
 	check(not _world.load_dir(dir), "a changed file must be refused")
 	check(_world.errors.size() == 1 and "biome.bin" in _world.errors[0], "error names the file")
-	check(not _world.is_loaded(), "no data kept")
+	check(not _world.is_loaded, "no data kept")
 	for f: String in ["meta.json", "height.bin", "biome.bin"]:
 		DirAccess.remove_absolute(dir + "/" + f)
 	DirAccess.remove_absolute(dir)
@@ -97,14 +97,14 @@ func test_height_at_on_samples_and_triangles() -> void:
 	if not _load_active():
 		return
 	var s := _world.sample_m
-	var corner := _world.map_to_world(Vector3(10 * s, 0.0, 20 * s))
+	var corner := _world.grid_to_world(Vector3(10 * s, 0.0, 20 * s))
 	check_near(_world.height_at(corner.x, corner.z), _world.sample(10, 20), 1e-6, "on a sample")
-	var mid := _world.map_to_world(Vector3(10.5 * s, 0.0, 20.5 * s))
+	var mid := _world.grid_to_world(Vector3(10.5 * s, 0.0, 20.5 * s))
 	var diag := (_world.sample(11, 20) + _world.sample(10, 21)) / 2.0
 	check_near(
 		_world.height_at(mid.x, mid.z), diag, 1e-6, "cell centre lies on the (1,0)-(0,1) diagonal"
 	)
-	var beyond := _world.map_to_world(Vector3(-50.0, 0.0, -50.0))
+	var beyond := _world.grid_to_world(Vector3(-50.0, 0.0, -50.0))
 	check_near(
 		_world.height_at(beyond.x, beyond.z), _world.sample(0, 0), 1e-6, "clamped outside the map"
 	)
@@ -113,9 +113,11 @@ func test_height_at_on_samples_and_triangles() -> void:
 func test_biome_and_indices() -> void:
 	if not _load_active():
 		return
-	var p := _world.map_to_world(Vector3(1.0, 0.0, 1.0))
+	var p := _world.grid_to_world(Vector3(1.0, 0.0, 1.0))
 	check(_world.biome_at(p.x, p.z) >= 0, "a biome id")
-	check_eq(WorldData.region_of_map(Vector3(513.0, 0.0, 1023.0)), Vector2i(1, 1))
-	check_eq(WorldData.region_index(Vector2i(3, 2)), 35)
-	check_eq(WorldData.tree_chunk_of_map(Vector3(129.0, 0.0, 300.0)), Vector2i(1, 2))
-	check_eq(WorldData.tree_chunk_index(Vector2i(1, 2)), 129)
+	var q := _world.grid_to_world(Vector3(513.0, 0.0, 1023.0))
+	check_eq(_world.region_of(q), Vector2i(1, 1))
+	check_eq(_world.tree_chunk_at(Vector3(129.0, 0.0, 300.0)), Vector2i(1, 2))
+	var side := _world.tree_chunks_per_side
+	check_eq(_world.tree_chunk_index(Vector2i(1, 2)), 2 * side + 1)
+	check_eq(_world.tree_chunk_by_index(2 * side + 1), Vector2i(1, 2), "and back")

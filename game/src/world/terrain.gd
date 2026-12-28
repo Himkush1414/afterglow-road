@@ -77,7 +77,7 @@ func setup(world: WorldData) -> bool:
 	_material.set_shader_parameter("height_tex", ImageTexture.create_from_image(height_img))
 	_material.set_shader_parameter("normal_tex", ImageTexture.create_from_image(normal_img))
 	_material.set_shader_parameter("sample_m", world.sample_m)
-	_material.set_shader_parameter("origin_offset", world.origin_offset_m)
+	_material.set_shader_parameter("origin_offset", world.grid_offset_m)
 	_material.set_shader_parameter("size_m", world.size_m)
 	_material.set_shader_parameter(
 		"height_scale", world.height_of_code(1) - world.height_of_code(0)
@@ -114,7 +114,7 @@ func setup(world: WorldData) -> bool:
 	# The patches are placed in the shader, so the engine must not cull them.
 	var lo := world.height_of_code(0)
 	_draw.custom_aabb = AABB(
-		Vector3(-world.origin_offset_m, lo, -world.origin_offset_m),
+		Vector3(-world.grid_offset_m, lo, -world.grid_offset_m),
 		Vector3(world.size_m, world.height_of_code(65535) - lo, world.size_m)
 	)
 	_last_eye = Vector3(INF, INF, INF)
@@ -160,7 +160,7 @@ func _setup_surface(world: WorldData) -> bool:
 	var cfg := ContentDB.tuning("terrain")
 	var cells := world.biome_cells
 	var biomes := world.read_layer("biome.bin", cells * cells)
-	var mask_px := world.mask_side()
+	var mask_px := world.mask_side
 	var mask := world.mask()
 	if not world.errors.is_empty():
 		errors.append_array(world.errors)
@@ -170,7 +170,7 @@ func _setup_surface(world: WorldData) -> bool:
 	_material.set_shader_parameter("use_mask", not mask.is_empty())
 	if not mask.is_empty():
 		_material.set_shader_parameter("mask_tex", _texture(mask_px, Image.FORMAT_RGBA8, mask))
-	var macro_path := world.folder() + "/macro.png"
+	var macro_path := world.dir + "/macro.png"
 	var use_macro := ResourceLoader.exists(macro_path)
 	_material.set_shader_parameter("use_macro", use_macro)
 	if use_macro:

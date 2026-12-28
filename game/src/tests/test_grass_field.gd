@@ -53,7 +53,7 @@ func after_each() -> void:
 func _field(mult: float = 1.0, cfg: Dictionary = CFG) -> GrassField:
 	var f := GrassField.new()
 	_fields.append(f)
-	if not check(_world.is_loaded() or _world.load_dir(ContentDB.SAMPLE_ROOT + "/world")):
+	if not check(_world.is_loaded or _world.load_dir(ContentDB.SAMPLE_ROOT + "/world")):
 		return f
 	check(f.configure(_world, cfg, TERRAIN, mult), ", ".join(f.errors))
 	return f
@@ -163,11 +163,11 @@ func test_nothing_in_holes_on_ways_or_in_water() -> void:
 	var on_way := func(p: Vector2) -> bool: return p.x - o.x >= 4.0 and p.x - o.x < 8.0
 	check(not plain.filter(on_way).is_empty(), "control: plants where the way will be")
 	# The way: mask column 1 of the cell (4..8 m) at 0.6, column 2 (8..12 m) at 0.4.
-	var side := _world.mask_side()
+	var side := _world.mask_side
 	f.mask_side = side
 	f.mask = PackedByteArray()
 	f.mask.resize(side * side * 4)
-	var i0 := floori(_world.world_to_map(o).x / 4.0)
+	var i0 := floori(_world.world_to_grid(o).x / 4.0)
 	for j in side:
 		f.mask[(j * side + i0 + 1) * 4] = 153
 		f.mask[(j * side + i0 + 2) * 4] = 102
@@ -369,7 +369,7 @@ func test_plants_take_the_ground_colour_only_when_asked() -> void:
 		var mat: ShaderMaterial = f.load_meshes("res://none", "lo", "lo")[0].surface_get_material(0)
 		var map: Variant = mat.get_shader_parameter("ground_map")
 		if asked:
-			check_eq(map, Vector2(_world.origin_offset_m, _world.size_m), "map offset and size")
+			check_eq(map, Vector2(_world.grid_offset_m, _world.size_m), "map offset and size")
 			check_eq(mat.get_shader_parameter("ground_share"), Vector3(0.7, 0.1, 0.5))
 		else:
 			check(map == null, "no ground colour without its shares")

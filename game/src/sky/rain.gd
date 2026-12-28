@@ -280,7 +280,7 @@ func _process(delta: float) -> void:
 func _ground(eye: Vector3) -> float:
 	if ground_of.is_valid():
 		return float(ground_of.call(eye))
-	if world != null and world.is_loaded():
+	if world != null and world.is_loaded:
 		return world.height_at(eye.x, eye.z)
 	return eye.y
 
@@ -382,7 +382,7 @@ func exposure_at(pos: Vector3) -> float:
 	var cover := 0.0
 	if canopy_of.is_valid():
 		cover = float(canopy_of.call(pos))
-	elif world != null and world.is_loaded():
+	elif world != null and world.is_loaded:
 		cover = world.tree_cover_at(pos.x, pos.z)
 	return float(_cfg.canopy_factor) if cover > float(_cfg.canopy_cover) else 1.0
 

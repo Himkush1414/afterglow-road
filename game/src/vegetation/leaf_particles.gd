@@ -136,11 +136,11 @@ func wait_for_points() -> void:
 ## The crown points of the leafy trees nearest `eye` within radius_m, at
 ## most points_max, nearest first (any thread: reads only).
 func crown_points(eye: Vector3) -> PackedVector3Array:
-	var m := _world.world_to_map(eye)
+	var m := _world.world_to_grid(eye)
 	var at := Vector2(m.x, m.z)
 	var radius := float(_cfg.radius_m)
-	var lo := WorldData.tree_chunk_of_map(m - Vector3(radius, 0.0, radius))
-	var hi := WorldData.tree_chunk_of_map(m + Vector3(radius, 0.0, radius))
+	var lo := _world.tree_chunk_at(m - Vector3(radius, 0.0, radius))
+	var hi := _world.tree_chunk_at(m + Vector3(radius, 0.0, radius))
 	var found := []
 	for cz in range(maxi(lo.y, 0), hi.y + 1):
 		for cx in range(maxi(lo.x, 0), hi.x + 1):
@@ -153,7 +153,7 @@ func crown_points(eye: Vector3) -> PackedVector3Array:
 				var d2 := map.distance_squared_to(at)
 				if crown < 0.0 or d2 > radius * radius:
 					continue
-				var pos := _world.map_to_world(Vector3(map.x, 0.0, map.y))
+				var pos := _world.grid_to_world(Vector3(map.x, 0.0, map.y))
 				pos.y = _world.height_at(pos.x, pos.z) + crown * float(r.scale)
 				found.append([d2, pos])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])

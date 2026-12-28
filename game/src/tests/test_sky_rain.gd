@@ -110,10 +110,10 @@ func test_tree_cover_from_the_world_mask() -> void:
 	_rain.world = world
 	check_near(await _exposure_at(Vector3.ZERO), 1.0, 1e-9, "open without a mask")
 	# A mask with dense cover in the cell holding engine (0, 0).
-	var side := world.mask_side()
+	var side := world.mask_side
 	var bytes := PackedByteArray()
 	bytes.resize(side * side * 4)
-	var i := floori(world.origin_offset_m / WorldData.MASK_CELL_M)
+	var i := floori(world.grid_offset_m / WorldData.MASK_CELL_M)
 	bytes[(i * side + i) * 4 + 3] = 204
 	world._mask = bytes
 	check_near(world.tree_cover_at(1.0, 1.0), 0.8, 1e-9, "A / 255 of the cell")

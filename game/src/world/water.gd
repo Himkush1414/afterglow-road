@@ -245,11 +245,22 @@ func levels_image() -> Image:
 	var step := _world.height_of_code(1) - low
 	return WaterLevels.bake(
 		int(round(_world.size_m / WaterLevels.CELL_M)),
-		_lakes,
-		_rivers,
+		_on_grid(_lakes, "polygon"),
+		_on_grid(_rivers, "centre"),
 		float(ContentDB.tuning("water").get("bank_m", 0.0)),
 		func(level: float) -> int: return clampi(roundi((level - low) / step), 0, 65535)
 	)
+
+
+## `bodies` with the points of `key` in grid coordinates.
+func _on_grid(bodies: Array[Dictionary], key: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for b in bodies:
+		var moved := b.duplicate()
+		var by := Vector2.ONE * -_world.corner_m
+		moved[key] = Transform2D(0.0, by) * (b[key] as PackedVector2Array)
+		out.append(moved)
+	return out
 
 
 ## Keeps the sea grid under the camera, snapped to its quads.
@@ -384,7 +395,7 @@ func _material(ground: Texture2D, cfg: Dictionary, flowing: bool) -> ShaderMater
 	var m := ShaderMaterial.new()
 	m.shader = load(SHADER_DESKTOP if uses_desktop_path() else SHADER)
 	m.set_shader_parameter("ground_tex", ground)
-	m.set_shader_parameter("origin_offset", _world.origin_offset_m)
+	m.set_shader_parameter("origin_offset", _world.grid_offset_m)
 	m.set_shader_parameter("sample_m", _world.sample_m)
 	m.set_shader_parameter("height_scale", _world.height_of_code(1) - _world.height_of_code(0))
 	m.set_shader_parameter("height_offset", -_world.height_of_code(0))

@@ -100,7 +100,7 @@ func lift_if_below(body: Node3D) -> bool:
 
 ## Map chunk of an engine position, clamped so the window stays on the map.
 func centre_chunk(pos: Vector3) -> Vector2i:
-	var m := _world.world_to_map(pos)
+	var m := _world.world_to_grid(pos)
 	var lo := _window / 2
 	var hi := _chunks - 1 - (_window - 1 - lo)
 	return Vector2i(clampi(floori(m.x / CHUNK_M), lo, hi), clampi(floori(m.z / CHUNK_M), lo, hi))
@@ -162,5 +162,5 @@ func _fill(b: StaticBody3D, chunk: Vector2i) -> void:
 	var shape := (b.get_child(0) as CollisionShape3D).shape as HeightMapShape3D
 	shape.map_data = data
 	var centre := Vector3((chunk.x + 0.5) * CHUNK_M, 0.0, (chunk.y + 0.5) * CHUNK_M)
-	b.global_position = _world.map_to_world(centre)
+	b.global_position = _world.grid_to_world(centre)
 	fills += 1

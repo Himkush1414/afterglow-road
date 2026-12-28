@@ -221,7 +221,11 @@ func _read_file() -> void:
 	objects = {}
 	if _world == null:
 		return
-	var text := _world.read_indexed("regions", "%d_%d.json" % [coord.x, coord.y])
+	var text := (
+		_world
+		. read_indexed_bytes("regions", "%d_%d.json" % [coord.x, coord.y])
+		. get_string_from_utf8()
+	)
 	if text == "":
 		if not _world.errors.is_empty():
 			Log.error("region", "; ".join(_world.errors))

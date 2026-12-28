@@ -93,10 +93,7 @@ var removed: Dictionary:
 		_mutex.unlock()
 		for id: int in before.merged(_removed):
 			if before.has(id) != _removed.has(id):
-				var ci := id >> RECORD_BITS
-				var c := Vector2i(
-					ci % WorldData.TREE_CHUNKS_PER_SIDE, ci / WorldData.TREE_CHUNKS_PER_SIDE
-				)
+				var c := _world.tree_chunk_by_index(id >> RECORD_BITS)
 				_dirty_chunks[c] = true
 				_dirty_tiles[c / int(TILE_M / WorldData.TREE_CHUNK_M)] = true
 				_near_line = Vector2i(1 << 30, 1 << 30)
@@ -252,7 +249,7 @@ func chunk_records(chunk: Vector2i) -> PackedByteArray:
 	_mutex.lock()
 	var gone := _removed  # replaced, never changed in place
 	_mutex.unlock()
-	var ci := WorldData.tree_chunk_index(chunk)
+	var ci := _world.tree_chunk_index(chunk)
 	for id: int in gone:
 		var o := (id & ((1 << RECORD_BITS) - 1)) * RECORD_BYTES
 		if id >> RECORD_BITS == ci and o < raw.size():
@@ -283,7 +280,7 @@ func tile_buffer(tile: Vector2i, from: Vector3 = Vector3.INF) -> Array:
 		for cx in per:
 			var chunk := Vector2i(tile.x * per + cx, tile.y * per + cz)
 			var raw := chunk_records(chunk)
-			var ci := WorldData.tree_chunk_index(chunk)
+			var ci := _world.tree_chunk_index(chunk)
 			for i in raw.size() / RECORD_BYTES:
 				var r := decode(raw, chunk, i)
 				if r.model >= _variants.size() or (_variants[r.model] as Array).is_empty():
@@ -292,7 +289,7 @@ func tile_buffer(tile: Vector2i, from: Vector3 = Vector3.INF) -> Array:
 				var options: Array = _variants[r.model]
 				var v: Array = options[h % options.size()]
 				var k: float = v[1] * r.scale
-				var pos := _world.map_to_world(Vector3(r.map.x, 0.0, r.map.y))
+				var pos := _world.grid_to_world(Vector3(r.map.x, 0.0, r.map.y))
 				pos.y = _world.height_at(pos.x, pos.z) + float(v[2]) * r.scale
 				var tint := ((h >> 16) & 255) / 127.5 - 1.0
 				buf.append_array([k, 0.0, 0.0, pos.x, 0.0, k, 0.0, pos.y, 0.0, 0.0, k, pos.z])
@@ -319,7 +316,7 @@ func _far_edge_m(k: int, outer: bool) -> float:
 ## Tiles whose nearest point is within `reach_m` of the engine position.
 func tiles_within(eye: Vector3, reach_m: float) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	var m := _world.world_to_map(eye)
+	var m := _world.world_to_grid(eye)
 	for tz in _tiles_per_side:
 		for tx in _tiles_per_side:
 			var nx := clampf(m.x, tx * TILE_M, (tx + 1) * TILE_M)
@@ -401,13 +398,13 @@ func near_buffers(map: Vector3) -> Dictionary:
 	var reach := 0.0
 	for w: Vector2 in windows:
 		reach = maxf(reach, w.y)
-	var lo := WorldData.tree_chunk_of_map(map - Vector3(reach, 0.0, reach))
-	var hi := WorldData.tree_chunk_of_map(map + Vector3(reach, 0.0, reach))
+	var lo := _world.tree_chunk_at(map - Vector3(reach, 0.0, reach))
+	var hi := _world.tree_chunk_at(map + Vector3(reach, 0.0, reach))
 	for cz in range(lo.y, hi.y + 1):
 		for cx in range(lo.x, hi.x + 1):
 			var chunk := Vector2i(cx, cz)
 			var raw := chunk_records(chunk)
-			var ci := WorldData.tree_chunk_index(chunk)
+			var ci := _world.tree_chunk_index(chunk)
 			for i in raw.size() / RECORD_BYTES:
 				var r := decode(raw, chunk, i)
 				var d := Vector2(r.map.x - map.x, r.map.y - map.z).length()
@@ -483,7 +480,7 @@ static func _empty_slots(n: int) -> Array:
 
 
 func _instance_row(r: Dictionary, h: int, v: Array) -> PackedFloat32Array:
-	var pos := _world.map_to_world(Vector3(r.map.x, 0.0, r.map.y))
+	var pos := _world.grid_to_world(Vector3(r.map.x, 0.0, r.map.y))
 	pos.y = _world.height_at(pos.x, pos.z)
 	var b := Basis(Vector3.UP, r.yaw).scaled(Vector3.ONE * r.scale)
 	var row := PackedFloat32Array([b.x.x, b.y.x, b.z.x, pos.x, b.x.y, b.y.y, b.z.y, pos.y])
@@ -493,7 +490,7 @@ func _instance_row(r: Dictionary, h: int, v: Array) -> PackedFloat32Array:
 
 
 func _update_near(eye: Vector3) -> void:
-	var map := _world.world_to_map(eye)
+	var map := _world.world_to_grid(eye)
 	if _near_task >= 0 and WorkerThreadPool.is_task_completed(_near_task):
 		WorkerThreadPool.wait_for_task_completion(_near_task)
 		_near_task = -1
@@ -632,14 +629,14 @@ func _band() -> float:
 
 ## Nearest and farthest horizontal distance from an engine position to a chunk.
 func _chunk_near(eye: Vector3, c: Vector2i) -> float:
-	var m := _world.world_to_map(eye)
+	var m := _world.world_to_grid(eye)
 	var lo := Vector2(c) * WorldData.TREE_CHUNK_M
 	var p := Vector2(m.x, m.z)
 	return p.distance_to(p.clamp(lo, lo + Vector2.ONE * WorldData.TREE_CHUNK_M))
 
 
 func _chunk_far(eye: Vector3, c: Vector2i) -> float:
-	var m := _world.world_to_map(eye)
+	var m := _world.world_to_grid(eye)
 	var lo := Vector2(c) * WorldData.TREE_CHUNK_M
 	var dx := maxf(absf(m.x - lo.x), absf(m.x - lo.x - WorldData.TREE_CHUNK_M))
 	var dz := maxf(absf(m.z - lo.y), absf(m.z - lo.y - WorldData.TREE_CHUNK_M))
@@ -655,11 +652,11 @@ func mid_chunks(eye: Vector3) -> Array[Vector2i]:
 	var inner := float(tiers_m[T1]) - _band() * 0.5 - CHUNK_RESELECT_M
 	if float(tiers_m[T2]) <= float(tiers_m[T1]):
 		return out
-	var m := _world.world_to_map(eye)
+	var m := _world.world_to_grid(eye)
 	var n := int(ceil(reach / WorldData.TREE_CHUNK_M)) + 1
-	var at := WorldData.tree_chunk_of_map(m)
+	var at := _world.tree_chunk_at(m)
 	var side := mini(
-		WorldData.TREE_CHUNKS_PER_SIDE, _tiles_per_side * int(TILE_M / WorldData.TREE_CHUNK_M)
+		_world.tree_chunks_per_side, _tiles_per_side * int(TILE_M / WorldData.TREE_CHUNK_M)
 	)
 	for cz in range(maxi(0, at.y - n), mini(side, at.y + n + 1)):
 		for cx in range(maxi(0, at.x - n), mini(side, at.x + n + 1)):
@@ -676,7 +673,7 @@ func mid_chunks(eye: Vector3) -> Array[Vector2i]:
 func chunk_buffers(chunk: Vector2i, from: Vector3 = Vector3.ZERO) -> Dictionary:
 	var out := {}
 	var raw := chunk_records(chunk)
-	var ci := WorldData.tree_chunk_index(chunk)
+	var ci := _world.tree_chunk_index(chunk)
 	for i in raw.size() / RECORD_BYTES:
 		var r := decode(raw, chunk, i)
 		if r.model >= _variants.size() or (_variants[r.model] as Array).is_empty():
@@ -687,7 +684,7 @@ func chunk_buffers(chunk: Vector2i, from: Vector3 = Vector3.ZERO) -> Dictionary:
 		var model: int = v[3]
 		if model < 0:
 			continue
-		var pos := _world.map_to_world(Vector3(r.map.x, 0.0, r.map.y))
+		var pos := _world.grid_to_world(Vector3(r.map.x, 0.0, r.map.y))
 		pos.y = _world.height_at(pos.x, pos.z)
 		var b := Basis(Vector3.UP, r.yaw).scaled(Vector3.ONE * r.scale)
 		var entry: Array = out.get_or_add(model, [PackedFloat32Array(), 0, PackedFloat32Array()])
@@ -876,7 +873,7 @@ func update_for(eye: Vector3) -> void:
 			if not keep.has(t):
 				_free_tile(t)
 	_finish_builds()
-	var eye_map := _world.world_to_map(eye)
+	var eye_map := _world.world_to_grid(eye)
 	for t in _wanted:
 		if _pending.size() >= MAX_BUILDS:
 			break
@@ -899,7 +896,7 @@ func update_for(eye: Vector3) -> void:
 			if _chunk_near(eye, c) > far:
 				_free_chunk(c)
 	_finish_chunks()
-	var map := _world.world_to_map(eye)
+	var map := _world.world_to_grid(eye)
 	_cut_chunks(map)
 	for c in _wanted_chunks:
 		if _pending_chunks.size() >= MAX_BUILDS:
@@ -957,7 +954,7 @@ func _add_tile(t: Vector2i, result: Array) -> void:
 	node.multimesh = mm
 	node.material_override = _material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var lo := _world.map_to_world(Vector3(t.x * TILE_M, 0.0, t.y * TILE_M))
+	var lo := _world.grid_to_world(Vector3(t.x * TILE_M, 0.0, t.y * TILE_M))
 	node.custom_aabb = AABB(Vector3(lo.x, -200.0, lo.z), Vector3(TILE_M, 2400.0, TILE_M))
 	add_child(node)
 	_tiles[t] = [node, result[4], result[2], result[3]]

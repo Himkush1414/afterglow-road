@@ -89,7 +89,7 @@ func _nodes_in(cell: Vector2i) -> Variant:
 	var seen := {}
 	for corner: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(0, 1), Vector2.ONE]:
 		var at := (Vector2(cell) + corner * 0.999) * cell_m
-		var region := WorldData.region_of_map(_world.world_to_map(Vector3(at.x, 0.0, at.y)))
+		var region := _world.region_of(Vector3(at.x, 0.0, at.y))
 		if seen.has(region):
 			continue
 		seen[region] = true

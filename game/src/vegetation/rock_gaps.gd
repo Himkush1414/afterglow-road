@@ -32,7 +32,7 @@ func put(region: Vector2i, list: PackedVector3Array, world: WorldData, cell_m: f
 			_at.erase(c)
 	var now := {}
 	for h in list:
-		var m := world.world_to_map(Vector3(h.x, 0.0, h.y))
+		var m := world.world_to_grid(Vector3(h.x, 0.0, h.y))
 		var lo := Vector2i(floori((m.x - h.z) / cell_m), floori((m.z - h.z) / cell_m))
 		var hi := Vector2i(floori((m.x + h.z) / cell_m), floori((m.z + h.z) / cell_m))
 		for j in range(lo.y, hi.y + 1):

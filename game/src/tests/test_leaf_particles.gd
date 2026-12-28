@@ -55,7 +55,7 @@ func _setup(cfg: Dictionary = CFG, mult: float = 1.0) -> bool:
 
 
 func _eye(map: Vector2) -> Vector3:
-	var e := _world.map_to_world(Vector3(map.x, 0.0, map.y))
+	var e := _world.grid_to_world(Vector3(map.x, 0.0, map.y))
 	e.y = _world.height_at(e.x, e.z) + 1.62
 	return e
 
@@ -75,7 +75,7 @@ func test_crown_points_of_the_trees_in_range() -> void:
 	check(want > 0, "a tree in range")
 	check_eq(_leaves.points.size(), want, "one point per leafy tree within 40 m")
 	var r0 := TreeField.decode(_field.chunk_records(Vector2i(0, 0)), Vector2i(0, 0), 0)
-	var at := _world.map_to_world(Vector3(TREE.x, 0.0, TREE.y))
+	var at := _world.grid_to_world(Vector3(TREE.x, 0.0, TREE.y))
 	var crown := _world.height_at(at.x, at.z) + 8.0 * 0.7 * float(r0.scale)
 	check(
 		_leaves.points[0].is_equal_approx(Vector3(at.x, crown, at.z)),

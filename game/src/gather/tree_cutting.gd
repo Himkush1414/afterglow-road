@@ -132,13 +132,13 @@ func chop(tree_id: int, power: float, from: Vector3) -> void:
 		return
 	var def: TreeDef = rec.def
 	var map: Vector2 = rec.map
-	var wind: Vector3 = _wind_at.call(_world.map_to_world(Vector3(map.x, 0.0, map.y)))
-	var hitter := _world.world_to_map(from)
+	var wind: Vector3 = _wind_at.call(_world.grid_to_world(Vector3(map.x, 0.0, map.y)))
+	var hitter := _world.world_to_grid(from)
 	var yaw := felling.fall_direction(
 		Vector2(hitter.x, hitter.z), map, Vector2(wind.x, wind.z), Vector2(wind.x, wind.z).length()
 	)
 	if felling.state(tree_id) == TreeFelling.STANDING and power > 0.0:
-		var foot := _world.map_to_world(Vector3(map.x, 0.0, map.y))
+		var foot := _world.grid_to_world(Vector3(map.x, 0.0, map.y))
 		var away := Vector2(foot.x - from.x, foot.z - from.z)
 		shake.strike(foot, away, def.trunk_r_m * float(rec.scale))
 	if felling.chop(tree_id, def, power, yaw, float(_now.call())):
@@ -193,7 +193,7 @@ func awake() -> Array[FallingTree]:
 ## toward `yaw`.
 func _drop(id: int, rec: Dictionary, yaw: float) -> void:
 	var map: Vector2 = rec.map
-	var base := _world.map_to_world(Vector3(map.x, 0.0, map.y))
+	var base := _world.grid_to_world(Vector3(map.x, 0.0, map.y))
 	base.y = _world.height_at(base.x, base.z)
 	_fallen[id] = rec
 	var body := FallingTree.new()
@@ -336,7 +336,7 @@ func can_tap(id: int, tool_class: StringName) -> bool:
 ## such tree.
 func record_of(id: int) -> Dictionary:
 	var ci := id >> TreeField.RECORD_BITS
-	var n := WorldData.TREE_CHUNKS_PER_SIDE
+	var n := _world.tree_chunks_per_side
 	if id < 0 or ci >= n * n:
 		return {}
 	var chunk := Vector2i(ci % n, ci / n)

@@ -46,7 +46,7 @@ func _run() -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
-	var half := WorldData.REGION_M * WorldData.REGIONS_PER_SIDE * 0.5
+	var half := Game.world_of().size_m * 0.5
 	var pts := PackedVector3Array()
 	for i in POINTS:
 		pts.append(
