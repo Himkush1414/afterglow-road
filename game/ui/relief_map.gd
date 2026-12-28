@@ -15,6 +15,8 @@ const SMALL_M := 260.0
 const BIG_SHARE := 0.84
 const BIG_MIN_M := 250.0
 const BIG_MAX_M := 4200.0
+## In a larger world one can zoom out until this share of its side is the radius.
+const WORLD_SHARE := 0.75
 ## Tilt of the view down onto the relief and its lens.
 const SMALL_TILT := deg_to_rad(58.0)
 const BIG_TILT := deg_to_rad(66.0)
@@ -156,10 +158,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			picked.emit(Vector2(m.x, m.z) + v * radius_m())
 		get_viewport().set_input_as_handled()
 	if b == MOUSE_BUTTON_WHEEL_UP or b == MOUSE_BUTTON_WHEEL_DOWN:
-		big_m = clampf(big_m * (0.8 if b == MOUSE_BUTTON_WHEEL_UP else 1.25), BIG_MIN_M, BIG_MAX_M)
+		big_m = clampf(big_m * (0.8 if b == MOUSE_BUTTON_WHEEL_UP else 1.25), BIG_MIN_M, widest_m())
 		_ways_at = Vector3.INF
 		_resize()
 		get_viewport().set_input_as_handled()
+
+
+## The largest radius the large map can be zoomed out to.
+func widest_m() -> float:
+	return maxf(BIG_MAX_M, _world.size_m * WORLD_SHARE) if _world != null else BIG_MAX_M
 
 
 func side_px() -> float:
