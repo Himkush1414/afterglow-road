@@ -2,7 +2,8 @@ class_name ExploreMode
 extends RefCounted
 ## A developer's way to look at the world in peace: started with the argument
 ## "--explore" (tools/explore.bat), needs, stamina, damage and the weight of
-## the bag do not count, their meters are hidden, and every game, new or
+## the bag do not count, their meters are hidden, everything can be made at
+## once from nothing, and every game, new or
 ## continued, begins awake at one place (the "explore" tuning group). DevTools
 ## adds keys and a location panel. It exists only where
 ## App.is_dev() is true and is never saved: without the argument the game is

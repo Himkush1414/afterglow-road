@@ -18,6 +18,14 @@ var site: SiteStock
 ## Known recipe id -> true while it has not been looked at yet.
 var known := {}
 
+## Everything is known, costs nothing and needs no tool or place (ExploreMode).
+var free := false:
+	set(value):
+		free = value
+		if free:
+			for r in _recipes:
+				known[r.id] = known.get(r.id, false)
+
 var _recipes: Array[RecipeDef] = []
 ## Unlock conditions that happened.
 var _met := {}
@@ -77,6 +85,8 @@ func all() -> Array[RecipeDef]:
 func listed(station := &"hand") -> Array[RecipeDef]:
 	return _recipes.filter(
 		func(r: RecipeDef) -> bool:
+			if free and station == &"hand":
+				return r.station != RecipeDef.BUILDING
 			return r.station == station and r.time_unit != &"gmin" and known.has(r.id)
 	)
 
@@ -162,7 +172,7 @@ func cycle(r: RecipeDef, i: int) -> void:
 
 ## Whether a tool the recipe needs is in the inventory (true for none).
 func has_tool(r: RecipeDef) -> bool:
-	if r.tool_classes.is_empty():
+	if free or r.tool_classes.is_empty():
 		return true
 	for s in _stacks():
 		if s.def.tool != null and s.def.tool.tool_class in r.tool_classes:
@@ -171,7 +181,7 @@ func has_tool(r: RecipeDef) -> bool:
 
 
 func can_make(r: RecipeDef) -> bool:
-	return known.has(r.id) and has_tool(r) and plan(r)[1] == true
+	return known.has(r.id) and (free or has_tool(r) and plan(r)[1] == true)
 
 
 ## Uses up the inputs of `r` and puts what it makes into the inventory.
@@ -180,7 +190,7 @@ func can_make(r: RecipeDef) -> bool:
 func make(r: RecipeDef, item_of: Callable, now_gmin := 0.0) -> Variant:
 	if not can_make(r):
 		return null
-	for o: Dictionary in plan(r)[0]:
+	for o: Dictionary in [] if free else plan(r)[0]:
 		var got := inventory.take_out(StringName(o.item), int(o.qty))
 		if got < int(o.qty) and site != null:
 			site.take_out(StringName(o.item), int(o.qty) - got)
