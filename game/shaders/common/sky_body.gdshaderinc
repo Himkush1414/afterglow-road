@@ -147,7 +147,7 @@ vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light
 	vec3 to_sun = normalize(vec3(sun_dir.x, max(sun_dir.y, 0.12), sun_dir.z));
 	float cos_sun = dot(dir, sun_dir);
 	// Clouds send most light on; toward the sun their edges shine.
-	float ahead = 0.75 + 1.6 * pow(max(cos_sun, 0.0), 5.0);
+	float ahead = 0.75 + 1.1 * pow(max(cos_sun, 0.0), 7.0);
 	float jitter = fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))) + frame_beat);
 	vec3 light = vec3(0.0);
 	float through = 1.0;
@@ -169,7 +169,10 @@ vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light
 		}
 		float deep = veil * cloud_loss;
 		// Two shares: straight light, and what wanders through thick cloud.
-		float direct = exp(-deep) * ahead * 0.75 + exp(-deep * 0.2) * 0.25;
+		// The thin seam of a cloud sends little back; at full strength it
+		// would run round it like a drawn outline.
+		float body = mix(0.5, 1.0, smoothstep(0.0, 0.7, d));
+		float direct = exp(-deep) * ahead * 0.75 * body + exp(-deep * 0.2) * 0.25;
 		vec3 here = sun_light * direct + mix(low_light, sky_light, 0.35 + 0.65 * h);
 		float stays = exp(-d * cloud_loss * way);
 		light += through * (1.0 - stays) * here;
@@ -379,7 +382,11 @@ vec4 moon(vec3 dir, vec3 moon_dir, vec3 sun_dir) {
 	// sun is far enough that its direction is the same from the moon.
 	vec3 n = uv.x * right + uv.y * up - sqrt(1.0 - rr) * moon_dir;
 	float lit = max(dot(n, sun_dir), 0.0);
-	vec3 surface = moon_albedo * (0.75 + 0.25 * noise3(vec3(uv * 4.0, 1.0)));
+	// Dark plains with soft shores, and fine bright ground between.
+	vec3 ball = vec3(uv, sqrt(1.0 - rr));
+	float plains = noise3(ball * 2.3 + 3.1) * 0.65 + noise3(ball * 5.7 + 8.3) * 0.35;
+	float ground = mix(0.5, 0.95, smoothstep(0.38, 0.62, plains));
+	vec3 surface = moon_albedo * ground * (0.86 + 0.28 * noise3(ball * 15.0));
 	float edge = smoothstep(1.0, 0.97, rr);
 	return vec4(surface * (lit * moon_intensity + 0.01), edge);
 }
