@@ -5,7 +5,9 @@
 Each atlas is a grid x grid set of cells; each cell holds one clump: thin
 twigs fanning up from the middle of the cell's bottom edge, and leaves
 ("leaf": ellipses), needle bundles ("needle": fans of thin strokes) or
-flowers ("flower": "petals" ellipses round a small dark "eye_px") along them. Leaves facing the top and the outside of the clump take the lighter
+flowers ("flower": "petals" ellipses round a small dark "eye_px", lighter
+outward by "petal_fade") along them; "round" makes a loose ball of them, and
+"vary" says how much their brightness differs. Leaves facing the top and the outside of the clump take the lighter
 palette colours. Colour is reduced to the preset palette (6-10 colours),
 smoothed with the Kuwahara filter and varied with broad brush noise, as in
 paint.py. Nothing is drawn within `margin` of a cell edge, and colour is
@@ -63,11 +65,14 @@ def paint_cell(rng, n, a):
     base = np.array([n * 0.5, n - margin])  # x, y (rows grow downward)
     top = margin
     span = base[1] - top
+    ball = bool(a.get("round"))
+    if ball:  # its twigs come from the middle, hidden by what grows on them
+        base = np.array([n * 0.5, n * 0.5])
     twigs = []
     for k in range(a["twigs"]):
         spread = k / (a["twigs"] - 1) - 0.5 if a["twigs"] > 1 else 0.0
         ang = math.radians(-90.0 + a["fan_deg"] * spread + rng.uniform(-10.0, 10.0))
-        length = span * rng.uniform(0.75, 1.0)
+        length = span * rng.uniform(0.75, 1.0) * (0.5 if ball else 1.0)
         tip = base + length * np.array([math.cos(ang), math.sin(ang)])
         tip[0] = np.clip(tip[0], margin + 2, n - margin - 2)
         tip[1] = max(tip[1], top + 2)
@@ -78,14 +83,14 @@ def paint_cell(rng, n, a):
     lp, wp = a["leaf_px"]
     for _ in range(a["count"]):
         tip = twigs[rng.integers(len(twigs))]
-        t = rng.uniform(0.25, 1.0) ** 0.7
+        t = rng.uniform(0.0 if ball else 0.25, 1.0) ** (0.5 if ball else 0.7)
         p = base + (tip - base) * t
         out = (tip - base) / (np.linalg.norm(tip - base) + 1e-6)
         side = np.array([-out[1], out[0]]) * rng.choice([-1.0, 1.0])
         p = p + side * rng.uniform(0.0, a["spread"] * n)
         size = rng.uniform(0.7, 1.15)
         reach = lp * size + 2.0  # whole leaf or bundle stays inside the margin
-        if a.get("round"):  # a loose ball of flowers instead of a filled square
+        if ball:  # a loose ball of flowers instead of a filled square
             half = np.array([0.5 * n - margin - reach, 0.5 * span - reach])
             middle = np.array([0.5 * n, top + 0.5 * span])
             off = (p - middle) / half
@@ -96,7 +101,7 @@ def paint_cell(rng, n, a):
         z = rng.random()
         # light from above and from outside the clump; leaves behind are darker
         height = 1.0 - (p[1] - top) / span
-        value = np.clip(0.25 + 0.35 * height + 0.35 * z + rng.normal(0.0, 0.08), 0.0, 1.0)
+        value = np.clip(0.25 + 0.35 * height + 0.35 * z + rng.normal(0.0, a.get("vary", 0.08)), 0.0, 1.0)
         direction = math.atan2(out[1], out[0])
         if a["shape"] == "flower":
             turn, flat = rng.uniform(0.0, 2.0 * math.pi), rng.uniform(0.6, 1.0)  # seen more or less from the side
