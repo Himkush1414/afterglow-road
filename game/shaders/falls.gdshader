@@ -11,6 +11,8 @@ uniform vec3 foam : source_color = vec3(0.93, 0.97, 1.0);
 // Metres a second at the foot of the fall.
 uniform float speed = 5.0;
 uniform float radius = 3.0;
+// How much coarser than natural the strands of a high fall are.
+uniform float grain = 1.0;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -49,14 +51,15 @@ void fragment() {
 		// where it strikes the rock it bursts into white.
 		float wet = COLOR.b;
 		float hit = COLOR.a;
-		float down = UV.y / (1.0 + COLOR.g * 1.4);
-		float run = TIME * speed;
-		float fine = value(vec2(UV.x * 13.0, down * 0.9 - run * 0.34));
-		float hair = value(vec2(UV.x * 31.0 + fine * 0.8, down * 0.5 - run * 0.38));
-		float n = strands(vec2(UV.x * 3.4 + fine * 0.35, down * 0.5 - run * 0.30));
-		float wide = value(vec2(UV.x * 0.9 + 3.0, down * 0.12 - run * 0.07));
+		float down = UV.y / grain / (1.0 + COLOR.g * 1.4);
+		float run = TIME * speed / grain;
+		float across = UV.x / grain;
+		float fine = value(vec2(across * 13.0, down * 0.9 - run * 0.34));
+		float hair = value(vec2(across * 31.0 + fine * 0.8, down * 0.5 - run * 0.38));
+		float n = strands(vec2(across * 3.4 + fine * 0.35, down * 0.5 - run * 0.30));
+		float wide = value(vec2(across * 0.9 + 3.0, down * 0.12 - run * 0.07));
 		float thread = n * 0.45 + fine * 0.25 + hair * 0.2 + wide * 0.25;
-		float spray = strands(vec2(UV.x * 5.0, down * 3.0 - run * 0.5));
+		float spray = strands(vec2(across * 5.0, down * 3.0 - run * 0.5));
 		white = smoothstep(0.42, 0.82, thread + COLOR.g * 0.06);
 		// clear tongues of water at the crest
 		white *= smoothstep(0.0, 0.3, COLOR.g + n * 0.15 - 0.03);

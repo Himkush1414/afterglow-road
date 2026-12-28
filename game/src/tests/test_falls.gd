@@ -51,6 +51,24 @@ func test_falls_over_ground_are_made_when_one_comes_near() -> void:
 	check_eq(_falls.get_child(0).get_child_count(), 0, "the far one waits")
 
 
+func test_a_high_fall_is_seen_from_far_and_has_large_rock() -> void:
+	check_eq(Falls.gone_m(4.0), Falls.GONE_M)
+	check(Falls.gone_m(180.0) > 5000.0, "for kilometres")
+	check_eq(Falls.grain_of(6.0), 1.0, "a low one has rock of natural size")
+	var ground := func(_x: float, z: float) -> float: return 199.0 if z < 0.0 else 38.0
+	var high := {"at": Vector3(0, 200, 0), "dir": Vector2(0, 1), "drop_m": 160.0, "width_m": 14.0}
+	_falls.build([high], ground)
+	_falls.make_near(Vector3(0, 60, 3000))
+	_falls.finish()
+	var rock := _falls.get_child(0).get_node("Rock") as MultiMeshInstance3D
+	var box := rock.multimesh.mesh.get_aabb()
+	check(box.position.y < -159.0 and box.size.x > 40.0, "down to the pool, and wide")
+	var water := (_falls.get_child(0).get_child(2) as MeshInstance3D).mesh.get_aabb()
+	check_near(water.position.y, -160.0 - Falls.SINK_M, 0.1, "the water reaches the pool")
+	_falls.show_mist(Vector3(0, 60, 900))
+	check(_falls.mist[0].emitting, "its mist is seen from afar")
+
+
 func test_mist_only_near_and_not_on_low_steps() -> void:
 	var low := {"at": Vector3.ZERO, "dir": Vector2(0, 1), "drop_m": 0.5, "width_m": 2.0}
 	var high := {"at": Vector3(30, 0, 0), "dir": Vector2(0, 1), "drop_m": 4.0, "width_m": 5.0}
