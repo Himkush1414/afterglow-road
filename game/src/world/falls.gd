@@ -1,12 +1,21 @@
 class_name Falls
 extends Node3D
 ## Falling water where a stream goes down in steps (water.json "falls"): for
-## each a curved sheet from the crest to the foot, foam where it lands and,
-## near the camera, mist.
+## each a sheet that leaps off the crest and, where the ground comes out to
+## meet it, runs on over it down to the pool; foam where it lands and, near the
+## camera, mist.
 
 const SHADER := "res://shaders/falls.gdshader"
-const COLUMNS := 14
-const ROWS := 12
+const COLUMNS := 16
+const ROWS := 28
+## Speed of the water over the crest, m/s.
+const LEAP_MS := 1.7
+## It runs this high over the ground, and is followed this far at most.
+const OVER_M := 0.09
+const RUN_M := 30.0
+const STEP_M := 0.2
+## Over the ground it spreads by this share of the way.
+const SPREAD := 0.05
 ## The sheet begins this far before the crest and ends this deep in the pool.
 const LEAD_M := 0.45
 const SINK_M := 0.25
@@ -25,17 +34,18 @@ var _wait := 0.0
 
 
 ## Adds the falls of `water` to `parent`; nothing without any.
-static func add_to(parent: Node, water: Water) -> void:
+static func add_to(parent: Node, water: Water, ground := Callable()) -> void:
 	if water.falls.is_empty():
 		return
 	var out := Falls.new()
 	out.name = "Falls"
 	parent.add_child(out)
-	out.build(water.falls)
+	out.build(water.falls, ground)
 
 
 ## Draws `falls`: [{at (engine position at the crest), dir, drop_m, width_m}].
-func build(falls: Array[Dictionary]) -> void:
+## `ground`: height at engine x, z; unset, they fall freely.
+func build(falls: Array[Dictionary], ground := Callable()) -> void:
 	mist.clear()
 	for child in get_children():
 		child.free()
@@ -47,12 +57,19 @@ func build(falls: Array[Dictionary]) -> void:
 		add_child(node)
 		var drop: float = f.drop_m
 		var wide: float = f.width_m
-		node.add_child(_shown(sheet(wide, drop), {"speed": sqrt(2.0 * GRAVITY * drop) + 1.0}))
+		var under := Callable()
+		if ground.is_valid():
+			under = _under.bind(node.transform, ground)
+		var paths := paths_of(wide, drop, under)
+		var land := Vector3.ZERO
+		for path in paths:
+			land += path[-1] / paths.size()
+		node.add_child(_shown(sheet(paths), {"speed": sqrt(2.0 * GRAVITY * drop) + 1.0}))
 		var foam := _shown(_disc(foam_radius(wide, drop)), {"pool": true})
 		(foam.material_override as ShaderMaterial).set_shader_parameter(
 			"radius", foam_radius(wide, drop)
 		)
-		foam.position = Vector3(0.0, 0.04 - drop, -reach_m(drop))
+		foam.position = Vector3(land.x, 0.04 - drop, land.z - 0.2)
 		node.add_child(foam)
 		if drop >= MIST_DROP_M:
 			var spray := _mist(wide, drop)
@@ -61,38 +78,92 @@ func build(falls: Array[Dictionary]) -> void:
 			mist.append(spray)
 
 
-## How far from the crest the water lands.
-static func reach_m(drop_m: float) -> float:
-	return 0.35 + 0.42 * sqrt(drop_m)
-
-
 static func foam_radius(wide_m: float, drop_m: float) -> float:
 	return wide_m * 0.55 + 0.5 * sqrt(drop_m)
 
 
-## The sheet of a fall `drop_m` high and `wide_m` wide, crest at the origin.
-static func sheet(wide_m: float, drop_m: float) -> ArrayMesh:
+## Height of the ground at a place given from the crest (transform `at`),
+## over the crest.
+static func _under(x: float, z: float, at: Transform3D, ground: Callable) -> float:
+	var p := at * Vector3(x, 0.0, z)
+	return float(ground.call(p.x, p.z)) - at.origin.y
+
+
+## The way of the water in COLUMNS + 1 strands, crest at the origin, falling
+## towards -Z: it leaps, and slides on wherever `under` (height at x, z) is in
+## its way, to SINK_M under the pool.
+static func paths_of(
+	wide_m: float, drop_m: float, under := Callable()
+) -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	for c in COLUMNS + 1:
+		var u := float(c) / COLUMNS
+		var side := absf(u * 2.0 - 1.0)
+		var x := (u - 0.5) * wide_m
+		# a crest is never straight: here the water leaps further, there less
+		var ragged := sin(u * 11.0) * 0.16 + sin(u * 23.0 + 1.7) * 0.1 - side * side * 0.3
+		var speed := LEAP_MS * (1.0 + ragged)
+		var path := PackedVector3Array([Vector3(x, 0.03, LEAD_M), Vector3(x, 0.03, 0.0)])
+		var y := 0.03
+		var fall_ms := 0.0
+		var gone := 0.0
+		while y > -drop_m - SINK_M and gone < RUN_M:
+			gone += STEP_M
+			var t := STEP_M / speed
+			var free := y - fall_ms * t - 0.5 * GRAVITY * t * t
+			fall_ms += GRAVITY * t
+			var at := x * (1.0 + SPREAD * gone)
+			if under.is_valid():
+				var bed := float(under.call(at, -gone)) + OVER_M
+				if bed > free:
+					fall_ms = clampf((y - bed) / t, 0.0, fall_ms)
+					free = bed
+			y = free
+			path.append(Vector3(at, maxf(y, -drop_m - SINK_M), -gone))
+		out.append(path)
+	# At the sides the ground may keep the water from the pool: there it ends
+	# where the middle has landed.
+	var reach := -out[COLUMNS / 2][-1].z + 0.6
+	for c in out.size():
+		var n := out[c].size()
+		while n > 4 and -out[c][n - 1].z > reach:
+			n -= 1
+		out[c].resize(n)
+	return out
+
+
+## The sheet along `paths`. COLOR.r: from the sides to the middle, COLOR.g:
+## the share of the way down.
+static func sheet(paths: Array[PackedVector3Array]) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var reach := reach_m(drop_m)
+	var lines: Array[PackedVector3Array] = []
+	var lengths := PackedFloat32Array()
+	for path in paths:
+		var way := PackedFloat32Array([0.0])
+		for i in range(1, path.size()):
+			way.append(way[i - 1] + path[i - 1].distance_to(path[i]))
+		var line := PackedVector3Array()
+		var i := 0
+		for r in ROWS + 1:
+			var at := way[-1] * r / ROWS
+			while i < path.size() - 2 and way[i + 1] < at:
+				i += 1
+			var step := maxf(way[i + 1] - way[i], 1e-5)
+			line.append(path[i].lerp(path[i + 1], clampf((at - way[i]) / step, 0.0, 1.0)))
+		lines.append(line)
+		lengths.append(way[-1])
+	var last := paths.size() - 1
 	for r in ROWS + 1:
-		for c in COLUMNS + 1:
-			var u := float(c) / COLUMNS
-			var side := absf(u * 2.0 - 1.0)
-			# a crest is never straight: here the water leaps further, there less
-			var ragged := sin(u * 11.0) * 0.12 + sin(u * 23.0 + 1.7) * 0.07 - side * side * 0.18
-			var t := float(r - 1) / (ROWS - 1)
-			var at := Vector3((u - 0.5) * wide_m, 0.03, LEAD_M)
-			if r > 0:
-				at.y = 0.03 - (drop_m + SINK_M) * t * t
-				at.z = -(reach + ragged * minf(drop_m, 2.0)) * t
-			st.set_color(Color(1.0 - side, maxf(t, 0.0), 0.0))
-			st.set_uv(Vector2(at.x, maxf(t, 0.0) * drop_m - (LEAD_M if r == 0 else 0.0)))
-			st.add_vertex(at)
+		for c in paths.size():
+			var t := float(r) / ROWS
+			st.set_color(Color(1.0 - absf(float(c) / last * 2.0 - 1.0), t, 0.0))
+			st.set_uv(Vector2(lines[c][0].x, t * lengths[c]))
+			st.add_vertex(lines[c][r])
 	for r in ROWS:
-		for c in COLUMNS:
-			var k := r * (COLUMNS + 1) + c
-			for i: int in [k, k + 1, k + COLUMNS + 1, k + 1, k + COLUMNS + 2, k + COLUMNS + 1]:
+		for c in last:
+			var k := r * paths.size() + c
+			for i: int in [k, k + 1, k + last + 1, k + 1, k + last + 2, k + last + 1]:
 				st.add_index(i)
 	st.generate_normals()
 	return st.commit()
