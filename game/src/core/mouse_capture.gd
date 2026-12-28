@@ -5,6 +5,9 @@ extends Node
 ## not touch; visible otherwise and when this node leaves the tree. Runs
 ## while paused, so the pause menu gets its cursor back.
 
+## True while something in play is there to be clicked (the large map).
+static var pointer := false
+
 var game: Game
 
 
@@ -19,7 +22,7 @@ func _process(_delta: float) -> void:
 		DisplayServer.window_is_focused(),
 		InputRouter.device == InputRouter.Device.TOUCH
 	)
-	var mode := Input.MOUSE_MODE_CAPTURED if want else Input.MOUSE_MODE_VISIBLE
+	var mode := Input.MOUSE_MODE_CAPTURED if want and not pointer else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != mode:
 		Input.mouse_mode = mode
 

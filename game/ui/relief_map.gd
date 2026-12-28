@@ -5,6 +5,9 @@ extends Control
 ## Below it stand the time and how long the light lasts. The map key opens it
 ## large with north up; there the wheel changes how much it shows.
 
+## The place `at` (map metres, x and z) was clicked.
+signal picked(at: Vector2)
+
 const SHADER := "res://shaders/map_relief.gdshader"
 const SMALL_PX := 232.0
 const EDGE_PX := 18.0
@@ -29,6 +32,8 @@ const SHADE := Color(0.05, 0.07, 0.1, 0.55)
 const NORTH_INK := Color(1.0, 0.45, 0.35)
 
 var big := false
+## Whether a click on the large map picks a place there; the mouse is free then.
+var picks := false
 ## Metres from the middle to the rim of the large map.
 var big_m := 1100.0
 
@@ -136,6 +141,7 @@ func take(doc: Dictionary) -> void:
 func _on_intent(action: StringName, _phase: StringName) -> void:
 	if action == &"map" and is_visible_in_tree() and UiState.playing():
 		big = not big
+		MouseCapture.pointer = big and picks
 		_resize()
 
 
@@ -143,6 +149,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not big or not event is InputEventMouseButton or not event.is_pressed():
 		return
 	var b := (event as InputEventMouseButton).button_index
+	if b == MOUSE_BUTTON_LEFT and picks and _world != null:
+		var v := disc_point((event as InputEventMouseButton).position - middle(), tilt_now())
+		if v.length() <= 0.97:
+			var m := _world.world_to_map(_motor.global_position)
+			picked.emit(Vector2(m.x, m.z) + v * radius_m())
+		get_viewport().set_input_as_handled()
 	if b == MOUSE_BUTTON_WHEEL_UP or b == MOUSE_BUTTON_WHEEL_DOWN:
 		big_m = clampf(big_m * (0.8 if b == MOUSE_BUTTON_WHEEL_UP else 1.25), BIG_MIN_M, BIG_MAX_M)
 		_ways_at = Vector3.INF
@@ -263,6 +275,20 @@ func rim_point(v: Vector2, yaw: float, tilt: float) -> Vector2:
 	var depth := far - t.y * cos(tilt)
 	var scale := side_px() * 0.5 / tan(deg_to_rad(FOV * 0.5)) / depth
 	return Vector2(t.x, t.y * sin(tilt)) * scale
+
+
+## The other way round, with north up: which place on the unit disc is seen
+## `px` pixels from the middle of the map.
+func disc_point(px: Vector2, tilt: float) -> Vector2:
+	var k := tan(deg_to_rad(FOV * 0.5))
+	var o := px / (side_px() * 0.5 / k)
+	var far := 1.12 / k
+	var y := o.y * far / (sin(tilt) + o.y * cos(tilt))
+	return Vector2(o.x * (far - y * cos(tilt)), y)
+
+
+func _exit_tree() -> void:
+	MouseCapture.pointer = false
 
 
 func _draw() -> void:

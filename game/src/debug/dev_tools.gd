@@ -13,6 +13,7 @@ F5 / F6  one hour back / on      F7  stop or run the time
 F8  next weather
 F9  walking speed 1x, 2x, 4x
 F10  tool in the hand on or off
+M  large map: click a place to go there, the wheel zooms
 PgUp / PgDn  previous / next place      Home  back to the start"""
 const KEYS := {
 	KEY_F1: &"help",
@@ -169,6 +170,17 @@ func fly(on: bool) -> void:
 	_say("flying" if on else "on foot")
 
 
+## A click on the large map goes there. Every new player gets a new map.
+func _watch_map() -> void:
+	var map := game.get_node_or_null(^"UI/ReliefMap") as ReliefMap
+	if map == null or map.picks:
+		return
+	map.picks = true
+	map.picked.connect(
+		func(at: Vector2) -> void: go_to(game.world.map_to_world(Vector3(at.x, 0.0, at.y)))
+	)
+
+
 ## Puts the player on the ground at engine position `at` and back in view.
 func go_to(at: Vector3) -> void:
 	look_from_above(false)
@@ -197,6 +209,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_watch_map()
 	_note_s -= delta
 	_wait -= delta
 	if _wait > 0.0 or game.player == null:
