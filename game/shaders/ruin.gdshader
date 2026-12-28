@@ -3,7 +3,7 @@ render_mode world_vertex_coords;
 // Ruined houses and field walls (tools/assetgen/ruins.py): single stones with
 // joints between them, weathered wood, tiles and floor slabs, moss on what
 // lies flat and near the ground.
-// COLOR: kind (stone 0, wood .25, tile .5, floor .75, metal 1), a random
+// COLOR: kind (stone 0, wood .25, tile .5, slate .65, floor .75, metal 1), a random
 // number per piece. UV: the place on the piece in metres; UV2: its size.
 // INSTANCE_CUSTOM: like crag.gdshader (moss, tone, lake level, ground level).
 
@@ -15,6 +15,8 @@ uniform bool mossy = false;
 uniform vec3 base_color : source_color = vec3(0.45);
 uniform float uv_m = 1.9;
 uniform float wetness = 0.0;
+// for a single model, which has no INSTANCE_CUSTOM
+instance uniform float moss : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_pos;
 varying vec3 v_normal;
@@ -25,6 +27,7 @@ void vertex() {
 	v_pos = VERTEX;
 	v_normal = NORMAL;
 	v_own = INSTANCE_CUSTOM;
+	v_own.x = max(v_own.x, moss);
 	v_own.zw += MODEL_MATRIX[3].y;
 	v_kind = COLOR.rg;
 }
@@ -62,7 +65,9 @@ void fragment() {
 	if (v_kind.x < 0.12) { // stones: each its own colour, mortar washed out of the joints
 		vec3 tint = mix(vec3(0.84, 0.86, 0.9), vec3(1.22, 1.1, 0.92), fract(shade * 7.13));
 		color = a.rgb * tint * mix(0.72, 1.18, shade);
-		float joint = 1.0 - smoothstep(0.004, 0.026, near);
+		// farther away a joint is thinner than a pixel: wider, but fainter
+		float pixel = max(length(dFdx(UV)), length(dFdy(UV)));
+		float joint = (1.0 - smoothstep(0.004, 0.026 + pixel, near)) * 0.03 / (0.03 + pixel);
 		color = mix(color, vec3(0.055, 0.05, 0.042), joint * 0.85);
 		ao *= 1.0 - 0.6 * joint;
 		// the edge of a stone is worn round
@@ -84,6 +89,11 @@ void fragment() {
 		color = mix(color, vec3(0.12, 0.11, 0.1), 0.6 * step(0.8, fract(shade * 5.7)));
 		color *= mix(0.45, 1.0, smoothstep(0.0, 0.015, rim.x));
 		rough = 0.8;
+	} else if (v_kind.x < 0.7) { // slates: blue grey, some of them light with lichen
+		color = mix(vec3(0.05, 0.058, 0.07), vec3(0.135, 0.145, 0.16), shade) * mix(0.6, 1.2, a.a);
+		color = mix(color, vec3(0.2, 0.2, 0.15), 0.5 * step(0.86, fract(shade * 9.3)));
+		color *= mix(0.45, 1.0, smoothstep(0.0, 0.03, rim.x));
+		rough = 0.62;
 	} else { // slabs on the ground: earth between them, dust and leaves on them
 		color = mix(a.rgb * mix(0.6, 0.95, shade), vec3(0.1, 0.08, 0.055), smoothstep(0.4, 0.75, noise(v_pos.xz * 1.3)));
 		color = mix(vec3(0.06, 0.05, 0.035), color, smoothstep(0.0, 0.04, near));
@@ -94,8 +104,8 @@ void fragment() {
 		float flat_on_top = smoothstep(0.35, 0.8, n.y);
 		float seat = max(flat_on_top, 0.85 * (1.0 - smoothstep(0.1, 1.3, up)));
 		green = smoothstep(0.0, 0.2, seat * v_own.x * 1.5 - patches);
-		vec3 moss = texture(moss_ah, (n.y > 0.5 ? v_pos.xz : vec2(v_pos.x + v_pos.z, v_pos.y)) / 1.6).rgb;
-		color = mix(color, moss * 0.85, green * 0.9);
+		vec3 grown = texture(moss_ah, (n.y > 0.5 ? v_pos.xz : vec2(v_pos.x + v_pos.z, v_pos.y)) / 1.6).rgb;
+		color = mix(color, grown * 0.85, green * 0.9);
 		bent = normalize(mix(bent, n, green * 0.5));
 		rough = mix(rough, 0.95, green);
 	}

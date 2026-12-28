@@ -4,7 +4,9 @@ extends Node3D
 ## its own three detail tiers by distance and a solid shape from its middle
 ## tier, so limbs can be stood on. An entry with "looks" is a plain object,
 ## such as a carved stone: all meshes of its model as they are, each surface
-## with the look named like its material. "plants" lets plants of the ground
+## with the look named like its material; the look {"masonry": true, "moss":
+## 0..1} is the stone of ruined houses. "far_model" is a simpler model of the
+## same shape that takes over "far_from_m" away. "plants" lets plants of the ground
 ## cover grow on and around an entry, "roof_m" is how far from its middle its
 ## crown keeps the rain off. Data: landmarks.json of the content.
 
@@ -78,28 +80,73 @@ func _scene(item: Dictionary, root: String) -> Node:
 
 
 func _object(item: Dictionary, root: String) -> Node3D:
-	var scene := _scene(item, root)
-	if scene == null:
-		return null
 	var node := Node3D.new()
 	node.name = String(item.id)
 	var looks := {}
 	for look: String in item.looks:
 		looks[look] = _look(item.looks[look], root)
+	var gone := float(item.get("gone_m", 0.0))
+	var solid := bool(item.get("solid", true))
+	var found := true
+	if item.has("far_model"):
+		# far away, for the shadow and to stand on a simpler model does
+		var from := float(item.far_from_m)
+		var far := item.duplicate()
+		far.model = item.far_model
+		found = _show(node, item, looks, root, Vector2(0.0, from), false, false)
+		found = _show(node, far, looks, root, Vector2(from, gone), true, solid) and found
+	else:
+		found = _show(node, item, looks, root, Vector2(0.0, gone), true, solid)
+	if not found:
+		node.free()
+		return null
+	return node
+
+
+## Adds the meshes of the item's model to `node`, seen between the distances
+## `seen` (y = 0: no end). A model that is only seen from afar casts its
+## shadow from near by too.
+func _show(
+	node: Node3D,
+	item: Dictionary,
+	looks: Dictionary,
+	root: String,
+	seen: Vector2,
+	shadow: bool,
+	solid: bool
+) -> bool:
+	var scene := _scene(item, root)
+	if scene == null:
+		return false
 	for found: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var show := MeshInstance3D.new()
 		show.mesh = found.mesh
 		show.transform = found.transform
-		show.visibility_range_end = float(item.get("gone_m", 0.0))
+		show.visibility_range_begin = seen.x
+		show.visibility_range_begin_margin = seen.x * HOLD
+		show.visibility_range_end = seen.y
+		if not shadow:
+			show.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			show.visibility_range_end_margin = seen.y * HOLD
 		for k in found.mesh.get_surface_count():
 			var own := found.mesh.surface_get_material(k)
 			var look := own.resource_name if own != null else ""
 			if looks.has(look):
 				show.set_surface_override_material(k, looks[look])
+				if looks[look] is ShaderMaterial:
+					var moss := float(item.looks[look].get("moss", 0.0))
+					show.set_instance_shader_parameter("moss", moss)
 			else:
 				errors.append("%s: no look for the material '%s'" % [item.id, look])
 		node.add_child(show)
-		if item.get("solid", true):
+		if shadow and seen.x > 0.0:
+			var shade := show.duplicate() as MeshInstance3D
+			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			shade.visibility_range_begin = 0.0
+			shade.visibility_range_begin_margin = 0.0
+			shade.visibility_range_end = seen.x
+			node.add_child(shade)
+		if solid:
 			var body := StaticBody3D.new()
 			var shape := CollisionShape3D.new()
 			shape.shape = found.mesh.create_trimesh_shape()
@@ -107,7 +154,7 @@ func _object(item: Dictionary, root: String) -> Node3D:
 			body.transform = found.transform
 			node.add_child(body)
 	scene.free()
-	return node
+	return true
 
 
 ## The plants of `bed` on `node`: "type" of the ground cover "of" (a tuning
@@ -171,7 +218,9 @@ static func plant_spot(node: Node3D, at: Array, world: WorldData) -> Vector3:
 	return spot
 
 
-func _look(look: Dictionary, root: String) -> StandardMaterial3D:
+func _look(look: Dictionary, root: String) -> Material:
+	if look.get("masonry", false):
+		return RockKit.shared().object_material(RockKit.RUIN_PREFIX)
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color.html(String(look.get("colour", "#ffffff")))
 	m.roughness = float(look.get("roughness", 0.9))

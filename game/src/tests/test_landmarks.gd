@@ -166,3 +166,37 @@ func test_plants_grow_on_and_round_an_object() -> void:
 	var on_ground := slab.transform * Landmarks.plant_spot(slab, [3.0, 1.0], _world)
 	check_near(on_ground.y, _world.height_at(on_ground.x, on_ground.z), 0.01, "on the ground")
 	check_eq(Landmarks.plant_spot(slab, [0.0, 0.0, 2.5], _world), Vector3(0, 2.5, 0), "on it")
+
+
+func test_a_simpler_model_takes_over_from_afar() -> void:
+	_slab()
+	var file := ""
+	for f: String in DirAccess.get_files_at(DIR):
+		file = f
+	var item := {
+		"id": "hall",
+		"model": file,
+		"far_model": file,
+		"far_from_m": 300.0,
+		"gone_m": 5000.0,
+		"map": [40.0, 60.0],
+		"yaw_deg": 0.0,
+		"sink_m": 0.0,
+		"looks": {"stone": {"masonry": true, "moss": 0.4}},
+	}
+	check(_marks.setup(_world, [item], DIR), ", ".join(_marks.errors))
+	var node := _marks.get_child(0) as Node3D
+	var parts := node.find_children("*", "MeshInstance3D", true, false)
+	if not check_eq(parts.size(), 3, "near, far and the far one's shadow"):
+		return
+	var off := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var only := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	check_eq((parts[0] as MeshInstance3D).visibility_range_end, 300.0, "near")
+	check_eq((parts[0] as MeshInstance3D).cast_shadow, off)
+	check_eq((parts[1] as MeshInstance3D).visibility_range_begin, 300.0, "far")
+	check_eq((parts[1] as MeshInstance3D).visibility_range_end, 5000.0)
+	check_eq((parts[2] as MeshInstance3D).cast_shadow, only, "its shadow near by")
+	check_eq((parts[2] as MeshInstance3D).visibility_range_end, 300.0)
+	var look := (parts[0] as MeshInstance3D).get_surface_override_material(0)
+	check(look is ShaderMaterial, "the stone of ruined houses")
+	check_eq(node.find_children("*", "StaticBody3D", true, false).size(), 1, "solid once")
