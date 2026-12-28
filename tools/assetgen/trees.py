@@ -497,6 +497,9 @@ def tube(s, b, radial, ring_m, uv_m, max_reach, height, centre, half, roots=None
             n = side * math.cos(a) + other * math.sin(a)
             swell = root_swell(roots, p.z, a, phase) if roots else 1.0
             lit = n
+            if roots and swell > 1.02:  # the lobes of the roots catch the light on their sides
+                turned = (root_swell(roots, p.z, a + 0.05, phase) - root_swell(roots, p.z, a - 0.05, phase)) / 0.1
+                lit = (n - (other * math.cos(a) - side * math.sin(a)) * turned / swell).normalized()
             if flutes:
                 fold = fluting(flutes, reach, a, phase)
                 turned = (fluting(flutes, reach, a + 0.05, phase) - fluting(flutes, reach, a - 0.05, phase)) / 0.1
