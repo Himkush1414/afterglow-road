@@ -19,7 +19,7 @@ import struct
 
 import numpy as np
 
-KINDS = {"stone": 0.0, "wood": 0.25, "tile": 0.5, "floor": 0.75, "metal": 1.0}
+KINDS = {"stone": 0.0, "wood": 0.25, "tile": 0.5, "slate": 0.65, "floor": 0.75, "metal": 1.0}
 MODEL_M = 2.0
 UP = np.array([0.0, 1.0, 0.0])
 
@@ -81,10 +81,13 @@ def ragged(rnd, step, amount):
     return at
 
 
-def wall(m, rnd, a, b, thick, top, openings=(), base=-1.2, stone=(0.34, 0.62), course=(0.2, 0.32), kind="stone", reach=0.0):
+def wall(m, rnd, a, b, thick, top, openings=(), base=-1.2, stone=(0.34, 0.62), course=(0.2, 0.32), kind="stone", reach=0.0, place=None, joints=(), levels=(), hole=None, lintel="wood"):
     """A wall of stones from a to b (x, z), its outside to the right of the way.
     top(u) is the height it still has at u metres; openings (from, to, sill, head).
-    It goes on for `reach` metres beyond both ends, to fill a corner."""
+    It goes on for `reach` metres beyond both ends, to fill a corner.
+    place(u, y, out) puts it somewhere else than on the straight line; joints
+    (metres along, height from which) and levels are lines the stones keep to;
+    where hole(u, y) is true there is none."""
     a, b = np.array([a[0], 0.0, a[1]]), np.array([b[0], 0.0, b[1]])
     length = float(np.linalg.norm(b - a))
     along = (b - a) / length
@@ -92,15 +95,17 @@ def wall(m, rnd, a, b, thick, top, openings=(), base=-1.2, stone=(0.34, 0.62), c
     seed = rnd.uniform(0.0, 50.0)
 
     def solid(u, y):
-        return -reach <= u <= length + reach and base <= y < top(u) and not any(o[0] < u < o[1] and o[2] < y < o[3] for o in openings)
+        return -reach <= u <= length + reach and base <= y < top(u) and not any(o[0] < u < o[1] and o[2] < y < o[3] for o in openings) and not (hole and hole(u, y))
 
     def at(u, y, side):
         # both faces bulge a little, the same for neighbouring stones
         bulge = 0.022 * math.sin(2.1 * u + seed) * math.sin(1.7 * y + seed * 0.7) + 0.014 * math.sin(5.3 * u - 3.1 * y + seed)
-        return a + along * u + UP * y + out * (side * thick / 2.0 + bulge)
+        off = side * thick / 2.0 + bulge
+        return place(u, y, off) if place else a + along * u + UP * y + out * off
 
-    highest = max(top(length * i / 40.0) for i in range(41))
-    marks = sorted({y for o in openings for y in (o[2], o[3]) if y > base})
+    samples = max(40, int(length / 0.4))
+    highest = max(top(length * i / samples) for i in range(samples + 1))
+    marks = sorted({y for o in openings for y in (o[2], o[3]) if y > base} | set(levels))
     y = base
     while y < highest:
         y1 = y + rnd.uniform(*course)
@@ -114,6 +119,9 @@ def wall(m, rnd, a, b, thick, top, openings=(), base=-1.2, stone=(0.34, 0.62), c
         for o in openings:
             if o[2] < (y + y1) / 2.0 < o[3]:
                 cuts = [c for c in cuts if abs(c - o[0]) > 0.1 and abs(c - o[1]) > 0.1 or c in (first, last)] + [o[0], o[1]]
+        for u, low in joints:
+            if y1 > low:
+                cuts = [c for c in cuts if abs(c - u) > 0.15 or c in (first, last)] + [u]
         cuts = sorted(set(cuts))
         mid = (y + y1) / 2.0
         there = [solid((p + q) / 2.0, mid) for p, q in zip(cuts, cuts[1:])]
@@ -128,14 +136,14 @@ def wall(m, rnd, a, b, thick, top, openings=(), base=-1.2, stone=(0.34, 0.62), c
             if i == len(there) - 1 or not there[i + 1]:
                 m.quad([at(q, y, 1), at(q, y, -1), at(q, y1, -1), at(q, y1, 1)], kind, shade)
             spots = [p + (q - p) * k for k in (0.08, 0.5, 0.92)]
-            if not all(solid(s, y1 + 0.1) for s in spots):
+            if not all(solid(s, y1 + max(0.1, course[1] / 2.0)) for s in spots):  # no course may follow
                 m.quad([at(p, y1, 1), at(q, y1, 1), at(q, y1, -1), at(p, y1, -1)], kind, shade)
             if y > base and not all(solid(s, y - 0.1) for s in spots):
                 m.quad([at(p, y, -1), at(q, y, -1), at(q, y, 1), at(p, y, 1)], kind, shade)
         y = y1
     for o in openings:  # a beam over each opening that still has a wall above it
         if top((o[0] + o[1]) / 2.0) > o[3] + 0.1:
-            m.beam(at(o[0] - 0.22, o[3] + 0.08, 0), at(o[1] + 0.22, o[3] + 0.08, 0), thick + 0.05, 0.18, "wood", rnd.random())
+            m.beam(at(o[0] - 0.22, o[3] + 0.08, 0), at(o[1] + 0.22, o[3] + 0.08, 0), thick + 0.05, 0.18, lintel, rnd.random())
 
 
 def heap(m, rnd, centre, radius, high, stones, size=(0.14, 0.42), kind="stone"):
