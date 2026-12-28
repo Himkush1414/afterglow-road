@@ -162,6 +162,11 @@ func strike(azimuth: float, distance: float, at := NAN) -> void:
 	_show()
 
 
+## Thunder of a strike somewhere else, `distance` away, is on its way.
+func sound_from(distance: float) -> void:
+	_thunder.append(Vector2(time_s + distance / float(_cfg.sound_ms), distance))
+
+
 ## Flash light energy `t` seconds after the strike: `pulses` equal pulses
 ## with equal gaps inside flash_s, 0 outside.
 func flash_energy(t: float) -> float:
