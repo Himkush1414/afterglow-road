@@ -7,6 +7,8 @@ extends Node3D
 ## drawn over its banks (`bank_m` of the "water" tuning) and fades out over the
 ## outer half of them; the queries count it as far as the middle of that fade.
 
+## A river this near to the level of a lake it runs into is part of the lake.
+const SAME_LEVEL_M := 0.02
 const SEA := &"sea"
 const LAKE := &"lake"
 ## Size of the lookup cells for river segments, metres.
@@ -319,7 +321,8 @@ func wave_m(pos: Vector3) -> float:
 	return _wave_amplitude() * share
 
 
-## [surface, kind]: rivers first (their ribbon), then lakes, then the sea.
+## [surface, kind]: rivers first (their ribbon), then lakes, then the sea. A
+## river that begins or ends in a lake at the lake's own level is lake there.
 func _query(pos: Vector3) -> Array:
 	var m3 := _world.world_to_map(pos)
 	var m := Vector2(m3.x, m3.z)
@@ -330,15 +333,16 @@ func _query(pos: Vector3) -> Array:
 	if not river.is_empty():
 		surface = river[0]
 		kind = river[1]
-	else:
-		for lake in _lakes:
-			if Geometry2D.is_point_in_polygon(m, lake.polygon):
-				surface = lake.level
-				kind = LAKE
-				break
-		if kind == &"" and bed < sea_level:
-			surface = sea_level
-			kind = SEA
+	for lake in _lakes:
+		if not river.is_empty() and absf(surface - float(lake.level)) > SAME_LEVEL_M:
+			continue
+		if Geometry2D.is_point_in_polygon(m, lake.polygon):
+			surface = lake.level
+			kind = LAKE
+			break
+	if kind == &"" and bed < sea_level:
+		surface = sea_level
+		kind = SEA
 	if surface <= bed:
 		return [-INF, &""]
 	return [surface, kind]

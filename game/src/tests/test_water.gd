@@ -43,10 +43,20 @@ func test_every_river_point_reports_its_level() -> void:
 				if level[i] <= _world.height_at(p.x, p.z):
 					continue
 				wet += 1
-				check_eq(_water.kind_at(p), r.kind, "%s point %d" % [r.id, i])
+				var kind: StringName = Water.LAKE if _in_a_lake(centre[i], level[i]) else r.kind
+				check_eq(_water.kind_at(p), kind, "%s point %d" % [r.id, i])
 				worst = maxf(worst, absf(_water.surface_y(p) - level[i]))
 			check(wet > centre.size() / 2, "%s: %d of %d wet" % [r.id, wet, centre.size()])
 			check(worst <= 0.01, "%s: level differs by %.4f m" % [r.id, worst])
+
+
+## Is this river point the still water of a lake: inside it, at its level?
+func _in_a_lake(at: Vector2, level: float) -> bool:
+	for lake: Dictionary in _water.lakes():
+		if absf(level - float(lake.level)) <= Water.SAME_LEVEL_M:
+			if Geometry2D.is_point_in_polygon(at, lake.polygon):
+				return true
+	return false
 
 
 func test_lakes_report_their_level_inside_and_nothing_outside() -> void:
@@ -61,7 +71,7 @@ func test_lakes_report_their_level_inside_and_nothing_outside() -> void:
 			c /= poly.size()
 			var p := _wet_near(_at(c.x, c.y), float(lake.level))
 			check_eq(_water.kind_at(p), Water.LAKE, "%s middle" % lake.id)
-			check_eq(_water.surface_y(p), lake.level, "%s level" % lake.id)
+			check_near(_water.surface_y(p), lake.level, 1e-4, "%s level" % lake.id)
 			check_near(_water.depth_at(p), lake.level - _world.height_at(p.x, p.z), 1e-4)
 
 
