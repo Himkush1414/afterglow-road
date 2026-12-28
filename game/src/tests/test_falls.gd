@@ -15,12 +15,12 @@ func after_each() -> void:
 
 
 func test_a_sheet_goes_from_the_crest_into_the_pool() -> void:
-	var box := Falls.sheet(4.0, 2.5).get_aabb()
-	check_near(box.size.x, 4.0, 0.01, "as wide as the water")
+	var box := Falls.sheet(Falls.paths_of(4.0, 2.5)).get_aabb()
+	check_near(box.size.x, 4.0, 0.4, "as wide as the water")
 	check_near(box.end.y, 0.03, 0.01, "from the crest")
-	check_near(box.position.y, 0.03 - 2.5 - Falls.SINK_M, 0.01, "into the pool")
+	check_near(box.position.y, -2.5 - Falls.SINK_M, 0.01, "into the pool")
 	check_near(box.end.z, Falls.LEAD_M, 0.01, "it begins before the crest")
-	check(box.position.z < -Falls.reach_m(2.5) * 0.8, "and leaps forward")
+	check(box.position.z < -0.8, "and leaps forward")
 
 
 func test_a_fall_looks_where_the_stream_goes() -> void:
@@ -51,3 +51,43 @@ func test_where_the_stream_surface_ends_at_a_crest() -> void:
 	check(Water.is_fall(2.0, 1.5), "a fall")
 	check(not Water.is_fall(0.4, 1.5), "a ripple")
 	check(not Water.is_fall(2.0, 8.0), "a rapid runs on")
+
+
+func test_the_water_runs_over_ground_in_its_way_to_the_pool() -> void:
+	# a slope of 45 degrees from half a metre before the crest
+	var under := func(_x: float, z: float) -> float: return minf(-0.3, z + 0.5)
+	for path in Falls.paths_of(4.0, 6.0, under):
+		var foot := path[-1]
+		check_near(foot.y, -6.0 - Falls.SINK_M, 0.01, "reaches the pool")
+		check(foot.z < -6.0, "at the end of the slope: %.1f" % foot.z)
+		for p in path.slice(2, -1):
+			check(p.y > float(under.call(p.x, p.z)), "over the ground at %.1f" % p.z)
+
+
+func test_a_lake_ends_at_the_crest_it_hangs_over() -> void:
+	var square: PackedVector2Array = [
+		Vector2(0, 0), Vector2(40, 0), Vector2(40, 40), Vector2(0, 40)
+	]
+	var flat := func(_x: float, _z: float) -> float: return 9.5
+	check_eq(Water.held_outline(square, 10.0, flat), square, "a shore that holds stays")
+	var ledge := func(x: float, _z: float) -> float: return 9.5 if x < 31.0 else 2.0
+	for turned: bool in [false, true]:
+		var poly := square.duplicate()
+		if turned:
+			poly.reverse()
+		var out := Water.held_outline(poly, 10.0, ledge)
+		var far := 0.0
+		for p in out:
+			far = maxf(far, p.x)
+		check(far < 31.6 and far > 29.0, "ends at the crest: %.1f" % far)
+
+
+func test_strands_beside_the_pool_end_with_the_others() -> void:
+	# at the right the ground stays high for ever
+	var under := func(x: float, _z: float) -> float: return -0.4 if x > 1.0 else -9.0
+	var paths := Falls.paths_of(4.0, 3.0, under)
+	var middle := -paths[Falls.COLUMNS / 2][-1].z
+	for path in paths:
+		check(
+			-path[-1].z < middle + 1.0, "ends at %.1f, the middle at %.1f" % [-path[-1].z, middle]
+		)

@@ -36,6 +36,10 @@ const BANK_TREES_M := 16.0
 const GRADE_SMOOTH := 2
 ## A lower step is only a ripple in the surface.
 const FALL_DROP_M := 0.6
+## A lake's edge this far over the ground hangs in the air; it is drawn back
+## towards a point this far inside.
+const HANG_M := 1.3
+const HANG_BACK_M := 24.0
 
 var errors: PackedStringArray = []
 var sea_level := 0.0
@@ -80,6 +84,7 @@ func setup(world: WorldData) -> bool:
 		var poly := PackedVector2Array()
 		for p: Array in lake.polygon:
 			poly.append(Vector2(p[0], p[1]))
+		poly = held_outline(poly, float(lake.level), _map_height)
 		_lakes.append({"id": StringName(lake.id), "level": float(lake.level), "polygon": poly})
 	for river: Dictionary in doc.get("rivers", []):
 		var centre := PackedVector2Array()
@@ -114,6 +119,58 @@ func setup(world: WorldData) -> bool:
 				}
 			)
 	return true
+
+
+## Outline of a lake at `level` without the parts that hang in the air: where
+## the ground under its edge lies much lower (a ledge the water leaves over),
+## the edge is drawn back to the crest. `ground`: height at map x, z.
+static func held_outline(
+	poly: PackedVector2Array, level: float, ground: Callable
+) -> PackedVector2Array:
+	var n := poly.size()
+	var hangs: Array[bool] = []
+	for p in poly:
+		hangs.append(float(ground.call(p.x, p.y)) < level - HANG_M)
+	if not hangs.has(true):
+		return poly
+	var inside := 1.0 if Geometry2D.is_polygon_clockwise(poly) else -1.0
+	var first := hangs.find(false)
+	if first < 0:
+		return poly
+	var out := PackedVector2Array()
+	var i := first
+	while i < first + n:
+		out.append(poly[i % n])
+		var end := i + 1
+		while end < first + n and hangs[end % n]:
+			end += 1
+		if end > i + 1:  # what hangs between two places that hold moves towards one point inside
+			var a := poly[i % n]
+			var b := poly[end % n]
+			var to := (a + b) * 0.5 + (b - a).orthogonal().normalized() * inside * HANG_BACK_M
+			for k in range(i, end):
+				var p := poly[k % n]
+				var q := poly[(k + 1) % n]
+				var parts := ceili(p.distance_to(q))
+				for t in range(1 if k == i else 0, parts):
+					out.append(_crest_towards(p.lerp(q, float(t) / parts), to, level, ground))
+		i = end
+	return out if not Geometry2D.triangulate_polygon(out).is_empty() else poly
+
+
+## The first place from `from` towards `to` where the ground holds the water.
+static func _crest_towards(from: Vector2, to: Vector2, level: float, ground: Callable) -> Vector2:
+	var steps := ceili(from.distance_to(to) * 2.0)
+	for k in steps:
+		var at := from.lerp(to, float(k) / steps)
+		if float(ground.call(at.x, at.y)) >= level - HANG_M:
+			return at
+	return from
+
+
+func _map_height(x: float, z: float) -> float:
+	var p := _world.map_to_world(Vector3(x, 0.0, z))
+	return _world.height_at(p.x, p.z)
 
 
 ## Builds the sea, lake and river surfaces. `ground` is the terrain height
@@ -154,7 +211,7 @@ func build(ground: Texture2D) -> void:
 			var node := _mesh_node(piece, flowing)
 			add_child(node)
 			river_meshes.append(node)
-	Falls.add_to(self, self)
+	Falls.add_to(self, self, _world.height_at)
 
 
 ## Slow waves need room to grow: their share of the full height on a lake.
