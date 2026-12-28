@@ -16,7 +16,8 @@ uniform vec2 drift_far = vec2(0.3);
 // The flowers that grow at `map`: as FlowerDrifts.at, mixed at the borders.
 // `pick` (0..1): which of the kinds in reach this spot shows.
 vec3 drift_colour(int set, vec2 map, float dist, float pick) {
-	float stray = drift_mix[set] + dist * 0.0009;  // far patches run into each other
+	// far patches run a little into each other; all of them together would be brown
+	float stray = drift_mix[set] + min(dist * 0.0002, 0.12);
 	float v = texture(ground_noise, map / drift_size_m[set]).r;
 	v = fract(v + 0.22 * texture(ground_noise, map / (drift_size_m[set] * 0.37)).g);
 	v += (pick - 0.5) * stray;
@@ -31,5 +32,5 @@ vec3 drift_colour(int set, vec2 map, float dist, float pick) {
 	}
 	vec3 c = sum.rgb / max(sum.a, 0.0001);
 	// seen from the side the flowers shade each other, and light passes through them
-	return max(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.35), vec3(0.0)) * 0.5;
+	return max(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.35), vec3(0.0)) * 0.62;
 }
