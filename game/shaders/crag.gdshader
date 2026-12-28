@@ -17,16 +17,20 @@ uniform float uv_m = 3.2;
 uniform float area_m = 23.0;
 uniform float moss_m = 1.6;
 uniform float wetness = 0.0;
+// The mesh says in its colour (red) where water runs over it.
+uniform bool wet_by_colour = false;
 // One sample from the main axis instead of three, for weak devices.
 uniform bool single_axis = false;
 
 varying vec3 v_pos;
 varying vec3 v_normal;
 varying flat vec4 v_own;
+varying float v_wet;
 
 void vertex() {
 	v_pos = VERTEX;
 	v_normal = NORMAL;
+	v_wet = wet_by_colour ? COLOR.r : 0.0;
 	v_own = INSTANCE_CUSTOM;
 	v_own.zw += MODEL_MATRIX[3].y;
 }
@@ -94,8 +98,9 @@ void fragment() {
 	rock *= mix(0.62, 1.0, smoothstep(-0.05, 0.35, up + (grain - 0.5) * 0.3));
 	float over = v_pos.y - v_own.z + (grain - 0.5) * 0.12;
 	float soaked = max(1.0 - smoothstep(0.12, 0.3, over), wetness * clamp(0.4 + n.y, 0.0, 1.0));
+	soaked = max(soaked, v_wet);
 	ALBEDO = rock * mix(1.0, 0.48, soaked);
-	ROUGHNESS = mix(rough, 0.22, soaked * (1.0 - 0.5 * green));
+	ROUGHNESS = mix(rough, 0.38, soaked * (1.0 - 0.5 * green));
 	AO = ao;
 	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
 }

@@ -3,7 +3,8 @@ extends RefCounted
 ## The rock a fall runs down, made up from its width, its drop and a seed:
 ## broken ledges one below the other, each with blocks standing out or set
 ## back, loose boulders on the crest, on the treads and in the pool, and
-## shoulders that hold the water at both sides. Heights are metres over the
+## shoulders that hold the water at both sides and break up into boulders in
+## the banks. Heights are metres over the
 ## crest at `x` to the right and `run` metres on, the way the water goes.
 
 const GRID_X := 0.3
@@ -12,7 +13,9 @@ const GRID_RUN := 0.22
 const LEAD_M := 2.0
 const TAIL_M := 3.4
 ## How far it reaches beyond the water at each side.
-const SIDE_M := 2.4
+const SIDE_M := 6.0
+## The shoulders themselves are gone this far beside the water, more or less.
+const SHOULDER_M := 2.4
 const COVER_M := 0.2
 const POOL_M := 0.55
 
@@ -29,7 +32,8 @@ var _noise := FastNoiseLite.new()
 var _heights := PackedFloat32Array()
 
 
-func _init(wide: float, drop: float, seed_value: int) -> void:
+## `bank` gives the height of the ground over the crest at (x, run).
+func _init(wide: float, drop: float, seed_value: int, bank := Callable()) -> void:
 	wide_m = wide
 	drop_m = drop
 	_noise.seed = seed_value
@@ -50,6 +54,8 @@ func _init(wide: float, drop: float, seed_value: int) -> void:
 		at += rng.randf_range(0.3, 0.8) + high * rng.randf_range(0.15, 0.45)
 	run_m = at
 	_lay_boulders(rng)
+	if bank.is_valid():
+		_lay_banks(rng, bank)
 	_fill()
 
 
@@ -66,6 +72,18 @@ func _lay_boulders(rng: RandomNumberGenerator) -> void:
 	for i in maxi(2, roundi(wide_m * 0.6)):  # in the pool
 		var r := big * rng.randf_range(0.45, 1.1)
 		_boulder(rng.randf_range(-half, half) * 1.15, run_m + rng.randf_range(0.3, 2.4), r)
+
+
+## Boulders half sunk into the ground beside the fall, the large ones close
+## to it.
+func _lay_banks(rng: RandomNumberGenerator, bank: Callable) -> void:
+	for side: float in [-1.0, 1.0]:
+		for i in 5 + roundi(drop_m * 1.3):
+			var off := rng.randf()
+			var x := side * (wide_m * 0.5 + 1.7 + off * off * (SIDE_M - 2.8))
+			var run := rng.randf_range(-LEAD_M + 0.6, run_m + TAIL_M - 0.8)
+			var r := lerpf(1.45, 0.5, off) * rng.randf_range(0.6, 1.0)
+			_boulders.append(Vector4(x, run, r, float(bank.call(x, run)) - r * 0.3))
 
 
 func _boulder(x: float, run: float, r: float) -> void:
@@ -102,7 +120,8 @@ func rock_at(x: float, run: float) -> float:
 	var out := absf(x) - wide_m * 0.5
 	if out > -0.4:  # a shoulder, then down into the bank
 		y += smoothstep(-0.4, 0.9, out) * (0.55 + 0.25 * _block(run, 1.1, 7.0))
-		y -= smoothstep(0.7, SIDE_M, out) * (3.5 + drop_m)
+		var ends := 0.75 + 0.35 * _block(run, 1.7, 23.0)
+		y -= smoothstep(0.7 * ends, SHOULDER_M * ends, out) * (3.5 + drop_m)
 	for b in _boulders:
 		var d := (Vector2(x, run) - Vector2(b.x, b.y)).length_squared() / (b.z * b.z)
 		if d < 1.0:
@@ -151,9 +170,15 @@ func mesh() -> ArrayMesh:
 			var c := _point(i, j + 1)
 			var d := _point(i + 1, j + 1)
 			for p: Vector3 in [a, c, b, b, c, d]:
+				st.set_color(Color(wet_at(p.x), 0.0, 0.0))
 				st.add_vertex(p)
 	st.generate_normals()
 	return st.commit()
+
+
+## How wet the rock is there: under the water and splashed beside it.
+func wet_at(x: float) -> float:
+	return 1.0 - smoothstep(-0.1, 0.9, absf(x) - wide_m * 0.5)
 
 
 func _point(i: int, j: int) -> Vector3:
