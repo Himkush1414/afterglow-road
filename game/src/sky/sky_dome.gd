@@ -293,6 +293,11 @@ func show_minute(gmin: int) -> void:
 		_measure_time.call_deferred()
 
 
+## The values the sky shows now.
+func shown_values() -> Dictionary:
+	return _next
+
+
 ## Fair weather clouds melt away after sunset; those of bad weather
 ## (`darkness`) stay. `sun_deg`: height of the sun.
 static func night_cover(cover: float, darkness: float, sun_deg: float) -> float:

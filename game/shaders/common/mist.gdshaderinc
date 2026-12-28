@@ -14,6 +14,10 @@ uniform float density : hint_range(0.0, 1.0) = 0.5;
 uniform float drift_m = 40.0;
 uniform float period_s = 120.0;
 uniform float near_m = 30.0;
+// Light of a lightning strike inside the clouds: how much, where, how far.
+uniform float flash = 0.0;
+uniform vec3 flash_at = vec3(0.0);
+uniform float flash_m = 1.0;
 #ifdef SOFT
 uniform float soft_m = 9.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
@@ -55,5 +59,7 @@ void fragment() {
 #endif
 	vec3 look = normalize(v_world - CAMERA_POSITION_WORLD);
 	ALBEDO = colour + sun_colour * pow(max(dot(look, sun_dir), 0.0), 6.0) * 0.6;
+	vec3 from_flash = (v_world - flash_at) / flash_m;
+	ALBEDO += vec3(0.62, 0.72, 1.0) * flash * exp(-dot(from_flash, from_flash) * 2.0);
 	ALPHA = a;
 }

@@ -179,12 +179,9 @@ func _ready() -> void:
 		sky_dome.find_glow_target(world)
 		sky_dome.eye_light.cover_at = world.tree_cover_at
 		var many: Variant = Quality.value("particle_mult")
-		sky_dome.add_mist(
-			ContentDB.tuning("mist"),
-			world.height_at,
-			water.depth_at,
-			float(many) if many != null else 1.0
-		)
+		var amount := float(many) if many != null else 1.0
+		sky_dome.add_mist(ContentDB.tuning("mist"), world.height_at, water.depth_at, amount)
+		StormPeaks.add_to(self, amount)
 		SaveGame.region_source = streamer.deltas
 	_setup_fire_spread()
 	var capture := MouseCapture.new()

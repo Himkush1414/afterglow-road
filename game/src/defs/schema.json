@@ -4361,6 +4361,133 @@
 				}
 			}
 		},
+		"tuning_peak_storms": {
+			"type": "object",
+			"fields": {
+				"places": {
+					"type": "list",
+					"min_len": 1,
+					"of": {
+						"type": "object",
+						"fields": {
+							"at": {
+								"type": "list",
+								"min_len": 2,
+								"of": {
+									"type": "number"
+								}
+							},
+							"y": {
+								"type": "number"
+							},
+							"r_m": {
+								"type": "number",
+								"min": 1
+							}
+						}
+					}
+				},
+				"clouds": {
+					"type": "number",
+					"min": 1,
+					"max": 200
+				},
+				"width_m": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 1
+					}
+				},
+				"high_m": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 1
+					}
+				},
+				"lift_m": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number"
+					}
+				},
+				"colour": {
+					"type": "string"
+				},
+				"dark": {
+					"type": "number",
+					"min": 0,
+					"max": 2
+				},
+				"lit": {
+					"type": "number",
+					"min": 0,
+					"max": 2
+				},
+				"haze": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"density": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"drift_m": {
+					"type": "number",
+					"min": 0
+				},
+				"period_s": {
+					"type": "number",
+					"min": 1
+				},
+				"soft_m": {
+					"type": "number",
+					"min": 0
+				},
+				"near_m": {
+					"type": "number",
+					"min": 0
+				},
+				"interval_s": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 0.1
+					}
+				},
+				"flash_s": {
+					"type": "number",
+					"min": 0.05
+				},
+				"flash_m": {
+					"type": "number",
+					"min": 1
+				},
+				"bolt_m": {
+					"type": "list",
+					"min_len": 2,
+					"of": {
+						"type": "number",
+						"min": 1
+					}
+				},
+				"clear_m": {
+					"type": "number",
+					"min": 0
+				},
+				"hear_m": {
+					"type": "number",
+					"min": 0
+				}
+			}
+		},
 		"tuning_lightning": {
 			"type": "object",
 			"fields": {
@@ -8606,6 +8733,10 @@
 					},
 					"lightning": {
 						"type": "tuning_lightning"
+					},
+					"peak_storms": {
+						"type": "tuning_peak_storms",
+						"optional": true
 					},
 					"spots": {
 						"type": "tuning_spots",
