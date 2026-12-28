@@ -61,6 +61,7 @@ func test_T_05_6() -> void:
 			continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 6
+		var half := _world.size_m * 0.5
 		var balls: Array[RigidBody3D] = []
 		var shape := SphereShape3D.new()
 		shape.radius = RADIUS
@@ -75,8 +76,8 @@ func test_T_05_6() -> void:
 					var y := _world.height_at(x, z)
 					if (
 						y > 0.0
-						and absf(x) < _world.size_m * 0.49
-						and absf(z) < _world.size_m * 0.49
+						and absf(x + _world.grid_offset_m - half) < half * 0.98
+						and absf(z + _world.grid_offset_m - half) < half * 0.98
 					):
 						p = Vector3(x, y + rng.randf_range(1.0, 3.0), z)
 				var b := RigidBody3D.new()
@@ -129,9 +130,10 @@ func test_rays_meet_height_at() -> void:
 	var space := _col.get_world_3d().direct_space_state
 	var worst := 0.0
 	var misses := 0
+	var reach := TerrainCollision.CHUNK_M * (TerrainCollision.WINDOW / 2)  # on every side
 	for k in 500:
-		var x := centre.x + rng.randf_range(-150.0, 150.0)
-		var z := centre.z + rng.randf_range(-150.0, 150.0)
+		var x := centre.x + rng.randf_range(-reach, reach)
+		var z := centre.z + rng.randf_range(-reach, reach)
 		var q := PhysicsRayQueryParameters3D.create(Vector3(x, 2000.0, z), Vector3(x, -500.0, z))
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():

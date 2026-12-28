@@ -30,7 +30,7 @@ func _active_region(dir: String, region: Vector2i) -> Region:
 	var m := Vector3(
 		(region.x + 0.5) * WorldData.REGION_M, 0.0, (region.y + 0.5) * WorldData.REGION_M
 	)
-	_body.global_position = _world.map_to_world(m)
+	_body.global_position = _world.grid_to_world(m)
 	for i in 100:
 		_streamer.update()
 		if _streamer.state_of(region) == Region.State.ACTIVE:

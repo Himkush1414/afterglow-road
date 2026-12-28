@@ -8081,8 +8081,7 @@
 								"type": "list",
 								"min_len": 2,
 								"of": {
-									"type": "number",
-									"min": 0
+									"type": "number"
 								}
 							}
 						}
@@ -8099,8 +8098,7 @@
 									"type": "list",
 									"min_len": 2,
 									"of": {
-										"type": "number",
-										"min": 0
+										"type": "number"
 									}
 								},
 								"r_m": {
@@ -8304,6 +8302,15 @@
 									"optional": true,
 									"min": 0
 								},
+								"far_model": {
+									"type": "string",
+									"optional": true
+								},
+								"far_from_m": {
+									"type": "number",
+									"optional": true,
+									"min": 1
+								},
 								"looks": {
 									"type": "map",
 									"optional": true,
@@ -8317,6 +8324,15 @@
 											"normal": {
 												"type": "string",
 												"optional": true
+											},
+											"masonry": {
+												"type": "bool",
+												"optional": true
+											},
+											"moss": {
+												"type": "number",
+												"optional": true,
+												"min": 0
 											},
 											"worn": {
 												"type": "string",

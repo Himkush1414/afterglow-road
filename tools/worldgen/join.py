@@ -409,7 +409,7 @@ def join(plan, out_dir):
     meta = files.meta(dict(sk0, size_m=plan["size_m"], origin_offset_m=parts[0].meta["origin_offset_m"]), hashes)
     meta.update(corner_m=plan["corner_m"], outer_corner_m=plan["outer"]["range"][0], outer_cells=plan["outer"]["cells"])
     files.write(os.path.join(out_dir, "meta.json"), files.meta_text(meta).encode("ascii"))
+    # in metres from the corner, as the engine's check reads them
     points = files.height_points(height, dict(sk0, size_m=size))
-    points["points"] = [[round(p[0] + corner, 4), round(p[1] + corner, 4), p[2]] for p in points["points"]]
     files.write(os.path.join(out_dir, "height_points.json"), (json.dumps(points) + "\n").encode("ascii"))
     return []
