@@ -12,6 +12,7 @@ const MODEL_PREFIX := "rock_"
 const SHADER := "res://shaders/rock.gdshader"
 const CRAG_SHADER := "res://shaders/crag.gdshader"
 const RUIN_SHADER := "res://shaders/ruin.gdshader"
+const STONEWORK_SHADER := "res://shaders/stonework.gdshader"
 ## Types of this name are broken walls and houses.
 const RUIN_PREFIX := "ruin_"
 ## The terrain layer whose moss grows on rocks.
@@ -31,6 +32,7 @@ var _shapes := {}
 var _material: ShaderMaterial
 var _crag_material: ShaderMaterial
 var _ruin_material: ShaderMaterial
+var _stonework_material: ShaderMaterial
 
 
 static func shared() -> RockKit:
@@ -83,6 +85,13 @@ func object_material(type_id: String) -> ShaderMaterial:
 	return _ruin_material
 
 
+## The material of very large buildings.
+func stonework_material() -> ShaderMaterial:
+	if _stonework_material == null:
+		_stonework_material = _mossy_rock(STONEWORK_SHADER)
+	return _stonework_material
+
+
 func _mossy_rock(shader: String) -> ShaderMaterial:
 	var out := ShaderMaterial.new()
 	out.shader = load(shader)
@@ -97,7 +106,7 @@ func _mossy_rock(shader: String) -> ShaderMaterial:
 
 ## How wet the weather makes the rocks, 0..1.
 func set_wetness(value: float) -> void:
-	for m: ShaderMaterial in [crag_material(), object_material(RUIN_PREFIX)]:
+	for m: ShaderMaterial in [crag_material(), object_material(RUIN_PREFIX), stonework_material()]:
 		m.set_shader_parameter("wetness", clampf(value, 0.0, 1.0))
 
 
