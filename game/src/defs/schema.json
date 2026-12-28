@@ -651,6 +651,31 @@
 				},
 				"ghost_scene": {
 					"type": "string"
+				},
+				"use": {
+					"type": "string",
+					"enum": [
+						"",
+						"fire",
+						"bed",
+						"box",
+						"station",
+						"trough",
+						"snare",
+						"rack",
+						"barrel",
+						"plain"
+					],
+					"optional": true
+				},
+				"upright": {
+					"type": "bool",
+					"optional": true
+				},
+				"holds": {
+					"type": "int",
+					"min": 1,
+					"optional": true
 				}
 			}
 		},
@@ -1811,7 +1836,10 @@
 				},
 				"tonemap": {
 					"type": "string",
-					"enum": ["agx", "filmic"],
+					"enum": [
+						"agx",
+						"filmic"
+					],
 					"optional": true
 				},
 				"tonemap_white": {
@@ -4739,7 +4767,11 @@
 					"fields": {
 						"kind": {
 							"type": "string",
-							"enum": ["stones", "sticks", "leaves"]
+							"enum": [
+								"stones",
+								"sticks",
+								"leaves"
+							]
 						},
 						"count": {
 							"type": "int",
@@ -7840,6 +7872,37 @@
 					"of": {
 						"type": "string"
 					}
+				},
+				"kinds": {
+					"type": "map",
+					"values": {
+						"type": "object",
+						"fields": {
+							"animal": {
+								"type": "id",
+								"ref": "animals"
+							},
+							"uses": {
+								"type": "int",
+								"min": 1
+							},
+							"chance": {
+								"type": "number",
+								"min": 0,
+								"max": 1
+							},
+							"water_m": {
+								"type": "list",
+								"min_len": 2,
+								"of": {
+									"type": "number",
+									"min": 0
+								},
+								"optional": true
+							}
+						}
+					},
+					"optional": true
 				}
 			}
 		},

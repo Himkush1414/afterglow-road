@@ -1,7 +1,8 @@
 class_name CampStation
 extends StaticBody3D
-## A work place the player built, such as a block to chop on: the hand goes
-## to it and what can be made there is shown.
+## Something solid the player built. A work place, such as a block to chop
+## on, has a primary key: the hand goes to it and what can be made there is
+## shown. Furniture has none and can only be taken apart.
 
 ## The hand is on it.
 signal used
@@ -15,7 +16,6 @@ var interactable := Interactable.new()
 
 func _ready() -> void:
 	interactable.name_key = name_key
-	interactable.primary_key = "prompt.use"
 	interactable.hold_key = "prompt.take_apart"
 	add_child(interactable)
 
