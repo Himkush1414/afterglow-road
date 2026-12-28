@@ -1809,6 +1809,11 @@
 					"type": "number",
 					"min": 0
 				},
+				"tonemap": {
+					"type": "string",
+					"enum": ["agx", "filmic"],
+					"optional": true
+				},
 				"tonemap_white": {
 					"type": "number",
 					"min": 0
