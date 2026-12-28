@@ -54,6 +54,9 @@ const GLOW_STEP_DEG := 0.25
 ## Share of the fair weather clouds left once the sun is this far down.
 const NIGHT_CLOUD_SHARE := 0.0
 const NIGHT_CLOUDS_DEG := -9.0
+## The film curves a "tonemap" may name. AgX greys strong colours and is calm;
+## "filmic" keeps them pure, for a rich picture.
+const TONE_CURVES := {"agx": Environment.TONE_MAPPER_AGX, "filmic": Environment.TONE_MAPPER_FILMIC}
 ## Pale leaves lose their glow while the sun sinks between these heights:
 ## the light of the dusk makes them white against the dark ground.
 const LEAVES_BRIGHT_DEG := 1.0
@@ -523,11 +526,11 @@ func _setup_environment(cfg: Dictionary) -> void:
 	if cells.size() == 2:
 		# across the view and into its depth: finer cells make narrower shafts
 		RenderingServer.environment_set_volumetric_fog_volume_size(int(cells[0]), int(cells[1]))
-	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	environment.tonemap_mode = TONE_CURVES[cfg.get("tonemap", "agx")]
 	environment.tonemap_exposure = float(cfg.exposure)
 	eye_light.cfg = cfg.get("adapt", {})
 	environment.tonemap_white = float(cfg.tonemap_white)
-	# AgX greys strong colours; this gives them back
+	# what the curve takes from strong colours is given back here
 	environment.adjustment_enabled = cfg.has("saturation")
 	environment.adjustment_saturation = float(cfg.get("saturation", 1.0))
 	environment.adjustment_contrast = float(cfg.get("contrast", 1.0))

@@ -278,6 +278,10 @@ func test_environment_settings_and_ambient() -> void:
 	check_near(
 		env.ambient_light_energy, float(r.ambient_energy), 1e-6, "ambient energy from the ramp"
 	)
+	var rich: Dictionary = env_cfg.duplicate()
+	rich.tonemap = "filmic"
+	check(dome.setup(_clock, _lights, 128, rich), "setup again: %s" % [dome.errors])
+	check_eq(env.tonemap_mode, Environment.TONE_MAPPER_FILMIC, "the curve it names")
 	var bad: Dictionary = env_cfg.duplicate()
 	bad.ambient_floor_colour = "x"
 	check(not dome.setup(_clock, _lights, 128, bad), "bad colour refused")
