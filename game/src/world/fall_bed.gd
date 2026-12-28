@@ -158,8 +158,9 @@ func height(x: float, run: float) -> float:
 	return lerpf(near, far, v - j)
 
 
-## The rock as a mesh of flat facets, crest at the origin, falling to -Z.
-func mesh() -> ArrayMesh:
+## The rock as a mesh of flat facets, crest at the origin, falling to -Z,
+## `size` times as large as it was worked out.
+func mesh(size := 1.0) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
@@ -171,7 +172,7 @@ func mesh() -> ArrayMesh:
 			var d := _point(i + 1, j + 1)
 			for p: Vector3 in [a, c, b, b, c, d]:
 				st.set_color(Color(wet_at(p.x), 0.0, 0.0))
-				st.add_vertex(p)
+				st.add_vertex(p * size)
 	st.generate_normals()
 	return st.commit()
 

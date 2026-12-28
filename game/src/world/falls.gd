@@ -10,7 +10,8 @@ const COLUMNS := 16
 const ROWS := 28
 ## Speed of the water over the crest, m/s.
 const LEAP_MS := 1.7
-## It runs this high over the ground, and is followed this far at most.
+## It runs this high over the ground, and is followed this far at most, and
+## as much farther as half its drop.
 const OVER_M := 0.09
 const RUN_M := 30.0
 const STEP_M := 0.2
@@ -23,8 +24,16 @@ const SINK_M := 0.25
 ## goes there.
 const FEEL_M := 0.25
 const ASIDE_MS2 := 9.0
-## Farther than this it is not drawn, and farther than MIST_M without mist.
+## Farther than this it is not drawn, and farther than MIST_M without mist;
+## high falls are seen FAR_SHARE and MIST_SHARE times their drop away.
 const GONE_M := 420.0
+const FAR_SHARE := 45.0
+const MIST_SHARE := 14.0
+## Up to this drop a fall has rock in its natural size; higher ones have it
+## enlarged, so that they do not become a flat wall.
+const NATURAL_DROP_M := 22.0
+## Falling water does not get faster than this.
+const TOP_MS := 24.0
 ## Falls are made this much before they come in sight.
 const AHEAD_M := 120.0
 const MIST_M := 75.0
@@ -84,9 +93,11 @@ func make_near(eye: Vector3) -> void:
 			return
 		finish()
 	var next := -1
-	var least := GONE_M + AHEAD_M
+	var least := INF
 	for i in _waiting.size():
 		var away: float = eye.distance_to(_waiting[i].at.origin)
+		if away > gone_m(_waiting[i].drop) + AHEAD_M:
+			continue
 		if away < least:
 			least = away
 			next = i
@@ -101,6 +112,16 @@ func finish() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		_place(_making)
+
+
+## How far away a fall of this height is still drawn.
+static func gone_m(drop_m: float) -> float:
+	return maxf(GONE_M, drop_m * FAR_SHARE)
+
+
+## How much larger than natural the rock and the strands of a fall are.
+static func grain_of(drop_m: float) -> float:
+	return clampf(drop_m / NATURAL_DROP_M, 1.0, 8.0)
 
 
 func _exit_tree() -> void:
@@ -120,13 +141,15 @@ static func _shape(work: Dictionary) -> void:
 	work.bed = null
 	if ground.is_valid():
 		var key := int(absf(at.origin.x) * 7.0 + absf(at.origin.z))
-		var bank := func(x: float, run: float) -> float: return _under(x, -run, at, ground)
-		var bed := FallBed.new(work.wide, work.drop, key, bank)
+		var k := grain_of(work.drop)
+		var bank := func(x: float, run: float) -> float:
+			return _under(x * k, -run * k, at, ground) / k
+		var bed := FallBed.new(work.wide / k, work.drop / k, key, bank)
 		work.bed = bed
-		work.rock = bed.mesh()
-		under = _over_bed.bind(bed, at, ground)
+		work.rock = bed.mesh(k)
+		under = _over_bed.bind(bed, k, at, ground)
 		columns = clampi(roundi(work.wide * 4.0), 14, 44)
-		rows = clampi(roundi(20.0 + work.drop * 7.0), ROWS, 110)
+		rows = clampi(roundi(20.0 + work.drop * 7.0), ROWS, 200)
 	var paths := paths_of(work.wide, work.drop, under, columns)
 	var land := Vector3.ZERO
 	for path in paths:
@@ -141,15 +164,18 @@ func _place(work: Dictionary) -> void:
 	var wide: float = work.wide
 	if work.bed != null:
 		_lay_bed(node, work.rock, drop)
-	node.add_child(_shown(work.sheet, {"speed": sqrt(2.0 * GRAVITY * drop) + 1.0}))
+	var speed := minf(sqrt(2.0 * GRAVITY * drop) + 1.0, TOP_MS)
+	var gone := gone_m(drop)
+	node.add_child(_shown(work.sheet, {"speed": speed, "grain": sqrt(grain_of(drop))}, gone))
 	var radius := foam_radius(wide, drop)
-	var foam := _shown(_disc(radius), {"pool": true, "radius": radius})
+	var foam := _shown(_disc(radius), {"pool": true, "radius": radius}, gone)
 	foam.position = Vector3(work.land.x, 0.04 - drop, work.land.z - 0.2)
 	node.add_child(foam)
 	if drop >= MIST_DROP_M:
 		var spray := _mist(wide, drop)
 		spray.position = foam.position + Vector3.UP * 0.2
 		node.add_child(spray)
+		spray.set_meta(&"far", maxf(MIST_M, drop * MIST_SHARE))
 		mist.append(spray)
 
 
@@ -166,7 +192,7 @@ func _lay_bed(node: Node3D, mesh: Mesh, drop_m: float) -> void:
 	rock.name = "Rock"
 	rock.multimesh = one
 	rock.material_override = _rock_look()
-	rock.visibility_range_end = GONE_M
+	rock.visibility_range_end = gone_m(drop_m)
 	node.add_child(rock)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
@@ -184,8 +210,10 @@ func _rock_look() -> ShaderMaterial:
 
 ## Height at x, z from the crest: the rock of the fall or the ground,
 ## whichever is higher.
-static func _over_bed(x: float, z: float, bed: FallBed, at: Transform3D, ground: Callable) -> float:
-	return maxf(bed.height(x, -z), _under(x, z, at, ground))
+static func _over_bed(
+	x: float, z: float, bed: FallBed, k: float, at: Transform3D, ground: Callable
+) -> float:
+	return maxf(bed.height(x / k, -z / k) * k, _under(x, z, at, ground))
 
 
 static func foam_radius(wide_m: float, drop_m: float) -> float:
@@ -218,11 +246,11 @@ static func paths_of(
 		var fall_ms := 0.0
 		var side_ms := 0.0
 		var gone := 0.0
-		while y > -drop_m - SINK_M and gone < RUN_M:
+		while y > -drop_m - SINK_M and gone < RUN_M + drop_m * 0.5:
 			gone += STEP_M
 			var t := STEP_M / speed
 			var free := y - fall_ms * t - 0.5 * GRAVITY * t * t
-			fall_ms += GRAVITY * t
+			fall_ms = minf(fall_ms + GRAVITY * t, TOP_MS)
 			x += side_ms * t + (u - 0.5) * wide_m * SPREAD * STEP_M
 			if under.is_valid():
 				var bed := float(under.call(x, -gone)) + OVER_M
@@ -322,7 +350,7 @@ static func _disc(radius: float) -> ArrayMesh:
 	return st.commit()
 
 
-func _shown(mesh: Mesh, settings: Dictionary) -> MeshInstance3D:
+func _shown(mesh: Mesh, settings: Dictionary, gone: float) -> MeshInstance3D:
 	var m := ShaderMaterial.new()
 	m.shader = load(SHADER)
 	for key: String in settings:
@@ -331,7 +359,7 @@ func _shown(mesh: Mesh, settings: Dictionary) -> MeshInstance3D:
 	out.mesh = mesh
 	out.material_override = m
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	out.visibility_range_end = GONE_M
+	out.visibility_range_end = gone
 	return out
 
 
@@ -350,23 +378,25 @@ func _mist(wide_m: float, drop_m: float) -> CPUParticles3D:
 	soft.gradient.set_color(1, Color(1, 1, 1, 0))
 	look.albedo_texture = soft
 	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * (0.7 + 0.25 * drop_m)
+	var low := minf(drop_m, 14.0)
+	var tall := smoothstep(14.0, 150.0, drop_m)
+	quad.size = Vector2.ONE * (0.7 + 0.25 * low + 22.0 * tall)
 	quad.material = look
 	var fade := Gradient.new()
 	fade.set_color(0, Color(1, 1, 1, 0))
 	fade.set_color(1, Color(1, 1, 1, 0))
-	fade.add_point(0.3, Color(1, 1, 1, 0.16))
+	fade.add_point(0.3, Color(1, 1, 1, lerpf(0.16, 0.09, tall)))
 	var out := CPUParticles3D.new()
 	out.mesh = quad
-	out.amount = clampi(roundi(6.0 + drop_m * 4.0), 8, 32)
-	out.lifetime = 2.2
+	out.amount = clampi(roundi(6.0 + drop_m * 4.0), 8, 32) + roundi(32.0 * tall)
+	out.lifetime = 2.2 + 7.0 * tall
 	out.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	out.emission_box_extents = Vector3(wide_m * 0.4, 0.1, 0.4)
+	out.emission_box_extents = Vector3(wide_m * 0.4, 0.1, 0.4 + 8.0 * tall)
 	out.direction = Vector3(0.0, 1.0, -0.5)
 	out.spread = 30.0
 	out.gravity = Vector3(0.0, -0.12, 0.0)
 	out.initial_velocity_min = 0.25
-	out.initial_velocity_max = 0.5 + 0.2 * drop_m
+	out.initial_velocity_max = 0.5 + 0.2 * low + 3.0 * tall
 	out.scale_amount_min = 0.6
 	out.scale_amount_max = 1.4
 	out.color_ramp = fade
@@ -390,6 +420,6 @@ func _process(delta: float) -> void:
 ## Mist only around `eye`.
 func show_mist(eye: Vector3) -> void:
 	for m in mist:
-		var near := m.global_position.distance_to(eye) < MIST_M
+		var near := m.global_position.distance_to(eye) < float(m.get_meta(&"far", MIST_M))
 		m.visible = near
 		m.emitting = near
