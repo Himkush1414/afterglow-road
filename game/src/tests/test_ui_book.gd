@@ -101,3 +101,38 @@ func test_open_turn_and_close() -> void:
 	check_eq(_ui.spread, 0, "at the first page")
 	InputRouter.intent.emit(&"journal", &"tap")
 	check(not _ui.visible, "the same key closes it")
+
+
+func test_recipes_have_chapters_and_what_is_unknown_is_only_counted() -> void:
+	var c := Crafting.new()
+	var list: Array[RecipeDef] = []
+	for id: String in ContentDB.ids("recipes"):
+		list.append(ContentDB.recipe(StringName(id)))
+	var bag := Inventory.new()
+	c.setup(list, bag)
+	check_eq(BookRecipes.unknown(c), list.size() - c.known.size())
+	var rows := 0
+	for chapter in BookRecipes.chapters(c):
+		rows += (chapter.rows as Array).size()
+		for r: Dictionary in chapter.rows:
+			check(r.name != "" and r.note != "", "says what it takes")
+	check_eq(rows, c.known.size(), "every known one once")
+	var facts := _facts()
+	facts["crafting"] = c
+	var pages := BookUi.contents(facts)
+	check(pages.size() > 2 or c.known.is_empty(), "after the bag")
+	for p in pages:
+		check(p.rows.size() <= BookText.ROWS, "fits its page")
+		p.free()
+
+
+func test_leafing_goes_from_chapter_to_chapter() -> void:
+	for i in BookText.ROWS * 5:
+		_items.append(_stack("kind %d" % i, 1))
+	_ui.open()
+	_ui._tween.custom_step(BookUi.OPEN_S + 0.1)
+	check_eq(_ui.starts, [0, 1], "the first page and the bag")
+	_ui.spread = 2
+	check(_ui.leaf_to(-1), "back to where a chapter begins")
+	check_eq(_ui.spread, 0)
+	check(not _ui.leaf_to(1), "no chapter begins later")

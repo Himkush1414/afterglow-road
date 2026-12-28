@@ -443,7 +443,7 @@ func spawn_player() -> void:
 		$UI.add_child(book)
 		$UI.move_child(book, $UI/PauseMenu.get_index())  # under the pause menu
 		book.setup(
-			func() -> Dictionary: return BookUi.facts(player, clock),
+			func() -> Dictionary: return BookUi.facts(player, clock, crafting.rules),
 			Quality.preset_id.begins_with("phone")
 		)
 	if container_ui == null:

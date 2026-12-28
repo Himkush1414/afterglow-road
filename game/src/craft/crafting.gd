@@ -67,6 +67,11 @@ func _meet(event: String, tell: bool) -> void:
 				learned.emit(r)
 
 
+## Every recipe there is, known or not (read-only).
+func all() -> Array[RecipeDef]:
+	return _recipes
+
+
 ## The known recipes the hands make at `station`, in the order of the data
 ## (those in game minutes are the fire's own work).
 func listed(station := &"hand") -> Array[RecipeDef]:
