@@ -5,7 +5,8 @@ extends Node3D
 ## tier, so limbs can be stood on. An entry with "looks" is a plain object,
 ## such as a carved stone: all meshes of its model as they are, each surface
 ## with the look named like its material; the look {"masonry": true, "moss":
-## 0..1} is the stone of ruined houses. "far_model" is a simpler model of the
+## 0..1} is the stone of ruined houses, {"stonework": true, "moss", "tint"}
+## that of very large buildings. "far_model" is a simpler model of the
 ## same shape that takes over "far_from_m" away. "plants" lets plants of the ground
 ## cover grow on and around an entry, "roof_m" is how far from its middle its
 ## crown keeps the rain off. Data: landmarks.json of the content.
@@ -136,6 +137,9 @@ func _show(
 				if looks[look] is ShaderMaterial:
 					var moss := float(item.looks[look].get("moss", 0.0))
 					show.set_instance_shader_parameter("moss", moss)
+					if item.looks[look].has("tint"):
+						var tint := Color.html(String(item.looks[look].tint))
+						show.set_instance_shader_parameter("tint", tint)
 			else:
 				errors.append("%s: no look for the material '%s'" % [item.id, look])
 		node.add_child(show)
@@ -221,6 +225,8 @@ static func plant_spot(node: Node3D, at: Array, world: WorldData) -> Vector3:
 func _look(look: Dictionary, root: String) -> Material:
 	if look.get("masonry", false):
 		return RockKit.shared().object_material(RockKit.RUIN_PREFIX)
+	if look.get("stonework", false):
+		return RockKit.shared().stonework_material()
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color.html(String(look.get("colour", "#ffffff")))
 	m.roughness = float(look.get("roughness", 0.9))

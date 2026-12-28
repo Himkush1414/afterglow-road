@@ -8565,6 +8565,14 @@
 												"type": "string",
 												"optional": true
 											},
+											"stonework": {
+												"type": "bool",
+												"optional": true
+											},
+											"tint": {
+												"type": "string",
+												"optional": true
+											},
 											"masonry": {
 												"type": "bool",
 												"optional": true
