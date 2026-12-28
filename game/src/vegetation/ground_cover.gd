@@ -3,7 +3,7 @@ extends RefCounted
 ## Everything small that grows or lies on the ground of the running game.
 
 ## Further fields besides "grass", made when the content has them.
-const MORE: Array[String] = ["turf", "litter", "bloom", "field_bloom"]
+const MORE: Array[String] = ["turf", "litter", "bloom", "field_bloom", "undergrowth"]
 ## Rocks are looked for up to this height above the ground.
 const ROCK_M := 14.0
 
