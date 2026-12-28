@@ -146,6 +146,23 @@ func test_an_object_wears_its_looks() -> void:
 	check(_marks.errors[0].contains("stone"), "named")
 
 
+func test_entries_of_one_model_share_its_shape_and_material() -> void:
+	_slab()
+	var one := {"id": "one", "model": "slab.tscn", "map": [40.0, 60.0]}
+	one["looks"] = {"stone": {"colour": "#808080"}}
+	var two := one.duplicate()
+	two.merge({"id": "two", "map": [70.0, 60.0]}, true)
+	check(_marks.setup(_world, [one, two], DIR), ", ".join(_marks.errors))
+	var solids := _marks.find_children("*", "CollisionShape3D", true, false)
+	if check_eq(solids.size(), 2, "each is solid"):
+		check(solids[0].shape == solids[1].shape, "with the same shape")
+	var shown := _marks.find_children("*", "MeshInstance3D", true, false)
+	var looks := shown.map(
+		func(m: MeshInstance3D) -> Material: return m.get_surface_override_material(0)
+	)
+	check(looks[0] == looks[1], "and the same material")
+
+
 func test_plants_grow_on_and_round_an_object() -> void:
 	_slab()
 	var item := {"id": "slab", "model": "slab.tscn", "map": [40.0, 60.0], "sink_m": 0.5}
@@ -166,6 +183,22 @@ func test_plants_grow_on_and_round_an_object() -> void:
 	var on_ground := slab.transform * Landmarks.plant_spot(slab, [3.0, 1.0], _world)
 	check_near(on_ground.y, _world.height_at(on_ground.x, on_ground.z), 0.01, "on the ground")
 	check_eq(Landmarks.plant_spot(slab, [0.0, 0.0, 2.5], _world), Vector3(0, 2.5, 0), "on it")
+
+
+func test_a_field_stands_in_rows_with_gaps() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var rows := {"size_m": [20.0, 10.0], "row_m": 1.0, "step_m": 0.5}
+	var full := Landmarks.row_spots(rows, rng)
+	check_eq(full.size(), 41 * 11, "a plant every step of every row")
+	var far := 0.0
+	for at: Array in full:
+		far = maxf(far, absf(float(at[1]) - roundf(float(at[1]))))
+		check(absf(float(at[0])) < 10.3 and absf(float(at[1])) < 5.3, "inside the field")
+	check(far < 0.07, "close to its row")
+	rows["gone"] = 0.4
+	var left := Landmarks.row_spots(rows, rng).size()
+	check(left > full.size() * 0.35 and left < full.size() * 0.85, "gaps: %d left" % left)
 
 
 func test_a_simpler_model_takes_over_from_afar() -> void:
