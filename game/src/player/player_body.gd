@@ -70,6 +70,8 @@ var animator: PlayerAnimator
 var spine: SpinePitch
 var hold_arm: HoldArm
 var support_arm: HoldArm
+## The arms of a swimmer, in place of what the hands do on land.
+var swim := SwimStroke.new()
 ## How held things move against the view.
 var sway := ViewSway.new()
 ## Returns the swing under way as ToolSwing.motion does; unset: no swings.
@@ -496,9 +498,11 @@ func update_body() -> void:
 	)
 	hold_arm.lean = _lean()
 	support_arm.lean = hold_arm.lean
-	_place_hand(hold_arm, hand_view)
+	var flat := Vector2(motor.velocity.x, motor.velocity.z).length()
+	swim.advance(get_process_delta_time(), motor.is_swimming(), flat)
+	_place_hand(hold_arm, hand_view, 1.0)
 	support_arm.amount = 0.0
-	_place_hand(support_arm, support_view)
+	_place_hand(support_arm, support_view, -1.0)
 	var cam_inv := Transform3D(view.global_basis, view.eye_offset).affine_inverse()
 	_show_hands(get_process_delta_time())
 	var body := Transform3D(_turn(), Vector3.ZERO)
@@ -510,6 +514,8 @@ func update_body() -> void:
 
 func _show_hands(delta: float) -> void:
 	var want: Vector2 = hands_in_use.call() if hands_in_use.is_valid() else Vector2.ONE
+	if swim.amount > 0.0:
+		want = Vector2.ONE
 	if _shown == want:
 		return
 	var step := delta / SHOW_S
@@ -523,16 +529,21 @@ func _show_hands(delta: float) -> void:
 
 ## Sends `arm` to the place in the view that `place_in_view` returns (null:
 ## left as it is; false: the hand is free and hangs down). A swing tool stays
-## in the view near a wall: it is drawn in front of it.
-func _place_hand(arm: HoldArm, place_in_view: Callable) -> void:
+## in the view near a wall: it is drawn in front of it. In deep water both hands
+## swim; `side`: 1 the right one, -1 the left one.
+func _place_hand(arm: HoldArm, place_in_view: Callable, side: float) -> void:
 	var placed: Variant = place_in_view.call() if place_in_view.is_valid() else null
+	var share := animator.hold_amount
+	if swim.amount > 0.0:
+		placed = swim.hand(side)
+		share = smoothstep(0.0, 1.0, swim.amount)
 	arm.turn_set = placed is Transform3D
 	if not arm.turn_set:
 		if placed is bool:
 			arm.amount = 0.0
 		return
 	var hand := _swayed * (placed as Transform3D)
-	arm.amount = animator.hold_amount
+	arm.amount = share
 	arm.target = _view_to_skeleton(hand.origin)
 	var rig_turn := (_turn() * local_transform(skeleton).basis).orthonormalized()
 	arm.turn = (rig_turn.inverse() * view.global_basis * hand.basis).get_rotation_quaternion()
