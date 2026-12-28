@@ -12,6 +12,19 @@ uniform vec2 drift_mix = vec2(0.1);
 uniform vec2 drift_share = vec2(0.0);
 // How much of their share is left in the far distance.
 uniform vec2 drift_far = vec2(0.3);
+// About this share of the land is plain meadow between the flowers.
+uniform vec2 drift_open = vec2(0.0);
+
+// How much of the flowers grows at `map`: as FlowerDrifts.grown.
+float drift_grown(int set, vec2 map) {
+	float open = drift_open[set];
+	if (open <= 0.0) {
+		return 1.0;
+	}
+	float broad = texture(ground_noise, map / (drift_size_m[set] * 0.71) + vec2(0.31, 0.0)).g;
+	float rough = texture(ground_noise, map / (drift_size_m[set] * 0.13) + vec2(0.0, 0.17)).r;
+	return smoothstep(open - 0.09, open + 0.09, mix(broad, rough, 0.3));
+}
 
 // The flowers that grow at `map`: as FlowerDrifts.at, mixed at the borders.
 // `pick` (0..1): which of the kinds in reach this spot shows.

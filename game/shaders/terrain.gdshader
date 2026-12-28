@@ -427,7 +427,7 @@ void fragment() {
 			share *= mix(1.0, 2.2 * smoothstep(0.35, 0.75, spot.r), speck_contrast);
 			plants *= smoothstep(0.72, 0.9, n.y);  // none on steep banks
 			albedo = mix(albedo, albedo * vec3(0.78, 1.0, 0.7), bloom * plants);
-			albedo = mix(albedo, drift_colour(set, map, off, spot.g), clamp(share + (tufts - 0.5) * 2.0 * share, 0.0, 1.0) * bloom * plants);
+			albedo = mix(albedo, drift_colour(set, map, off, spot.g), clamp(share + (tufts - 0.5) * 2.0 * share, 0.0, 1.0) * bloom * plants * drift_grown(set, map));
 		}
 	}
 	nw = normalize(mix(nw, n, far));

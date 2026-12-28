@@ -424,16 +424,17 @@ func _build_cell(
 				expect += w[li]
 			var weight_sum := expect
 			expect *= area * _mult * lushness(origin.x + x0, origin.z + z0)
+			var drift := 0.0
+			if _drifts != null:
+				var on_map := _world.world_to_grid(origin + Vector3(x0 + 1.0, 0.0, z0 + 1.0))
+				drift = _drifts.at(on_map.x, on_map.z)
+				expect *= _drifts.grown(on_map.x, on_map.z)
 			var n := floori(expect)
 			if rng.randf() < expect - n:
 				n += 1
 			if n == 0:
 				continue
 			var water := _water_near(origin + Vector3(x0, 0.0, z0), mw.y)
-			var drift := 0.0
-			if _drifts != null:
-				var on_map := _world.world_to_grid(origin + Vector3(x0 + 1.0, 0.0, z0 + 1.0))
-				drift = _drifts.at(on_map.x, on_map.z)
 			var shore := -1  # whether water stands here, once it is asked for
 			var base := (rng.randi() % PATTERNS) * _cap
 			for k in mini(n, _cap):

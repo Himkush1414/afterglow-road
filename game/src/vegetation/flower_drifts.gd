@@ -13,6 +13,11 @@ const SETS := 2
 ## in the same order (the shader has the same two numbers).
 const FINE_SHARE := 0.22
 const FINE_SIZE := 0.37
+## Between the patches lies plain meadow: where a noise of its own, mixed from
+## a broad and a rough part (sizes as shares of size_m), stays below "open".
+const OPEN_SIZES := Vector2(0.71, 0.13)
+const OPEN_ROUGH := 0.3
+const OPEN_EDGE := 0.09
 
 static var _noise := PackedByteArray()
 
@@ -22,6 +27,8 @@ var biomes := PackedInt32Array()
 var size_m := 400.0
 ## How far plants stray into the neighbouring patch, as a share of all kinds.
 var mix := 0.1
+## About this share of the land has no flowers.
+var open := 0.0
 
 
 ## From the "drifts" object of a ground-cover tuning; null without one.
@@ -32,6 +39,7 @@ static func create(cfg: Dictionary) -> FlowerDrifts:
 	d.biomes = PackedInt32Array(cfg.biomes as Array)
 	d.size_m = float(cfg.size_m)
 	d.mix = float(cfg.mix)
+	d.open = float(cfg.get("open_share", 0.0))
 	if _noise.is_empty():
 		var image := Terrain.noise_image()
 		image.clear_mipmaps()
@@ -44,6 +52,15 @@ func at(x: float, z: float) -> float:
 	var broad := _sample(x / size_m, z / size_m, 0)
 	var fine := _sample(x / (size_m * FINE_SIZE), z / (size_m * FINE_SIZE), 1)
 	return fposmod(broad + FINE_SHARE * fine, 1.0)
+
+
+## 0 on plain meadow, 1 in the middle of the flowers, at map position (x, z).
+func grown(x: float, z: float) -> float:
+	if open <= 0.0:
+		return 1.0
+	var broad := _sample(x / (size_m * OPEN_SIZES.x) + 0.31, z / (size_m * OPEN_SIZES.x), 1)
+	var rough := _sample(x / (size_m * OPEN_SIZES.y), z / (size_m * OPEN_SIZES.y) + 0.17, 0)
+	return smoothstep(open - OPEN_EDGE, open + OPEN_EDGE, lerpf(broad, rough, OPEN_ROUGH))
 
 
 ## The noise as a texture unit reads it: linear between texels, repeating.
@@ -77,6 +94,7 @@ static func shader_sets(cfgs: Array[Dictionary]) -> Dictionary:
 		out[key] = Vector2i(int(sets[0][key]), int(sets[1][key]))
 	for key: String in ["drift_size_m", "drift_mix", "drift_share", "drift_far"]:
 		out[key] = Vector2(float(sets[0].get(key, 1.0)), float(sets[1].get(key, 1.0)))
+	out.drift_open = Vector2(sets[0].get("drift_open", 0.0), sets[1].get("drift_open", 0.0))
 	return out
 
 
@@ -109,4 +127,5 @@ static func shader_params(cfg: Dictionary) -> Dictionary:
 		"drift_mix": maxf(float(drifts.mix), 0.01),
 		"drift_share": float(drifts.ground_share),
 		"drift_far": float(drifts.get("far_share", 0.3)),
+		"drift_open": float(drifts.get("open_share", 0.0)),
 	}

@@ -30,6 +30,26 @@ func test_values_are_spread_evenly_and_change_slowly() -> void:
 	check(jumps < 36, "%d of 3600 places change within a metre" % jumps)
 
 
+func test_plain_meadow_lies_between_the_flowers() -> void:
+	var d := FlowerDrifts.create(CFG.drifts)
+	check_eq(d.grown(12.0, 34.0), 1.0, "everywhere unless it is set")
+	var cfg: Dictionary = (CFG.drifts as Dictionary).duplicate()
+	cfg.open_share = 0.5
+	d = FlowerDrifts.create(cfg)
+	var sum := 0.0
+	var plain := 0
+	for i in 3600:
+		var g := d.grown((i % 60) * 37.0, (i / 60) * 41.0)
+		sum += g
+		plain += int(g == 0.0)
+	check(sum / 3600.0 > 0.35 and sum / 3600.0 < 0.65, "about half: %.2f" % (sum / 3600.0))
+	check(plain > 900, "with places without any (%d)" % plain)
+	var shown := FlowerDrifts.shader_sets(
+		[{}, {"drifts": cfg, "types": CFG.types, "layers": CFG.layers}]
+	)
+	check_eq(shown.drift_open, Vector2(0.0, 0.5), "the ground knows it too")
+
+
 func test_the_noise_repeats_without_a_seam() -> void:
 	var d := FlowerDrifts.create(CFG.drifts)
 	for z: float in [3.0, 170.0]:
