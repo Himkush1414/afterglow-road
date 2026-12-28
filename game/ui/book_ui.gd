@@ -25,6 +25,8 @@ const VITALS: Array[String] = ["health", "stamina", "hunger", "thirst", "warmth"
 var spread := 0
 ## Page contents, made when the book opens.
 var pages: Array[BookText] = []
+## Page indices where a new heading begins.
+var starts: Array[int] = []
 
 var _read: Callable
 var _light := false
@@ -70,7 +72,7 @@ func setup(read: Callable, light: bool) -> void:
 
 
 ## What the book tells about `player` at the time of `clock`.
-static func facts(player: Player, clock: GameClock) -> Dictionary:
+static func facts(player: Player, clock: GameClock, known: Crafting = null) -> Dictionary:
 	var top := float(ContentDB.tuning("vitals").max)
 	var shares := {"stamina": player.stamina.value / maxf(player.stamina.max_value, 0.01)}
 	for key in VITALS:
@@ -98,6 +100,7 @@ static func facts(player: Player, clock: GameClock) -> Dictionary:
 			),
 		],
 		"items": bag.slots,
+		"crafting": known,
 	}
 
 
@@ -175,7 +178,49 @@ static func contents(data: Dictionary) -> Array[BookText]:
 	var title := String(TranslationServer.translate("inv.tab.bag"))
 	for i in range(0, rows.size(), BookText.ROWS):
 		out.append(BookText.new(title, rows.slice(i, i + BookText.ROWS), out.size() + 1))
+	if data.get("crafting") is Crafting:
+		_add_knowledge(out, data.crafting)
 	return out
+
+
+## Advice and recipes, each chapter on a page of its own.
+static func _add_knowledge(out: Array[BookText], c: Crafting) -> void:
+	for g in BookRecipes.guide():
+		var page := BookText.new(g.title, [], out.size() + 1)
+		page.text = g.text
+		out.append(page)
+	for chapter in BookRecipes.chapters(c):
+		var rows: Array[Dictionary] = chapter.rows
+		for i in range(0, rows.size(), BookText.ROWS):
+			var part := rows.slice(i, i + BookText.ROWS)
+			out.append(BookText.new(chapter.title, part, out.size() + 1))
+	var hidden := BookRecipes.unknown(c)
+	if hidden > 0 and not out.is_empty():
+		var line := String(TranslationServer.translate("book.unknown")).format({"n": hidden})
+		var page := BookText.new(
+			String(TranslationServer.translate("book.more")), [], out.size() + 1
+		)
+		page.text = line
+		out.append(page)
+
+
+## Opens the book where the next (`step` 1) or the previous chapter begins.
+func leaf_to(step: int) -> bool:
+	if _tween != null and _tween.is_running():
+		return false
+	var to := -1
+	for page in starts:
+		var at := page / 2
+		if step > 0 and at > spread:
+			to = at
+			break
+		if step < 0 and at < spread:
+			to = at
+	if to < 0:
+		return false
+	spread = to
+	_show_spread()
+	return true
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -196,6 +241,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	for step: Array in [[&"ui_right", 1], [&"ui_left", -1]]:
 		if event.is_action_pressed(step[0]):
 			turn(step[1])
+			get_viewport().set_input_as_handled()
+	for step: Array in [[&"ui_down", 1], [&"ui_up", -1]]:
+		if event.is_action_pressed(step[0]):
+			leaf_to(step[1])
 			get_viewport().set_input_as_handled()
 
 
@@ -220,6 +269,10 @@ func _print_pages(data: Dictionary) -> void:
 		p.queue_free()
 	_prints.clear()
 	pages = contents(data)
+	starts.clear()
+	for i in pages.size():
+		if i == 0 or pages[i].heading != pages[i - 1].heading:
+			starts.append(i)
 	var scale_to := 0.6 if _light else 1.0
 	for page in pages:
 		var v := SubViewport.new()

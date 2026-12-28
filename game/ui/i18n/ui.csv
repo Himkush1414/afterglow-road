@@ -685,3 +685,12 @@ glyph.axis.4,LT,left trigger
 glyph.axis.5,RT,right trigger
 map.dark_in,Night in {h} h {m} min,time left until it is dark
 map.light_in,Daylight in {h} h {m} min,time left until it is light
+book.camp,To set up,
+book.or,or,
+book.more,Still to find out,
+book.unknown,"There are {n} more things to make. Pick up what you do not know, and use what you build: ideas come from there.",
+msg.rack_full,The rack is full.,
+msg.rack_wait,Not dry yet: about {h} h.,
+msg.rack_empty,Take something to dry in your hand first.,
+msg.barrel_empty,The barrel is empty. It fills when it rains.,
+msg.trap_water,It must stand in shallow water.,
