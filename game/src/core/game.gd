@@ -144,7 +144,7 @@ func _ready() -> void:
 			float(mult) if mult != null else 1.0
 		)
 		grass_field = GroundCover.add_to(self)
-		Landmarks.add_to(self, world)
+		rain.roofs = Landmarks.add_to(self, world)
 		Memories.add_to(self)
 		PondFish.add_to(self, world, water)
 		terrain_collision = TerrainCollision.new()
