@@ -51,6 +51,13 @@ func test_they_stay_over_the_flowers_around_the_viewer() -> void:
 	check(flying > 0 and flying < 12, "%d of 12 fly" % flying)
 
 
+func test_they_never_leave_a_narrow_bank() -> void:
+	_f.grows = func(at: Vector3) -> bool: return absf(at.x) < 1.5
+	_fly(Vector3.ZERO, 30.0)
+	for one in _f._all:
+		check(absf(one.at.x) < 1.51, "over the water at x %.1f" % one.at.x)
+
+
 func test_they_vanish_at_night_and_away_from_flowers() -> void:
 	_fly(Vector3(8.0, 2.4, 0.0), 5.0)
 	_on = false

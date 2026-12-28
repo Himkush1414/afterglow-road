@@ -136,6 +136,8 @@ func _aim(one: One, by: Vector2) -> void:
 	var to := one.at + Vector3(by.x, 0.0, by.y)
 	if not grows.call(to):
 		to = one.at - Vector3(by.x, 0.0, by.y)
+		if not grows.call(to):
+			to = one.at
 	one.to = _over_ground(to)
 
 
