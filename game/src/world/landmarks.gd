@@ -4,7 +4,8 @@ extends Node3D
 ## its own three detail tiers by distance and a solid shape from its middle
 ## tier, so limbs can be stood on. An entry with "looks" is a plain object,
 ## such as a carved stone: all meshes of its model as they are, each surface
-## with the look named like its material. Data: landmarks.json of the content.
+## with the look named like its material. "plants" lets plants of the ground
+## cover grow on and around an entry. Data: landmarks.json of the content.
 
 const FILE := "landmarks.json"
 const FOLIAGE := "res://shaders/foliage.gdshader"
@@ -14,6 +15,8 @@ const TREE_KEYS := ["bark", "leaf", "height_m", "flex", "tiers_m"]
 const HOLD := 0.04
 
 var errors: PackedStringArray = []
+## Ground-cover groups by name that stand in for the tuning's.
+var covers := {}
 
 
 ## Adds the landmarks of the content to `parent`; none without their file.
@@ -47,6 +50,8 @@ func setup(world: WorldData, items: Array, root: String) -> bool:
 		node.position = at
 		node.rotation.y = deg_to_rad(float(item.get("yaw_deg", 0.0)))
 		add_child(node)
+		for bed: Dictionary in item.get("plants", []):
+			_plant(node, bed, world, root)
 	return errors.is_empty()
 
 
@@ -97,6 +102,61 @@ func _object(item: Dictionary, root: String) -> Node3D:
 	return node
 
 
+## The plants of `bed` on `node`: "type" of the ground cover "of" (a tuning
+## group) at every [x, z] on the ground or [x, z, y] on the model, metres
+## from the entry's middle, not farther than "gone_m" from the eye.
+func _plant(node: Node3D, bed: Dictionary, world: WorldData, root: String) -> void:
+	var cfg: Dictionary = covers.get(bed.of, {})
+	if cfg.is_empty():
+		cfg = ContentDB.tuning(String(bed.of))
+	var type := String(bed.type)
+	if not cfg.get("types", {}).has(type):
+		errors.append("%s: no plant '%s' in '%s'" % [node.name, type, bed.of])
+		return
+	var draws := []
+	for v in int(cfg.types[type].get("variants", 1)):
+		draws.append([type, v])
+	var make := PlantMeshes.new()
+	make.cfg = cfg
+	make.seed_value = int(cfg.get("seed", 0))
+	make.radius_m = float(bed.get("gone_m", 40.0))
+	var meshes := make.load_all(draws, root, "hi", "hi")
+	errors.append_array(make.errors)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(String(node.name) + type)
+	var low: float = cfg.types[type].get("scale", [1.0, 1.0])[0]
+	var high: float = cfg.types[type].get("scale", [1.0, 1.0])[1]
+	var parts: Array[Array] = []
+	parts.resize(meshes.size())
+	for at: Array in bed.at:
+		var spot := Vector3(float(at[0]), 0.0, float(at[1]))
+		if at.size() > 2:
+			spot.y = float(at[2])
+		else:
+			var on := node.transform * spot
+			spot.y = world.height_at(on.x, on.z) - node.position.y
+		var turned := Basis(Vector3.UP, rng.randf() * TAU).scaled(
+			Vector3.ONE * rng.randf_range(low, high) * float(bed.get("scale", 1.0))
+		)
+		parts[rng.randi() % parts.size()].append(Transform3D(turned, spot))
+	for v in parts.size():
+		if meshes[v] == null or parts[v].is_empty():
+			continue
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.use_custom_data = true
+		many.mesh = meshes[v]
+		many.instance_count = parts[v].size()
+		for i in parts[v].size():
+			many.set_instance_transform(i, parts[v][i])
+			many.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0.0, 0.0))
+		var show := MultiMeshInstance3D.new()
+		show.multimesh = many
+		show.visibility_range_end = make.radius_m
+		show.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(show)
+
+
 func _look(look: Dictionary, root: String) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color.html(String(look.get("colour", "#ffffff")))
@@ -105,6 +165,16 @@ func _look(look: Dictionary, root: String) -> StandardMaterial3D:
 	m.albedo_texture = _texture(look, "albedo", root)
 	m.normal_texture = _texture(look, "normal", root)
 	m.normal_enabled = m.normal_texture != null
+	# one picture: red how much light reaches it, green roughness, blue metal
+	var worn := _texture(look, "worn", root)
+	if worn != null:
+		m.ao_enabled = true
+		m.ao_texture = worn
+		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.roughness_texture = worn
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		m.metallic_texture = worn
+		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 	return m
 
 

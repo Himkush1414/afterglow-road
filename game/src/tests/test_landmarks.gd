@@ -102,7 +102,8 @@ func test_errors_name_what_is_missing() -> void:
 	check_eq(_marks.get_child_count(), 0, "nothing placed")
 
 
-func test_an_object_wears_its_looks() -> void:
+## A box of the material "stone", two metres up.
+func _slab() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
@@ -119,6 +120,10 @@ func test_an_object_wears_its_looks() -> void:
 	packed.pack(scene)
 	ResourceSaver.save(packed, DIR + "/slab.tscn")
 	scene.free()
+
+
+func test_an_object_wears_its_looks() -> void:
+	_slab()
 	var item := {"id": "slab", "model": "slab.tscn", "map": [40.0, 60.0], "gone_m": 200.0}
 	item["looks"] = {"stone": {"colour": "#ff0000", "roughness": 0.5}}
 	check(_marks.setup(_world, [item], DIR), ", ".join(_marks.errors))
@@ -135,3 +140,24 @@ func test_an_object_wears_its_looks() -> void:
 	item["looks"] = {"wood": {}}
 	check(not _marks.setup(_world, [item], DIR), "a material without a look")
 	check(_marks.errors[0].contains("stone"), "named")
+
+
+func test_plants_grow_on_and_round_an_object() -> void:
+	_slab()
+	var item := {"id": "slab", "model": "slab.tscn", "map": [40.0, 60.0], "sink_m": 0.5}
+	item["looks"] = {"stone": {}}
+	item["plants"] = [{"of": "cover", "type": "tuft", "at": [[3.0, 1.0], [0.0, 0.0, 2.5]]}]
+	check(not _marks.setup(_world, [item], DIR), "a plant nobody knows")
+	check(_marks.errors[0].contains("tuft"), "named")
+	var blades := {"count": 4, "height_m": [0.1, 0.2], "width_m": 0.01, "spread_m": 0.1}
+	blades.merge({"bend": 0.5, "colour": "#405020", "dry_colour": "#605020"})
+	_marks.covers = {"cover": {"types": {"tuft": {"variants": 1, "blades": blades}}}}
+	check(_marks.setup(_world, [item], DIR), ", ".join(_marks.errors))
+	var shown := _marks.find_children("*", "MultiMeshInstance3D", true, false)
+	if not check_eq(shown.size(), 1, "one bed"):
+		return
+	var many := (shown[0] as MultiMeshInstance3D).multimesh
+	check_eq(many.instance_count, 2, "both plants")
+	var on_ground: Vector3 = shown[0].global_transform * many.get_instance_transform(0).origin
+	check_near(on_ground.y, _world.height_at(on_ground.x, on_ground.z), 0.01, "on the ground")
+	check_near(many.get_instance_transform(1).origin.y, 2.5, 0.001, "on the model")
