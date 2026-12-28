@@ -40,7 +40,7 @@ uniform float moon_radius_deg = 0.7;
 uniform vec3 moon_albedo : source_color = vec3(0.8, 0.8, 0.78);
 uniform float moon_intensity = 2.0;
 uniform float star_intensity = 3.0;
-uniform float milky_intensity = 0.17;
+uniform float milky_intensity = 0.085;
 // The milky band: the great circle whose plane has this normal (in star space).
 uniform vec3 milky_normal = vec3(0.35, 0.2, 0.915);
 // Where along the band its bright heart lies, radians.
@@ -77,8 +77,8 @@ uniform float cirrus_drift = 0.3;
 #ifdef DEEP_CLOUDS
 // Billows that break the cumulus up: 1 in the middle of each, 0 between.
 uniform sampler3D puff_tex : filter_linear, repeat_enable;
-uniform float cumulus_thick_m = 1000.0;
-uniform float puff_tile_m = 1900.0;
+uniform float cumulus_thick_m = 720.0;
+uniform float puff_tile_m = 1500.0;
 // Share of the light lost per metre of the thickest cloud.
 uniform float cloud_loss = 0.022;
 uniform int cloud_steps = 40;
@@ -108,29 +108,35 @@ float blend_w() {
 // a flat base, steep sides and a round top, eaten into by billows, more so
 // toward the top.
 float cumulus_density(vec2 xz, float h, float edge, float lod) {
-	float n = cloud_noise(cumulus_tex, xz / cumulus_tile_m, max(lod, 2.4));
-	float column = clamp((n - edge + 0.055) / 0.22, 0.0, 1.0);
+	// Billows push the outline about, or it would be as smooth as the noise.
+	vec3 at = vec3(xz.x, h * cumulus_thick_m, xz.y) / puff_tile_m;
+	float big = textureLod(puff_tex, at * 0.55 + 0.13, 0.0).r - 0.47;
+	vec2 pushed = xz + vec2(big, -big) * 520.0;
+	float n = cloud_noise(cumulus_tex, pushed / cumulus_tile_m, max(lod, 2.0));
+	float column = clamp((n - edge + 0.05) / 0.13, 0.0, 1.0);
 	if (column <= 0.0) {
 		return 0.0;
 	}
-	float top = sqrt(column * (2.0 - column)) * mix(0.45, 1.0, column);
-	float shape = min(column * 5.0, 1.0) * smoothstep(0.0, 0.05, h)
-			* clamp((top - h) / 0.3, 0.0, 1.0);
+	// How high it towers: some stay low, some grow tall.
+	float grown = textureLod(cumulus_tex, xz / (cumulus_tile_m * 0.61) + 0.43, 3.0).r;
+	float top = pow(column * (2.0 - column), 0.4) * mix(0.42, 1.0, smoothstep(0.36, 0.64, grown));
+	float shape = min(column * 4.0, 1.0) * smoothstep(0.0, 0.035, h)
+			* clamp((top - h) / 0.34, 0.0, 1.0);
 	if (shape <= 0.0) {
 		return 0.0;
 	}
-	vec3 at = vec3(xz.x, h * cumulus_thick_m, xz.y) / puff_tile_m;
 	float puff = textureLod(puff_tex, at, 0.0).r;
 	// Small billows only where a pixel can still show them.
-	float fine = 0.45 * clamp(1.6 - 0.5 * lod, 0.0, 1.0);
-	puff = mix(puff, textureLod(puff_tex, at * 3.7 + 0.4, 0.0).r, fine);
-	puff = smoothstep(0.24, 0.66, puff);  // the values crowd round 0.47
-	return clamp((shape - (1.0 - puff) * mix(0.55, 0.9, clamp(h * 2.5, 0.0, 1.0))) * 5.0, 0.0, 1.0);
+	float fine = clamp(1.6 - 0.5 * lod, 0.0, 1.0);
+	puff = mix(puff, textureLod(puff_tex, at * 2.9 + 0.4, 0.0).r, 0.48 * fine);
+	puff = mix(puff, textureLod(puff_tex, at * 7.7 + 0.7, 0.0).r, 0.28 * fine);
+	puff = smoothstep(0.26, 0.64, puff);  // the values crowd round 0.47
+	return clamp((shape - (1.0 - puff) * mix(0.45, 0.8, clamp(h * 2.2, 0.0, 1.0))) * 5.0, 0.0, 1.0);
 }
 
 // The cumulus along `dir`, colour times opacity and opacity.
 vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light, vec3 sky_light,
-		float cover) {
+		vec3 low_light, float cover) {
 	float edge = cloud_edge(cover);
 	vec2 slope = dir.xz / (dir.y + 0.05);
 	vec2 start = POSITION.xz + drift;
@@ -164,7 +170,7 @@ vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light
 		float deep = veil * cloud_loss;
 		// Two shares: straight light, and what wanders through thick cloud.
 		float direct = exp(-deep) * ahead * 0.75 + exp(-deep * 0.2) * 0.25;
-		vec3 here = sun_light * direct + sky_light * (0.35 + 0.65 * h);
+		vec3 here = sun_light * direct + mix(low_light, sky_light, 0.35 + 0.65 * h);
 		float stays = exp(-d * cloud_loss * way);
 		light += through * (1.0 - stays) * here;
 		through *= stays;
@@ -204,7 +210,9 @@ vec4 clouds(vec3 dir, vec3 sun_dir, vec3 sun_colour, vec3 zenith, vec3 horizon, 
 	if (in_depth) {
 		vec3 above = mix(zenith, horizon, 0.3) * (1.0 - 0.45 * dark) * mix(1.6, 0.9, day);
 		vec3 sun_light = mix(lit, sun_colour * 1.25, day) * (1.0 - 0.6 * dark);
-		vec4 cu = cumulus_deep(dir, drift, pixel, sun_dir, sun_light, above, cover);
+		// A sun at the horizon shines on the clouds from below.
+		vec3 below = above * 0.35 + sun_colour * low_sun * (0.10 + 0.55 * toward) * (1.0 - 0.7 * dark);
+		vec4 cu = cumulus_deep(dir, drift, pixel, sun_dir, sun_light, above, below, cover);
 		// Far clouds take on the colour of the air before them.
 		float far = length(flat_dir) * cumulus_height_m;
 		cu.rgb = mix(horizon * cu.a, cu.rgb, exp(-far / cloud_haze_m));
@@ -262,21 +270,25 @@ float noise3(vec3 p) {
 }
 
 // One layer of stars: a candidate per cell of a 3-D grid, kept with the
-// probability `share`, moved onto the sphere; `size` is its radius in radians,
-// never below about a pixel, or it would flicker.
-vec3 star_layer(vec3 dir, float cells, float share, float size, float seed) {
+// probability `share`, moved onto the sphere; `size` is the radius in radians
+// of a middling one, never below about a pixel, or it would flicker. Most are
+// faint, a few bright; `glare` gives those a soft halo.
+vec3 star_layer(vec3 dir, float cells, float share, float size, float glare, float seed) {
 	vec3 cell = floor(dir * cells);
 	vec3 h = hash33(cell + seed);
 	if (h.x > share) {
 		return vec3(0.0);
 	}
 	vec3 at = normalize(cell + 0.2 + 0.6 * hash33(cell + seed + 5.0));
-	float d = length(dir - at) / size;
-	float bright = 0.25 + 0.75 * h.y * h.y * h.y;
-	float twinkle = 0.82 + 0.18 * sin(TIME * (1.5 + 3.0 * h.z) + h.z * 40.0);
-	vec3 tint = h.z < 0.55 ? mix(vec3(0.68, 0.80, 1.0), vec3(1.0), h.z / 0.55)
-			: mix(vec3(1.0), vec3(1.0, 0.76, 0.52), (h.z - 0.55) / 0.45);
-	return tint * exp(-d * d) * bright * twinkle;
+	float mag = h.y * h.y;
+	mag *= mag;
+	float d = length(dir - at) / (size * (0.75 + 0.6 * mag));
+	float bright = 0.07 + 0.93 * mag;
+	// Low stars flicker more: their light comes a long way through the air.
+	float twinkle = 1.0 - (0.10 + 0.25 * h.z) * (0.5 + 0.5 * sin(TIME * (2.0 + 5.0 * h.z) + h.z * 40.0));
+	vec3 tint = h.z < 0.6 ? mix(vec3(0.62, 0.76, 1.0), vec3(1.0), h.z / 0.6)
+			: mix(vec3(1.0), vec3(1.0, 0.68, 0.42), (h.z - 0.6) / 0.4);
+	return tint * (exp(-d * d) + glare * mag * exp(-d * 0.9)) * bright * twinkle;
 }
 
 // The band of the galaxy at `dir`: colour (rgb) and how dense its stars are.
@@ -301,7 +313,7 @@ vec4 galaxy(vec3 dir) {
 	float glow = (wide * 0.42 + core * mix(0.35, 0.95, heart * heart)) * (0.45 + 1.1 * fine);
 	float lane = smoothstep(0.44, 0.70, broad * 0.45 + fine * 0.5 + 0.20 * exp(-off * off / 0.002));
 	glow *= 1.0 - 0.82 * lane * smoothstep(0.0, 0.35, wide);
-	vec3 tint = mix(vec3(0.40, 0.56, 1.0), vec3(1.0, 0.74, 0.54), clamp(core * (0.35 + 0.75 * heart), 0.0, 1.0));
+	vec3 tint = mix(vec3(0.26, 0.42, 1.0), vec3(0.95, 0.62, 0.60), clamp(core * (0.35 + 0.75 * heart), 0.0, 1.0));
 	tint = mix(tint, vec3(1.0, 0.45, 0.68), 0.4 * smoothstep(0.52, 0.72, fine) * core);
 	return vec4(tint * glow * milky_intensity, glow);
 }
@@ -309,9 +321,10 @@ vec4 galaxy(vec3 dir) {
 vec3 night(vec3 dir) {
 	vec4 g = galaxy(dir);
 	vec3 out_c = g.rgb;
-	out_c += star_layer(dir, 24.0, 0.05, 0.0019, 0.0) * star_intensity * 2.0;
-	out_c += star_layer(dir, 62.0, 0.07, 0.0012, 31.0) * star_intensity * 0.55;
-	out_c += star_layer(dir, 150.0, 0.03 + 0.4 * g.a, 0.0009, 67.0) * star_intensity * 0.26;
+	out_c += star_layer(dir, 13.0, 0.10, 0.0017, 0.10, 0.0) * star_intensity * 3.4;
+	out_c += star_layer(dir, 40.0, 0.09, 0.0011, 0.05, 31.0) * star_intensity * 1.3;
+	out_c += star_layer(dir, 95.0, 0.16, 0.0009, 0.0, 53.0) * star_intensity * 0.55;
+	out_c += star_layer(dir, 190.0, 0.06 + 0.75 * g.a, 0.0008, 0.0, 67.0) * star_intensity * 0.34;
 	return out_c;
 }
 

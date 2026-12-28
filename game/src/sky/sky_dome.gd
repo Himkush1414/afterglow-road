@@ -52,7 +52,7 @@ const KEYS: Array[String] = [
 ## when they move by more than this (degrees).
 const GLOW_STEP_DEG := 0.25
 ## Share of the fair weather clouds left once the sun is this far down.
-const NIGHT_CLOUD_SHARE := 0.4
+const NIGHT_CLOUD_SHARE := 0.0
 const NIGHT_CLOUDS_DEG := -9.0
 ## Cloud noise textures: side in pixels and FastNoiseLite settings
 ## (frequency per pixel, octaves, seed).
@@ -264,6 +264,9 @@ func show_minute(gmin: int) -> void:
 	RenderingServer.global_shader_parameter_set("cloud_shadow_wind", wind)
 	RenderingServer.global_shader_parameter_set("cloud_shadow_t0", t0)
 	RenderingServer.global_shader_parameter_set("cloud_shadow_cover", now.cloud_cover)
+	RenderingServer.global_shader_parameter_set(
+		"plant_night", night_at(_clock.sun_elevation_deg(_hours(gmin)))
+	)
 	material.set_shader_parameter("blend_s", _clock.gmin_real_s() / scale)
 	material.set_shader_parameter("blend_t0", t0)
 	environment.ambient_light_energy = float(now.ambient_energy)
@@ -346,6 +349,11 @@ static func saturation_at(cfg: Dictionary, sun_deg: float) -> float:
 	var full := float(cfg.saturation)
 	var night := float(cfg.get("night_saturation", full))
 	return lerpf(night, full, smoothstep(COLOUR_NONE_DEG, COLOUR_FULL_DEG, sun_deg))
+
+
+## 0 by day, 1 when it is as dark as it gets.
+static func night_at(sun_deg: float) -> float:
+	return 1.0 - smoothstep(COLOUR_NONE_DEG, COLOUR_FULL_DEG, sun_deg)
 
 
 ## Glow band strength at sun elevation `sun_deg`: 0 with the sun up, full

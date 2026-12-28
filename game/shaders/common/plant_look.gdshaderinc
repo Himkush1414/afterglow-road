@@ -9,6 +9,9 @@ global uniform vec4 plant_look;
 // (0 = all alike). The outer ones get a little lighter, so that the crown as
 // a whole keeps its brightness.
 global uniform float plant_crown_depth;
+// 0 by day, 1 in the dark (SkyDome). An eye used to the dark does not see
+// pale leaves and petals shine: the paler, the more of their light is lost.
+global uniform float plant_night;
 
 // Brightness of a leaf whose baked openness is `open` (about 0.45 deep
 // inside the crown, 1 at its outside).
@@ -18,5 +21,6 @@ float crown_shade(float open) {
 
 vec3 plant_colour(vec3 c) {
 	float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
-	return max(mix(vec3(grey), c, plant_look.x), vec3(0.0)) * plant_look.y;
+	vec3 day = max(mix(vec3(grey), c, plant_look.x), vec3(0.0)) * plant_look.y;
+	return day * mix(1.0, 0.85 / (1.0 + 6.0 * max(day.r, max(day.g, day.b))), plant_night);
 }
