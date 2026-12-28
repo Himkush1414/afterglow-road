@@ -5,7 +5,8 @@ extends Node3D
 ## tier, so limbs can be stood on. An entry with "looks" is a plain object,
 ## such as a carved stone: all meshes of its model as they are, each surface
 ## with the look named like its material. "plants" lets plants of the ground
-## cover grow on and around an entry. Data: landmarks.json of the content.
+## cover grow on and around an entry, "roof_m" is how far from its middle its
+## crown keeps the rain off. Data: landmarks.json of the content.
 
 const FILE := "landmarks.json"
 const FOLIAGE := "res://shaders/foliage.gdshader"
@@ -17,24 +18,29 @@ const HOLD := 0.04
 var errors: PackedStringArray = []
 ## Ground-cover groups by name that stand in for the tuning's.
 var covers := {}
+## The crowns that keep the rain off, as Rain.roofs wants them.
+var roofs: Array[Vector4] = []
 
 
-## Adds the landmarks of the content to `parent`; none without their file.
-static func add_to(parent: Node, world: WorldData) -> void:
+## Adds the landmarks of the content to `parent`, none without their file.
+## Returns their `roofs`.
+static func add_to(parent: Node, world: WorldData) -> Array[Vector4]:
 	var doc: Variant = ContentDB.file_data(FILE)
 	if not doc is Dictionary:
-		return
+		return []
 	var out := Landmarks.new()
 	out.name = "Landmarks"
 	parent.add_child(out)
 	if not out.setup(world, doc.landmarks, ContentDB.root):
 		Log.error("landmarks", "; ".join(out.errors))
+	return out.roofs
 
 
 ## Places every entry of `items` on the ground of `world`; models and
 ## textures come from the content folder `root`.
 func setup(world: WorldData, items: Array, root: String) -> bool:
 	errors.clear()
+	roofs.clear()
 	for child in get_children():
 		child.free()
 	for item: Dictionary in items:
@@ -48,6 +54,8 @@ func setup(world: WorldData, items: Array, root: String) -> bool:
 		if item.has("y_m"):
 			node.add_to_group(OuterRing.FAR_GROUP)
 		node.position = at
+		if item.has("roof_m"):
+			roofs.append(Vector4(at.x, at.z, float(item.roof_m), at.y + float(item.height_m)))
 		node.rotation.y = deg_to_rad(float(item.get("yaw_deg", 0.0)))
 		add_child(node)
 		for bed: Dictionary in item.get("plants", []):

@@ -4,6 +4,8 @@ shader_type spatial;
 // UV2.x: the ring's radius. Solid things in front hide it as they hide drops.
 render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled, specular_disabled;
 
+#include "common/rain_roof.gdshaderinc"
+
 global uniform float rain_intensity;
 // How far a drop goes sideways (x, z) for each metre it falls.
 uniform vec2 slant = vec2(0.0);
@@ -21,11 +23,17 @@ float hash(vec2 p) {
 	return fract((q.x + q.y) * q.z);
 }
 
+varying vec3 world;
+
 void vertex() {
 	VERTEX.xz -= slant * VERTEX.y;
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
+	if (under_roof(world)) {
+		discard;
+	}
 	float radius = UV2.x;
 	float round_m = TAU * radius;
 	float columns = floor(round_m / column_m);

@@ -72,6 +72,17 @@ func test_only_blocking_layers_shelter() -> void:
 	check_near(await _exposure_at(Vector3(60.0, 0.0, 0.0)), 1.0, 1e-9, "the floor it stands on")
 
 
+func test_a_crown_keeps_the_rain_off() -> void:
+	_rain.roofs = [Vector4(0.0, 0.0, 20.0, 30.0), Vector4(500.0, 0.0, 10.0, 30.0)]
+	check_near(await _exposure_at(Vector3(5.0, 1.0, 5.0)), 0.0, 1e-9, "below it")
+	check_near(await _exposure_at(Vector3(25.0, 1.0, 0.0)), 1.0, 1e-9, "beside it")
+	check_near(await _exposure_at(Vector3(5.0, 31.0, 5.0)), 1.0, 1e-9, "on its top")
+	check_eq(_rain.roof_near(Vector3(480.0, 0.0, 0.0)).x, 500.0, "the nearest one counts")
+	_rain.roofs = []
+	check_eq(_rain.roof_near(Vector3.ZERO).z, 0.0, "none")
+	check(not _rain.below_roof(Vector3.ZERO), "nothing above")
+
+
 func test_the_ray_tilts_toward_upwind() -> void:
 	var wind := Wind.new()
 	check(wind.configure(WIND), "wind: %s" % [wind.errors])

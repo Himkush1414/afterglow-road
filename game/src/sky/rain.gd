@@ -9,12 +9,14 @@ extends Node3D
 ## field stops drops at roofs. Without (Mobile, A-17 fallback: its height
 ## field is not re-captured after it moves) the volume hides while the
 ## camera's rain exposure is 0. Splashes rise from a disc on the ground
-## under the camera and hide while the camera is sheltered. All numbers
-## come from the "rain" tuning.
+## under the camera and hide while the camera is sheltered. Below a roof of
+## `roofs` (the crown of a very big tree) no drop is drawn at all. All
+## numbers come from the "rain" tuning.
 
 const STREAK_SHADER := """
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled, specular_disabled;
+#include "res://shaders/common/rain_roof.gdshaderinc"
 uniform float alpha = 0.3;
 
 void vertex() {
@@ -24,6 +26,9 @@ void vertex() {
 	vec3 side = normalize(cross(normalize(axis), CAMERA_POSITION_WORLD - centre));
 	vec3 world = centre + side * VERTEX.x * length(MODEL_MATRIX[0].xyz) + axis * VERTEX.y;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
+	if (under_roof(centre)) {
+		POSITION = vec4(0.0, 0.0, -2.0, 1.0);  // outside the picture
+	}
 }
 
 void fragment() {
@@ -36,6 +41,7 @@ void fragment() {
 const SPLASH_SHADER := """
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled, specular_disabled;
+#include "res://shaders/common/rain_roof.gdshaderinc"
 uniform float alpha = 0.6;
 uniform float radius_m = 8.0;
 varying float near;
@@ -44,6 +50,7 @@ void vertex() {
 	vec3 centre = MODEL_MATRIX[3].xyz;
 	float s = length(MODEL_MATRIX[0].xyz);
 	near = 1.0 - smoothstep(radius_m - 1.0, radius_m, distance(CAMERA_POSITION_WORLD, centre));
+	near *= under_roof(centre) ? 0.0 : 1.0;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
 		INV_VIEW_MATRIX[0] * s, INV_VIEW_MATRIX[1] * s, INV_VIEW_MATRIX[2] * s, MODEL_MATRIX[3]
 	);
@@ -80,6 +87,9 @@ var collides := true
 ## Ground height under an engine position for fallback splashes; defaults
 ## to the world's terrain.
 var ground_of: Callable
+## Crowns that let no rain through: x and z of the middle, radius, height of
+## the top (engine metres).
+var roofs: Array[Vector4] = []
 
 var _cfg := {}
 var _mask := 0
@@ -227,12 +237,30 @@ func follow(eye: Vector3) -> void:
 		height_field.position.y = eye.y
 
 
+## The roof whose rim is nearest to `eye`; radius 0 without any.
+func roof_near(eye: Vector3) -> Vector4:
+	var best := Vector4.ZERO
+	var least := INF
+	for roof in roofs:
+		var gap := Vector2(eye.x - roof.x, eye.z - roof.y).length() - roof.z
+		if gap < least:
+			least = gap
+			best = roof
+	return best
+
+
+## True below one of the `roofs`.
+func below_roof(pos: Vector3) -> bool:
+	var roof := roof_near(pos)
+	return pos.y < roof.w and Vector2(pos.x - roof.x, pos.z - roof.y).length() < roof.z
+
+
 ## Hides the splashes while `eye` is sheltered (rain exposure 0), and the
 ## volume too without collisions (with them the height field stops drops).
 func shelter(eye: Vector3) -> void:
 	var open := exposure_at(eye) > 0.0
 	particles.visible = collides or open
-	splashes.visible = open
+	splashes.visible = open or below_roof(eye)  # from below a crown one sees them outside
 
 
 func _process(delta: float) -> void:
@@ -246,6 +274,7 @@ func _process(delta: float) -> void:
 	if _shelter_wait <= 0.0:
 		_shelter_wait = float(_cfg.shelter_check_s)
 		shelter(cam.global_position)
+		RenderingServer.global_shader_parameter_set("rain_roof", roof_near(cam.global_position))
 
 
 func _ground(eye: Vector3) -> float:
@@ -348,7 +377,7 @@ static func _resolution(px: int) -> int:
 
 ## Rain exposure 0..1 at an engine position.
 func exposure_at(pos: Vector3) -> float:
-	if _roofed(pos):
+	if below_roof(pos) or _roofed(pos):
 		return 0.0
 	var cover := 0.0
 	if canopy_of.is_valid():

@@ -77,10 +77,14 @@ func test_tier_ranges() -> void:
 
 func test_stands_on_the_ground_with_tiers_and_a_solid_shape() -> void:
 	_model(3)
-	_marks.setup(_world, [_item("big_3.tscn")], DIR)
+	var item := _item("big_3.tscn")
+	item.roof_m = 7.0
+	_marks.setup(_world, [item], DIR)
 	if not check_eq(_marks.get_child_count(), 1, "one landmark"):
 		return
 	var node := _marks.get_child(0) as Node3D
+	check_eq(_marks.roofs.size(), 1, "its crown keeps the rain off")
+	check_near(_marks.roofs[0].z, 7.0, 0.001, "as far as it says")
 	var at := _world.map_to_world(Vector3(40.0, 0.0, 60.0))
 	check_near(node.position.x, at.x, 0.001, "x")
 	check_near(node.position.z, at.z, 0.001, "z")
