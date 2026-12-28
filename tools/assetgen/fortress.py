@@ -404,10 +404,11 @@ def hall(w, shape, s):
 
 def bridge(w, shape, s):
     """An arched bridge along x: length_m, wide_m, deck_m (its height at the
-    ends), hump_m, arches, half_m, spring_m, broken (number of an arch that has
-    lost a part of its width)"""
+    ends), hump_m, arches, half_m and spring_m (one number or one per arch),
+    broken (number of an arch that has lost a part of its width)"""
     length, wide = s["length_m"], s["wide_m"]
-    half, spring, count, deep = s["half_m"], s["spring_m"], s["arches"], 0.7
+    count, deep = s["arches"], 0.7
+    halves, springs = (v if isinstance(v, list) else [v] * count for v in (s["half_m"], s["spring_m"]))
     broken, base = s.get("broken", -1), s.get("base_m", -2.0)
     middle = [length * (i + 1) / (count + 1) for i in range(count)]
     deck = lambda u: s["deck_m"] + s["hump_m"] * math.sin(math.pi * min(max(u / length, 0.0), 1.0)) ** 1.5  # noqa: E731
@@ -418,6 +419,7 @@ def bridge(w, shape, s):
         if broken < 0:
             return False
         d = abs(u - middle[broken])
+        half = halves[broken]
         return d < half + 0.9 and v > keep + 0.12 * line(u + 5.0) + max(d - half, 0.0) * 0.3
 
     for side in (1, -1):
@@ -430,12 +432,12 @@ def bridge(w, shape, s):
         rings = []
         for i, mid in enumerate(middle):
             lost = i == broken and side > 0
-            u = mid if side > 0 else length - mid
+            u, half, spring = mid if side > 0 else length - mid, halves[i], springs[i]
             if w.far:
-                rings.append(lambda v, y, u=u, lost=lost: abs(v - u) < half and (lost or y < spring + 0.75 * half))
+                rings.append(lambda v, y, u=u, lost=lost, half=half, spring=spring: abs(v - u) < half and (lost or y < spring + 0.75 * half))
             else:
                 own = arch(w, place, u, spring, half, wide - 0.6, 1.05, deep, out=-(wide / 2.0 - 0.3)) if side > 0 and i != broken else arch(w, lambda a, y, o, place=place: place(a, y, o), u, spring, half, (wide - 0.6) * keep, 1.05, deep, out=-(wide - 0.6) * keep / 2.0) if side < 0 and i == broken else arch(Works(w.rnd, True), place, u, spring, half, 1.0, 1.05, deep)
-                rings.append(lambda v, y, own=own, u=u, lost=lost: own(v, y) or (lost and abs(v - u) < half + 0.5 and y > spring))
+                rings.append(lambda v, y, own=own, u=u, lost=lost, half=half, spring=spring: own(v, y) or (lost and abs(v - u) < half + 0.5 and y > spring))
 
         def top(u, side=side, along=along):
             q = along(u)
@@ -465,6 +467,7 @@ def bridge(w, shape, s):
         for i in range(count + 1):  # cutwaters at the feet of the piers
             u = (([0.0] + middle)[i] + (middle + [length])[i]) / 2.0
             if 0 < i < count:
+                spring = min(springs)
                 for side in (1, -1):
                     p = [u - length / 2.0, spring / 2.0 + base / 2.0, side * (wide / 2.0 + 0.15)]
                     d = math.sqrt(0.5) * 0.8
