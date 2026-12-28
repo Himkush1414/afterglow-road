@@ -120,6 +120,8 @@ var load_ratio := 0.0
 ## What the player carries (10 §4.1): shoulder (log) — jog, no sprint, no
 ## mantle; front (furniture) — walk speed at most, no jump, no mantle.
 var carry_mode := Carry.NONE
+## Multiplies every speed on foot (ExploreMode).
+var boost := 1.0
 ## True when the last tick moved at sprint speed.
 var sprinting := false
 ## Water query: an object with depth_at(pos) and surface_y(pos) (Water), or
@@ -193,6 +195,20 @@ func setup(cfg: Dictionary) -> bool:
 ## mantle in reach is taken instead.
 func press_jump() -> void:
 	_jump_buffer_s = float(_cfg.get("jump_buffer_s", 0.0))
+
+
+## Puts the body at engine position `at`, at rest and as if it had not fallen.
+func put(at: Vector3) -> void:
+	global_position = at
+	velocity = Vector3.ZERO
+	_air_top_y = at.y
+	_carry_m = 0.0
+	_mantle = []
+	if state == State.MANTLING:
+		state = State.GROUNDED
+	step_offset_m = 0.0
+	step_offset_prev_m = 0.0
+	reset_physics_interpolation()
 
 
 ## Grounded in the sense of the movement states (10 §4.3): on the floor,
@@ -399,7 +415,7 @@ func target_velocity() -> Vector3:
 			speed = float(_cfg.jog_ms)  # no sprint in water
 			sprinting = false
 		speed *= float(_cfg.wade_mult)
-	speed *= load_speed_factor()
+	speed *= load_speed_factor() * boost
 	var back := float(_cfg.back_mult) if m.y > 0.0 else 1.0
 	var local := Vector3(m.x * float(_cfg.strafe_mult), 0.0, m.y * back) * speed
 	return local.rotated(Vector3.UP, yaw)
