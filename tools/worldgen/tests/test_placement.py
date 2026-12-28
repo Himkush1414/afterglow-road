@@ -299,3 +299,11 @@ class TreeCoverTest(unittest.TestCase):
         self.assertEqual(int(a[2, 2]), 255, "texel (8-12 m) fully under the canopy")
         self.assertEqual(int(a[10, 10]), 0)
         self.assertEqual(int(a[0, 0]), 0, "texel (0-4 m) outside")
+
+
+class GrowthTest(unittest.TestCase):
+    def test_trees_grow_taller_along_the_map(self):
+        rows = [[2000.0, 0.0, 0.25], [1000.0, 0.5, 1.0]]
+        scale = np.array([0, 255, 0, 255, 255, 128], dtype=np.uint8)
+        z = np.array([2500.0, 2500.0, 900.0, 900.0, 1500.0, 900.0])
+        self.assertEqual(placement.grown(scale, z, rows).tolist(), [0, 64, 128, 255, 159, 192])
