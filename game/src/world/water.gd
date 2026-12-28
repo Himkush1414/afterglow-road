@@ -212,6 +212,8 @@ func build(ground: Texture2D) -> void:
 			add_child(node)
 			river_meshes.append(node)
 	Falls.add_to(self, self, _world.height_at)
+	if uses_desktop_path():
+		add_child(Dive.new(self))
 
 
 ## Slow waves need room to grow: their share of the full height on a lake.
