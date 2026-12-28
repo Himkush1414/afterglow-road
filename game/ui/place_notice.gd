@@ -171,8 +171,9 @@ func _draw() -> void:
 		_petal(at, t * (0.7 + own) + k, 4.6 + 2.6 * own, Color(_tint, shine))
 
 
+## A petal; nothing while it is too small to have an area.
 func _petal(at: Vector2, angle: float, long: float, colour: Color) -> void:
-	if colour.a <= 0.01 or long <= 0.1:
+	if colour.a <= 0.01 or long <= 1.0:
 		return
 	var out := PackedVector2Array()
 	for k in 9:
