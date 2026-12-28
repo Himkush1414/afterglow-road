@@ -23,6 +23,11 @@ var errors: PackedStringArray = []
 var covers := {}
 ## The crowns that keep the rain off, as Rain.roofs wants them.
 var roofs: Array[Vector4] = []
+## While the entries are placed: path -> model, look -> material, mesh -> its
+## solid shape, each made once for all entries that share them.
+var _models := {}
+var _looks := {}
+var _solids := {}
 
 
 ## Adds the landmarks of the content to `parent`, none without their file.
@@ -63,6 +68,9 @@ func setup(world: WorldData, items: Array, root: String) -> bool:
 		add_child(node)
 		for bed: Dictionary in item.get("plants", []):
 			_plant(node, bed, world, root)
+	_models.clear()
+	_looks.clear()
+	_solids.clear()
 	return errors.is_empty()
 
 
@@ -77,7 +85,9 @@ func _scene(item: Dictionary, root: String) -> Node:
 	if not ResourceLoader.exists(path):
 		errors.append("%s: missing" % path)
 		return null
-	return (load(path) as PackedScene).instantiate()
+	if not _models.has(path):
+		_models[path] = load(path)
+	return (_models[path] as PackedScene).instantiate()
 
 
 func _object(item: Dictionary, root: String) -> Node3D:
@@ -85,7 +95,9 @@ func _object(item: Dictionary, root: String) -> Node3D:
 	node.name = String(item.id)
 	var looks := {}
 	for look: String in item.looks:
-		looks[look] = _look(item.looks[look], root)
+		if not _looks.has(item.looks[look]):
+			_looks[item.looks[look]] = _look(item.looks[look], root)
+		looks[look] = _looks[item.looks[look]]
 	var gone := float(item.get("gone_m", 0.0))
 	var solid := bool(item.get("solid", true))
 	var found := true
@@ -153,7 +165,9 @@ func _show(
 		if solid:
 			var body := StaticBody3D.new()
 			var shape := CollisionShape3D.new()
-			shape.shape = found.mesh.create_trimesh_shape()
+			if not _solids.has(found.mesh):
+				_solids[found.mesh] = found.mesh.create_trimesh_shape()
+			shape.shape = _solids[found.mesh]
 			body.add_child(shape)
 			body.transform = found.transform
 			node.add_child(body)
