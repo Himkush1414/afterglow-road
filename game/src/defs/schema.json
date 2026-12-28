@@ -8669,8 +8669,41 @@
 												"optional": true,
 												"min": 0.01
 											},
+											"rows": {
+												"type": "object",
+												"optional": true,
+												"fields": {
+													"size_m": {
+														"type": "list",
+														"min_len": 2,
+														"of": {
+															"type": "number"
+														}
+													},
+													"row_m": {
+														"type": "number",
+														"min": 0.1
+													},
+													"step_m": {
+														"type": "number",
+														"min": 0.1
+													},
+													"gone": {
+														"type": "number",
+														"optional": true,
+														"min": 0,
+														"max": 1
+													},
+													"patch_m": {
+														"type": "number",
+														"optional": true,
+														"min": 1
+													}
+												}
+											},
 											"at": {
 												"type": "list",
+												"optional": true,
 												"of": {
 													"type": "list",
 													"min_len": 2,
