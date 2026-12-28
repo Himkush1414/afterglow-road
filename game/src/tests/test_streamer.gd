@@ -49,17 +49,17 @@ func _middle_and_neighbours() -> Array:
 	return out
 
 
-## Puts the body in the middle of the box of `region` (map coordinates).
+## Puts the body in the middle of the box of `region` (metres from the corner).
 func _inside(region: Vector2i) -> void:
 	var m := (Vector3(region.x, 0.0, region.y) + Vector3(0.5, 0.0, 0.5)) * WorldData.REGION_M
-	_body.global_position = _world.map_to_world(m)
+	_body.global_position = _world.grid_to_world(m)
 
 
-## Puts the body `d` metres west of the box of `region` (map coordinates),
+## Puts the body `d` metres west of the box of `region` (metres from the corner),
 ## level with the box's middle.
 func _west_of(region: Vector2i, d: float) -> void:
 	var m := Vector3(region.x * WorldData.REGION_M - d, 0.0, (region.y + 0.5) * WorldData.REGION_M)
-	_body.global_position = _world.map_to_world(m)
+	_body.global_position = _world.grid_to_world(m)
 
 
 func test_load_and_unload_thresholds() -> void:
@@ -165,7 +165,9 @@ func test_place_item_into_loaded_or_kept_region() -> void:
 	var m := _middle()
 	_inside(m)
 	_streamer.update()
-	while _streamer.state_of(m) != Region.State.ACTIVE:
+	for i in 500:
+		if _streamer.state_of(m) == Region.State.ACTIVE:
+			break
 		_streamer.update()
 	var stone: ItemDef = null
 	for id: String in ContentDB.ids("items"):
@@ -180,6 +182,7 @@ func test_place_item_into_loaded_or_kept_region() -> void:
 	var far := Vector2i(0, 0) if m != Vector2i(0, 0) else Vector2i(1, 1)
 	if _streamer.state_of(far) == Region.State.UNLOADED:
 		var mp := (Vector3(far.x, 0.0, far.y) + Vector3(0.5, 0.0, 0.5)) * WorldData.REGION_M
+		mp += Vector3(_world.corner_m, 0.0, _world.corner_m)
 		var w2 := WorldItem.new()
 		w2.setup(ItemStack.of(stone, 1), 909)
 		_streamer.place_item(w2, Transform3D(Basis.IDENTITY, _world.map_to_world(mp)))
@@ -194,7 +197,9 @@ func test_scorch_marks_go_to_the_loaded_or_kept_region() -> void:
 	var m := _middle()
 	_inside(m)
 	_streamer.update()
-	while _streamer.state_of(m) != Region.State.ACTIVE:
+	for i in 500:
+		if _streamer.state_of(m) == Region.State.ACTIVE:
+			break
 		_streamer.update()
 	var at := _body.global_position + Vector3(1, 0, 1)
 	_streamer.add_scorch(at, 0.4)
@@ -208,6 +213,7 @@ func test_scorch_marks_go_to_the_loaded_or_kept_region() -> void:
 	var far := Vector2i(0, 0) if m != Vector2i(0, 0) else Vector2i(1, 1)
 	if _streamer.state_of(far) == Region.State.UNLOADED:
 		var mp := (Vector3(far.x, 0.0, far.y) + Vector3(0.5, 0.0, 0.5)) * WorldData.REGION_M
+		mp += Vector3(_world.corner_m, 0.0, _world.corner_m)
 		_streamer.add_scorch(_world.map_to_world(mp), 0.6)
 		var kept: Array = (_streamer.deltas().get(far, {}) as Dictionary).get("burnt", [])
 		check(kept.size() == 1 and float(kept[0].r) == 0.6, "unloaded region keeps the mark")

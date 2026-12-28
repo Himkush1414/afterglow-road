@@ -57,6 +57,7 @@ func test_the_world_is_mapped_in_a_moment() -> void:
 		var step := world.height_of_code(1) - low
 		for lake in water.lakes():
 			var p: Vector2 = lake.polygon[0]
+			p -= Vector2(world.corner_m, world.corner_m)
 			var i := int(p.y / 4.0) * img.get_width() + int(p.x / 4.0)
 			var level := low + step * img.get_data().decode_u16(i * 2)
 			check_near(level, lake.level, step, "%s at its edge" % lake.id)
