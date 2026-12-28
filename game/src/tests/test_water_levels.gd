@@ -26,7 +26,9 @@ func test_a_lake_and_the_ground_round_it_take_its_level() -> void:
 	var none: Array[Dictionary] = []
 	var img := WaterLevels.bake(SIDE, lakes, none, 0.0, _code)
 	check_eq(_at(img, 120, 120), 500, "in the lake")
-	check_eq(_at(img, 74, 120), 500, "beside it")
+	check_eq(_at(img, 78, 120), 500, "beside it")
+	var out := _at(img, 70, 120)
+	check(out > 200 and out < 480, "sinking away from it: %d" % out)
 	check_eq(_at(img, 50, 120), 0, "far from it")
 
 
@@ -43,6 +45,8 @@ func test_a_river_falls_along_its_line() -> void:
 	check_eq(_at(img, 122, 122), 300, "at a point")
 	check_eq(_at(img, 74, 122), 348, "between two points")
 	check_eq(_at(img, 174, 130), 196, "beside the water")
+	var out := _at(img, 122, 138)
+	check(out > 0 and out < 200, "sinking away from it: %d" % out)
 	check_eq(_at(img, 122, 160), 0, "far from it")
 	check_eq(_at(img, 122, 60), 0, "and on the other side")
 

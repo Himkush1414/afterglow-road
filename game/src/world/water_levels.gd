@@ -7,6 +7,13 @@ extends RefCounted
 const CELL_M := 4.0
 ## How far the level is written beyond the edge of the water, metres.
 const REACH_M := 12.0
+## Up to here it is the level itself; from here on it sinks by SINK_M until
+## REACH_M, so that a flat shore dries out with the distance and does not end
+## at the last cell.
+const TRUE_M := 3.0
+const SINK_M := 3.0
+## Steps in which it sinks beside a lake.
+const LAKE_STEPS := 5
 
 
 ## The map of a world with `side` cells a side. `lakes` and `rivers` as
@@ -20,14 +27,25 @@ static func bake(
 	for r in rivers:
 		_river(data, side, r, bank_m + REACH_M, code_of)
 	for lake in lakes:
-		for grown: PackedVector2Array in Geometry2D.offset_polygon(lake.polygon, REACH_M):
-			_fill(data, side, grown, maxi(int(code_of.call(lake.level)), 1))
+		for step in LAKE_STEPS + 1:  # from outside to inside
+			var off := lerpf(REACH_M, TRUE_M, float(step) / LAKE_STEPS)
+			var code := maxi(int(code_of.call(lake.level - sink_at(off))), 1)
+			for grown: PackedVector2Array in Geometry2D.offset_polygon(lake.polygon, off):
+				_fill(data, side, grown, code, step < LAKE_STEPS)
 	return Image.create_from_data(side, side, false, Image.FORMAT_RG8, data)
 
 
+## How far the written level lies below the water `off` metres beside it.
+static func sink_at(off: float) -> float:
+	return SINK_M * clampf((off - TRUE_M) / (REACH_M - TRUE_M), 0.0, 1.0)
+
+
 ## Writes `code` into every cell whose centre lies between the outermost
-## edges of `polygon` in its row (exact for a lake without bays).
-static func _fill(data: PackedByteArray, side: int, polygon: PackedVector2Array, code: int) -> void:
+## edges of `polygon` in its row (exact for a lake without bays); with
+## `only_up` not into cells that have a higher one.
+static func _fill(
+	data: PackedByteArray, side: int, polygon: PackedVector2Array, code: int, only_up: bool
+) -> void:
 	var box := Rect2(polygon[0], Vector2.ZERO)
 	for p in polygon:
 		box = box.expand(p)
@@ -48,7 +66,9 @@ static func _fill(data: PackedByteArray, side: int, polygon: PackedVector2Array,
 		var i0 := maxi(ceili(lo / CELL_M - 0.5), 0)
 		var i1 := mini(floori(hi / CELL_M - 0.5), side - 1)
 		for i in range(i0, i1 + 1):
-			data.encode_u16((j * side + i) * 2, code)
+			var at := (j * side + i) * 2
+			if not only_up or data.decode_u16(at) < code:
+				data.encode_u16(at, code)
 
 
 ## Writes a river's level: each cell takes it from the nearest point of the
@@ -78,5 +98,6 @@ static func _river(
 				if d > half * half or d >= float(nearest.get(at, INF)):
 					continue
 				nearest[at] = d
-				var code := int(code_of.call(lerpf(level[k], level[k + 1], t)))
+				var off := sqrt(d) - (half - REACH_M)
+				var code := int(code_of.call(lerpf(level[k], level[k + 1], t) - sink_at(off)))
 				data.encode_u16(at * 2, maxi(code, 1))
