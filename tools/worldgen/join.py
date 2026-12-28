@@ -16,10 +16,13 @@ used:
              step of its heights if not the map's (for higher mountains)},
    "parts": [{"dir": its world files, "sketch": its sketch, "at": [x, z] of its
               corner, "box": [x0, z0, x1, z1] in which it is used; at a seam
-              its map has to go on for the width of the seam beyond it}]}
+              its map has to go on for the width of the seam beyond it;
+              "land": the same for the land outside its map, if that goes
+              farther than its box}],
+   "bare": {"rough_m", "per_m"}: crags on the land no part covers}
 
-The first part also gives the ground wherever no other part reaches: there the
-land of its outer ring stands, without trees or things. A later part lies over
+Wherever no part's map reaches stands the land of the parts' outer rings, that
+of the first unless the "land" of another lies there, without trees or things. A later part lies over
 the ones before it. Heights, colours and the ground mask are eased over the
 seam; every tree, thing and kind of land belongs to the part that is stronger
 at its place. Water must lie clear of a seam, or the plan is refused. Things
@@ -36,7 +39,7 @@ import numpy as np
 from . import crowns, derive, files, noise, objects, outer, placement, water
 from .grid import Grid
 
-SEED_SEAM = 1951
+SEED_SEAM, SEED_BARE = 1951, 1987
 SWAY = 1.6  # the noise stays within about 0.6
 IDS_PER_PART = 256 << 20  # a part has at most 16 x 16 regions
 
@@ -48,7 +51,12 @@ class Part:
         self.dir, self.sk, self.meta = spec["dir"], sk, meta
         self.at = [float(v) for v in spec["at"]]
         self.box = [float(v) for v in spec.get("box", [*self.at, self.at[0] + meta["size_m"], self.at[1] + meta["size_m"]])]
+        self.land = [float(v) for v in spec.get("land", self.box)]
         self.size = float(meta["size_m"])
+
+    def covers(self, x, z):
+        """Whether its own map reaches the points."""
+        return (x >= self.at[0]) & (x <= self.at[0] + self.size) & (z >= self.at[1]) & (z <= self.at[1] + self.size)
 
     def raw(self, name, dtype, shape):
         with open(os.path.join(self.dir, name), "rb") as f:
@@ -106,13 +114,14 @@ def _weights_on(part, plan, corner, cell, win, middle):
     return rows[:, i] * (1 - u) + rows[:, i + 1] * u
 
 
-def base_heights(part, plan, sample, n):
-    """The ground of the outer ring of the first part over the whole map."""
+def base_heights(parts, plan, sample, n):
+    """The ground of the outer land of the parts over the whole map, for
+    where no part's own map reaches."""
     corner = float(plan["corner_m"])
-    cell = float(part.sk["outer"]["cell_m"])
+    cell = float(parts[0].sk["outer"]["cell_m"])
     lo = corner - 2 * cell
     count = int(round((float(plan["size_m"]) + 4 * cell) / cell))
-    ring = ring_heights(part, lo, count)
+    ring = shared_land(parts, plan, lo, count)
     f = (np.arange(n) * sample + corner - lo) / cell
     # quadratic B-spline: no creases on the cells
     j = np.floor(f + 0.5).astype(int)
@@ -139,23 +148,54 @@ def ring_heights(part, lo, cells):
     return outer.heights(sk)
 
 
-def outer_ring(parts, plan, height, sample):
-    """Heights of the joined outer ring; it meets the joined map at its edge."""
-    o, corner = plan["outer"], float(plan["corner_m"])
-    cell, lo, cells = float(parts[0].sk["outer"]["cell_m"]), float(o["range"][0]), int(o["cells"])
-    a = lo + np.arange(cells + 1) * cell
+def shared_land(parts, plan, lo, cells):
+    """The outer land of all parts on a grid from `lo` on: that of the first,
+    and over it that of each later part where its "land" lies (its box, if it
+    names none), eased over outer.far_m."""
+    corner = float(plan["corner_m"])
+    a = lo + np.arange(cells + 1) * float(parts[0].sk["outer"]["cell_m"])
     x, z = np.meshgrid(a, a)
     out = ring_heights(parts[0], lo, cells)
     lo_m, hi_m = corner, corner + float(plan["size_m"])
     for part in parts[1:]:
-        # beyond the edge of the map a part goes on as far as its box goes there
-        x0, z0, x1, z1 = part.box
+        # beyond the edge of the map a part goes on as far as its land goes there
+        x0, z0, x1, z1 = part.land
         d = np.full(x.shape, np.inf)
         for side, open_ in ((x - x0, x0 <= lo_m), (x1 - x, x1 >= hi_m), (z - z0, z0 <= lo_m), (z1 - z, z1 >= hi_m)):
             if not open_:
                 d = np.minimum(d, side)
-        w = smooth(0.5 + np.where(np.isinf(d), 1e9, d) / float(o["far_m"]))
+        w = smooth(0.5 + np.where(np.isinf(d), 1e9, d) / float(plan["outer"]["far_m"]))
         out = out * (1.0 - w) + ring_heights(part, lo, cells) * w
+    return out
+
+
+def rough(h, parts, plan, sample):
+    """Crags on the bare land no part covers, which else is as smooth as its
+    coarse grid: "bare" = {"rough_m", "per_m"}, less on flat ground."""
+    cfg, corner = plan.get("bare"), float(plan["corner_m"])
+    if not cfg:
+        return h
+    n, step = h.shape[0], 256
+    for j in range(0, n, step):
+        for i in range(0, n, step):
+            at = slice(j, min(j + step, n)), slice(i, min(i + step, n))
+            x, z = (corner + np.arange(w.start, w.stop) * sample for w in (at[1], at[0]))
+            cx, cz = np.meshgrid(np.append(x[::32], x[-1]), np.append(z[::32], z[-1]))
+            if np.max([weight(p, plan, cx, cz) * p.covers(cx, cz) for p in parts], axis=0).min() > 0.999:
+                continue
+            own = h[at]
+            steep = np.clip(np.hypot(*np.gradient(own.astype(np.float64), sample)) / 0.5, 0.0, 1.0) if min(own.shape) > 1 else 0.0
+            gx, gz = np.meshgrid(x, z)
+            crag = 1.0 - 2.4 * np.abs(noise.smooth_fbm(gx, gz, float(cfg["per_m"]), SEED_BARE, 4))
+            h[at] = own + (float(cfg["rough_m"]) * steep * crag).astype(h.dtype)
+    return h
+
+
+def outer_ring(parts, plan, height, sample):
+    """Heights of the joined outer ring; it meets the joined map at its edge."""
+    o, corner = plan["outer"], float(plan["corner_m"])
+    cell, lo, cells = float(parts[0].sk["outer"]["cell_m"]), float(o["range"][0]), int(o["cells"])
+    out = shared_land(parts, plan, lo, cells)
     sk = {"size_m": plan["size_m"], "sample_m": sample, "outer": dict(parts[0].sk["outer"], range=[lo - corner, lo - corner + cells * cell], cells=cells)}
     return outer.meet(out, sk, height)
 
@@ -163,7 +203,7 @@ def outer_ring(parts, plan, height, sample):
 def join_heights(parts, plan, sample):
     n = int(round(float(plan["size_m"]) / sample)) + 1
     corner = float(plan["corner_m"])
-    out = base_heights(parts[0], plan, sample, n)
+    out = rough(base_heights(parts, plan, sample, n), parts, plan, sample)
     for part in parts:
         k = int(round(part.size / sample)) + 1
         own = files.decode_height(part.raw("height.bin", "<u2", (k, k)), part.sk).astype(np.float32)
