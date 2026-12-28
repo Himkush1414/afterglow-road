@@ -139,6 +139,18 @@ class RiverTest(unittest.TestCase):
         rec = {r["id"]: r for r in run(sk, g, sk["world_seed"], until="rivers").water["rivers"]}["brook"]
         self.assertLessEqual(after[on_line].max(), max(rec["level"]))
 
+    def test_a_rim_does_not_fill_a_lower_lake(self):
+        lake = lambda x, level: {"id": str(x), "x": x, "z": 0.0, "a": 50.0, "b": 50.0, "level": level, "rim": {"height_m": 0.5, "width_m": 7.0, "slope": 0.12}}
+        high, low = lake(0.0, 125.0), lake(160.0, 117.0)
+        x, z = np.linspace(0.0, 210.0, 211), np.zeros(211)
+        h = np.where(np.abs(x - 160.0) < 50.0, 110.0, 112.0)
+        out = stages.lake_rim(h, x, z, high, np.full(211, np.inf), [low])
+        self.assertTrue(np.all(out[np.abs(x - 160.0) < 50.0] == 110.0), "the lower lake keeps its bed")
+        self.assertAlmostEqual(out[55], 125.5, places=1, msg="the higher one keeps its bank")
+        self.assertLess(out[109], 118.0, "and that ends in a bank of the lower one")
+        back = stages.lake_rim(h, x, z, low, np.full(211, np.inf), [high])
+        self.assertGreater(back[105], 117.0, "a higher lake does not cut the rim of a lower one")
+
     def test_a_rim_holds_the_lake_where_rivers_pass(self):
         sk = sketch()
         lk = sk["lake"]

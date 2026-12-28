@@ -22,6 +22,8 @@ RIDGED_OCTAVES = 4
 LAKE_OUTLINE_VERTICES = 64
 # Width of the strip at the water line where a rim rises to its height.
 RIM_RISE_M = 3.0
+# Where a rim meets a lower lake it ends in a bank of this rise per metre.
+RIM_END_SLOPE = 0.35
 EROSION_RATE = 0.5  # share of the largest excess moved per iteration
 
 
@@ -400,15 +402,22 @@ def carve(h, d, bed, width, surface, cfg, valley):
     return np.minimum(h, chan)
 
 
-def lake_rim(h, x, z, lk, channel):
+def lake_rim(h, x, z, lk, channel, others=()):
     """Raises the ground outside a lake with a `rim` so the water has a bank
     all round: height_m above the level within a few steps, flat for width_m,
     then falling by `slope` (rise per metre) to the ground that was there.
-    `channel` (the river beds and their banks) stays open."""
+    `channel` (the river beds and their banks) stays open, and so do the
+    `others`: the bank of a lake never fills one that lies lower."""
     rim = lk["rim"]
     d = geometry.lake_edge_distance(x, z, lk)
     top = lk["level"] + rim["height_m"] * smoothstep(0.0, RIM_RISE_M, d) - rim["slope"] * np.maximum(d - rim["width_m"], 0.0)
     outside = geometry.lake_rho(x, z, lk) >= 1.0
+    for other in others:
+        if other["level"] >= lk["level"]:
+            continue
+        bank = other["level"] + rim["height_m"] + RIM_END_SLOPE * geometry.lake_edge_distance(x, z, other)
+        top = np.minimum(top, bank)
+        outside &= geometry.lake_rho(x, z, other) >= 1.0
     return np.where(outside, np.maximum(h, np.minimum(top, channel)), h)
 
 
@@ -458,9 +467,10 @@ def _stage_rivers(ctx):
                 "falls": fall_records(wl["falls"], pts, np.maximum(level, mouth_level(sk, pts, False)), wl["width"]),
             }
         )
-    for lk in geometry.lakes(sk):
+    lakes = geometry.lakes(sk)
+    for lk in lakes:
         if "rim" in lk:
-            ctx.layers["height"] = lake_rim(ctx.layers["height"], ctx.x, ctx.z, lk, channel)
+            ctx.layers["height"] = lake_rim(ctx.layers["height"], ctx.x, ctx.z, lk, channel, [o for o in lakes if o is not lk])
 
 
 def scarp_band(x, z, sc, size_m):
