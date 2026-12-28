@@ -97,6 +97,7 @@ class MassifTest(unittest.TestCase):
         x, z, low = at(1000, 2000), np.full(2, 1000.0), np.full(2, 5.0)
         self.assertEqual(massif.cuts(low, x, z, sk, 1).tolist(), [5.0, 40.0], "only the one on land")
         self.assertEqual(massif.headlands(low, x, z, sk, 1).tolist(), [40.0, 5.0], "only the one in the water")
+        self.assertEqual(massif.ledges(low, x, z, {"mesas": [dict(m, ledge=True), dict(m, x=2000)]}, 1).tolist(), [40.0, 5.0], "only the ledge")
 
     def test_part_of_the_base_terrain(self):
         sk = dict(copy.deepcopy(SAMPLE), bowls=[BOWL])

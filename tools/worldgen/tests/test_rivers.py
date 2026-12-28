@@ -40,11 +40,41 @@ class RiverTest(unittest.TestCase):
         sk = sketch()
         terrain = np.array([30.0, 28.0, 29.0, 25.0, 27.0, 20.0])
         depth = np.full(6, 0.5)
-        bed = stages.river_bed(sk, terrain, depth, None)
+        bed = stages.river_bed(terrain, depth)
         np.testing.assert_allclose(bed, [29.5, 27.5, 27.5, 24.5, 24.5, 19.5])
-        lake = stages.river_bed(sk, terrain + 40.0, depth, "lake")
-        self.assertEqual(lake[0], sk["lake"]["level"] - 0.5)
+        level = sk["lake"]["level"]
+        lake = stages.river_bed(terrain + 40.0, depth, level)
+        self.assertEqual(lake[0], level - 0.5)
         self.assertTrue(np.all(np.diff(lake) <= 0))
+        deep = stages.river_bed(np.array([5.0, 6.0, 30.0, 25.0]), np.full(4, 0.5), 28.0, 2)
+        np.testing.assert_allclose(deep, [27.5, 27.5, 27.5, 24.5], err_msg="the floor of the lake does not count")
+        np.testing.assert_allclose(stages.river_bed(terrain, depth, freeboard=0.3), bed - 0.3)
+
+    def test_a_line_out_of_a_lake_starts_at_its_level(self):
+        sk = sketch()
+        lk = dict(sk["lake"], id="tarn", x=1500.0, z=1400.0, a=60.0, b=40.0, level=sk["lake"]["level"] + 9.0)
+        sk["lakes"] = [lk]
+        sk["lines"] = [{"id": "out", "kind": "stream", "width_m": [3, 3], "depth_m": [0.5, 0.5], "points": [[1500, 1400], [1540, 1470], [1560, 1600]]}]
+        out = stages.water_beds(sk, 1, False)[0]
+        self.assertEqual(out["level"][0], lk["level"])
+        self.assertTrue(np.all(np.diff(out["level"]) <= 1e-9))
+        inside = geometry.lake_rho(out["pts"][:, 0], out["pts"][:, 1], lk) < 1.0
+        self.assertGreater(inside.sum(), 2)
+        self.assertTrue(np.all(out["level"][inside] == lk["level"]))
+
+    def test_a_line_that_ends_in_another_comes_down_to_its_level(self):
+        sk = sketch()
+        line = lambda id, pts: {"id": id, "kind": "stream", "width_m": [4, 4], "depth_m": [0.4, 0.4], "points": pts}
+        sk["lines"] = [line("main", [[1000, 1000], [1000, 1300], [1000, 1600]]), line("side", [[1300, 1100], [1150, 1200], [1000, 1300]])]
+        ground = stages.centre_profile
+        try:
+            stages.centre_profile = lambda sk, seed, noise, pts: 100.0 - 0.01 * pts[:, 1] + 0.02 * (pts[:, 0] - 1000.0) + 3.0 * (pts[:, 0] > 1001.0)
+            main, side = stages.water_beds(sk, 1, False)
+        finally:
+            stages.centre_profile = ground
+        k = int(np.argmin(np.hypot(*(main["pts"] - side["pts"][-1]).T)))
+        self.assertAlmostEqual(side["level"][-1], main["level"][k])
+        self.assertTrue(np.all(np.diff(side["level"]) <= 1e-9))
 
     def _stepped(self, count=3):
         sk = sketch()
