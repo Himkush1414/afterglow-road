@@ -2,6 +2,8 @@ extends TestCase
 ## Water API (05 §7): surface, depth and kind for the sea, lakes, rivers and
 ## streams of water.json, on the active and the sample world.
 
+const JOIN_M := 20.0
+
 var _world: WorldData
 var _water: Water
 
@@ -178,6 +180,17 @@ func _at_a_crest(p: Vector3) -> bool:
 	return false
 
 
+## Where a stream begins or ends it may lie over the one it joins.
+func _at_a_join(p: Vector3) -> bool:
+	var m := _world.world_to_map(p)
+	for r in _water.rivers():
+		var line: PackedVector2Array = r.centre
+		for end: Vector2 in [line[0], line[-1]]:
+			if Vector2(m.x, m.z).distance_to(end) < JOIN_M:
+				return true
+	return false
+
+
 func test_build_makes_sea_lake_and_river_surfaces() -> void:
 	for dir: String in [WorldData.default_dir(), ContentDB.SAMPLE_ROOT + "/world"]:
 		if not _load(dir):
@@ -197,8 +210,8 @@ func test_build_makes_sea_lake_and_river_surfaces() -> void:
 			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
 			for k in verts.size():
-				if _at_a_crest(verts[k]):
-					continue  # the surface has no banks there
+				if _at_a_crest(verts[k]) or _at_a_join(verts[k]):
+					continue  # no banks there, or those of another stream
 				points += 1
 				# a vertex on the edge of the drawn bank, moved to the ribbon's edge: just
 				# inside it the water is at that level

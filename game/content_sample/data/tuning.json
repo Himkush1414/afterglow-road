@@ -483,7 +483,8 @@
 		"fov_phone_min_deg": 55,
 		"fov_phone_max_deg": 90,
 		"mouse_rad_per_px": 0.003,
-		"stick_deg_s": 160
+		"stick_deg_s": 160,
+		"slope": {"share": 0.5, "max_deg": 20, "follow_s": 0.4}
 	},
 	"body": {
 		"chest_pitch_share": 0.35,

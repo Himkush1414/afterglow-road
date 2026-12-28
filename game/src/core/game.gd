@@ -375,6 +375,8 @@ func spawn_player() -> void:
 	if off >= 0:
 		player.offhand.hold_slot(off, player.held_stack, player.held_slot)
 	player.motor.water = water
+	player.motor.land_at = world.height_at
+	player.cam.land_at = world.height_at
 	player.place_item = streamer.place_item
 	var camp := get_node_or_null("Camp") as Camp
 	if camp != null:

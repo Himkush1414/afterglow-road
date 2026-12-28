@@ -334,18 +334,18 @@ func test_fall_damage_from_six_and_three_metres() -> void:
 func test_coyote_time_and_jump_buffer() -> void:
 	if not _ready_motor():
 		return
-	# A 2 m high platform ending at z = 0; the body runs off it toward -Z... and +Z.
+	# A 4 m high platform ending at z = 0; the body runs off it toward -Z... and +Z.
 	_floor()
-	_box(Vector3(10.0, 2.0, 10.0), Vector3(0.0, 1.0, 5.0))
+	_box(Vector3(10.0, 4.0, 10.0), Vector3(0.0, 2.0, 5.0))
 	for late: float in [0.5, 1.5]:
-		await _place(Vector3(0.0, 2.05, 0.5))
+		await _place(Vector3(0.0, 4.05, 0.5))
 		_motor.move = Vector2(0.0, -1.0)
 		var off := 0.0
 		var jumped := [false]
 		var record := func() -> void: jumped[0] = true
 		_motor.jumped.connect(record)
 		var pressed := false
-		for i in roundi(1.0 / DT):
+		for i in roundi(0.6 / DT):
 			_motor.tick(DT)
 			if not _motor.is_grounded():
 				off += DT

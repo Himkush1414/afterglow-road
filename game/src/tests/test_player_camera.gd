@@ -178,3 +178,22 @@ func test_jogging_straight_moves_the_view_evenly() -> void:
 		worst = maxf(worst, absf(v - mean) / mean)
 	check(frames.size() > 90, "frames: %d" % frames.size())
 	check(worst <= 0.05, "worst frame %.1f%% off the mean %.3f m/s" % [worst * 100.0, mean])
+
+
+func test_the_view_leans_with_a_slope_and_stays_over_the_land() -> void:
+	if not _ready_rig():
+		return
+	await _settle()
+	var cfg: Dictionary = ContentDB.tuning("camera").get("slope", {})
+	if not cfg.is_empty():
+		_motor.grade = 0.4
+		for i in 300:
+			_camera.update_view(1.0 / 60.0)
+		var up := asin((-_camera.global_basis.z).y)
+		var most := deg_to_rad(float(cfg.max_deg))
+		check_near(up, minf(0.4 * float(cfg.share), most), 0.01, "looks up the slope")
+		check_near(_camera.pitch, 0.0, 1e-6, "the look angle is the player's own")
+		_motor.grade = 0.0
+	_camera.land_at = func(_x: float, _z: float) -> float: return 5.0
+	_camera.update_view(1.0 / 60.0)
+	check(_camera.global_position.y >= 5.0 + PlayerCamera.LAND_CLEAR_M - 0.01, "over the land")

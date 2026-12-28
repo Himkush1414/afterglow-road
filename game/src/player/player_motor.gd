@@ -95,6 +95,20 @@ const KEYS: Array[String] = [
 	"load_no_jump_ratio",
 	"load_max_ratio",
 ]
+## A jump uphill gets the speed the slope rises at under the feet, up to this
+## (m/s), so that it leaves the ground as high as on the level.
+const JUMP_RISE_MAX_MS := 4.0
+## Pushing off a slope that is climbed or slid down gives this share of a jump.
+const SLOPE_JUMP := 0.9
+## How far before and behind the feet the grade is measured, metres, and how
+## far above and below them the ground is looked for.
+const GRADE_REACH_M := 0.9
+const GRADE_DEPTH_M := 2.0
+## Deeper than this under the ground the body is put back onto it, metres.
+const SUNK_M := 0.4
+## A contact is a face when a ray this long finds a normal this near to its own.
+const FACE_RAY_M := 0.15
+const FACE_DOT := 0.985
 ## Share of a mantle's time spent rising; the rest moves onto the top.
 const MANTLE_RISE_SHARE := 0.6
 
@@ -137,6 +151,11 @@ var sliding := false
 ## push into it; and how steep it is, 0 (just too steep to walk) to 1.
 var climbing := false
 var climb_steep := 0.0
+## Slope of the ground along the view's heading, radians (up is positive);
+## kept while in the air.
+var grade := 0.0
+## Height of the land at engine x, z, or unset: the body never stays under it.
+var land_at := Callable()
 ## Height the recent steps added that the view has not caught up with yet:
 ## camera and rig subtract it; it returns to 0 at step_return_ms (10 §4.2).
 var step_offset_m := 0.0
@@ -258,8 +277,12 @@ func tick(delta: float) -> void:
 	if may_mantle and (_jump_buffer_s > 0.0 or (jump_held and not grounded)) and _start_mantle():
 		return
 	var jump := (
-		_jump_buffer_s > 0.0 and (grounded or _coyote_s > 0.0) and not crouched and can_jump()
+		_jump_buffer_s > 0.0
+		and (grounded or _coyote_s > 0.0 or _slope_normal != Vector3.ZERO)
+		and not crouched
+		and can_jump()
 	)
+	var jump_ms := _jump_speed(grounded) if jump else 0.0
 	if jump:
 		_jump_buffer_s = 0.0
 		_coyote_s = 0.0
@@ -282,7 +305,7 @@ func tick(delta: float) -> void:
 	elif sliding:
 		velocity = _slide_velocity(target, delta)
 	else:
-		velocity = Vector3(h.x, float(_cfg.jump_ms) if jump else velocity.y, h.z)
+		velocity = Vector3(h.x, jump_ms if jump else velocity.y, h.z)
 		if falls:
 			velocity.y -= float(_cfg.gravity_ms2) * delta * 0.5
 	if (on_floor or _carry_m > 0.0) and not jump and not climbing:
@@ -306,8 +329,50 @@ func tick(delta: float) -> void:
 	step_offset_m = move_toward(step_offset_m, 0.0, float(_cfg.step_return_ms) * delta)
 	_rising = _rising and velocity.y > 0.0 and not is_on_floor()
 	state = State.GROUNDED if climbing or is_grounded() else State.AIRBORNE
+	if state == State.GROUNDED:
+		grade = _grade_ahead()
+	_stay_on_land()
 	if jump:
 		jumped.emit()
+
+
+## Upward speed of a jump that starts now: the jump itself and, from the
+## floor, how fast the slope ahead rises at the speed the body has.
+func _jump_speed(grounded: bool) -> float:
+	var own := float(_cfg.jump_ms)
+	if not grounded and _slope_normal != Vector3.ZERO:
+		return own * SLOPE_JUMP
+	var hit := _ray_down(global_position + Vector3.UP * STEP_LIFT_M * 10.0, floor_snap_length)
+	if not is_on_floor() and hit.is_empty():
+		return own
+	var n: Vector3 = get_floor_normal() if is_on_floor() else hit.normal
+	var rise := -(velocity.x * n.x + velocity.z * n.z) / maxf(n.y, 0.1)
+	return own + clampf(rise, 0.0, JUMP_RISE_MAX_MS)
+
+
+## Slope between the ground before and behind the feet; what is too deep or
+## too high there (an edge, a wall) does not count.
+func _grade_ahead() -> float:
+	if climbing:
+		return _slope_normal.angle_to(Vector3.UP)
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, yaw) * GRADE_REACH_M
+	var y: Array[float] = []
+	for side: float in [1.0, -1.0]:
+		var from := global_position + ahead * side + Vector3.UP * GRADE_DEPTH_M
+		var hit := _ray_down(from, GRADE_DEPTH_M * 2.0)
+		if hit.is_empty() or (hit.position as Vector3).y > from.y - 0.05:
+			return 0.0
+		y.append((hit.position as Vector3).y)
+	return atan2(y[0] - y[1], GRADE_REACH_M * 2.0)
+
+
+## Puts a body that came under the land back onto it.
+func _stay_on_land() -> void:
+	if not land_at.is_valid():
+		return
+	var top := float(land_at.call(global_position.x, global_position.z))
+	if global_position.y < top - SUNK_M:
+		put(Vector3(global_position.x, top + STEP_LIFT_M, global_position.z))
 
 
 ## Is the body swimming?
@@ -487,7 +552,8 @@ func _try_step(m: Vector3) -> float:
 		return 0.0
 	var probe := m.normalized() * maxf(m.length(), STEP_PROBE_MIN_M)
 	var t := global_transform
-	if not test_move(t, probe):
+	var met := KinematicCollision3D.new()
+	if not test_move(t, probe, met) or _is_slope(met):
 		return 0.0
 	var step := float(_cfg.step_m)
 	var up := Vector3.UP * step
@@ -508,6 +574,19 @@ func _try_step(m: Vector3) -> float:
 	_carry_m = ahead
 	_carry_dir = dir
 	return rise
+
+
+## Did the body meet the face of a walkable slope? It walks up that; only an
+## edge (whose contact leans like no face there) is a step.
+func _is_slope(met: KinematicCollision3D) -> bool:
+	var n := met.get_normal()
+	if n.angle_to(Vector3.UP) > floor_max_angle:
+		return false
+	var from := met.get_position() + n * FACE_RAY_M
+	var query := PhysicsRayQueryParameters3D.create(from, from - n * FACE_RAY_M * 2.0)
+	query.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return not hit.is_empty() and (hit.normal as Vector3).dot(n) > FACE_DOT
 
 
 ## Moves the body level (no gravity, no floor snap) after a step-up until
