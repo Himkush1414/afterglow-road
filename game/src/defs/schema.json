@@ -8271,6 +8271,10 @@
 												"type": "string",
 												"optional": true
 											},
+											"worn": {
+												"type": "string",
+												"optional": true
+											},
 											"colour": {
 												"type": "string",
 												"optional": true
@@ -8291,6 +8295,41 @@
 								"solid": {
 									"type": "bool",
 									"optional": true
+								},
+								"plants": {
+									"type": "list",
+									"optional": true,
+									"of": {
+										"type": "object",
+										"fields": {
+											"of": {
+												"type": "string"
+											},
+											"type": {
+												"type": "string"
+											},
+											"gone_m": {
+												"type": "number",
+												"optional": true,
+												"min": 1
+											},
+											"scale": {
+												"type": "number",
+												"optional": true,
+												"min": 0.01
+											},
+											"at": {
+												"type": "list",
+												"of": {
+													"type": "list",
+													"min_len": 2,
+													"of": {
+														"type": "number"
+													}
+												}
+											}
+										}
+									}
 								}
 							}
 						}
