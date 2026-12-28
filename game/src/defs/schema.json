@@ -4930,6 +4930,26 @@
 						}
 					}
 				},
+				"bunch": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"plants": {
+							"type": "int",
+							"min": 1
+						},
+						"radius_m": {
+							"type": "number",
+							"min": 0
+						},
+						"loose": {
+							"type": "number",
+							"min": 0,
+							"max": 1,
+							"optional": true
+						}
+					}
+				},
 				"patches": {
 					"type": "object",
 					"optional": true,

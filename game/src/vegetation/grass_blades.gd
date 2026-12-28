@@ -27,8 +27,8 @@ const LEAFLET_WIDE := 0.5
 const LEAFLET_FOLD := 0.3
 ## Seen from afar: every how many-th blade is kept, how much wider it is, and
 ## how much larger the fewer bells of a spire and leaflets of a frond are.
-const FAR_EVERY := 3
-const FAR_WIDE := 2.4
+const FAR_EVERY := 2
+const FAR_WIDE := 1.9
 const FAR_LARGE := 1.6
 ## Golden angle: spreads blades evenly round the plant.
 const TURN := 2.39996
@@ -46,7 +46,7 @@ const TURN := 2.39996
 ## number) makes a spire of small bells round the upper spire_m of the stem.
 ## `segments`: parts a blade is bent in. The same `seed_value` gives the
 ## same plant. `far`: the same plant for a look from afar, with about a
-## quarter of the triangles (twigs with broad leaves stay as they are).
+## third of the triangles (twigs with broad leaves stay as they are).
 static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3, far := false) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
