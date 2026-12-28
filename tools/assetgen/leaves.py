@@ -28,10 +28,11 @@ from PIL import Image
 from tools.assetgen import paint
 
 
-def _stamp(canvas, depth, cx, cy, length, width, angle, value, z):
+def _stamp(canvas, depth, cx, cy, length, width, angle, value, z, fade=0.0):
     """Draws an ellipse (centre cx, cy; full length and width in px; angle
     from +x) into canvas (H, W, 2: palette value, alpha) where it lies in
-    front (z) of what is there; returns nothing."""
+    front (z) of what is there, `fade` lighter at its far end than in the
+    middle; returns nothing."""
     r = max(length, width) * 0.5 + 1.5
     x0, x1 = max(0, int(cx - r)), min(canvas.shape[1], int(cx + r) + 2)
     y0, y1 = max(0, int(cy - r)), min(canvas.shape[0], int(cy + r) + 2)
@@ -45,7 +46,7 @@ def _stamp(canvas, depth, cx, cy, length, width, angle, value, z):
     d = np.sqrt(u * u + v * v)
     # one pixel of soft edge, measured across the narrow axis
     cover = np.clip((1.0 - d) * max(width * 0.5, 0.5) + 0.5, 0.0, 1.0)
-    shade = value + 0.08 * v  # a lighter and a darker half either side of the midrib
+    shade = value + fade * u + 0.08 * v  # a lighter and a darker half either side of the midrib
     region = canvas[y0:y1, x0:x1]
     zr = depth[y0:y1, x0:x1]
     take = (cover > 0.0) & (z >= zr)
@@ -84,6 +85,13 @@ def paint_cell(rng, n, a):
         p = p + side * rng.uniform(0.0, a["spread"] * n)
         size = rng.uniform(0.7, 1.15)
         reach = lp * size + 2.0  # whole leaf or bundle stays inside the margin
+        if a.get("round"):  # a loose ball of flowers instead of a filled square
+            half = np.array([0.5 * n - margin - reach, 0.5 * span - reach])
+            middle = np.array([0.5 * n, top + 0.5 * span])
+            off = (p - middle) / half
+            far = float((np.abs(off) ** 2.6).sum()) ** (1.0 / 2.6)
+            if far > 1.0:
+                p = middle + off / far * half * math.sqrt(rng.uniform(0.35, 1.0))
         p = np.clip(p, margin + reach, n - margin - reach)
         z = rng.random()
         # light from above and from outside the clump; leaves behind are darker
@@ -96,7 +104,7 @@ def paint_cell(rng, n, a):
             for j in range(a["petals"]):
                 ang = turn + 2.0 * math.pi * j / a["petals"]
                 cx, cy = p[0] + math.cos(ang) * r * 0.55, p[1] + math.sin(ang) * r * 0.55 * flat
-                _stamp(canvas, depth, cx, cy, r, wp * size, ang, value + rng.normal(0.0, 0.05), z)
+                _stamp(canvas, depth, cx, cy, r, wp * size, ang, value + rng.normal(0.0, 0.05), z, a.get("petal_fade", 0.0))
             _stamp(canvas, depth, p[0], p[1], a["eye_px"], a["eye_px"], 0.0, value - 0.35, z)
         elif a["shape"] == "needle":
             fan = math.radians(a.get("bundle_fan_deg", 50))
