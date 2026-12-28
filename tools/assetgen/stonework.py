@@ -795,14 +795,16 @@ def ground(s, rnd, p):
 
 def bridge(s, rnd, p):
     """Arches in a row along x: length_m, wide_m, deck (y in the middle), ends
-    (y at both ends), arches [[middle u, half width, spring y]], water (y of
+    (y at both ends, or
+    [y at -x, y at +x]), arches [[middle u, half width, spring y]], water (y of
     the piers' foot), rail_m; u runs from 0 at -x."""
     long, wide = p["length_m"], p["wide_m"]
     foot = p["foot"]
+    low, high = p["ends"] if isinstance(p["ends"], list) else (p["ends"], p["ends"])
 
     def deck(u):
-        t = abs(2.0 * u / long - 1.0)
-        return p["ends"] + (p["deck"] - p["ends"]) * (1.0 - t * t)
+        t = 2.0 * u / long - 1.0
+        return low + (high - low) * u / long + (p["deck"] - (low + high) / 2.0) * (1.0 - t * t)
 
     front = Flat((-long / 2, wide / 2), (long / 2, wide / 2))
     back = Flat((long / 2, -wide / 2), (-long / 2, -wide / 2))
