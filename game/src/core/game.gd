@@ -177,7 +177,7 @@ func _ready() -> void:
 		wind.world = world
 		rain.world = world
 		sky_dome.find_glow_target(world)
-		sky_dome.eye_light.cover_at = world.tree_cover_at
+		sky_dome.know_land(world)
 		var many: Variant = Quality.value("particle_mult")
 		var amount := float(many) if many != null else 1.0
 		sky_dome.add_mist(ContentDB.tuning("mist"), world.height_at, water.depth_at, amount)

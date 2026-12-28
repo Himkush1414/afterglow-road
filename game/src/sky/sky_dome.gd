@@ -101,6 +101,8 @@ var cirrus_texture: NoiseTexture2D
 var birds: Birds = null
 ## Gets used to shade and light ("adapt" of the environment tuning).
 var eye_light := EyeLight.new()
+## The air of the land the viewer is in ("place_haze" of the environment tuning).
+var place_haze := PlaceHaze.new()
 ## Mist banks and low clouds (null: content without them).
 var mist: MistBanks = null
 ## Low clouds on far mountains (the "far" part of the "mist" tuning).
@@ -204,12 +206,22 @@ func _process(delta: float) -> void:
 			far_clouds.follow(cam.global_position)
 
 
+## The land whose shade and haze the picture follows.
+func know_land(world: WorldData) -> void:
+	eye_light.cover_at = world.tree_cover_at
+	place_haze.cover_at = world.tree_cover_at
+	place_haze.biome_at = world.biome_at
+	place_haze.ground_at = world.height_at
+
+
 func _adapt(delta: float, eye: Vector3) -> void:
 	if environment == null or eye_light.cfg.is_empty():
 		return
 	var sun: Vector3 = _next.sun_dir
 	var factor := eye_light.factor(delta, eye, smoothstep(0.03, 0.25, sun.y))
-	environment.tonemap_exposure = float(_env.exposure) * factor
+	if place_haze.follow(delta, eye):
+		_apply_fog(_next, _hours(_shown_gmin))
+	environment.tonemap_exposure = float(_env.exposure) * factor * place_haze.light()
 
 
 func _setup_birds(cfg: Dictionary) -> void:
@@ -484,12 +496,13 @@ func _apply_fog(now: Dictionary, hours: float) -> void:
 		mist = mist_factor(
 			hours, float(_env.mist_from_h), float(_env.mist_to_h), float(_env.mist_fade_h)
 		)
+	density += place_haze.density(float(_env.fog_k))
 	environment.fog_enabled = density > 0.0
 	environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	var top := float(_env.mist_top_y)
 	mist *= 1.0 - smoothstep(top, top + MIST_EDGE_M, viewer_y)
 	environment.fog_density = density * lerpf(1.0, float(_env.mist_mult), mist)
-	environment.fog_light_color = haze_colour(now.horizon, now.zenith)
+	environment.fog_light_color = place_haze.colour(haze_colour(now.horizon, now.zenith))
 	environment.fog_light_energy = 1.0
 	environment.fog_aerial_perspective = 0.0
 	environment.fog_sky_affect = sky_affect(
@@ -534,6 +547,7 @@ func _setup_environment(cfg: Dictionary) -> void:
 	environment.tonemap_mode = TONE_CURVES[cfg.get("tonemap", "agx")]
 	environment.tonemap_exposure = float(cfg.exposure)
 	eye_light.cfg = cfg.get("adapt", {})
+	place_haze.cfg = cfg.get("place_haze", {})
 	environment.tonemap_white = float(cfg.tonemap_white)
 	# what the curve takes from strong colours is given back here
 	environment.adjustment_enabled = cfg.has("saturation")
