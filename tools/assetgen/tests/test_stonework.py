@@ -122,6 +122,14 @@ class Stonework(unittest.TestCase):
         for x, y in ((-29.9, 6), (0.0, 11), (29.9, 12)):
             self.assertAlmostEqual(40 - hits(shell, (x, 40, 0.1), (0, -1, 0))[0], y, delta=0.15)
 
+    def test_beams_and_wheels_are_closed(self):
+        part = {"kind": "beams", "list": [[[0, 0, 0], [0, 2, 0], 0.2, 0.2]], "wheels": [[[3, 1, 0], 0.8, 90, 0.08]]}
+        shell = stonework.build(model(part))["all"]
+        self.assertEqual(len(hits(shell, (0.03, 5, 0.04), (0, -1, 0))), 2, "an end above and below")
+        self.assertTrue(all(first_faces_look_back(shell, (4, 6, 7), [np.array([x, y, 0]) - (4, 6, 7) for x in (0, 3) for y in (0.5, 1, 1.8)])))
+        high = np.asarray(shell.pos)[:, 1].max()
+        self.assertAlmostEqual(high, 2.0, delta=0.05)
+
     def test_same_seed_same_file_and_groups_are_meshes(self):
         spec = model(dict(CURTAIN, group="a"), dict(TOWER, group="b"))
         one, two = (stonework.glb_bytes(stonework.build(spec)) for _ in range(2))

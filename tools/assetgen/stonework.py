@@ -28,7 +28,7 @@ import struct
 
 import numpy as np
 
-KINDS = {"ashlar": 0.0, "rubble": 0.1, "slate": 0.3, "wood": 0.5, "dark": 0.7, "paving": 0.85, "metal": 1.0}
+KINDS = {"ashlar": 0.0, "rubble": 0.1, "plain": 0.17, "slate": 0.3, "wood": 0.5, "dark": 0.7, "paving": 0.85, "metal": 1.0}
 UP = np.array([0.0, 1.0, 0.0])
 
 
@@ -247,7 +247,7 @@ def pbox(s, w, u0, u1, y0, y1, o0, o1, kind="ashlar", shade=None, light=1.0, tap
         s.face([e, f, b, a], kind, [(u0, o0), (u1, o0), (u1, o1), (u0, o1)], shade=shade, light=0.6)
 
 
-def beam(s, a, b, wide, high, kind="wood"):
+def beam(s, a, b, wide, high, kind="wood", ends=False):
     a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
     d = b - a
     long = np.linalg.norm(d)
@@ -258,8 +258,15 @@ def beam(s, a, b, wide, high, kind="wood"):
     side = side / np.linalg.norm(side) if np.linalg.norm(side) > 1e-3 else np.array([1.0, 0.0, 0.0])
     up = np.cross(side, d)
     side, up, shade = side * wide / 2.0, up * high / 2.0, s_rnd.random()
+    on = [(0, 0), (0, high), (long, high), (long, 0)][::-1]
+    if kind == "wood":  # its grain runs up the picture
+        on = [(v, u) for u, v in on]
     for p, q in ((side, up), (up, -side), (-side, -up), (-up, side)):
-        s.face([a + p - q, a + p + q, b + p + q, b + p - q][::-1], kind, [(0, 0), (0, high), (long, high), (long, 0)][::-1], shade)
+        s.face([a + p - q, a + p + q, b + p + q, b + p - q][::-1], kind, on, shade)
+    if ends:
+        ring = [side + up, side - up, -side - up, -side + up]
+        for at, way in ((a, ring), (b, ring[::-1])):
+            s.face([at + q for q in way], kind, [(0, 0), (0, high), (wide, high), (wide, 0)], shade)
 
 
 s_rnd = random.Random(0)  # shades and small chances; set anew for every part
@@ -863,24 +870,39 @@ def slabs(s, rnd, p):
         w.lean = lambda v, tilt=tilt, y=y: (v - y) * tilt
         half, high, deep = rnd.uniform(0.32, 0.46), rnd.uniform(0.9, 1.45), rnd.uniform(0.14, 0.22)
         if kind == "table":
-            pbox(s, w, -0.5, 1.5, y - 0.4, y + 0.62, -0.5, 0.5)
-            pbox(s, w, -0.65, 1.65, y + 0.62, y + 0.8, -0.65, 0.65)
+            pbox(s, w, -0.5, 1.5, y - 0.4, y + 0.62, -0.5, 0.5, "plain", back=True)
+            pbox(s, w, -0.65, 1.65, y + 0.62, y + 0.8, -0.65, 0.65, "plain", back=True)
         elif kind == "cross":
-            pbox(s, w, 0.38, 0.62, y - 0.5, y + 1.9, -0.12, 0.12)
-            pbox(s, w, 0.05, 0.95, y + 1.15, y + 1.42, -0.11, 0.11)
-            pbox(s, w, 0.1, 0.9, y - 0.4, y + 0.22, -0.4, 0.4)
+            pbox(s, w, 0.38, 0.62, y - 0.5, y + 1.9, -0.12, 0.12, "plain", back=True)
+            pbox(s, w, 0.05, 0.95, y + 1.15, y + 1.42, -0.11, 0.11, "plain", back=True)
+            pbox(s, w, 0.1, 0.9, y - 0.4, y + 0.22, -0.4, 0.4, "plain", back=True)
         else:
             top = high * (rnd.uniform(0.35, 0.6) if kind == "broken" else 1.0)
-            pbox(s, w, 0.5 - half, 0.5 + half, y - 0.5, y + top, -deep / 2, deep / 2)
+            pbox(s, w, 0.5 - half, 0.5 + half, y - 0.5, y + top, -deep / 2, deep / 2, "plain", back=True)
             if kind == "round" and s.near:
                 line = arch_line(0.5 - half, 0.5 + half, y + top, y + top + half * 0.9, 4)
                 for off, turn_ in ((deep / 2, 1), (-deep / 2, -1)):
-                    s.face([w.at(u, v, off) for u, v in line][:: -turn_], "ashlar", line[:: -turn_], 0.5)
+                    s.face([w.at(u, v, off) for u, v in line][:: -turn_], "plain", line[:: -turn_], 0.5)
                 for q, r in zip(line, line[1:]):
-                    s.quad([w.at(*q, deep / 2), w.at(*r, deep / 2), w.at(*r, -deep / 2), w.at(*q, -deep / 2)], "ashlar", shade=0.5)
+                    s.quad([w.at(*q, deep / 2), w.at(*r, deep / 2), w.at(*r, -deep / 2), w.at(*q, -deep / 2)], "plain", shade=0.5)
 
 
-PARTS = {"curtain": curtain, "tower": tower, "block": block, "keep": keep, "gate": gate, "ground": ground, "bridge": bridge, "slabs": slabs}
+def beams(s, rnd, p):
+    """Things of wood and iron: "list" of [from, to, wide, high, kind] with
+    points [x, y, z], and "wheels" of [middle, radius, turn_deg, wide]."""
+    for a, b, wide, high, *kind in p["list"]:
+        beam(s, a, b, wide, high, *kind, ends=True)
+    for middle, radius, turn, wide in p.get("wheels", []):
+        n, c, t = 12 if s.near else 6, np.asarray(middle, dtype=float), math.radians(turn)
+        out = np.array([math.cos(t), 0.0, math.sin(t)])
+        ring = [c + (out * math.cos(math.tau * k / n) + UP * math.sin(math.tau * k / n)) * radius for k in range(n)]
+        for k in range(n):
+            beam(s, ring[k], ring[(k + 1) % n], wide, wide * 1.3)
+            if k % 2 == 0:
+                beam(s, c, ring[k], wide * 0.6, wide * 0.6)
+
+
+PARTS = {"beams": beams, "curtain": curtain, "tower": tower, "block": block, "keep": keep, "gate": gate, "ground": ground, "bridge": bridge, "slabs": slabs}
 
 
 def build(spec, near=True):
