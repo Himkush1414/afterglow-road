@@ -39,12 +39,12 @@ class LeavesTest(unittest.TestCase):
         self.assertEqual(int(five[:m, :, 3].max()), 0)
 
     def test_a_round_clump_leaves_the_corners_free(self):
-        flower = dict(ATLAS, shape="flower", leaf_px=[14, 6], petals=5, eye_px=2, twigs=6, twig_px=0.5, count=400, spread=0.3, grid=1)
+        flower = dict(ATLAS, shape="flower", leaf_px=[14, 6], petals=5, eye_px=2, twigs=6, twig_px=0.5, count=400, spread=0.3, fan_deg=170, grid=1)
         square, _ = leaves.paint_atlas(flower, SIZE)
         ball, _ = leaves.paint_atlas(dict(flower, round=True, petal_fade=0.2), SIZE)
-        corner = SIZE // 5
-        self.assertGreater((square[-corner:, :corner, 3] >= 128).mean(), 0.2)
-        self.assertLess((ball[-corner:, :corner, 3] >= 128).mean(), 0.1)
+        corner = (slice(-(SIZE // 5), -8), slice(8, SIZE // 5), 3)
+        self.assertGreater((square[corner] >= 128).mean(), 0.2)
+        self.assertLess((ball[corner] >= 128).mean(), 0.05)
         self.assertGreater((ball[..., 3] >= 128).mean(), 0.3)
 
     def test_cells_keep_their_margin_and_hold_a_clump(self):
