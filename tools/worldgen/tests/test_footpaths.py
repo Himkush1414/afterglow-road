@@ -1,5 +1,6 @@
 """Footpath tests: the wandering line and its marks on the ground."""
 import unittest
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -48,6 +49,16 @@ class FootpathTest(unittest.TestCase):
         mud = with_path[d < 1.0][:, 1] > 200
         self.assertGreater(mud.mean(), 0.05)
         self.assertLess(mud.mean(), 0.8)
+
+    def test_a_line_may_be_wider_and_muddier_than_the_others(self):
+        road = dict(PATHS["lines"][0], width_m=4.0, mud_share=0.9)
+        g = Grid(500.0, 500.0, 2.0, 201, 151)
+        ctx = SimpleNamespace(sketch=dict(self.sk), seed=self.sk["world_seed"])
+        earth, mud = footpaths.cover(ctx, g)
+        ctx.sketch["footpaths"] = dict(PATHS, lines=[road])
+        wide, wet = footpaths.cover(ctx, g)
+        self.assertGreater(wide.sum(), 1.5 * earth.sum())
+        self.assertGreater(wet.sum() / wide.sum(), 1.5 * mud.sum() / earth.sum())
 
 
 if __name__ == "__main__":

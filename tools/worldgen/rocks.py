@@ -31,7 +31,7 @@ class Ground:
         lines = [(r["points"], float(r["core_m"])) for r in ctx.roads]
         cfg = sk.get("footpaths")
         if cfg:
-            lines += [(footpaths.centre_line(cfg, ln, ctx.seed), float(cfg["width_m"]) / 2.0) for ln in cfg["lines"]]
+            lines += [(footpaths.centre_line(cfg, ln, ctx.seed), footpaths.line_width(cfg, ln) / 2.0) for ln in cfg["lines"]]
         lines += [(w["pts"], float(w["width"].max()) / 2.0) for w in stages.water_lines(sk)]
         self.free, self.fine = np.full(gd["x"].shape, FAR_M), g
         for pts, half in lines:

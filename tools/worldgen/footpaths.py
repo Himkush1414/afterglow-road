@@ -1,7 +1,9 @@
 """Footpaths: narrow trodden lines that wander over the ground as it is.
 Unlike the ways they level nothing and have no entry in the way file; they
 only show in the ground mask, as bare earth with muddy stretches, and trees
-and plants keep off them. They come from the sketch's "footpaths" group."""
+and plants keep off them. They come from the sketch's "footpaths" group; a
+line may have its own "width_m" and "mud_share" (0 dry .. 1 all mud), so that
+a cart road can lie beside a trail."""
 import numpy as np
 
 from . import geometry, noise, roads, stages
@@ -30,11 +32,18 @@ def cover(ctx, g):
     cfg = ctx.sketch.get("footpaths")
     if not cfg:
         return earth, mud
-    half, soft = cfg["width_m"] / 2.0, float(cfg["soft_m"])
-    for line in cfg["lines"]:
-        d = geometry.polyline_distance(g, centre_line(cfg, line, ctx.seed), half + soft)
-        earth = np.maximum(earth, np.clip((half + soft - d) / soft, 0.0, 1.0))
+    soft = float(cfg["soft_m"])
     x, z = g.coords()
     patch = noise.value2(x, z, cfg["mud_wavelength"], ctx.seed + SEED_MUD) * 0.5 + 0.5
-    mud = earth * (1.0 - stages.smoothstep(cfg["mud_share"] - 0.1, cfg["mud_share"] + 0.1, patch))
+    for line in cfg["lines"]:
+        half = line_width(cfg, line) / 2.0
+        d = geometry.polyline_distance(g, centre_line(cfg, line, ctx.seed), half + soft)
+        bare = np.clip((half + soft - d) / soft, 0.0, 1.0)
+        share = float(line.get("mud_share", cfg["mud_share"]))
+        earth = np.maximum(earth, bare)
+        mud = np.maximum(mud, bare * (1.0 - stages.smoothstep(share - 0.1, share + 0.1, patch)))
     return earth, mud
+
+
+def line_width(cfg, line):
+    return float(line.get("width_m", cfg["width_m"]))
