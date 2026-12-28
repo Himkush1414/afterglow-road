@@ -77,7 +77,7 @@ uniform float cirrus_drift = 0.3;
 #ifdef DEEP_CLOUDS
 // Billows that break the cumulus up: 1 in the middle of each, 0 between.
 uniform sampler3D puff_tex : filter_linear, repeat_enable;
-uniform float cumulus_thick_m = 720.0;
+uniform float cumulus_thick_m = 900.0;
 uniform float puff_tile_m = 1500.0;
 // Share of the light lost per metre of the thickest cloud.
 uniform float cloud_loss = 0.022;
@@ -113,7 +113,7 @@ float cumulus_density(vec2 xz, float h, float edge, float lod) {
 	float big = textureLod(puff_tex, at * 0.55 + 0.13, 0.0).r - 0.47;
 	vec2 pushed = xz + vec2(big, -big) * 520.0;
 	float n = cloud_noise(cumulus_tex, pushed / cumulus_tile_m, max(lod, 2.0));
-	float column = clamp((n - edge + 0.05) / 0.13, 0.0, 1.0);
+	float column = clamp((n - edge + 0.05) / 0.17, 0.0, 1.0);
 	if (column <= 0.0) {
 		return 0.0;
 	}
@@ -128,10 +128,12 @@ float cumulus_density(vec2 xz, float h, float edge, float lod) {
 	float puff = textureLod(puff_tex, at, 0.0).r;
 	// Small billows only where a pixel can still show them.
 	float fine = clamp(1.6 - 0.5 * lod, 0.0, 1.0);
-	puff = mix(puff, textureLod(puff_tex, at * 2.9 + 0.4, 0.0).r, 0.48 * fine);
-	puff = mix(puff, textureLod(puff_tex, at * 7.7 + 0.7, 0.0).r, 0.28 * fine);
+	puff = mix(puff, textureLod(puff_tex, at * 2.9 + 0.4, 0.0).r, 0.54 * fine);
+	puff = mix(puff, textureLod(puff_tex, at * 7.7 + 0.7, 0.0).r, 0.36 * fine);
 	puff = smoothstep(0.26, 0.64, puff);  // the values crowd round 0.47
-	return clamp((shape - (1.0 - puff) * mix(0.45, 0.8, clamp(h * 2.2, 0.0, 1.0))) * 5.0, 0.0, 1.0);
+	// Firm in the middle, thin and torn to threads at the rim.
+	float left = shape - (1.0 - puff) * mix(0.4, 0.68, clamp(h * 2.2, 0.0, 1.0));
+	return clamp(left * mix(1.3, 4.2, smoothstep(0.15, 0.75, column)), 0.0, 1.0);
 }
 
 // The cumulus along `dir`, colour times opacity and opacity.
