@@ -3480,6 +3480,16 @@
 									"min": 1,
 									"optional": true
 								},
+								"stem_leaves": {
+									"type": "int",
+									"min": 0,
+									"optional": true
+								},
+								"leaf_m": {
+									"type": "number",
+									"min": 0,
+									"optional": true
+								},
 								"cup": {
 									"type": "number",
 									"min": 0,
@@ -3635,6 +3645,16 @@
 										"heads": {
 											"type": "int",
 											"min": 1,
+											"optional": true
+										},
+										"stem_leaves": {
+											"type": "int",
+											"min": 0,
+											"optional": true
+										},
+										"leaf_m": {
+											"type": "number",
+											"min": 0,
 											"optional": true
 										},
 										"cup": {
@@ -5030,6 +5050,16 @@
 						"heads": {
 							"type": "int",
 							"min": 1,
+							"optional": true
+						},
+						"stem_leaves": {
+							"type": "int",
+							"min": 0,
+							"optional": true
+						},
+						"leaf_m": {
+							"type": "number",
+							"min": 0,
 							"optional": true
 						},
 						"cup": {

@@ -25,6 +25,19 @@ const FROND_FOLD := 0.45
 ## how far its two halves are turned from each other.
 const LEAFLET_WIDE := 0.5
 const LEAFLET_FOLD := 0.3
+## Points of a petal: how far to its side (of half its width), how far out and
+## how light; the base, the two sides, the two shoulders and the tip.
+const PETAL_SHAPE: Array[Vector3] = [
+	Vector3(0.0, 0.08, 0.04),
+	Vector3(-0.9, 0.55, 0.42),
+	Vector3(0.9, 0.55, 0.42),
+	Vector3(-0.72, 0.88, 0.74),
+	Vector3(0.72, 0.88, 0.74),
+	Vector3(0.0, 1.0, 0.9)
+]
+const CENTRE_SIDES := 6
+## Flowers whose own number is above this are still buds.
+const BUD_FROM := 0.86
 ## Seen from afar: every how many-th blade is kept, how much wider it is, and
 ## how much larger the fewer bells of a spire and leaflets of a frond are.
 const FAR_EVERY := 2
@@ -42,8 +55,9 @@ const TURN := 2.39996
 ## berry_m on each); heads (blades that end in a
 ## flower) with petals (0: a seed spike) and head_m, its radius; a spike with
 ## a head_width is a round club of that thickness with a thin tip on top.
-## cup (0..1) gives a flower broad petals that rise to a bowl; florets (a
-## number) makes a spire of small bells round the upper spire_m of the stem.
+## cup (0..1) gives a flower broad petals that rise to a bowl; stem_leaves (a
+## number) puts leaves of leaf_m on its stem; florets (a number) makes a spire
+## of small bells round the upper spire_m of the stem.
 ## `segments`: parts a blade is bent in. The same `seed_value` gives the
 ## same plant. `far`: the same plant for a look from afar, with about a
 ## third of the triangles (twigs with broad leaves stay as they are).
@@ -62,7 +76,7 @@ static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3, far := fal
 		var root := Vector3(cos(angle), 0.0, sin(angle)) * from_centre * float(cfg.spread_m)
 		var height := rng.randf_range(float(heights[0]), float(heights[1]))
 		if i < heads:
-			height = float(heights[1]) * rng.randf_range(0.85, 1.0)
+			height = float(heights[1]) * rng.randf_range(0.62, 1.0)
 		# Outer blades lean away from the middle, inner ones any way.
 		var out_angle := angle + rng.randf_range(-1.0, 1.0) * (1.6 - from_centre)
 		var out := Vector3(cos(out_angle), 0.0, sin(out_angle))
@@ -91,10 +105,12 @@ static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3, far := fal
 				_club(st, blade, float(cfg.head_m), float(cfg.head_width) * 0.5)
 			elif cfg.has("florets"):
 				_spire(st, blade, int(cfg.florets), float(cfg.head_m), float(cfg.spire_m))
-			elif cfg.has("cup"):
-				_bowl(st, blade, int(cfg.petals), float(cfg.head_m), float(cfg.cup))
+			elif int(cfg.get("petals", 0)) > 0:
+				_flower(st, blade, int(cfg.petals), float(cfg.head_m), float(cfg.get("cup", 0.0)))
 			else:
-				_head(st, blade, int(cfg.get("petals", 0)), float(cfg.head_m))
+				_spike(st, blade, float(cfg.head_m))
+			for k in int(cfg.get("stem_leaves", 0)):
+				_stem_leaf(st, blade, k, float(cfg.leaf_m))
 	st.index()
 	return st.commit()
 
@@ -172,7 +188,7 @@ static func _far_blade(st: SurfaceTool, b: Blade, cfg: Dictionary, i: int) -> vo
 			var florets := ceili(int(cfg.florets) / 3.0)
 			_spire(st, b, florets, size * FAR_LARGE, float(cfg.spire_m))
 		elif int(cfg.get("petals", 0)) == 0:
-			_head(st, b, 0, size)
+			_spike(st, b, size)
 		else:
 			var u := b.side * size
 			var v := (Vector3.UP + b.lean.normalized() * 0.5).cross(b.side).normalized() * size
@@ -297,74 +313,73 @@ static func _club_triangle(st: SurfaceTool, b: Blade, points: Array, normals: Ar
 		st.add_vertex(points[i])
 
 
-## A flower of `petals` petals that looks up and outward, or a seed spike.
-static func _head(st: SurfaceTool, b: Blade, petals: int, radius: float) -> void:
+## A seed spike: two crossed spindles, widest below the middle.
+static func _spike(st: SurfaceTool, b: Blade, radius: float) -> void:
 	var top := b.at(1.0)
-	if petals == 0:
-		# Two crossed spindles, widest below the middle.
-		var along := (top - b.at(0.8)).normalized()
-		var low := top - along * radius
-		var belly := top - along * radius * 0.3
-		var high := top + along * radius
-		for turn: float in [0.0, PI * 0.5]:
-			var across := b.side.rotated(Vector3.UP, turn) * radius * SPIKE_WIDTH
-			for p: Vector3 in [low, belly + across, high, low, high, belly - across]:
-				_vertex(st, b, p, 1.0, PETAL)
+	var along := (top - b.at(0.8)).normalized()
+	var low := top - along * radius
+	var belly := top - along * radius * 0.3
+	var high := top + along * radius
+	for turn: float in [0.0, PI * 0.5]:
+		var across := b.side.rotated(Vector3.UP, turn) * radius * SPIKE_WIDTH
+		for p: Vector3 in [low, belly + across, high, low, high, belly - across]:
+			_vertex(st, b, p, 1.0, PETAL)
+
+
+## A flower of `petals` curved petals, flat at `cup` 0 and a bowl at 1. Each
+## is a little larger or smaller, looks its own way, and some are still buds.
+static func _flower(st: SurfaceTool, b: Blade, petals: int, radius: float, cup: float) -> void:
+	var own := fposmod(b.shade * 7.31, 1.0)
+	var bud := own > BUD_FROM
+	var size := radius * (0.55 if bud else lerpf(0.75, 1.15, fposmod(own * 5.3, 1.0)))
+	var rise := 1.7 if bud else cup + 0.12 * own
+	var top := b.at(1.0)
+	var turned := b.side * (fposmod(own * 3.7, 1.0) - 0.5) * 1.1
+	var face := (Vector3.UP + b.lean.normalized() * 0.45 + turned).normalized()
+	var u := face.cross(Vector3(0.31, 0.2, 0.93)).normalized()
+	var v := face.cross(u)
+	var half := PI / petals * (1.12 if petals < 8 else 0.92)  # broad ones lie over each other
+	for k in petals:
+		var mid := TAU * (k + 0.12 * sin(k * 2.4 + own * 9.0)) / petals
+		var long := size * (0.92 + 0.12 * sin(k * 4.1 + own * 20.0))
+		var points: Array[Vector3] = []
+		for q: Vector3 in PETAL_SHAPE:
+			var a := mid + half * q.x
+			var up := rise * q.y * q.y * 0.85 + 0.05 * (k % 2) - 0.16 * (1.0 - cup) * pow(q.y, 4.0)
+			var out := q.y / sqrt(1.0 + rise * rise * 0.8)
+			points.append(top + ((u * cos(a) + v * sin(a)) * out + face * up) * long)
+		var away := u * cos(mid) + v * sin(mid)
+		var lit := (face - away * rise * 0.55 + away * 0.25 + b.normal() * 0.35).normalized()
+		var tone := 0.12 * sin(k * 2.9 + own * 11.0)
+		for i: int in [0, 1, 2, 1, 3, 4, 1, 4, 2, 3, 5, 4]:
+			st.set_color(Color(1.0, PETAL, clampf(PETAL_SHAPE[i].z + tone, 0.0, 1.0)))
+			var fold := (u * -sin(mid) + v * cos(mid)) * PETAL_SHAPE[i].x * 0.3
+			st.set_normal((lit + fold).normalized())
+			st.set_uv(Vector2.ZERO)
+			st.add_vertex(points[i])
+	if bud:
 		return
-	var face := (Vector3.UP + b.lean.normalized() * 0.5).normalized()
-	var u := b.side
-	var v := face.cross(u).normalized()
-	for k in petals:
-		var a0 := TAU * k / petals
-		var a1 := a0 + TAU / petals * 0.85
-		var am := (a0 + a1) * 0.5
-		var droop := face * radius * 0.15
-		var left := top + (u * cos(a0) + v * sin(a0)) * radius - droop
-		_petal(st, b, top, left, top + (u * cos(a1) + v * sin(a1)) * radius - droop, k)
-		var lift := top + face * radius * 0.12
-		_vertex(st, b, lift, 1.0, CENTRE)
-		_vertex(st, b, lift + (u * cos(a0) + v * sin(a0)) * radius * 0.3, 1.0, CENTRE)
-		_vertex(st, b, lift + (u * cos(am + 0.6) + v * sin(am + 0.6)) * radius * 0.3, 1.0, CENTRE)
+	var heart := size * (0.2 if petals < 8 else 0.3)
+	for k in CENTRE_SIDES:
+		_vertex(st, b, top + face * heart * 0.8, 1.0, CENTRE)
+		for n in 2:
+			var a := TAU * (k + n) / CENTRE_SIDES
+			_vertex(
+				st, b, top + (u * cos(a) + v * sin(a)) * heart + face * heart * 0.2, 1.0, CENTRE
+			)
 
 
-## A triangle of petal `k`: deeper in colour toward the middle of the flower.
-static func _petal(
-	st: SurfaceTool, b: Blade, middle: Vector3, left: Vector3, right: Vector3, k: int
-) -> void:
-	var own := b.shade
-	b.shade = own * 0.2
-	_vertex(st, b, middle, 1.0, PETAL)
-	b.shade = own * 0.4 + 0.25 + 0.35 * fposmod(k * 0.618, 1.0)
-	_vertex(st, b, left, 1.0, PETAL)
-	_vertex(st, b, right, 1.0, PETAL)
-	b.shade = own
-
-
-## A flower of broad petals with round ends: flat at `cup` 0, a bowl at 1.
-static func _bowl(st: SurfaceTool, b: Blade, petals: int, radius: float, cup: float) -> void:
-	var top := b.at(1.0)
-	var face := (Vector3.UP + b.lean.normalized() * 0.5).normalized()
-	var u := b.side
-	var v := face.cross(u).normalized()
-	var out := radius * (1.0 - 0.45 * cup)
-	for k in petals:
-		var mid := TAU * k / petals
-		var half := PI / petals * 1.08  # they lie over each other a little
-		# every second petal stands a little higher
-		var rise := face * radius * (cup * 0.8 + 0.08 * (k % 2))
-		var rim: Array[Vector3] = []
-		for e: Vector2 in [
-			Vector2(-1.0, 0.72), Vector2(-0.5, 1.0), Vector2(0.5, 1.0), Vector2(1.0, 0.72)
-		]:
-			var a := mid + half * e.x
-			rim.append(top + (u * cos(a) + v * sin(a)) * out * e.y + rise * e.y * e.y)
-		for j in 3:
-			_petal(st, b, top, rim[j], rim[j + 1], k)
-	var lift := top + face * radius * 0.16
-	for k in 6:
-		_vertex(st, b, lift + face * radius * 0.1, 1.0, CENTRE)
-		for a: float in [TAU * k / 6.0, TAU * (k + 1) / 6.0]:
-			_vertex(st, b, lift + (u * cos(a) + v * sin(a)) * radius * 0.24, 1.0, CENTRE)
+## A narrow leaf that stands off the stem and bends down.
+static func _stem_leaf(st: SurfaceTool, b: Blade, k: int, long: float) -> void:
+	var t := 0.12 + 0.62 * fposmod(k * 0.382 + b.shade, 1.0)
+	var out := b.side.rotated(Vector3.UP, k * TURN + b.shade * TAU)
+	var length := long * (1.15 - t * 0.8)
+	var here := b.at(t)
+	var wide := out.cross(Vector3.UP) * length * 0.085
+	var belly := here + out * length * 0.4 + Vector3.UP * length * 0.42
+	var tip := here + out * length * 0.85 + Vector3.UP * length * 0.55
+	for p: Vector3 in [here, belly - wide, tip, here, tip, belly + wide]:
+		_vertex(st, b, p, minf(t + 0.1, 1.0))
 
 
 ## Small bells round the upper `length` of the stem, smaller toward the tip.
