@@ -270,17 +270,21 @@ def _shaped_basin(h, x, z, lk):
 
 @stage("lake")
 def _stage_lake(ctx):
-    for lk in geometry.lakes(ctx.sketch):
+    sk = ctx.sketch
+    for lk in geometry.lakes(sk):
         ctx.layers["height"] = lake_basin(ctx.layers["height"], ctx.x, ctx.z, lk)
         outline = geometry.lake_outline(lk, LAKE_OUTLINE_VERTICES)
         ctx.water.setdefault("lakes", []).append(
             {"id": lk["id"], "level": float(lk["level"]), "polygon": [[round(float(px), 3), round(float(pz), 3)] for px, pz in outline]}
         )
+    ctx.layers["height"] = massif.ledges(ctx.layers["height"], ctx.x, ctx.z, sk, ctx.seed)
 
 
 WATER_KINDS = ("river", "stream")
 FALL_RUN_M = 1.5  # how far a fall reaches forward
 MIN_FALL_M = 0.3  # less is only a ripple
+JOIN_REACH_M = 6.0  # a brook that ends this near to another one's water flows into it
+JOIN_RUN_M = 40.0  # over this length it sinks to the other's level
 
 
 def water_lines(sk):
@@ -378,19 +382,72 @@ def centre_profile(sk, seed, with_noise, pts):
     h = macro(x, z, sk, seed, with_noise) + scarp(x, z, sk["scarp"], sk["size_m"])
     for lk in geometry.lakes(sk):
         h = lake_basin(h, x, z, lk)
-    return h
+    return massif.ledges(h, x, z, sk, seed)
 
 
-def river_bed(sk, terrain, depth, start):
-    """Running minimum of terrain - depth, so the water never flows uphill."""
-    first = sk["lake"]["level"] - depth[0] if start == "lake" else terrain[0] - depth[0]
-    return np.minimum.accumulate(np.concatenate([[first], terrain - depth]))[1:]
+def source_level(sk, pts, start):
+    """(level, how many of the first points lie in it) of the lake a line
+    comes out of; (None, 0) for a spring."""
+    for lk in geometry.lakes(sk):
+        inside = geometry.lake_rho(pts[:, 0], pts[:, 1], lk) < 1.0
+        if inside[0]:
+            return float(lk["level"]), int(np.argmin(inside)) if not inside.all() else len(pts)
+    return (float(sk["lake"]["level"]), 0) if start == "lake" else (None, 0)
+
+
+def river_bed(terrain, depth, level=None, in_lake=0, freeboard=0.0):
+    """Running minimum of terrain - depth, so the water never flows uphill,
+    with the water `freeboard` below the banks. Out of a lake it starts at the
+    lake's `level` and keeps it for the `in_lake` points that lie in the lake,
+    however deep that is."""
+    bed = terrain - freeboard - depth
+    if level is None:
+        return np.minimum.accumulate(bed)
+    bed[:in_lake] = level - depth[:in_lake]
+    return np.minimum(np.minimum.accumulate(bed), level - depth[0])
+
+
+def joined_level(pts, lines):
+    """Level of the first of `lines` (as water_beds makes them) whose water
+    the line ends in, else None."""
+    for r in lines:
+        d = np.hypot(*(r["pts"] - pts[-1]).T)
+        k = int(np.argmin(d))
+        if d[k] <= r["width"][k] / 2.0 + JOIN_REACH_M:
+            return float(r["level"][k])
+    return None
+
+
+def join_bed(bed, depth, pts, level):
+    """Lets the last JOIN_RUN_M of a bed sink to the water it ends in."""
+    arc = _arc(pts)
+    t = smoothstep(arc[-1] - JOIN_RUN_M, arc[-1], arc)
+    return np.minimum.accumulate(np.minimum(bed, bed * (1.0 - t) + (level - depth) * t))
 
 
 def water_level(bed, depth):
     """Water surface: running minimum of bed + depth, so it never rises
     downstream even where the bed is flat and the depth grows."""
     return np.minimum.accumulate(bed + depth)
+
+
+def water_beds(sk, seed, with_noise):
+    """The water lines with the land, the bed and the water level per vertex.
+    A line can come out of a lake, end in a lake, or end in a line that stands
+    before it in the sketch."""
+    out = []
+    for wl in water_lines(sk):
+        pts, depth = wl["pts"], wl["depth"]
+        terrain = centre_profile(sk, seed, with_noise, pts)
+        source, in_lake = source_level(sk, pts, wl["line"].get("start"))
+        bed = river_bed(terrain, depth, source, in_lake, float(sk["rivers"].get("freeboard_m", 0.0)))
+        other = joined_level(pts, out)
+        if other is not None:
+            bed = join_bed(bed, depth, pts, other)
+        bed = step_bed(bed, wl["falls"])
+        level = np.maximum(water_level(bed, depth), mouth_level(sk, pts, False))
+        out.append(dict(wl, terrain=terrain, bed=bed, level=level))
+    return out
 
 
 def carve(h, d, bed, width, surface, cfg, valley):
@@ -434,11 +491,8 @@ def _stage_rivers(ctx):
     sk, cfg = ctx.sketch, ctx.sketch["rivers"]
     tan_b = math.tan(math.radians(cfg["bank_deg"]))
     channel = np.full_like(ctx.layers["height"], np.inf)
-    for wl in water_lines(sk):
-        ln, pts = wl["line"], wl["pts"]
-        terrain = centre_profile(sk, ctx.seed, ctx.noise, pts)
-        bed = step_bed(river_bed(sk, terrain, wl["depth"], ln.get("start")), wl["falls"])
-        level = water_level(bed, wl["depth"])
+    for wl in water_beds(sk, ctx.seed, ctx.noise):
+        ln, pts, bed, level = wl["line"], wl["pts"], wl["bed"], wl["level"]
         valley = ln["kind"] == "river"
         reach = max(cfg["valley_m"] if valley else 0.0, wl["width"].max() / 2.0 + cfg["max_incision_m"] / tan_b)
         d, seg, t = geometry.polyline_nearest(ctx.grid, pts, reach)
@@ -461,10 +515,10 @@ def _stage_rivers(ctx):
                 "kind": ln["kind"],
                 "centre": np.round(pts, 3).tolist(),
                 "width": np.round(wl["width"], 3).tolist(),
-                "level": np.round(np.maximum(level, mouth_level(sk, pts, False)), 3).tolist(),
-                "max_incision_m": round(float((terrain - wl["depth"] - bed).max()), 3),
-                "end_terrain_m": round(float(terrain[-1]), 3),
-                "falls": fall_records(wl["falls"], pts, np.maximum(level, mouth_level(sk, pts, False)), wl["width"]),
+                "level": np.round(level, 3).tolist(),
+                "max_incision_m": round(float((wl["terrain"] - wl["depth"] - bed).max()), 3),
+                "end_terrain_m": round(float(wl["terrain"][-1]), 3),
+                "falls": fall_records(wl["falls"], pts, level, wl["width"]),
             }
         )
     lakes = geometry.lakes(sk)

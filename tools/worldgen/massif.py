@@ -18,7 +18,9 @@ with steep walls, round bowls behind a rim, and mesas. Pure in x and z.
               "wall", "ramp", "ramp_deg", "ragged_m"}]   metre), but only by "ramp" towards the
               compass bearing "ramp_deg", so that one side can be walked;
               with "above_water" it is raised after lakes and rivers are cut,
-              so that it can stand in them or right on a shore
+              so that it can stand in them or right on a shore; with "ledge" after
+              the lakes but before the rivers, so that a stream runs over it and
+              falls into the lake below
 
 Ridges are laid out once on a coarse table over the map and read back with a
 smooth (C1) spline: distance to a long line at every sample would cost minutes.
@@ -203,17 +205,23 @@ def cuts(h, x, z, sk, seed):
         h = cleft(h, x, z, c, seed + 17 * i)
     for i, b in enumerate(sk.get("bowls", [])):
         h = bowl(h, x, z, b, seed + 19 * i)
-    return _mesas(h, x, z, sk, seed, False)
+    return _mesas(h, x, z, sk, seed, "land")
 
 
 def headlands(h, x, z, sk, seed):
     """The mesas that stand in water or on its shore, for the time after the
     water is cut."""
-    return _mesas(h, x, z, sk, seed, True)
+    return _mesas(h, x, z, sk, seed, "above_water")
 
 
-def _mesas(h, x, z, sk, seed, above_water):
+def ledges(h, x, z, sk, seed):
+    """The mesas that streams run over, for the time between lakes and rivers."""
+    x, z = np.broadcast_arrays(np.asarray(x, dtype=np.float64), np.asarray(z, dtype=np.float64))
+    return _mesas(h, x, z, sk, seed, "ledge")
+
+
+def _mesas(h, x, z, sk, seed, when):
     for i, m in enumerate(sk.get("mesas", [])):
-        if bool(m.get("above_water")) == above_water:
+        if when == ("above_water" if m.get("above_water") else "ledge" if m.get("ledge") else "land"):
             h = mesa(h, x, z, m, seed + 23 * i)
     return h
