@@ -35,6 +35,24 @@ def hits(shell, start, way):
     return np.sort(t[ok & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (t > 1e-6)])
 
 
+def first_faces_look_back(shell, start, ways):
+    """Whether each ray meets the outside of a face before the inside of one."""
+    p = triangles(shell)
+    n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    out = []
+    for way in ways:
+        way = np.asarray(way, dtype=float)
+        front = np.einsum("ij,j->i", n, way) < 0
+        best = [np.inf, np.inf]
+        for i, side in enumerate((front, ~front)):
+            part = stonework.Shell(True)
+            part.pos, part.idx = p[side].reshape(-1, 3), np.arange(side.sum() * 3)
+            far = hits(part, start, way)
+            best[i] = far[0] if len(far) else np.inf
+        out.append(best[0] <= best[1] + 1e-6)
+    return out
+
+
 CURTAIN = {"kind": "curtain", "from": [-20, 0], "to": [20, 0], "y0": -5, "y1": 20, "buttress_m": 12}
 TOWER = {"kind": "tower", "at": [0, 0], "r_m": 8, "y0": 0, "y1": 30, "head_m": 4, "roof_m": 12, "windows": [[8, "lancet", 9]]}
 HALL = {"kind": "block", "at": [0, 0], "size_m": [30, 12], "y0": 0, "eave": 14, "front": [[2, "pair", 5]], "steps": 5}
@@ -86,6 +104,18 @@ class Stonework(unittest.TestCase):
         kinds = {round(c[0], 2) for c in shell.col}
         self.assertIn(stonework.KINDS["dark"], kinds)
         self.assertIn(stonework.KINDS["slate"], kinds)
+
+    def test_no_hole_is_seen_at_windows_gables_and_chimneys(self):
+        whole = dict(HALL, chimneys=2, back=[[2, "lancet", 5]], ends=[[2, "square", 4]], dormers_m=8)
+        for part in (whole, dict(whole, roof="hip"), dict(TOWER, dormers=3)):
+            shell = stonework.build(model(part))["all"]
+            # the underside of an eave is slate seen from behind, and may be
+            face = np.asarray(shell.idx).reshape(-1, 3)
+            slate = np.asarray(shell.col)[face[:, 0], 0] == stonework.KINDS["slate"]
+            shell.idx = np.concatenate([face, face[slate][:, ::-1]]).ravel()
+            for at in ((22, 9, 40), (-25, 30, 30), (40, 12, -8), (-8, 16, -45)):
+                ways = [np.array([x, y, z]) - at for x in range(-14, 15, 4) for y in (1, 3.2, 6, 11, 17, 21) for z in (-5, 0.3, 5)]
+                self.assertTrue(all(first_faces_look_back(shell, at, ways)), (part.get("roof"), at))
 
     def test_same_seed_same_file_and_groups_are_meshes(self):
         spec = model(dict(CURTAIN, group="a"), dict(TOWER, group="b"))
