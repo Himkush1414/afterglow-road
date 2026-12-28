@@ -414,6 +414,7 @@ func spawn_player() -> void:
 		$UI.add_child(toasts)
 		$UI.move_child(toasts, 0)
 	player.message.connect(toasts.show_key)
+	DevTools.add_to(self)
 	PlaceNotice.add_to($UI, world, func() -> Vector3: return player.motor.global_position)
 	touch_controls = TouchControls.add_to($UI, player)
 	ControlLabels.add_to($UI, player, crafting.rules)
