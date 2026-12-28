@@ -282,6 +282,7 @@ def _stage_lake(ctx):
 
 WATER_KINDS = ("river", "stream")
 FALL_RUN_M = 1.5  # how far a fall reaches forward
+CREST_REACH_M = 40.0  # how far from the crest of a fall its banks are looked after
 MIN_FALL_M = 0.3  # less is only a ripple
 JOIN_REACH_M = 6.0  # a brook that ends this near to another one's water flows into it
 JOIN_RUN_M = 40.0  # over this length it sinks to the other's level
@@ -459,6 +460,20 @@ def carve(h, d, bed, width, surface, cfg, valley):
     return np.minimum(h, chan)
 
 
+def hold_crests(x, z, pts, falls, d, seg, t):
+    """The land beside and behind the crest of a fall belongs to the water
+    above it: without this the banks of the deep bed below would cut the crest
+    away and let a lake behind it run dry. Changes d, seg and t in place."""
+    arc = _arc(pts)
+    for crest, foot, _ in reversed(falls):
+        ux, uz = (pts[foot] - pts[crest]) / max(float(np.hypot(*(pts[foot] - pts[crest]))), 1e-9)
+        rx, rz = x - pts[crest, 0], z - pts[crest, 1]
+        gone = np.hypot(rx, rz)
+        below = (seg >= crest) & (arc[np.maximum(seg, 0)] < arc[crest] + CREST_REACH_M)
+        hit = below & (rx * ux + rz * uz < 0.0) & (gone < CREST_REACH_M)
+        d[hit], seg[hit], t[hit] = gone[hit], max(crest - 1, 0), 1.0 if crest else 0.0
+
+
 def lake_rim(h, x, z, lk, channel, others=()):
     """Raises the ground outside a lake with a `rim` so the water has a bank
     all round: height_m above the level within a few steps, flat for width_m,
@@ -496,6 +511,7 @@ def _stage_rivers(ctx):
         valley = ln["kind"] == "river"
         reach = max(cfg["valley_m"] if valley else 0.0, wl["width"].max() / 2.0 + cfg["max_incision_m"] / tan_b)
         d, seg, t = geometry.polyline_nearest(ctx.grid, pts, reach)
+        hold_crests(ctx.x, ctx.z, pts, wl["falls"], d, seg, t)
         near = seg >= 0
         if near.any():
             k, tt = seg[near], t[near]

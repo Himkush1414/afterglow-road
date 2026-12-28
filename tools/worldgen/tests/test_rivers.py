@@ -109,6 +109,15 @@ class RiverTest(unittest.TestCase):
         apart = stages.step_bed(np.linspace(40.0, 27.0, 14), [(0, 1, 4), (6, 7, 10)])
         self.assertAlmostEqual(apart[4], 36.0, msg="separate falls do not share")
 
+    def test_the_banks_below_a_fall_leave_its_crest_standing(self):
+        pts = np.array([[0.0, 0.0], [10.0, 0.0], [20.0, 0.0], [21.5, 0.0], [40.0, 0.0]])
+        x, z = np.array([12.0, 19.0, 19.0, 23.0, 200.0]), np.array([12.0, 6.0, 14.0, 6.0, 9.0])
+        d, seg, t = np.array([12.0, 6.0, 14.0, 6.0, 9.0]), np.array([3, 2, 3, 3, 3]), np.full(5, 0.5)
+        stages.hold_crests(x, z, pts, [(2, 3, 4)], d, seg, t)
+        np.testing.assert_array_equal(seg, [1, 1, 1, 3, 3])  # beside and behind the crest: the water above it
+        np.testing.assert_array_equal(t, [1.0, 1.0, 1.0, 0.5, 0.5])
+        np.testing.assert_allclose(d[:3], np.hypot(x[:3] - 20.0, z[:3]))
+
     def test_the_water_file_names_the_falls(self):
         sk = self._stepped()
         rivers = {r["id"]: r for r in water.document(sk)["rivers"]}
