@@ -39,6 +39,15 @@ func test_the_whole_disc_is_seen_by_the_camera() -> void:
 			check(maxf(absf(p.x), absf(p.y)) <= _map.side_px() * 0.5, "%s: %s" % [open, p])
 
 
+func test_a_click_finds_the_place_that_is_seen_there() -> void:
+	_map.size = Vector2(1600, 900)
+	_map.big = true
+	for i in 12:
+		var v := Vector2.from_angle(TAU * i / 12.0) * (0.1 + 0.07 * i)
+		var back := _map.disc_point(_map.rim_point(v, 0.0, _map.tilt_now()), _map.tilt_now())
+		check(back.distance_to(v) < 0.001, "%s comes back as %s" % [v, back])
+
+
 func test_how_long_the_light_lasts() -> void:
 	var clock := GameClock.new()
 	tree.root.add_child(clock)
