@@ -163,7 +163,8 @@ func _show(
 
 ## The plants of `bed` on `node`: "type" of the ground cover "of" (a tuning
 ## group) at every [x, z] on the ground or [x, z, y] on the model, metres
-## from the entry's middle, not farther than "gone_m" from the eye.
+## from the entry's middle, or in "rows" (see row_spots), not farther than
+## "gone_m" from the eye.
 func _plant(node: Node3D, bed: Dictionary, world: WorldData, root: String) -> void:
 	var cfg: Dictionary = covers.get(bed.of, {})
 	if cfg.is_empty():
@@ -187,7 +188,10 @@ func _plant(node: Node3D, bed: Dictionary, world: WorldData, root: String) -> vo
 	var high: float = cfg.types[type].get("scale", [1.0, 1.0])[1]
 	var parts: Array[Array] = []
 	parts.resize(meshes.size())
-	for at: Array in bed.at:
+	var spots: Array = bed.get("at", [])
+	if bed.has("rows"):
+		spots = spots + row_spots(bed.rows, rng)
+	for at: Array in spots:
 		var spot := plant_spot(node, at, world)
 		var turned := Basis(Vector3.UP, rng.randf() * TAU).scaled(
 			Vector3.ONE * rng.randf_range(low, high) * float(bed.get("scale", 1.0))
@@ -209,6 +213,30 @@ func _plant(node: Node3D, bed: Dictionary, world: WorldData, root: String) -> vo
 		show.visibility_range_end = make.radius_m
 		show.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(show)
+
+
+## The places [x, z] of the plants of a field around the middle: rows "row_m"
+## apart over "size_m" [along, across], a plant every "step_m" in them. The
+## share "gone" is missing, whole patches of about "patch_m" as well as single
+## plants: a field nobody has tended for long.
+static func row_spots(rows: Dictionary, rng: RandomNumberGenerator) -> Array:
+	var out := []
+	var size := Vector2(float(rows.size_m[0]), float(rows.size_m[1]))
+	var step := float(rows.step_m)
+	var gone := float(rows.get("gone", 0.0))
+	var patches := FastNoiseLite.new()
+	patches.seed = rng.randi()
+	patches.frequency = 1.0 / float(rows.get("patch_m", 8.0))
+	var across := int(size.y / float(rows.row_m))
+	for i in across + 1:
+		var z := (float(i) - across / 2.0) * float(rows.row_m)
+		for k in int(size.x / step) + 1:
+			var x := k * step - size.x / 2.0
+			var bare := gone * (1.0 + 2.5 * patches.get_noise_2d(x, z))
+			var off := Vector2(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.12, 0.12)) * step
+			if rng.randf() >= bare:
+				out.append([x + off.x, z + off.y])
+	return out
 
 
 ## Where the plant of the entry `at` stands, seen from `node`.

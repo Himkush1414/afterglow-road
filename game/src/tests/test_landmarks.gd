@@ -168,6 +168,22 @@ func test_plants_grow_on_and_round_an_object() -> void:
 	check_eq(Landmarks.plant_spot(slab, [0.0, 0.0, 2.5], _world), Vector3(0, 2.5, 0), "on it")
 
 
+func test_a_field_stands_in_rows_with_gaps() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var rows := {"size_m": [20.0, 10.0], "row_m": 1.0, "step_m": 0.5}
+	var full := Landmarks.row_spots(rows, rng)
+	check_eq(full.size(), 41 * 11, "a plant every step of every row")
+	var far := 0.0
+	for at: Array in full:
+		far = maxf(far, absf(float(at[1]) - roundf(float(at[1]))))
+		check(absf(float(at[0])) < 10.3 and absf(float(at[1])) < 5.3, "inside the field")
+	check(far < 0.07, "close to its row")
+	rows["gone"] = 0.4
+	var left := Landmarks.row_spots(rows, rng).size()
+	check(left > full.size() * 0.35 and left < full.size() * 0.85, "gaps: %d left" % left)
+
+
 func test_a_simpler_model_takes_over_from_afar() -> void:
 	_slab()
 	var file := ""
