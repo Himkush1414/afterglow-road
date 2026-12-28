@@ -30,6 +30,9 @@ var grid_offset_m := 0.0
 ## corner and cells a side.
 var outer_corner_m := 0.0
 var outer_cells := 0
+## Metres per step of the heights of the outer ring (its mountains may be
+## higher than the map can store).
+var outer_scale := 0.0
 var regions_per_side := 0
 var tree_chunks_per_side := 0
 var samples := 0
@@ -80,6 +83,7 @@ func load_dir(from: String) -> bool:
 	tree_chunks_per_side = ceili(size_m / TREE_CHUNK_M)
 	_height_scale = float(m.get("height_scale", 0.0))
 	_height_offset = float(m.get("height_offset_m", 0.0))
+	outer_scale = float(m.get("outer_height_scale", _height_scale))
 	if size_m <= 0.0 or sample_m <= 0.0 or _height_scale <= 0.0:
 		errors.append("%s/meta.json: size, sample spacing or height scale missing" % from)
 		return false
@@ -193,6 +197,11 @@ func sample(i: int, j: int) -> float:
 ## Height of a u16 height code (height.bin, minmax.bin).
 func height_of_code(code: int) -> float:
 	return code * _height_scale - _height_offset
+
+
+## Height of a code of the outer ring.
+func outer_height_of_code(code: int) -> float:
+	return code * outer_scale - _height_offset
 
 
 ## Terrain height at engine (x, z), on the triangles of the heightmap

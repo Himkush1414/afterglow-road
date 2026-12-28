@@ -12,7 +12,8 @@ used:
             eased into one another, "wander_m", "per_m": how far the seam
             sways to both sides, and over what length},
    "outer": {"range": [from, to], "cells", "far_m": over how much of the ring
-             the land beyond two parts is eased},
+             the land beyond two parts is eased, "height_scale": metres per
+             step of its heights if not the map's (for higher mountains)},
    "parts": [{"dir": its world files, "sketch": its sketch, "at": [x, z] of its
               corner, "box": [x0, z0, x1, z1] in which it is used; at a seam
               its map has to go on for the width of the seam beyond it}]}
@@ -396,7 +397,9 @@ def join(plan, out_dir):
         start[:] = np.median(first.reshape(-1, 4), axis=0).astype(np.uint8)
         out["crowns.bin"] = files.compress(join_layer(parts, plan, "crowns.bin", cell, 4, start, True).tobytes())
     ring = outer_ring(parts, plan, height, sample)
-    out["outer.bin"] = files.compress(files.encode_height(ring, sk0).tobytes())
+    step = float(plan["outer"].get("height_scale", sk0["height_encoding"]["scale"]))
+    coarse = {"height_encoding": dict(sk0["height_encoding"], scale=step)}
+    out["outer.bin"] = files.compress(files.encode_height(ring, coarse).tobytes())
     ways, places = join_lists(parts, plan, height, sample)
     for name, doc in (("water.json", waters), ("roads.json", ways), ("pois.json", places)):
         out[name] = water.dumps(doc).encode("ascii")
@@ -408,6 +411,8 @@ def join(plan, out_dir):
         hashes[name] = hashlib.sha256(text).hexdigest()
     meta = files.meta(dict(sk0, size_m=plan["size_m"], origin_offset_m=parts[0].meta["origin_offset_m"]), hashes)
     meta.update(corner_m=plan["corner_m"], outer_corner_m=plan["outer"]["range"][0], outer_cells=plan["outer"]["cells"])
+    if "height_scale" in plan["outer"]:
+        meta["outer_height_scale"] = step
     files.write(os.path.join(out_dir, "meta.json"), files.meta_text(meta).encode("ascii"))
     # in metres from the corner, as the engine's check reads them
     points = files.height_points(height, dict(sk0, size_m=size))

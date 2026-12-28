@@ -1409,6 +1409,11 @@
 					},
 					"optional": true
 				},
+				"outer_snow_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
 				"outer_skirt_m": {
 					"type": "number",
 					"min": 0,
