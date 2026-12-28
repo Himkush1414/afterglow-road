@@ -23,11 +23,14 @@ func attach(player: Player, bag: InventoryUi, toasts: Toasts, saved: Variant) ->
 		list.append(ContentDB.recipe(StringName(id)))
 	for p in Camp.known():
 		list.append(RecipeDef.for_piece(p))
+	if ExploreMode.on():
+		list = every_item(list)
 	rules.setup(list, player.inventory)
 	if saved is Dictionary:
 		var gone := rules.load_save(saved)
 		if not gone.is_empty():
 			Log.warn("crafting", "saved recipes not in the content: %s" % ", ".join(gone))
+	rules.free = ExploreMode.on()
 	rules.learned.connect(_on_learned)
 	rules.site = SiteStock.new(player)
 	bag.craft.clock_now = player.clock_now
@@ -36,6 +39,28 @@ func attach(player: Player, bag: InventoryUi, toasts: Toasts, saved: Variant) ->
 	if not bag.craft.place_wanted.is_connected(place_wanted.emit):
 		bag.craft.place_wanted.connect(place_wanted.emit)
 	bag.follow_crafting(rules)
+
+
+## `list` without what is no item, and with a recipe that takes nothing for
+## every item that is only found (ExploreMode).
+static func every_item(list: Array[RecipeDef]) -> Array[RecipeDef]:
+	var made := {}
+	var out: Array[RecipeDef] = []
+	for r in list:
+		if r.piece != &"" or ContentDB.item(r.output) != null:
+			out.append(r)
+			made[r.output] = true
+	for id: String in ContentDB.ids("items"):
+		if not made.has(StringName(id)):
+			var r := RecipeDef.new()
+			r.id = StringName("found_" + id)
+			r.output = StringName(id)
+			r.qty = 1
+			r.station = &"hand"
+			r.time = 0.3
+			r.time_unit = &"s"
+			out.append(r)
+	return out
 
 
 func to_save() -> Dictionary:

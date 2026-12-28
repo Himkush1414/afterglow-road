@@ -255,7 +255,7 @@ func _show(r: RecipeDef, w: Dictionary) -> void:
 		b.tooltip_text = tr(def.name_key if def != null else "item." + String(o.item))
 		if b.icon == null:
 			b.text = b.tooltip_text + " " + b.text
-		var colour := InventoryUi.TEXT if have >= int(o.qty) else MISSING
+		var colour := InventoryUi.TEXT if have >= int(o.qty) or crafting.free else MISSING
 		for state: StringName in [&"font_color", &"font_hover_color", &"font_focus_color"]:
 			b.add_theme_color_override(state, colour)
 	var tool := w.tool as Label

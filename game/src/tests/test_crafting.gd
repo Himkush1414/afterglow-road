@@ -170,3 +170,25 @@ func test_known_recipes_are_saved() -> void:
 	check(other.is_new(&"r_chip") and not other.is_new(&"r_axe"), "looked at or not")
 	empty.take(ItemStack.of(_defs[&"log"]))
 	check(told.is_empty(), "not told again")
+
+
+func test_free_making_needs_and_uses_nothing() -> void:
+	_craft.free = true
+	var all := _craft.listed()
+	check_eq(all.size(), _craft.all().size(), "everything is listed by hand")
+	for r in all:
+		check(_craft.can_make(r), "%s without anything" % r.id)
+	_inv.take(ItemStack.of(_defs["fiber"], 5), true)
+	var item_of := func(id: StringName) -> ItemDef: return _defs.get(id)
+	for r in all:
+		if r.id == &"r_rope":
+			check(_craft.make(r, item_of) != null, "made")
+	check_eq(_inv.count_of(&"rope"), 1)
+	check_eq(_inv.count_of(&"fiber"), 5, "nothing was used")
+
+
+func test_every_item_can_be_had_in_explore_mode() -> void:
+	var list := PlayerCrafting.every_item([] as Array[RecipeDef])
+	check_eq(list.size(), ContentDB.ids("items").size())
+	var had := PlayerCrafting.every_item(list)
+	check_eq(had.size(), list.size(), "none twice")
