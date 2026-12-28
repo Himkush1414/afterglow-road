@@ -37,6 +37,10 @@
       beside the start place to the peak clears the terrain and every placed
       tree (canopy cylinder from ground to top). Exit 1 on a failure.
 
+  python3 -m tools.worldgen join --plan P.json --out DIR
+      Joins finished worlds into one larger world (see join.py). Exit 1 when
+      the plan does not fit together; then nothing is written.
+
   python3 -m tools.worldgen check-files --sketch S.json --dir DIR
       Checks every world file in DIR against its format and its hash in
       meta.json. Exit 1 on any error.
@@ -283,6 +287,17 @@ def check_files(args):
     return 1 if errors else 0
 
 
+def join_worlds(args):
+    from . import join
+
+    with open(args.plan, encoding="utf-8") as f:
+        errors = join.join(json.load(f), args.out)
+    for e in errors:
+        print(f"  {e}  FAIL")
+    print(f"JOIN: {'FAIL' if errors else 'PASS'} ({args.out})")
+    return 1 if errors else 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python3 -m tools.worldgen")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -320,8 +335,11 @@ def main(argv=None):
     cf = sub.add_parser("check-files", help="check written world files against their formats")
     cf.add_argument("--sketch", required=True)
     cf.add_argument("--dir", required=True)
+    jo = sub.add_parser("join", help="join finished worlds into one larger world")
+    jo.add_argument("--plan", required=True)
+    jo.add_argument("--out", required=True)
     args = ap.parse_args(argv)
-    commands = {"check-pois": check_pois, "water": write_water, "roads": write_roads, "generate": generate, "check-world": check_world, "check-vista": check_vista, "check-files": check_files}
+    commands = {"check-pois": check_pois, "water": write_water, "roads": write_roads, "generate": generate, "check-world": check_world, "check-vista": check_vista, "check-files": check_files, "join": join_worlds}
     return commands[args.cmd](args)
 
 
