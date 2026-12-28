@@ -54,6 +54,10 @@ const GLOW_STEP_DEG := 0.25
 ## Share of the fair weather clouds left once the sun is this far down.
 const NIGHT_CLOUD_SHARE := 0.0
 const NIGHT_CLOUDS_DEG := -9.0
+## Pale leaves lose their glow while the sun sinks between these heights:
+## the light of the dusk makes them white against the dark ground.
+const LEAVES_BRIGHT_DEG := 1.0
+const LEAVES_DARK_DEG := -6.0
 ## Cloud noise textures: side in pixels and FastNoiseLite settings
 ## (frequency per pixel, octaves, seed).
 const NOISE_SIDE := 512
@@ -351,9 +355,9 @@ static func saturation_at(cfg: Dictionary, sun_deg: float) -> float:
 	return lerpf(night, full, smoothstep(COLOUR_NONE_DEG, COLOUR_FULL_DEG, sun_deg))
 
 
-## 0 by day, 1 when it is as dark as it gets.
+## How dark pale leaves are: 0 by day, 1 at night.
 static func night_at(sun_deg: float) -> float:
-	return 1.0 - smoothstep(COLOUR_NONE_DEG, COLOUR_FULL_DEG, sun_deg)
+	return 1.0 - smoothstep(LEAVES_DARK_DEG, LEAVES_BRIGHT_DEG, sun_deg)
 
 
 ## Glow band strength at sun elevation `sun_deg`: 0 with the sun up, full
