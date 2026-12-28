@@ -129,12 +129,7 @@ func _plant(node: Node3D, bed: Dictionary, world: WorldData, root: String) -> vo
 	var parts: Array[Array] = []
 	parts.resize(meshes.size())
 	for at: Array in bed.at:
-		var spot := Vector3(float(at[0]), 0.0, float(at[1]))
-		if at.size() > 2:
-			spot.y = float(at[2])
-		else:
-			var on := node.transform * spot
-			spot.y = world.height_at(on.x, on.z) - node.position.y
+		var spot := plant_spot(node, at, world)
 		var turned := Basis(Vector3.UP, rng.randf() * TAU).scaled(
 			Vector3.ONE * rng.randf_range(low, high) * float(bed.get("scale", 1.0))
 		)
@@ -155,6 +150,17 @@ func _plant(node: Node3D, bed: Dictionary, world: WorldData, root: String) -> vo
 		show.visibility_range_end = make.radius_m
 		show.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(show)
+
+
+## Where the plant of the entry `at` stands, seen from `node`.
+static func plant_spot(node: Node3D, at: Array, world: WorldData) -> Vector3:
+	var spot := Vector3(float(at[0]), 0.0, float(at[1]))
+	if at.size() > 2:
+		spot.y = float(at[2])
+		return spot
+	var on := node.transform * spot
+	spot.y = world.height_at(on.x, on.z) - node.position.y
+	return spot
 
 
 func _look(look: Dictionary, root: String) -> StandardMaterial3D:

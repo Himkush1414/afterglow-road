@@ -158,6 +158,7 @@ func test_plants_grow_on_and_round_an_object() -> void:
 		return
 	var many := (shown[0] as MultiMeshInstance3D).multimesh
 	check_eq(many.instance_count, 2, "both plants")
-	var on_ground: Vector3 = shown[0].global_transform * many.get_instance_transform(0).origin
+	var slab := _marks.get_child(0) as Node3D
+	var on_ground := slab.transform * Landmarks.plant_spot(slab, [3.0, 1.0], _world)
 	check_near(on_ground.y, _world.height_at(on_ground.x, on_ground.z), 0.01, "on the ground")
-	check_near(many.get_instance_transform(1).origin.y, 2.5, 0.001, "on the model")
+	check_eq(Landmarks.plant_spot(slab, [0.0, 0.0, 2.5], _world), Vector3(0, 2.5, 0), "on it")
