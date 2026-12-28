@@ -162,6 +162,8 @@ def skeleton(rnd, tree, sp):
         for i, z in enumerate(p.z for p in trunk.points):
             if z < 0.1 * height:
                 trunk.radii[i] *= 1.0 + flare * (1.0 - z / (0.1 * height))
+        if trunk_spec.get("smooth", 1) > 1:
+            smooth(trunk, trunk_spec["smooth"])
         stems.append(trunk)
     branches = list(stems)
     parents = list(stems)
@@ -225,6 +227,29 @@ def reach_to(rnd, branch, start, first, end, r0, r1, spec, reach0):
         branch.points.append(q)
         branch.radii.append(r0 + (r1 - r0) * t**0.8)
         branch.reach.append(reach)
+    if spec.get("smooth", 1) > 1:
+        smooth(branch, spec["smooth"])
+    collar = spec.get("collar", 0.0)
+    if collar > 0.0:  # swells where it leaves its parent
+        for i, along in enumerate(branch.reach):
+            branch.radii[i] *= 1.0 + collar * math.exp(-(along - reach0) / (1.6 * r0))
+
+
+def smooth(branch, parts):
+    """Turns the corners of a branch into curves through the same points:
+    `parts` pieces for every segment (Catmull-Rom)."""
+    pts, radii, reach = branch.points, branch.radii, branch.reach
+    points, wide, along = [pts[0]], [radii[0]], [reach[0]]
+    for i in range(len(pts) - 1):
+        a, b = pts[max(i - 1, 0)], pts[i]
+        c, d = pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+        for k in range(1, parts + 1):
+            t = k / parts
+            q = (b * 2.0 + (c - a) * t + (a * 2.0 - b * 5.0 + c * 4.0 - d) * t * t + (b * 3.0 - a - c * 3.0 + d) * t**3) * 0.5
+            along.append(along[-1] + (q - points[-1]).length)
+            points.append(q)
+            wide.append(radii[i] + (radii[i + 1] - radii[i]) * t)
+    branch.points, branch.radii, branch.reach = points, wide, along
 
 
 def crown_axis(trunk, z):
@@ -432,13 +457,23 @@ def root_swell(roots, height, angle, phase):
     return 1.0 + roots["reach"] * fall * (0.3 + 0.7 * lobe * lobe)
 
 
-def tube(s, b, radial, ring_m, uv_m, max_reach, height, centre, half, roots=None, ends=False):
+def fluting(f, along, angle, phase):
+    """Factor on a branch's radius: ridges and hollows that wind slowly round
+    old wood, no two alike, and swell and fade along it."""
+    a = angle + f.get("twist", 0.0) * along
+    fold = math.sin(f["count"] * a + phase) + 0.6 * math.sin((f["count"] * 2 + 1) * a + 2.1 * phase + 0.35 * along)
+    fold += 0.5 * math.sin(2.0 * a - 1.3 * phase + 0.5 * along)
+    return 1.0 + f["depth"] * 0.5 * fold * (0.75 + 0.25 * math.sin(0.9 * along + phase))
+
+
+def tube(s, b, radial, ring_m, uv_m, max_reach, height, centre, half, roots=None, ends=False, flutes=None):
     """A tapered tube along a branch; the tip closes in a point. The bark
     texture goes round a whole number of times, the same all the way up, so
     it neither twists as the branch tapers nor shows a seam. A trunk with
     `roots` ("count", "height_m", "reach") swells into lobes at its foot and
     goes on "depth_m" below the ground. With `ends` both ends of a trunk are
-    closed (one that lies on the ground shows them)."""
+    closed (one that lies on the ground shows them). `flutes` ("count",
+    "depth", "twist") gives it the ridges of old wood."""
     places = ring_places(b, ring_m, roots)
     turns = max(1, round(2.0 * math.pi * b.radii[0] / uv_m))
     along = max(2.0 * math.pi * b.radii[0] / turns, 0.25 * uv_m)  # metres per repeat
@@ -461,8 +496,14 @@ def tube(s, b, radial, ring_m, uv_m, max_reach, height, centre, half, roots=None
             a = 2.0 * math.pi * i / radial
             n = side * math.cos(a) + other * math.sin(a)
             swell = root_swell(roots, p.z, a, phase) if roots else 1.0
+            lit = n
+            if flutes:
+                fold = fluting(flutes, reach, a, phase)
+                turned = (fluting(flutes, reach, a + 0.05, phase) - fluting(flutes, reach, a - 0.05, phase)) / 0.1
+                swell *= fold
+                lit = (n - (other * math.cos(a) - side * math.sin(a)) * turned / fold).normalized()
             s.verts.append(p + n * r * swell)
-            s.normals.append(n if swell < 1.05 else (n + UP * min(0.8, swell - 1.0)).normalized())
+            s.normals.append(lit if swell < 1.05 else (lit + UP * min(0.8, swell - 1.0)).normalized())
             s.uvs.append((i / radial * turns, (reach - b.reach[0]) / along))
             s.colors.append((b.phase, 0.0, 0.0 if b.level == 0 else min(1.0, reach / max_reach), min(1.0, ao)))
     rings = len(places)
@@ -604,10 +645,11 @@ def build_tier(rnd, branches, cl, tier, budget, tree, sp, k):
     max_reach = max([b.reach[-1] for b in branches if b.level > 0] or [1.0])
     bark = Surface()
     roots = sp["trunk"].get("roots")
+    flutes = {0: sp["trunk"].get("flutes"), 1: sp.get("limbs", {}).get("flutes")}
     for b in branches:
         if b.level <= tier["levels"]:
             radial = tier["radial"] if b.level == 0 else max(3, tier["radial"] // (2 * b.level))
-            tube(bark, b, radial, tier["ring_m"] * (1 + b.level), sp["uv_m"], max_reach, tree["height_m"], centre, half, roots if b.level == 0 else None, b.level == 0 and "lie_length_m" in sp["trunk"])
+            tube(bark, b, radial, tier["ring_m"] * (1 + b.level), sp["uv_m"], max_reach, tree["height_m"], centre, half, roots if b.level == 0 else None, b.level == 0 and "lie_length_m" in sp["trunk"], flutes.get(b.level))
     target = int(budget * tier.get("fill", sp["fill"]))  # a tier may use less than its maximum
     if bark.tris() > target:
         raise ValueError(f"{tree['id']} {tier}: bark uses {bark.tris()} of {target} triangles")
