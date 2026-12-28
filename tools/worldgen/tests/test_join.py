@@ -59,7 +59,7 @@ class JoinTest(unittest.TestCase):
             "corner_m": -512,
             "size_m": 1024,
             "seam": {"fade_m": 16, "wander_m": 1.6, "per_m": 80},
-            "outer": {"range": [-512 - 4 * cell, 512 + 4 * cell], "cells": int(1024 / cell) + 8, "far_m": 300},
+            "outer": {"range": [-512 - 4 * cell, 512 + 4 * cell], "cells": int(1024 / cell) + 8, "far_m": 300, "height_scale": 0.05},
             "parts": [
                 {"dir": at("east"), "sketch": at("sketch.json"), "at": [0, 0], "box": [11, 11, 512, 512]},
                 {"dir": at("west"), "sketch": at("sketch.json"), "at": [WEST, 0], "box": [-453, 11, 35, 512]},
@@ -87,7 +87,12 @@ class JoinTest(unittest.TestCase):
         self.assertEqual((self.meta["corner_m"], self.meta["size_m"]), (-512, 1024))
         self.assertEqual(self.meta["origin_offset_m"], 256, "nothing moves in the engine")
         k = self.meta["outer_cells"] + 1
-        self.assertEqual(self.read("outer.bin", "<u2", (k, k)).shape, (k, k))
+        ring = self.read("outer.bin", "<u2", (k, k)).astype(float)
+        self.assertEqual(self.meta["outer_height_scale"], 0.05)
+        ground = ring * 0.05 - self.meta["height_offset_m"]
+        known = files.decode_height(self.read("height.bin", "<u2", (513, 513)), self.sk)
+        self.assertLess(ground.max(), known.max() + 200.0, "the step is the one in the meta file")
+        self.assertGreater(ground.max(), known.min())
 
     def test_each_side_keeps_its_ground_and_the_seam_has_no_step(self):
         h = files.decode_height(self.read("height.bin", "<u2", (513, 513)), self.sk)

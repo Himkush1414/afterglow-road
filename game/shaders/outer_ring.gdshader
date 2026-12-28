@@ -12,6 +12,21 @@ uniform vec4 fields[FIELDS];
 uniform int field_count = 0;
 uniform vec3 field_green : source_color = vec3(0.37, 0.40, 0.20);
 uniform float origin_offset = 0.0;
+// Snow lies from about this height on where it is not too steep (0: none).
+uniform float snow_from_m = 0.0;
+
+// Gullies and ledges the coarse mesh has no room for: the slope of the noise
+// at two sizes, for steep ground.
+vec2 rock_slope(vec2 map) {
+	const vec2 OFF = vec2(0.006, 0.0);
+	vec2 g = vec2(0.0);
+	for (int i = 0; i < 2; i++) {
+		vec2 at = map / (i == 0 ? 2600.0 : 900.0);
+		float here = texture(ground_noise, at).r;
+		g += vec2(texture(ground_noise, at + OFF.xy).r - here, texture(ground_noise, at + OFF.yx).r - here);
+	}
+	return g / OFF.x;
+}
 
 varying vec3 v_colour;
 varying vec3 v_pos;
@@ -38,6 +53,17 @@ void fragment() {
 		vec3 field = mix(field_green * (0.75 + 0.5 * tufts), drift_colour(1, map, off, tufts), share);
 		colour = mix(colour, field, grown);
 	}
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float steep = 1.0 - smoothstep(0.80, 0.97, v_up);
+	vec2 g = rock_slope(map);
+	n = normalize(n - vec3(g.x, 0.0, g.y) * 0.13 * steep);
+	float worn = texture(ground_noise, map / 1100.0).g;
+	colour *= mix(1.0, 0.70 + 0.6 * worn, steep);
+	if (snow_from_m > 0.0) {
+		float lies = smoothstep(-60.0, 160.0, v_pos.y - snow_from_m - (worn - 0.5) * 420.0);
+		colour = mix(colour, vec3(0.80, 0.84, 0.90), lies * smoothstep(0.42, 0.66, n.y));
+	}
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = colour;
 	ROUGHNESS = 1.0;
 }

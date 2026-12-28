@@ -42,7 +42,7 @@ func setup(world: WorldData, layers: Array, means: Array[Color]) -> bool:
 	var heights := PackedFloat32Array()
 	heights.resize(n * n)
 	for i in n * n:
-		heights[i] = world.height_of_code(raw.decode_u16(i * 2))
+		heights[i] = world.outer_height_of_code(raw.decode_u16(i * 2))
 	var cfg := ContentDB.tuning("terrain")
 	var bands: Array = []
 	for b: Dictionary in cfg.get("outer_layers", []):
@@ -78,7 +78,8 @@ func setup(world: WorldData, layers: Array, means: Array[Color]) -> bool:
 	return true
 
 
-## Fields of flowers that go on outside the map (tuning terrain.outer_fields).
+## Fields of flowers that go on outside the map (tuning terrain.outer_fields)
+## and the height from which snow lies on the mountains (0: none).
 func _paint(mat: ShaderMaterial, world: WorldData, cfg: Dictionary) -> void:
 	var rows := PackedVector4Array()
 	rows.resize(MAX_FIELDS)
@@ -90,9 +91,10 @@ func _paint(mat: ShaderMaterial, world: WorldData, cfg: Dictionary) -> void:
 	mat.set_shader_parameter("fields", rows)
 	mat.set_shader_parameter("field_count", mini(fields.size(), MAX_FIELDS))
 	mat.set_shader_parameter("origin_offset", world.grid_offset_m)
+	mat.set_shader_parameter("ground_noise", ImageTexture.create_from_image(Terrain.noise_image()))
+	mat.set_shader_parameter("snow_from_m", float(cfg.get("outer_snow_m", 0.0)))
 	if fields.is_empty():
 		return
-	mat.set_shader_parameter("ground_noise", ImageTexture.create_from_image(Terrain.noise_image()))
 	var sets := FlowerDrifts.shader_sets(
 		[ContentDB.tuning("bloom"), ContentDB.tuning("field_bloom")]
 	)
