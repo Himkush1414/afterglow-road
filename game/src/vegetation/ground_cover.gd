@@ -25,7 +25,7 @@ static func add_to(game: Game) -> GrassField:
 	var small := ContentDB.tuning("flutterers")
 	if not small.is_empty():
 		var biomes := PackedInt32Array(small.biomes as Array)
-		var over := func(at: Vector3) -> bool: return biomes.has(game.world.biome_at(at.x, at.z))
+		var over := _dry_land.bind(game, biomes)
 		var on := _lively.bind(game, small)
 		game.add_child(Flutterers.create(small, on, over, game.world.height_at))
 	var birds := ContentDB.tuning("ground_birds")
@@ -36,13 +36,17 @@ static func add_to(game: Game) -> GrassField:
 	return fields[0]
 
 
-## Whether `at` lies in one of `biomes`, on dry land and clear of trees.
-static func _open_land(at: Vector3, game: Game, biomes: PackedInt32Array) -> bool:
+## Whether `at` lies in one of `biomes` and not in water.
+static func _dry_land(at: Vector3, game: Game, biomes: PackedInt32Array) -> bool:
 	return (
 		biomes.has(game.world.biome_at(at.x, at.z))
 		and game.water.depth_at(Vector3(at.x, game.world.height_at(at.x, at.z), at.z)) <= 0.0
-		and game.world.tree_cover_at(at.x, at.z) < 0.3
 	)
+
+
+## The same, clear of trees.
+static func _open_land(at: Vector3, game: Game, biomes: PackedInt32Array) -> bool:
+	return _dry_land(at, game, biomes) and game.world.tree_cover_at(at.x, at.z) < 0.3
 
 
 ## Height of the ground, or of the rock that lies on it, at engine x and z.
