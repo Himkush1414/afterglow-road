@@ -29,8 +29,10 @@ uniform float land_share : hint_range(0.0, 1.0) = 0.0;
 // Share of the leaf cards that cast no shadow: a crown lies in its own shadow
 // many times over, and each card costs in every cascade.
 const float SHADOW_THIN = 0.5;
-// A card turned further from the eye than this (cosine) is not drawn at all.
-const float EDGE_ON = 0.1;
+// A card turned further from the eye than x (cosine) is not drawn at all; up
+// to y some of its leaves are missing. SPOTS: patches across the atlas.
+const vec2 EDGE_ON = vec2(0.12, 0.42);
+const float SPOTS = 72.0;
 
 varying flat vec2 vis;
 varying flat float tint;
@@ -87,15 +89,18 @@ void fragment() {
 	vec4 a = vec4(1.0);
 	if (is_leaf) {
 		a = textureGrad(leaf_albedo, UV, dx, dy);
-		float cut = alpha_cut;
-		if (!IN_SHADOW_PASS) {
-			// A card seen along its edge is a smear of squeezed leaves: it thins
-			// out and leaves the others to be seen.
-			vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-			cut = mix(1.0, alpha_cut, smoothstep(EDGE_ON, 3.0 * EDGE_ON, abs(dot(face, VIEW))));
-		}
-		if (a.a < cut) {
+		if (a.a < alpha_cut) {
 			discard;
+		}
+		if (!IN_SHADOW_PASS) {
+			// A card seen along its edge is a smear of squeezed leaves: as it
+			// turns away it loses one leaf after the other.
+			vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+			vec2 spot = floor(UV * SPOTS);
+			float turn = fract(52.9829189 * fract(dot(spot, vec2(0.06711056, 0.00583715))));
+			if (abs(dot(face, VIEW)) < mix(EDGE_ON.x, EDGE_ON.y, turn)) {
+				discard;
+			}
 		}
 		if (IN_SHADOW_PASS && in_crown_gap(across_light, tree_id)) {
 			discard;
