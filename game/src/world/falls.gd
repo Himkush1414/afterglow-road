@@ -120,7 +120,8 @@ static func _shape(work: Dictionary) -> void:
 	work.bed = null
 	if ground.is_valid():
 		var key := int(absf(at.origin.x) * 7.0 + absf(at.origin.z))
-		var bed := FallBed.new(work.wide, work.drop, key)
+		var bank := func(x: float, run: float) -> float: return _under(x, -run, at, ground)
+		var bed := FallBed.new(work.wide, work.drop, key, bank)
 		work.bed = bed
 		work.rock = bed.mesh()
 		under = _over_bed.bind(bed, at, ground)
@@ -160,7 +161,7 @@ func _lay_bed(node: Node3D, mesh: Mesh, drop_m: float) -> void:
 	one.mesh = mesh
 	one.instance_count = 1
 	one.set_instance_transform(0, Transform3D.IDENTITY)
-	one.set_instance_custom_data(0, Color(0.75, 0.35, 0.02, -drop_m - 4.0))
+	one.set_instance_custom_data(0, Color(0.75, 0.35, -drop_m, -drop_m - 4.0))
 	var rock := MultiMeshInstance3D.new()
 	rock.name = "Rock"
 	rock.multimesh = one
@@ -177,6 +178,7 @@ func _lay_bed(node: Node3D, mesh: Mesh, drop_m: float) -> void:
 func _rock_look() -> ShaderMaterial:
 	if _rock == null:
 		_rock = RockKit.new().crag_material()
+		_rock.set_shader_parameter("wet_by_colour", true)
 	return _rock
 
 

@@ -20,6 +20,24 @@ func test_shoulders_hold_the_water() -> void:
 	check(side > middle + 0.2, "higher beside the water: %.2f over %.2f" % [side, middle])
 
 
+func test_boulders_lie_in_the_banks() -> void:
+	var bank := func(x: float, run: float) -> float: return 0.5 + absf(x) * 0.1 - run * 0.4
+	var bare := FallBed.new(5.0, 6.0, 11)
+	var bed := FallBed.new(5.0, 6.0, 11, bank)
+	var out := 0
+	var under := 0
+	for i in 60:
+		for side: float in [-1.0, 1.0]:
+			var x := side * (3.8 + (i % 10) * 0.4)
+			var run := -1.0 + (i / 10) * 0.8
+			out += int(bed.rock_at(x, run) > float(bank.call(x, run)))
+			under += int(bare.rock_at(x, run) > float(bank.call(x, run)))
+	check(out > under + 8, "%d places with rock, %d without banks" % [out, under])
+	check(out < 100, "ground between them (%d of 120)" % out)
+	check_eq(bed.wet_at(0.0), 1.0, "wet under the water")
+	check_eq(bed.wet_at(4.0), 0.0, "dry in the bank")
+
+
 func test_the_same_seed_makes_the_same_rock() -> void:
 	var one := FallBed.new(4.0, 3.0, 5)
 	var same := FallBed.new(4.0, 3.0, 5)
