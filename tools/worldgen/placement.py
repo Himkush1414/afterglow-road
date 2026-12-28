@@ -270,10 +270,22 @@ def place_trees(ctx, table, gd=None, cell_m=CELL_M):
     count = rec["model"].size
     rec["yaw"] = rng.integers(0, 256, count, dtype=np.uint8)
     rec["scale"] = rng.integers(0, 256, count, dtype=np.uint8)
+    if "growth" in cfg:
+        rec["scale"] = grown(rec["scale"], rec["z"], cfg["growth"])
     if "shore_m" not in cfg:
         return rec
     dry = on_dry_ground(rec["x"], rec["z"], ctx.layers["height"], ctx.grid.sample_m, sk)
     return {k: v[dry] for k, v in rec.items()}
+
+
+def grown(scale, z, growth):
+    """Scale bytes (0..255 of the range of sizes) of a wood that grows taller
+    along the map: "growth" = [[z, low, high], ...] says from which share of
+    the range to which the trees at z reach, evenly between the rows."""
+    rows = np.array(sorted(growth), dtype=np.float64)
+    low, high = (np.interp(z, rows[:, 0], rows[:, k]) for k in (1, 2))
+    share = np.asarray(scale, dtype=np.float64) / 255.0
+    return np.clip(np.floor((low + (high - low) * share) * 255.0 + 0.5), 0, 255).astype(np.uint8)
 
 
 def on_dry_ground(x, z, height, sample_m, sk):
