@@ -32,6 +32,12 @@ const KEYS: Array[String] = [
 	"stick_deg_s",
 ]
 
+## The eye stays this far over the land, here and at these places around it.
+const LAND_CLEAR_M := 0.3
+const LAND_LOOK: Array[Vector3] = [
+	Vector3.ZERO, Vector3(0.0, 0.0, -0.35), Vector3(-0.3, 0.0, -0.1), Vector3(0.3, 0.0, -0.1)
+]
+
 var errors: PackedStringArray = []
 var motor: PlayerMotor
 ## Look angles in radians: yaw 0 faces −Z (turning left is positive),
@@ -56,6 +62,9 @@ var reads_input := true
 ## then, not what is in the middle.
 var aim := Vector2.INF
 
+## Height of the land at engine x, z, or unset: the eye stays over it.
+var land_at := Callable()
+
 ## Eye height while the player rests on the ground, metres; 0: on their feet.
 var rest_eye_m := 0.0
 
@@ -67,6 +76,8 @@ var _rest_ms := 0.0
 var _gaze_pitch := 0.0
 var _gaze_s := 0.0
 var _head_bob := 0.0
+## How far the view leans up or down with the slope now, radians.
+var _slope := 0.0
 
 
 ## Follows `motor` with the "camera" tuning group; false with `errors`.
@@ -165,9 +176,40 @@ func update_view(delta: float) -> void:
 		)
 		eye = stable.lerp(head_eye, _head_bob)
 	eye_offset = eye + flat * Vector3(0.0, 0.0, -low_pitch_shift_m() - lean_m)
-	var turn := flat * Basis(Vector3.RIGHT, pitch) * kick.advance(delta)
+	var lo := deg_to_rad(float(_cfg.pitch_min_deg))
+	var hi := deg_to_rad(float(_cfg.pitch_max_deg))
+	var tilt := clampf(pitch + _lean_with_slope(delta), lo, hi)
+	eye_offset.y += _lift_over_land(base + eye_offset, flat)
+	var turn := flat * Basis(Vector3.RIGHT, tilt) * kick.advance(delta)
 	global_transform = Transform3D(turn, base + eye_offset)
 	motor.yaw = yaw
+
+
+## The view follows a slope: up it looks up, down it looks down, by a share of
+## its angle and slowly, so that uneven ground does not make it nod. None with
+## reduced motion or without the "slope" numbers.
+func _lean_with_slope(delta: float) -> float:
+	var cfg: Dictionary = _cfg.get("slope", {})
+	if cfg.is_empty() or bool(Settings.get_value("access", "reduce_motion")):
+		_slope = 0.0
+		return 0.0
+	var most := deg_to_rad(float(cfg.max_deg))
+	var want := 0.0
+	if not motor.is_swimming() and rest_eye_m <= 0.0:
+		want = clampf(motor.grade * float(cfg.share), -most, most)
+	_slope = lerpf(want, _slope, exp(-delta / maxf(float(cfg.follow_s), 0.01)))
+	return _slope
+
+
+## How much higher an eye at `eye` must be to stay over the land around it.
+func _lift_over_land(eye: Vector3, flat: Basis) -> float:
+	if not land_at.is_valid():
+		return 0.0
+	var need := 0.0
+	for off: Vector3 in LAND_LOOK:
+		var at := eye + flat * off
+		need = maxf(need, float(land_at.call(at.x, at.z)) + LAND_CLEAR_M - eye.y)
+	return need
 
 
 ## Forward shift when looking down past low_pitch_deg, so the chest is seen

@@ -2696,6 +2696,23 @@
 				}
 			}
 		},
+		"tuning_view_slope": {
+			"type": "object",
+			"fields": {
+				"share": {
+					"type": "number",
+					"min": 0
+				},
+				"max_deg": {
+					"type": "number",
+					"min": 0
+				},
+				"follow_s": {
+					"type": "number",
+					"min": 0.01
+				}
+			}
+		},
 		"tuning_view_kick": {
 			"type": "object",
 			"fields": {
@@ -2736,6 +2753,10 @@
 			"fields": {
 				"kick": {
 					"type": "tuning_view_kick",
+					"optional": true
+				},
+				"slope": {
+					"type": "tuning_view_slope",
 					"optional": true
 				},
 				"stand_eye_m": {
