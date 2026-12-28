@@ -8009,6 +8009,22 @@
 			"spec": {
 				"type": "object",
 				"fields": {
+					"ways": {
+						"type": "list",
+						"optional": true,
+						"of": {
+							"type": "list",
+							"min_len": 2,
+							"of": {
+								"type": "list",
+								"min_len": 2,
+								"of": {
+									"type": "number",
+									"min": 0
+								}
+							}
+						}
+					},
 					"places": {
 						"type": "list",
 						"of": {
