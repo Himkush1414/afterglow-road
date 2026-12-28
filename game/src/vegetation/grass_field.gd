@@ -16,7 +16,9 @@ extends Node3D
 ## any of those checks, so a hole only removes plants and never moves the
 ## others. With "patches" in the tuning the density swings between lush and
 ## bare stretches (noise "size_m" wide, never below the share "least"); the
-## mean stays the same. A type's own "water_depth_max_m" lets it stand in
+## mean stays the same. With "bunch" the plants stand together, `plants` at a
+## time within radius_m of a middle, the tallest there; the share "loose"
+## stands alone. A type's own "water_depth_max_m" lets it stand in
 ## deeper water than the rest, and its "slope_max_deg" keeps it off steeper
 ## ground away from water. All numbers come from the "grass" tuning.
 ##
@@ -325,6 +327,9 @@ func _fill_patterns(cap: int) -> void:
 		var v := PackedFloat32Array()
 		v.resize(PATTERNS * cap)
 		arrays.append(v)
+	var bunch: Dictionary = _cfg.get("bunch", {})
+	var together := int(bunch.get("plants", 1))
+	var middle := Vector2.ZERO
 	for k in PATTERNS * cap:
 		var yaw := rng.randf() * TAU
 		var row := [
@@ -339,6 +344,18 @@ func _fill_patterns(cap: int) -> void:
 			rng.randf(),
 			rng.randf(),
 		]
+		if together > 1:
+			if k % cap % together == 0:
+				middle = Vector2(rng.randf(), rng.randf()) * SUB_M
+			if rng.randf() >= float(bunch.get("loose", 0.0)):
+				var out := sqrt(rng.randf())
+				var at := (
+					middle + Vector2.from_angle(rng.randf() * TAU) * out * float(bunch.radius_m)
+				)
+				# round the edge: never outside the sub-cell
+				row[0] = fposmod(at.x, SUB_M)
+				row[1] = fposmod(at.y, SUB_M)
+				row[7] = lerpf(1.0, float(row[7]) * 0.6, out)
 		for a in 10:
 			arrays[a][k] = row[a]
 	_p_x = arrays[0]
