@@ -25,6 +25,12 @@ var blocks_rain: bool
 var opening: StringName
 ## A wall that is not the same from both ends (a gable): it can be turned.
 var handed: bool
+## What a free piece does once it is set up (Camp.USES), &"" for nothing.
+var use: StringName
+## Stands upright on a slope, on a footing, instead of lying along it.
+var upright: bool
+## Places of a box or rack, litres of a barrel; 0: the usual.
+var holds: int
 var scene: String
 var ghost_scene: String
 
@@ -49,6 +55,9 @@ static func from_dict(d: Dictionary) -> PieceDef:
 	p.blocks_rain = d.blocks_rain
 	p.opening = StringName(str(d.get("opening", "")))
 	p.handed = bool(d.get("handed", false))
+	p.use = StringName(str(d.get("use", "")))
+	p.upright = bool(d.get("upright", false))
+	p.holds = int(d.get("holds", 0))
 	p.scene = d.scene
 	p.ghost_scene = d.ghost_scene
 	return p

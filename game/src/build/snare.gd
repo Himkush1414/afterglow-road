@@ -18,6 +18,9 @@ const CORD := Color("#a08a63")
 
 var uid := 0
 var name_key := ""
+## The piece it was set up as, and its model when it is not a noose.
+var piece := &"snare"
+var look: Node3D
 ## Game minute of the catch; -1: it is set and empty.
 var caught_gmin := -1.0
 ## Catches it still survives.
@@ -43,8 +46,11 @@ func _ready() -> void:
 	interactable.name_key = name_key
 	interactable.hold_key = "prompt.pack"
 	add_child(interactable)
-	_set.add_child(model(true))
-	_sprung.add_child(model(false))
+	if look != null:
+		add_child(look)
+	else:
+		_set.add_child(model(true))
+		_sprung.add_child(model(false))
 	if not _look.is_empty():
 		var body := AnimalBody.new()
 		body.setup(_look)
