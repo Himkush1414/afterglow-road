@@ -49,7 +49,7 @@ void fragment() {
 	if (grown > 0.0) {
 		float tufts = texture(ground_noise, map / 210.0).r;
 		float off = distance(v_pos, CAMERA_POSITION_WORLD);
-		float share = clamp(drift_share[1] * drift_far[1] + (tufts - 0.5) * 0.5, 0.0, 1.0);
+		float share = clamp(drift_share[1] * drift_far[1] + (tufts - 0.5) * 0.5, 0.0, 1.0) * drift_grown(1, map);
 		vec3 field = mix(field_green * (0.75 + 0.5 * tufts), drift_colour(1, map, off, tufts), share);
 		colour = mix(colour, field, grown);
 	}
