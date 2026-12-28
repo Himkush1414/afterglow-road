@@ -47,8 +47,9 @@ func _at(image: Image, uv: Vector2) -> float:
 	return image.get_pixel(posmod(int(uv.x * side), side), posmod(int(uv.y * side), side)).r
 
 
-func test_it_is_night_when_colours_are_gone() -> void:
+func test_pale_leaves_darken_with_the_dusk() -> void:
 	check_eq(SkyDome.night_at(20.0), 0.0, "day")
 	check_eq(SkyDome.night_at(-20.0), 1.0, "night")
-	var dusk := SkyDome.night_at(-6.0)
+	check_eq(SkyDome.night_at(-7.0), 1.0, "dark soon after sunset")
+	var dusk := SkyDome.night_at(-2.5)
 	check(dusk > 0.2 and dusk < 0.8, "dusk %.2f" % dusk)
