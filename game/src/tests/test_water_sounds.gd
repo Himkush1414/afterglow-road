@@ -54,3 +54,11 @@ func test_every_name_is_an_event() -> void:
 	var cfg: Dictionary = ContentDB.tuning("audio").get("water", {})
 	for kind: String in cfg.get("by_kind", {}):
 		check(Audio.has(StringName(cfg.by_kind[kind])), kind)
+
+
+func test_the_nearest_fall_is_heard() -> void:
+	_w._cfg = CFG.merged({"fall_m": 80.0})
+	_w.falls = [Vector3(60, 0, 0), Vector3(0, 0, 30), Vector3(500, 0, 0)]
+	check_eq(_w.nearest_fall(Vector3.ZERO), Vector3(0, 0, 30))
+	check_eq(_w.nearest_fall(Vector3(460, 0, 0)), Vector3(500, 0, 0))
+	check_eq(_w.nearest_fall(Vector3(250, 0, 0)), Vector3.INF, "too far")

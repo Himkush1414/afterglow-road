@@ -122,4 +122,6 @@ func _hear_water(cfg: Dictionary) -> void:
 	add_child(w)
 	if w.setup(cfg):
 		w.kind_at = _game.water.kind_at
+		for f: Dictionary in _game.water.falls:
+			w.falls.append(f.at - Vector3(0.0, float(f.drop_m), 0.0))
 		w.ear = func() -> Vector3: return _game.player.motor.global_position

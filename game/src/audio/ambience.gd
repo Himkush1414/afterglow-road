@@ -3,7 +3,10 @@ extends Node
 ## The sound of the place and the weather (19 §2.2): wind, trees, grass, rain
 ## on what is overhead, birds by day and insects by night. Every LOOK_S it
 ## works out how loud each bed should be (`targets`) and moves there over
-## "fade_s". Numbers: the "ambience" object of the "audio" tuning.
+## "fade_s". Numbers: the "ambience" object of the "audio" tuning. Optional:
+## "night_wind" and "night_insects", what is left of a gentle wind and of the
+## insects at night, and "spells" {"gap_s", "share"}: a gentle wind is heard
+## only now and then, about every gap_s, for that share of the time.
 
 const KEYS: Array[String] = [
 	"fade_s",
@@ -49,6 +52,7 @@ class Scene:
 	var roof := ""  # Shelter kind, "" in the open
 	var enclosure := 0.0
 	var time_h := 12.0
+	var spell := 1.0  # how much of a gentle wind is heard just now, 0..1
 
 
 ## Callable() -> Scene.
@@ -90,6 +94,7 @@ func _process(delta: float) -> void:
 	if _look_s <= 0.0:
 		_look_s = LOOK_S
 		var s: Scene = scene_now.call()
+		s.spell = spell_at(Time.get_ticks_msec() / 1000.0)
 		_want = targets(s)
 		_gust(s)
 	var step := delta / float(_cfg.fade_s)
@@ -100,26 +105,42 @@ func _process(delta: float) -> void:
 	_filter.cutoff_hz = lerpf(_filter.cutoff_hz, hz, clampf(step * 2.0, 0.0, 1.0))
 
 
+## How much of a gentle wind is heard at `seconds`: it comes and goes, never
+## twice alike, and is gone in between.
+func spell_at(seconds: float) -> float:
+	var spells: Dictionary = _cfg.get("spells", {})
+	if spells.is_empty():
+		return 1.0
+	var t := TAU * seconds / float(spells.gap_s)
+	var wave := 0.5 + 0.35 * sin(t) + 0.15 * sin(t * 0.37 + 1.7)
+	var from := 1.0 - float(spells.share)
+	return smoothstep(from - 0.12, from + 0.2, wave)
+
+
 ## How loud every bed should be in `s`, 0..1 of its level. "indoors" is 1
 ## where the walls keep the sound out.
 func targets(s: Scene) -> Dictionary:
 	var out := {}
 	var w := s.wind_ms
-	var free := 0.3 + 0.7 * clampf(s.exposure, 0.0, 1.0)
+	var day := smoothstep(4.5, 6.0, s.time_h) * (1.0 - smoothstep(19.5, 21.0, s.time_h))
+	# a gentle wind comes in spells and rests at night, a strong one is heard
+	var gentle := s.spell * lerpf(float(_cfg.get("night_wind", 1.0)), 1.0, day)
+	var heard := lerpf(gentle, 1.0, smoothstep(6.0, 10.0, w))
+	var free := (0.3 + 0.7 * clampf(s.exposure, 0.0, 1.0)) * heard
 	out[&"wind_low"] = (
 		free * lerpf(0.35, 1.0, smoothstep(0.5, 3.0, w)) * (1.0 - smoothstep(5.0, 9.0, w))
 	)
 	out[&"wind_mid"] = free * smoothstep(4.0, 7.0, w) * (1.0 - smoothstep(11.0, 15.0, w))
 	out[&"wind_high"] = free * smoothstep(10.0, 15.0, w)
-	var trees := s.cover * pow(clampf(w / 12.0, 0.0, 1.0), 0.8)
+	var trees := heard * s.cover * pow(clampf(w / 12.0, 0.0, 1.0), 0.8)
 	out[&"wind_trees_needle"] = trees if s.needles else 0.0
 	out[&"wind_trees_leaf"] = 0.0 if s.needles else trees
-	out[&"wind_grass"] = s.grass * (1.0 - s.cover) * clampf(w / 10.0, 0.0, 1.0)
+	out[&"wind_grass"] = heard * s.grass * (1.0 - s.cover) * clampf(w / 10.0, 0.0, 1.0)
 	var dry := 1.0 - smoothstep(0.02, 0.3, s.rain)
 	var calm := 1.0 - 0.7 * smoothstep(4.0, 13.0, w)
-	var day := smoothstep(4.5, 6.0, s.time_h) * (1.0 - smoothstep(19.5, 21.0, s.time_h))
 	out[&"amb_birds"] = day * dry * calm * lerpf(0.35, 1.0, s.cover) * _early(s.time_h)
-	out[&"amb_night"] = (1.0 - day) * dry * calm * (0.4 if s.needles else 1.0)
+	var insects := float(_cfg.get("night_insects", 1.0)) * (0.4 if s.needles else 1.0)
+	out[&"amb_night"] = (1.0 - day) * dry * calm * insects
 	var warm := smoothstep(8.5, 11.0, s.time_h) * (1.0 - smoothstep(17.0, 19.5, s.time_h))
 	out[&"amb_meadow_day"] = warm * dry * calm * s.grass * (1.0 - s.cover)
 	_rain(s, out)

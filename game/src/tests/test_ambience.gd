@@ -115,3 +115,29 @@ func test_every_bed_is_an_event() -> void:
 		Ambience.BEDS + ([&"thunder_near", &"thunder_far", &"wind_gust"] as Array[StringName])
 	):
 		check(Audio.has(id), id)
+
+
+func test_a_quiet_night() -> void:
+	_a._cfg = CFG.merged({"night_wind": 0.2, "night_insects": 0.1})
+	var day := _loud({"wind_ms": 3.0, "cover": 0.8, "time_h": 12.0})
+	var night := _loud({"wind_ms": 3.0, "cover": 0.8, "time_h": 0.0})
+	for id: StringName in [&"wind_low", &"wind_trees_leaf"]:
+		check(night[id] < day[id] * 0.25, "%s %.2f, by day %.2f" % [id, night[id], day[id]])
+	check(night[&"amb_night"] <= 0.1, "hardly an insect")
+	var storm := _loud({"wind_ms": 14.0, "time_h": 0.0})
+	check_near(
+		storm[&"wind_high"], _loud({"wind_ms": 14.0})[&"wind_high"], 1e-6, "a storm is heard"
+	)
+
+
+func test_a_gentle_wind_comes_in_spells() -> void:
+	check_eq(_a.spell_at(5.0), 1.0, "always, unless asked for")
+	_a._cfg = CFG.merged({"spells": {"gap_s": 60.0, "share": 0.4}})
+	var still := 0
+	var full := 0
+	for i in 600:
+		var v := _a.spell_at(i * 2.0)
+		still += int(v < 0.05)
+		full += int(v > 0.6)
+	check(still > 200, "silent %d of 600" % still)
+	check(full > 100, "heard %d of 600" % full)
