@@ -26,6 +26,9 @@ A crown is one of three kinds ("crown": {"kind"}):
   leaves the trunk "limb_deg" below it, as thick as its share of the leaf
   mass asks for (the limbs' sections add up to the trunk's, "pipe" times),
   with "twigs" thinner branches into the cloud. Cards lie on the clouds.
+  The limbs of the upper crown leave the trunk over the "spread" share of its
+  length in the crown, and with "leader" (trunk) the trunk thins to that share
+  of its radius as they leave.
 - "sprays": "branches" stand around the trunk from "base" up, as long as the
   outline allows, bent by "droop" and "rise"; flat cards lie along them.
 - "spread": a wide low dome for old single trees. "limbs" heavy limbs leave
@@ -95,6 +98,7 @@ class Branch:
         self.radii = []
         self.reach = []
         self.children = 0
+        self.closed = level > 0  # its tip ends in a point
 
 
 def unit_random(rnd):
@@ -263,6 +267,25 @@ def crown_axis(trunk, z):
     return pts[-1], trunk.radii[-1], trunk.reach[-1]
 
 
+def lead(trunk, low, thin):
+    """Above the height `low` the trunk loses what the limbs take away and ends
+    as a thin leader, `thin` of its radius."""
+    top = trunk.points[-1].z
+    for i, p in enumerate(trunk.points):
+        if p.z > low:
+            s = min(1.0, (p.z - low) / max(top - low, 1e-6))
+            trunk.radii[i] *= math.sqrt(1.0 - (1.0 - thin * thin) * s**1.2)
+    trunk.closed = True
+
+
+def limb_height(z, lowest, top, down):
+    """Height at which a limb leaves the trunk: `z`, not under `lowest`. Limbs
+    that would leave above the `top` do so the share `down` below it, one after
+    the other instead of all in one point."""
+    z = max(z, lowest)
+    return z if z <= top else top - max(0.0, top - lowest) * down
+
+
 def cloud_crown(rnd, branches, tree, sp):
     """Leaf clouds {c, r (x y z half axes), phase, reach} and their limbs."""
     c = sp["crown"]
@@ -291,7 +314,7 @@ def cloud_crown(rnd, branches, tree, sp):
         side = math.hypot(centre.x - axis.x, centre.y - axis.y)
         drop = side * math.tan(math.radians(rnd.uniform(*limb["limb_deg"])))
         lowest = limb.get("lowest", 0.9) * z0
-        z = min(max(centre.z - drop, lowest), stem.points[-1].z * 0.97)
+        z = limb_height(centre.z - drop, lowest, stem.points[-1].z * 0.97, limb.get("spread", 0.0) * q["phase"])
         start, r_at, reach = crown_axis(stem, z)
         out_dir = Vector((centre.x - start.x, centre.y - start.y, 0.0))
         out_dir = out_dir.normalized() if out_dir.length > 1e-3 else Vector((1.0, 0.0, 0.0))
@@ -312,6 +335,9 @@ def cloud_crown(rnd, branches, tree, sp):
             reach_to(rnd, k, p, d + v * 0.5, end, max(limb["min_r_m"] * 0.5, pr * 0.55), limb["min_r_m"] * 0.4, limb, preach)
             b.children += 1
             branches.append(k)
+    if "leader" in sp["trunk"]:
+        for stem in stems:
+            lead(stem, limb.get("lowest", 0.9) * z0, sp["trunk"]["leader"])
     return out
 
 
@@ -514,7 +540,7 @@ def tube(s, b, radial, ring_m, uv_m, max_reach, height, centre, half, roots=None
         r0, r1 = base + j * (radial + 1), base + (j + 1) * (radial + 1)
         for i in range(radial):
             s.faces.append((r0 + i, r0 + i + 1, r1 + i + 1, r1 + i))
-    if b.level > 0:  # cap the tip
+    if b.closed:  # cap the tip
         tip, d, _, reach = point_at(b, 1.0)
         k = len(s.verts)
         s.verts.append(tip + d * b.radii[-1])
@@ -811,4 +837,5 @@ def main():
         f.write(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
 
 
-main()
+if __name__ == "__main__":  # Blender runs the file as a script
+    main()
