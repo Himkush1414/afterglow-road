@@ -590,8 +590,10 @@ def block(s, rnd, p):
     for k in range(p.get("chimneys", 0)):
         u = wide * (k + 0.7) / (p["chimneys"] + 0.4)
         w = walls[0] if k % 2 else walls[2]
-        base = eave + rise * 0.35
-        pbox(s, w, u - 0.9, u + 0.9, base, eave + rise + 2.6, -deep * 0.30, -deep * 0.30 + 1.3, back=True)
+        if w is walls[2]:
+            u = wide - u  # that wall runs the other way
+        # from the ground up: it is seen where the roof is gone
+        pbox(s, w, u - 0.9, u + 0.9, y0, eave + rise + 2.6, -deep * 0.30, -deep * 0.30 + 1.3, back=True)
         pbox(s, w, u - 1.05, u + 1.05, eave + rise + 2.6, eave + rise + 3.0, -deep * 0.30 - 0.15, -deep * 0.30 + 1.45, back=True)
 
 

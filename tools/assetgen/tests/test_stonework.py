@@ -130,6 +130,13 @@ class Stonework(unittest.TestCase):
         high = np.asarray(shell.pos)[:, 1].max()
         self.assertAlmostEqual(high, 2.0, delta=0.05)
 
+    def test_chimneys_stand_on_the_ground_apart_from_each_other(self):
+        bare = stonework.build(model(HALL))["all"]
+        shell = stonework.build(model(dict(HALL, chimneys=2)))["all"]
+        for x in (-6.25, 6.25):  # past the windows' pillars, above the sills
+            ray = ((x + 0.3, 7.03, 30), (0, 0, -1))
+            self.assertEqual(len(hits(shell, *ray)) - len(hits(bare, *ray)), 2, "front and back of the stack at %s" % x)
+
     def test_same_seed_same_file_and_groups_are_meshes(self):
         spec = model(dict(CURTAIN, group="a"), dict(TOWER, group="b"))
         one, two = (stonework.glb_bytes(stonework.build(spec)) for _ in range(2))
