@@ -117,6 +117,11 @@ class Stonework(unittest.TestCase):
                 ways = [np.array([x, y, z]) - at for x in range(-14, 15, 4) for y in (1, 3.2, 6, 11, 17, 21) for z in (-5, 0.3, 5)]
                 self.assertTrue(all(first_faces_look_back(shell, at, ways)), (part.get("roof"), at))
 
+    def test_a_bridge_can_join_a_low_and_a_high_bank(self):
+        shell = stonework.build(model(dict(BRIDGE, ends=[6, 12], deck=11)))["all"]
+        for x, y in ((-29.9, 6), (0.0, 11), (29.9, 12)):
+            self.assertAlmostEqual(40 - hits(shell, (x, 40, 0.1), (0, -1, 0))[0], y, delta=0.15)
+
     def test_same_seed_same_file_and_groups_are_meshes(self):
         spec = model(dict(CURTAIN, group="a"), dict(TOWER, group="b"))
         one, two = (stonework.glb_bytes(stonework.build(spec)) for _ in range(2))
