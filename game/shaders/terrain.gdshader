@@ -11,6 +11,7 @@ render_mode world_vertex_coords, cull_disabled;
 
 #include "res://shaders/common/cloud_shadow.gdshaderinc"
 #include "res://shaders/common/land_colour.gdshaderinc"
+#include "res://shaders/common/area_look.gdshaderinc"
 
 uniform sampler2D height_tex : filter_nearest, repeat_disable;
 uniform sampler2D normal_tex : filter_linear, repeat_disable;
@@ -444,7 +445,7 @@ void fragment() {
 			soaked = max(soaked, band);
 		}
 	}
-	ALBEDO = albedo * dark * (1.0 - 0.45 * puddle);
+	ALBEDO = looked(albedo, area_look(v_pos.xz)) * dark * (1.0 - 0.45 * puddle);
 	ROUGHNESS = mix(mix(rough, wet_roughness, soaked), 0.08, puddle);
 	ROUGHNESS = mix(ROUGHNESS, 0.52, film);  // smoother would glitter
 	// the sky map knows no trees: a puddle under them must not shine white

@@ -103,6 +103,8 @@ var birds: Birds = null
 var eye_light := EyeLight.new()
 ## The air of the land the viewer is in ("place_haze" of the environment tuning).
 var place_haze := PlaceHaze.new()
+## The colours of the stretch of land the viewer is in ("area_looks" tuning).
+var area_looks := AreaLooks.new()
 ## Mist banks and low clouds (null: content without them).
 var mist: MistBanks = null
 ## Low clouds on far mountains (the "far" part of the "mist" tuning).
@@ -114,7 +116,10 @@ var _clock: GameClock
 var _lights: SkyLights
 var _ramp: SkyRamp
 var _next := {}
+var _air := AreaLooks.PLAIN
 var _shown_gmin := -1
+## Where the viewer is, for the look of the land there.
+var _eye := Vector3.ZERO
 ## Cloud drift (metres) at the shaders' time _drift_t0, continued since
 ## with _drift_wind.
 var _drift := Vector2.ZERO
@@ -190,7 +195,8 @@ func _process(delta: float) -> void:
 		_measure_time.call_deferred()
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam != null:
-		viewer_y = cam.global_position.y
+		_eye = cam.global_position
+		viewer_y = _eye.y
 	var g := int(_clock.now_gmin)
 	if g != _shown_gmin:
 		show_minute(g)
@@ -208,6 +214,8 @@ func _process(delta: float) -> void:
 
 ## The land whose shade and haze the picture follows.
 func know_land(world: WorldData) -> void:
+	area_looks = AreaLooks.of(ContentDB.tuning("area_looks").get("looks", []), world)
+	area_looks.push(world.size_m)
 	eye_light.cover_at = world.tree_cover_at
 	place_haze.cover_at = world.tree_cover_at
 	place_haze.biome_at = world.biome_at
@@ -221,7 +229,9 @@ func _adapt(delta: float, eye: Vector3) -> void:
 	var factor := eye_light.factor(delta, eye, smoothstep(0.03, 0.25, sun.y))
 	if place_haze.follow(delta, eye):
 		_apply_fog(_next, _hours(_shown_gmin))
-	environment.tonemap_exposure = float(_env.exposure) * factor * place_haze.light()
+	environment.tonemap_exposure = (
+		float(_env.exposure) * factor * place_haze.light() * float(_air.exposure)
+	)
 
 
 func _setup_birds(cfg: Dictionary) -> void:
@@ -268,6 +278,7 @@ func _banks(
 ## values shown before.
 func show_minute(gmin: int) -> void:
 	_shown_gmin = gmin
+	_air = area_looks.air_at(_eye)
 	var now := values_at(float(gmin))
 	material.set_shader_parameter("pole", pole(_clock.latitude_deg()))
 	for key in KEYS:
@@ -326,8 +337,8 @@ func values_at(gmin: float) -> Dictionary:
 	var p := _clock.moon_phase(gmin)
 	var fade := clampf((STARS_FROM_DEG - e) / (STARS_FROM_DEG - STARS_FULL_DEG), 0.0, 1.0)
 	return {
-		"zenith": overcast(r.zenith, cloud_darkness),
-		"horizon": overcast(r.horizon, cloud_darkness),
+		"zenith": overcast(_aired(r.zenith, "zenith"), cloud_darkness),
+		"horizon": overcast(_aired(r.horizon, "horizon"), cloud_darkness),
 		"horizon_sun": overcast(r.horizon_sun, cloud_darkness),
 		"sun_colour": r.sun_colour,
 		"sun_dir": SkyLights.direction(e, _clock.sun_azimuth_deg(hours)),
@@ -340,6 +351,13 @@ func values_at(gmin: float) -> Dictionary:
 		"glow": glow_strength(e),
 		"ambient_energy": r.ambient_energy,
 	}
+
+
+## The sky colour `c` as the land the viewer is in has it.
+func _aired(c: Color, key: String) -> Color:
+	if not _air.has(key):
+		return c
+	return AreaLooks.tinted(c, _air[key], float(_air.tint), float(_air.gain))
 
 
 ## The sky shader for the renderer and preset in use.
@@ -490,7 +508,7 @@ static func mist_factor(hours: float, from_h: float, to_h: float, fade_h: float)
 func _apply_fog(now: Dictionary, hours: float) -> void:
 	if _env.is_empty():
 		return
-	var density := fog_density(visibility_m, float(_env.fog_k))
+	var density := fog_density(visibility_m * float(_air.visibility), float(_env.fog_k))
 	var mist := 0.0
 	if mist_allowed:
 		mist = mist_factor(
@@ -502,7 +520,10 @@ func _apply_fog(now: Dictionary, hours: float) -> void:
 	var top := float(_env.mist_top_y)
 	mist *= 1.0 - smoothstep(top, top + MIST_EDGE_M, viewer_y)
 	environment.fog_density = density * lerpf(1.0, float(_env.mist_mult), mist)
-	environment.fog_light_color = place_haze.colour(haze_colour(now.horizon, now.zenith))
+	var air := haze_colour(now.horizon, now.zenith)
+	if _air.has("haze"):
+		air = AreaLooks.tinted(air, _air.haze, float(_air.haze_tint), float(_air.haze_gain))
+	environment.fog_light_color = place_haze.colour(air)
 	environment.fog_light_energy = 1.0
 	environment.fog_aerial_perspective = 0.0
 	environment.fog_sky_affect = sky_affect(

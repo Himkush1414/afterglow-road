@@ -232,6 +232,14 @@ trunk_moss={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+area_look_map={
+"type": "sampler2D",
+"value": ""
+}
+area_look_area={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 tree_shake_at={
 "type": "vec2",
 "value": Vector2(0, 0)
