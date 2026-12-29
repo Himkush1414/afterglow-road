@@ -85,7 +85,7 @@ class JoinTest(unittest.TestCase):
     def test_the_corner_and_the_ring_are_in_the_meta_file(self):
         self.assertEqual(self.errors, [])
         self.assertEqual((self.meta["corner_m"], self.meta["size_m"]), (-512, 1024))
-        self.assertEqual(self.meta["origin_offset_m"], 256, "nothing moves in the engine")
+        self.assertEqual(self.meta["origin_offset_m"], 0, "the engine's zero is the middle of the map")
         k = self.meta["outer_cells"] + 1
         ring = self.read("outer.bin", "<u2", (k, k)).astype(float)
         self.assertEqual(self.meta["outer_height_scale"], 0.05)
