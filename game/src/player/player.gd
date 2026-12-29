@@ -343,8 +343,6 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	elif intent == &"interact" and kind == &"hold":
 		if not _pack_focused() and not take_focused() and not fire_use.hold():
 			_fill_held()
-	elif intent == &"interact" and kind == &"release":
-		fire_use.release()
 	elif intent == &"drop" and kind == &"tap":
 		drop_held()
 	elif intent == &"drop" and kind == &"hold" and held_stack != null:

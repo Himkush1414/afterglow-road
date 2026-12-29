@@ -165,6 +165,9 @@ func test_focus_overlay_on_every_mesh_and_restored() -> void:
 	var b := MeshInstance3D.new()
 	var own := StandardMaterial3D.new()
 	b.material_overlay = own
+	var card := MeshInstance3D.new()
+	card.mesh = QuadMesh.new()
+	a.add_child(card)
 	body.add_child(a)
 	a.add_child(b)
 	var it := Interactable.of(body)
@@ -173,6 +176,7 @@ func test_focus_overlay_on_every_mesh_and_restored() -> void:
 		it.set_focused(true)
 		var want := Interactable.highlight_material()
 		check(a.material_overlay == want and b.material_overlay == want, "overlay on both meshes")
+		check(card.material_overlay == null, "none on a flat card")
 		var shader := Interactable.PULSE_SHADER if phone else Interactable.RIM_SHADER
 		check(want.shader == shader, "phone %s: right shader" % phone)
 		it.set_focused(false)

@@ -143,9 +143,22 @@ func test_light_button_and_chance_word() -> void:
 	var spark := ItemStack.of(_item("spark", 0.0, ""))
 	spark.dur = 2
 	_held[0] = spark
+	_ui.refresh()
+	check(_ui.light_button.disabled and _ui.needs_label.visible, "nothing laid: says so")
+	check_eq(_ui.needs_label.text, tr("fire.needs_kindling"), "what it needs first")
 	_place.fire.add(_item("bark", 2.0, "T"))
+	_place.fire.add(_item("twig", 5.0, "K"))
+	_held[0] = null
+	_ui.refresh()
+	check(_ui.light_button.disabled and _ui.needs_label.visible, "now an igniter")
+	_inv.slots[0] = spark
+	_ui.refresh()
+	check(not _ui.light_button.disabled, "one in the bag is enough")
+	_inv.slots[0] = null
+	_held[0] = spark
 	_ui.refresh()
 	check(not _ui.light_button.disabled, "igniter on a laid fire")
+	check(not _ui.needs_label.visible, "nothing missing")
 	var pct := _ui.ignition.chance("spark", 0.0, 0.0, 0.0, "bark")
 	check(
 		_ui.light_button.text.ends_with(tr(_ui.view.chance_key(pct))),

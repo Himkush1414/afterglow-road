@@ -65,6 +65,8 @@ func set_focused(on: bool) -> void:
 				_saved[m] = m.material_override
 				m.material_override = m.get_meta(OWN_LOOK)
 				continue
+			if m.mesh is QuadMesh:  # a card of a flame or its haze has no outline
+				continue
 			_saved[m] = m.material_overlay
 			m.material_overlay = mat
 	else:
