@@ -460,7 +460,10 @@ def join(plan, out_dir):
         ("regions/index.json", objects.write_region_files(join_things(parts, plan, height, sample), out_dir)),
     ):
         hashes[name] = hashlib.sha256(text).hexdigest()
-    meta = files.meta(dict(sk0, size_m=plan["size_m"], origin_offset_m=parts[0].meta["origin_offset_m"]), hashes)
+    # the engine's zero lies in the middle, so that no place is further from it
+    # than need be (positions get coarser with the distance); saves hold map metres
+    middle = corner + size / 2.0
+    meta = files.meta(dict(sk0, size_m=plan["size_m"], origin_offset_m=int(middle) if middle == int(middle) else middle), hashes)
     meta.update(corner_m=plan["corner_m"], outer_corner_m=plan["outer"]["range"][0], outer_cells=plan["outer"]["cells"])
     if "height_scale" in plan["outer"]:
         meta["outer_height_scale"] = step
