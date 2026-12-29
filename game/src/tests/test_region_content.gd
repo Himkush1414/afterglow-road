@@ -164,3 +164,29 @@ func _expected_normal(row: Array) -> Vector3:
 	var yaw := deg_to_rad(float(row[4]))
 	var s := deg_to_rad(float(row[5]))
 	return Vector3(sin(yaw) * sin(s), cos(s), -cos(yaw) * sin(s))
+
+
+## A cliff face can stand clear of its slope, so no side of it may be open.
+func test_the_cliff_faces_are_closed_all_round() -> void:
+	for type_id: String in ["cliff_face_1", "cliff_face_2", "cliff_face_3", "cliff_face_4"]:
+		if not ResourceLoader.exists(
+			ContentDB.root.path_join(RockKit.MODEL_DIR).path_join("rock_%s.glb" % type_id)
+		):
+			check(true, "no model in this content")
+			continue
+		check_eq(_open_edges(RockKit.shared().mesh(type_id)), 0, "%s: open edges" % type_id)
+
+
+func _open_edges(mesh: Mesh) -> int:
+	var sides := {}
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for t in range(0, index.size(), 3):
+			for k in 3:
+				var a := at[index[t + k]].snappedf(0.002)
+				var b := at[index[t + (k + 1) % 3]].snappedf(0.002)
+				var key := [a, b] if a < b else [b, a]
+				sides[key] = int(sides.get(key, 0)) + 1
+	return sides.values().filter(func(n: int) -> bool: return n == 1).size()
