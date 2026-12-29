@@ -19,7 +19,7 @@ void fragment() {
 	vec3 view = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 	water_fragment(UV, TIME, depth, length(VERTEX), albedo, nm, rough, foam);
 	ALBEDO = albedo;
-	ALPHA = water_presence(UV, depth) * max(1.0 - water_clearness(depth, view).g * 0.9, foam);
+	ALPHA = COLOR.a * water_presence(UV, depth) * max(1.0 - water_clearness(depth, view).g * 0.9, foam);
 	NORMAL_MAP = nm;
 	ROUGHNESS = rough;
 	SPECULAR = WATER_SPECULAR * sky_mirror * mix(0.35, 1.0, sky_share(view, vec3(0.0, 1.0, 0.0)));

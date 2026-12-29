@@ -48,6 +48,10 @@ const FALL_DROP_M := 0.6
 ## towards a point this far inside.
 const HANG_M := 1.3
 const HANG_BACK_M := 24.0
+## A river that meets a lake fades out over this way behind the shore, if
+## their levels are this near each other.
+const MOUTH_M := 40.0
+const MOUTH_LEVEL_M := 0.3
 
 var errors: PackedStringArray = []
 var sea_level := 0.0
@@ -208,6 +212,7 @@ func build(ground: Texture2D) -> void:
 		var most: float = still.get_shader_parameter("bank_mirror")
 		m.set_shader_parameter("bank_mirror", minf(most, bank_rise(lake.polygon)))
 		m.set_shader_parameter("wave_amplitude_m", _wave_amplitude() * wave_share(lake.polygon))
+		m.render_priority = -1  # first: rivers fade out over it, and spray hangs before it
 		var node := _mesh_node(_lake_mesh(lake), m)
 		add_child(node)
 		lake_meshes.append(node)
@@ -516,7 +521,8 @@ func _flow_speeds(lo: float, hi: float) -> Array[PackedFloat32Array]:
 
 ## Ribbon meshes of river `index`, one per run of points in the same region
 ## (each run repeats the next region's first point so the pieces meet).
-## UV = (metres across, metres along), UV2.x = flow speed.
+## UV = (metres across, metres along), UV2.x = flow speed, COLOR.a = how much
+## of the river shows (it fades out inside the lakes at its ends).
 func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Array[ArrayMesh]:
 	var r: Dictionary = _rivers[index]
 	var c: PackedVector2Array = r.centre
@@ -526,6 +532,7 @@ func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Arra
 	for i in range(1, c.size()):
 		along.append(along[i - 1] + c[i - 1].distance_to(c[i]))
 	var out: Array[ArrayMesh] = []
+	var mouths := [_lake_around(c[0], level[0]), _lake_around(c[-1], level[-1])]
 	var start := 0
 	while start < c.size() - 1:
 		var region := _region(c[start])
@@ -537,6 +544,7 @@ func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Arra
 		var verts: Array[Vector3] = []
 		var uvs: Array[Vector2] = []
 		var halves: Array[float] = []
+		var shown: Array[float] = []
 		for i in range(start, end + 1):
 			var t := (c[mini(i + 1, c.size() - 1)] - c[maxi(i - 1, 0)]).normalized()
 			var half := width[i] * 0.5
@@ -550,6 +558,12 @@ func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Arra
 				var p := _world.map_to_world(Vector3(m.x, 0.0, m.y))
 				verts.append(Vector3(p.x, level[i], p.z))
 				uvs.append(Vector2(side * half, along[i]))
+				shown.append(
+					minf(mouth_share(m, c[0], mouths[0]), mouth_share(m, c[-1], mouths[1]))
+				)
+			if (i == 0 and mouths[0]) or (last and mouths[1]):
+				shown[-1] = 0.0
+				shown[-2] = 0.0
 		for q in end - start:
 			if is_fall(
 				level[start + q] - level[start + q + 1], along[start + q + 1] - along[start + q]
@@ -560,10 +574,42 @@ func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Arra
 				st.set_normal(Vector3.UP)
 				st.set_uv(uvs[v])
 				st.set_uv2(Vector2(speed[start + q + (k >> 1)], halves[q + (k >> 1)]))
+				st.set_color(Color(1.0, 1.0, 1.0, shown[v]))
 				st.add_vertex(verts[v])
 		out.append(st.commit())
 		start = end
 	return out
+
+
+## The outline of the lake that holds `at` at about `level`; empty: none.
+func _lake_around(at: Vector2, level: float) -> PackedVector2Array:
+	for lake in _lakes:
+		if (
+			absf(float(lake.level) - level) < MOUTH_LEVEL_M
+			and Geometry2D.is_point_in_polygon(at, lake.polygon)
+		):
+			return lake.polygon
+	return PackedVector2Array()
+
+
+## 0..1: how much of a river that ends at `end` inside the lake `outline`
+## shows at `at`: all of it up to the shore, none from MOUTH_M behind it on or,
+## where it ends sooner, at its end.
+static func mouth_share(at: Vector2, end: Vector2, outline: PackedVector2Array) -> float:
+	if outline.is_empty() or not Geometry2D.is_point_in_polygon(at, outline):
+		return 1.0
+	var reach := clampf(_shore_distance(end, outline), 0.1, MOUTH_M)
+	return 1.0 - smoothstep(0.0, reach, _shore_distance(at, outline))
+
+
+static func _shore_distance(at: Vector2, outline: PackedVector2Array) -> float:
+	var best := INF
+	for i in outline.size():
+		var on := Geometry2D.get_closest_point_to_segment(
+			at, outline[i], outline[(i + 1) % outline.size()]
+		)
+		best = minf(best, at.distance_squared_to(on))
+	return sqrt(best)
 
 
 ## True where a stream drops steeper than it can run.

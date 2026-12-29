@@ -123,5 +123,5 @@ void fragment() {
 	NORMAL_MAP = nm;
 	ROUGHNESS = rough;
 	SPECULAR = WATER_SPECULAR * sky_mirror * mix(0.35, 1.0, sky_share(view, vec3(0.0, 1.0, 0.0))) * (1.0 - shore.a);
-	ALPHA = water_presence(UV, depth);
+	ALPHA = COLOR.a * water_presence(UV, depth);
 }
