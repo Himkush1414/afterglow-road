@@ -2,7 +2,7 @@ class_name DevTools
 extends Control
 ## The developer's keys and the location panel of ExploreMode: where the
 ## player is, a view from above, flying, time and weather, marking spots, and
-## a tool that never leaves the hand nor wears out. Only added while
+## a tool to try trees with that does not wear out. Only added while
 ## ExploreMode is on; the game itself does not know it.
 
 const HELP := """F1  show or hide this list
@@ -12,7 +12,7 @@ F4  mark a spot: first corner, then the other corner (copied, and kept in a file
 F5 / F6  one hour back / on      F7  stop or run the time
 F8  next weather
 F9  walking speed 1x, 2x, 4x
-F10  tool in the hand on or off
+F10  tool into the hand or away      X  put away what is held
 M  large map: click a place to go there, the wheel zooms
 PgUp / PgDn  previous / next place      Home  back to the start"""
 const KEYS := {
@@ -42,7 +42,6 @@ var game: Game
 var notes := SpotNotes.new()
 var above := BirdView.new()
 var flying := false
-var keeps_tool := true
 
 var _panel := Label.new()
 var _help := Label.new()
@@ -50,6 +49,8 @@ var _wait := 0.0
 var _note := ""
 var _note_s := 0.0
 var _place := -1
+## The tool was given.
+var _given := false
 var _places: Array = []
 
 
@@ -128,9 +129,10 @@ func act(what: StringName) -> void:
 			game.player.motor.boost = SPEEDS[(k + 1) % SPEEDS.size()]
 			_say("speed %.0fx" % game.player.motor.boost)
 		&"tool":
-			keeps_tool = not keeps_tool
-			if not keeps_tool:
-				game.player.release_held()
+			if game.player.held_stack != null:
+				game.player.belt.stow()
+			else:
+				_hand_tool()
 		&"place_before":
 			_to_place(-1)
 		&"place_after":
@@ -215,7 +217,7 @@ func _process(delta: float) -> void:
 	if _wait > 0.0 or game.player == null:
 		return
 	_wait = LOOK_S
-	_keep_tool()
+	_give_tool()
 	_panel.text = panel_text()
 
 
@@ -247,29 +249,31 @@ func panel_text() -> String:
 	return "\n".join(rows)
 
 
-## Has the tool the content names in the hand whenever the hands are free.
-func _keep_tool() -> void:
-	var p := game.player
-	var busy := p.motor.is_swimming() or p.motor.state == PlayerMotor.State.MANTLING or p.placing()
-	if not keeps_tool or p.held_stack != null or busy or flying:
-		return
+## Gives the tool the content names once, when the bag has none; it is put away
+## and taken out like any other.
+func _give_tool() -> void:
 	var def := ContentDB.item(StringName(ContentDB.tuning("explore").get("tool", "")))
-	if def == null:
+	if _given or def == null:
 		return
-	p.tools.use.wear = 0.0
-	if _belt_slot(def) < 0:
+	_given = true
+	game.player.tools.use.wear = 0.0
+	if game.player.inventory.count_of(def.id) == 0:
+		_hand_tool()
+
+
+## Takes that tool in hand, a new one when the bag has none.
+func _hand_tool() -> void:
+	var p := game.player
+	var def := ContentDB.item(StringName(ContentDB.tuning("explore").get("tool", "")))
+	if def == null or p.held_stack != null:
+		return
+	if p.inventory.count_of(def.id) == 0:
 		p.inventory.take(ItemStack.of(def), true)
-	var slot := _belt_slot(def)
-	p.hold_stack(p.inventory.slots[slot] if slot >= 0 else ItemStack.of(def), slot)
-
-
-## The belt slot that holds a `def`, or -1.
-func _belt_slot(def: ItemDef) -> int:
-	var bag := game.player.inventory
-	for i in mini(bag.belt_slots, bag.slots.size()):
-		if bag.slots[i] != null and (bag.slots[i] as ItemStack).def == def:
-			return i
-	return -1
+	for i in p.inventory.slots.size():
+		var s: ItemStack = p.inventory.slots[i]
+		if s != null and s.def == def:
+			p.hold_stack(s, i)
+			return
 
 
 func _mark() -> void:
