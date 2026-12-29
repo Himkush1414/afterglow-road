@@ -28,8 +28,12 @@ uniform bool tier_fade = true;
 uniform float land_share : hint_range(0.0, 1.0) = 0.0;
 
 // Share of the leaf cards that cast no shadow: a crown lies in its own shadow
-// many times over, and each card costs in every cascade.
+// many times over, and each card costs in every cascade. Of trees between
+// these heights (metres) up to SHADOW_THIN_TALL: their cards are as many but
+// far larger, and one stands above the other over the whole shadow map.
 const float SHADOW_THIN = 0.5;
+const float SHADOW_THIN_TALL = 0.94;
+const vec2 TALL_M = vec2(24.0, 50.0);
 // A card turned further from the eye than x (cosine) is not drawn at all; up
 // to y some of its leaves are missing. SPOTS: patches across the atlas.
 const vec2 EDGE_ON = vec2(0.12, 0.42);
@@ -74,7 +78,8 @@ void vertex() {
 	twig = COLOR.b;
 	shade = crown_shade(COLOR.a);
 	// the four corners of a card share their shade: it picks whole cards
-	if (IN_SHADOW_PASS && leaf > 0.5 && fract(COLOR.a * 91.7) < SHADOW_THIN) {
+	float thin = mix(SHADOW_THIN, SHADOW_THIN_TALL, smoothstep(TALL_M.x, TALL_M.y, height_m));
+	if (IN_SHADOW_PASS && leaf > 0.5 && fract(COLOR.a * 91.7) < thin) {
 		VERTEX = vec3(0.0);
 	}
 }
