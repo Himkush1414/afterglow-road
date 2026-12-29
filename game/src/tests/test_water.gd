@@ -249,6 +249,41 @@ func test_build_makes_sea_lake_and_river_surfaces() -> void:
 			check_near(lake.get_aabb().position.y, _water.lakes()[0].level, 1e-3, "lake mesh level")
 
 
+func test_a_river_fades_out_inside_the_lake_it_meets() -> void:
+	var lake := PackedVector2Array(
+		[Vector2(0, 0), Vector2(200, 0), Vector2(200, 200), Vector2(0, 200)]
+	)
+	var end := Vector2(100, 100)
+	check_eq(Water.mouth_share(Vector2(-5, 100), end, lake), 1.0, "all of it before the shore")
+	check_near(Water.mouth_share(Vector2(0.01, 100), end, lake), 1.0, 1e-3, "no step at the shore")
+	check_eq(Water.mouth_share(end, end, lake), 0.0, "nothing at its end")
+	check_eq(Water.mouth_share(Vector2(6, 100), Vector2(6, 100), lake), 0.0, "a short end too")
+	check_eq(Water.mouth_share(end, end, PackedVector2Array()), 1.0, "no lake there")
+	for dir: String in [WorldData.default_dir(), ContentDB.SAMPLE_ROOT + "/world"]:
+		if not _load(dir):
+			continue
+		_water.build(ImageTexture.new())
+		var bank := float(ContentDB.tuning("water").get("bank_m", 0.0))
+		var hard := 0
+		for r in _water.rivers():
+			for i: int in [0, r.centre.size() - 1]:
+				if _water._lake_around(r.centre[i], r.level[i]).is_empty():
+					continue
+				var most := 0.0
+				var found := 0
+				var at := _world.map_to_world(Vector3(r.centre[i].x, 0.0, r.centre[i].y))
+				for node in _water.river_meshes:
+					var arr := node.mesh.surface_get_arrays(0)
+					var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+					for k in verts.size():
+						var off := Vector2(verts[k].x - at.x, verts[k].z - at.z).length()
+						if absf(off - r.width[i] * 0.5 - bank) < 0.01:
+							found += 1
+							most = maxf(most, (arr[Mesh.ARRAY_COLOR] as PackedColorArray)[k].a)
+				hard += int(most > 0.01 or found == 0)
+		check_eq(hard, 0, "%s: rivers that end in a lake with an edge" % dir)
+
+
 func test_the_sea_follows_the_camera_in_quad_steps() -> void:
 	if not _load(WorldData.default_dir()):
 		return
