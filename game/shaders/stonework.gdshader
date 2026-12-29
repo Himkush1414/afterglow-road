@@ -4,7 +4,7 @@ shader_type spatial;
 // on the face in metres, and fade into an even tone where they are too small
 // to be seen. Old age: stains that run down, moss on what lies flat, ivy, the
 // lowest courses of larger and darker stones.
-// COLOR: kind (ashlar 0, rubble .1, slate .3, wood .5, dark .7, paving .85,
+// COLOR: kind (ashlar 0, rubble .1, plain .17, slate .3, wood .5, dark .7, paving .85,
 // metal 1), a random number per piece, light, ivy. UV: metres along and up.
 // UV2: height above the foot of the wall, how worn it is.
 
@@ -81,10 +81,10 @@ void fragment() {
 		vec2 rim;
 		vec2 side;
 		float own;
-		laid(at, size, (a.a - 0.5) * 0.09 + (kind > 0.05 ? (middle - 0.5) * 0.4 : 0.0), rim, own, side);
+		laid(at, size, (a.a - 0.5) * 0.09 + (kind > 0.05 ? (middle - 0.5) * 0.10 : 0.0), rim, own, side);
 		float near = min(rim.x, rim.y);
-		float seen = 1.0 - smoothstep(0.10, 0.42, pixel);
-		float joint = (1.0 - smoothstep(0.012, 0.05 + pixel, near)) * 0.05 / (0.05 + pixel);
+		float seen = (1.0 - smoothstep(0.10, 0.42, pixel)) * (kind > 0.13 && kind < 0.2 ? 0.0 : 1.0);
+		float joint = step(0.001, seen) * (1.0 - smoothstep(0.012, 0.05 + pixel, near)) * 0.05 / (0.05 + pixel);
 		// warm grey stone; every block its own, some much darker, repairs lighter
 		vec3 warm = mix(vec3(0.86, 0.86, 0.88), vec3(1.24, 1.12, 0.92), fract(own * 7.13));
 		float shade = mix(0.76, 1.18, own) * (own > 0.93 ? 0.72 : 1.0);
@@ -107,7 +107,7 @@ void fragment() {
 		float line = max(1.0 - smoothstep(0.0, 0.10, f.y), 1.0 - smoothstep(0.02, 0.07, min(f.x, 1.0 - f.x)));
 		color = mix(vec3(0.040, 0.046, 0.058), vec3(0.105, 0.112, 0.128), mix(0.5, own, seen)) * mix(0.7, 1.25, a.a);
 		color *= 1.0 - 0.6 * line * seen;
-		color = mix(color, vec3(0.135, 0.135, 0.09), 0.5 * smoothstep(0.62, 0.8, middle * 0.7 + broad * 0.4));
+		color = mix(color, vec3(0.135, 0.135, 0.09), 0.55 * smoothstep(0.60, 0.80, middle * 0.55 + noise(at * 1.9) * 0.4));
 		slant = slant * 0.5 + vec2(0.0, 0.18 * (own - 0.3)) * seen;
 		rough = 0.74;
 		shine = 0.3;
@@ -149,17 +149,35 @@ void fragment() {
 		color = mix(color, bed * 0.9, grows * 0.88);
 		rough = mix(rough, 0.95, grows);
 		if (COLOR.a > 0.004 && stone) { // ivy climbs the wall in tongues
-			float tongue = noise(vec2(at.x * 0.10, 1.0)) * 0.55 + noise(vec2(at.x * 0.42, at.y * 0.10)) * 0.3 + noise(at * 1.3) * 0.25;
-			float thick = COLOR.a * 1.55 - tongue;
-			vec2 cell = floor(at / 0.17 + vec2(0.0, 0.5 * floor(mod(at.x / 0.17, 2.0))));
-			float leaf = hash(cell);
-			vec2 q = fract(at / 0.17 + vec2(0.0, 0.5 * floor(mod(at.x / 0.17, 2.0)))) - 0.5;
-			float fine = 1.0 - smoothstep(0.03, 0.16, pixel);
-			leaves = smoothstep(0.0, 0.10, thick + (leaf - 0.5) * 0.22 * fine);
-			vec3 green = mix(vec3(0.030, 0.062, 0.018), vec3(0.085, 0.145, 0.036), mix(0.45, leaf, fine) * 0.8 + middle * 0.3);
-			green *= mix(1.0, 1.25 - 1.3 * dot(q, q) * 2.0, fine);
+			float tongue = noise(vec2(at.x * 0.13, 1.0 + COLOR.g)) * 0.7 + noise(vec2(at.x * 0.5, at.y * 0.13)) * 0.42 + noise(at * 1.1) * 0.22;
+			float thick = COLOR.a * 1.85 - tongue - 0.012 * up;
+			float fine = 1.0 - smoothstep(0.02, 0.12, pixel);
+			// the leaf on top here: hanging, pointed, each turned its own way
+			float leaf = 0.5;
+			float best = 9.0;
+			vec2 turn = vec2(0.0);
+			vec2 cell = floor(at / 0.15);
+			for (int i = -1; i <= 1; i++) {
+				for (int k = -1; k <= 1; k++) {
+					vec2 c = cell + vec2(float(i), float(k));
+					vec2 who = vec2(hash(c), hash(c + 17.3));
+					vec2 q = at / 0.15 - c - who;
+					float a2 = (who.y - 0.5) * 1.9;
+					q = vec2(q.x * cos(a2) + q.y * sin(a2), q.y * cos(a2) - q.x * sin(a2));
+					float shape = length(q * vec2(1.25 - 0.5 * q.y, 0.95)) + hash(c + 3.1) * 0.35;
+					if (shape < best) {
+						best = shape;
+						leaf = who.x;
+						turn = q;
+					}
+				}
+			}
+			leaves = smoothstep(0.0, 0.05 + 0.1 * (1.0 - fine), thick + (0.34 - best * 0.5) * 0.35 * fine);
+			vec3 green = mix(vec3(0.022, 0.044, 0.014), vec3(0.070, 0.112, 0.030), mix(0.42, leaf, fine) * 0.75 + middle * 0.35);
+			green = mix(green, vec3(0.115, 0.085, 0.030), 0.55 * step(0.93, leaf) * fine);
+			green *= mix(0.72, clamp(1.35 - best * 0.95, 0.25, 1.2) * (1.0 + 0.25 * (1.0 - smoothstep(0.0, 0.07, abs(turn.x)))), fine);
 			color = mix(color, green, leaves);
-			slant = mix(slant, (vec2(leaf, hash(cell + 7.0)) - 0.5) * 1.1 * fine + q * 0.5 * fine, leaves);
+			slant = mix(slant, ((vec2(leaf, fract(leaf * 7.7)) - 0.5) * 0.9 + turn * 0.4) * fine, leaves);
 			ao = mix(ao, COLOR.b * mix(0.8, 0.55 + 0.5 * leaf, fine), leaves);
 			rough = mix(rough, 0.62, leaves);
 		}
