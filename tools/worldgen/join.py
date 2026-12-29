@@ -393,6 +393,16 @@ def bare_ground(part, height, sample, corner, cell, count):
     return out
 
 
+def box_levels(size_m, node_m):
+    """First and last level of the boxes over the ground of a map: the engine
+    starts from 2 x 2 or 3 x 3 of them, so a larger map has more levels than
+    its parts."""
+    side, last = size_m / node_m, 0
+    while side > 3:
+        side, last = side / 2, last + 1
+    return [0, last]
+
+
 def join(plan, out_dir):
     """Writes the joined world; returns the errors (nothing is written then)."""
     from PIL import Image
@@ -413,7 +423,8 @@ def join(plan, out_dir):
     height = files.decode_height(encoded, sk0).astype(np.float32)
     n = height.shape[0]
     # what the derived layers read of a run: the ground and its grid, from 0
-    ctx = types.SimpleNamespace(grid=Grid(0.0, 0.0, sample, n, n), sketch=dict(sk0, size_m=size), layers={"height": height})
+    boxes = dict(sk0["derive"], minmax_lods=box_levels(size, float(sk0["derive"]["minmax_node_m"])))
+    ctx = types.SimpleNamespace(grid=Grid(0.0, 0.0, sample, n, n), sketch=dict(sk0, size_m=size, derive=boxes), layers={"height": height})
     out = {"height.bin": files.compress(encoded.tobytes()), "minmax.bin": files.compress(derive.minmax_bytes(ctx, encoded))}
     del encoded
     out["normal.bin"] = files.compress(derive.normal_bytes(ctx))

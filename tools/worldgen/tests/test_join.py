@@ -94,6 +94,12 @@ class JoinTest(unittest.TestCase):
         self.assertLess(ground.max(), known.max() + 200.0, "the step is the one in the meta file")
         self.assertGreater(ground.max(), known.min())
 
+    def test_the_boxes_over_the_ground_go_up_to_two_by_two(self):
+        self.assertEqual([join.box_levels(s, 64) for s in (512, 1024, 12288, 16384)], [[0, 2], [0, 3], [0, 6], [0, 7]])
+        boxes = self.read("minmax.bin", "<u2", (16**2 + 8**2 + 4**2 + 2**2, 2))
+        codes = self.read("height.bin", "<u2", (513, 513))
+        self.assertEqual((boxes[-4:, 0].min(), boxes[-4:, 1].max()), (codes.min(), codes.max()), "the last ones hold it all")
+
     def test_each_side_keeps_its_ground_and_the_seam_has_no_step(self):
         h = files.decode_height(self.read("height.bin", "<u2", (513, 513)), self.sk)
         own = sample_world.heights()
