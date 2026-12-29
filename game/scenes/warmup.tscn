@@ -21,8 +21,6 @@ shadow_enabled = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1.5, 1)
 shadow_enabled = true
 
-[node name="Probe" type="ReflectionProbe" parent="."]
-
 [node name="Decal" type="Decal" parent="."]
 
 [node name="Box" type="MeshInstance3D" parent="."]
