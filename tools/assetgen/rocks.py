@@ -5,7 +5,8 @@
 Kinds: "face" (a cliff face: a sheet `size_m` wide and high in the X-Y
 plane, base at y = 0, outward normal +Z, relief pushed out along +Z and
 edges receding behind the plane so they sink into the slope), "wall" (such
-a face of broken blocks with ledges and a ragged outline), "boulder"
+a face of broken blocks with ledges and a ragged outline; with `back_m` it is
+closed behind to a block that deep, so that no side of it is open), "boulder"
 (a displaced, flattened icosphere resting on y = 0), "rubble" (a few small
 stones), "crag" (a large rock: a body cut by planes, with worn edges and
 layers that leave ledges, `size_m` across; the lowest `sink` of its height is
@@ -183,6 +184,45 @@ def wall_mesh(bm, spec, rnd):
             if len(ring) > 2:
                 bm.faces.new(ring)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    if spec.get("back_m"):
+        close_back(bm, spec, off)
+
+
+def close_back(bm, spec, off):
+    """Closes the open rim of a face to a block: rings of rim points step back
+    and inwards to a rough back wall, so that it is rock from every side where
+    it stands clear of the slope."""
+    rim = {}
+    for e in bm.edges:
+        if len(e.link_faces) == 1:
+            loop = e.link_loops[0]
+            rim[loop.link_loop_next.vert] = loop.vert  # against the face's own turn
+    loops = []
+    while rim:
+        first = next(iter(rim))
+        loop, v = [], first
+        while v in rim:
+            loop.append(v)
+            v = rim.pop(v)
+        if v is first and len(loop) > 2:
+            loops.append(loop)
+    middle = Vector((0.0, spec["size_m"][1] / 2, 0.0))
+    rings = spec.get("back_rings", 3)
+    for loop in loops:
+        last = loop
+        for k in range(1, rings + 1):
+            t = k / rings
+            ring = []
+            for v in loop:
+                q = v.co.lerp(Vector((middle.x, middle.y, v.co.z)), 0.45 * t * t)
+                q.z -= spec["back_m"] * math.sin(t * math.pi / 2)
+                q += Vector((1, 1, 1)) * spec["rough_m"] * noise.noise(q * 0.9 + off)
+                ring.append(bm.verts.new(q))
+            for i in range(len(loop)):
+                n = (i + 1) % len(loop)
+                bm.faces.new((last[i], last[n], ring[n], ring[i]))
+            last = ring
+        bm.faces.new(last)
 
 
 def rubble_mesh(bm, spec, rnd):
