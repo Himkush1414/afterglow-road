@@ -30,6 +30,11 @@ const PREFETCH_M := 32.0
 const STRIDE := 9
 ## Vertices this near the model's ground are the foot of the trunk (m).
 const FOOT_M := 0.1
+## Trunks from this radius on stand by the lowest ground around their foot,
+## which spreads to FOOT_SHARE radii and reaches FOOT_DEPTH radii down.
+const THICK_M := 0.6
+const FOOT_SHARE := 2.4
+const FOOT_DEPTH := 0.3
 
 ## tree id -> what ToolTarget.about tells of it.
 var about_tree: Callable = func(_id: int) -> Dictionary: return {}
@@ -236,6 +241,20 @@ func _wait_for_reads() -> void:
 	_mutex.unlock()
 
 
+## How deep a trunk of radius `radius_m` stands at engine x and z of `pos`: on
+## the ground there, but a thick one on a slope low enough that its foot does
+## not hang over the ground on the lower side.
+static func foot_y(world: WorldData, pos: Vector3, radius_m: float) -> float:
+	var y := world.height_at(pos.x, pos.z)
+	if radius_m < THICK_M:
+		return y
+	var out := radius_m * FOOT_SHARE
+	var low := minf(world.height_at(pos.x - out, pos.z), world.height_at(pos.x + out, pos.z))
+	low = minf(low, world.height_at(pos.x, pos.z - out))
+	low = minf(low, world.height_at(pos.x, pos.z + out))
+	return minf(y, low + radius_m * FOOT_DEPTH)
+
+
 ## Decodes the trees of a chunk that get a collider (any thread: reads only).
 func _read(c: Vector2i) -> PackedFloat64Array:
 	var data := PackedFloat64Array()
@@ -409,8 +428,10 @@ func _assign(bodies: Array[StaticBody3D], trees: Array) -> void:
 		var ground := _world.height_at(pos.x, pos.z)
 		var up := Vector3(t[7], 1.0, t[8]).normalized()
 		var basis := Basis(Quaternion(Vector3.UP, up))
-		pos.y = ground
+		pos.y = foot_y(_world, pos, radius)
 		pos += up * height * 0.5
+		if radius >= THICK_M:
+			pos -= up * radius  # the round end of the capsule goes into the ground
 		if t[5] != 0.0 or t[6] != 0.0:  # lying: the capsule's axis (local y) along the trunk
 			var along := Vector3(t[5], 0.0, t[6]).normalized()
 			basis = Basis(along.cross(Vector3.UP), along, Vector3.UP)

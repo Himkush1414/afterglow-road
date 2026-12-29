@@ -68,6 +68,23 @@ func test_tile_buffer_places_billboards_on_the_ground() -> void:
 	check_eq(_field.tile_buffer(Vector2i(0, 0)), result, "deterministic")
 
 
+func test_a_thick_trunk_never_hangs_over_a_slope() -> void:
+	if not check(_world.load_dir(ContentDB.SAMPLE_ROOT + "/world"), "the sample map"):
+		return
+	var lowered := 0
+	for i in 400:
+		var at := _world.grid_to_world(Vector3(20.0 + (i % 20) * 23.0, 0.0, 20.0 + (i / 20) * 23.0))
+		var here := _world.height_at(at.x, at.z)
+		check_eq(TrunkColliders.foot_y(_world, at, 0.3), here, "a thin one stands on the ground")
+		var y := TrunkColliders.foot_y(_world, at, 2.5)
+		check(y <= here, "never above the ground")
+		for d: Vector2 in [Vector2(6, 0), Vector2(-6, 0), Vector2(0, 6), Vector2(0, -6)]:
+			var low := _world.height_at(at.x + d.x, at.z + d.y)
+			check(y <= low + 0.75 + 1e-3, "its foot reaches the ground on every side")
+		lowered += int(y < here - 0.01)
+	check(lowered > 0, "some places are steep enough to need it")
+
+
 func test_tiles_follow_the_far_range() -> void:
 	if not _setup():
 		return
