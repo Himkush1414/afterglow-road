@@ -431,6 +431,7 @@ func _make_defaults() -> Dictionary:
 		&"belt_next": [[_mouse(MOUSE_BUTTON_WHEEL_DOWN)], [_pad(JOY_BUTTON_RIGHT_SHOULDER)]],
 		&"belt_prev": [[_mouse(MOUSE_BUTTON_WHEEL_UP)], [_pad(JOY_BUTTON_LEFT_SHOULDER)]],
 		&"offhand": [[_key(KEY_F)], [_pad(JOY_BUTTON_DPAD_UP)]],
+		&"stow": [[_key(KEY_X)], []],
 		&"inventory": [[_key(KEY_TAB), _key(KEY_I)], [_pad(JOY_BUTTON_BACK)]],
 		&"build": [[_key(KEY_B)], [_pad(JOY_BUTTON_Y)]],
 		&"journal": [[_key(KEY_J)], [_pad(JOY_BUTTON_RIGHT_STICK)]],

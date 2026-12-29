@@ -69,12 +69,12 @@ func test_select_again_and_step() -> void:
 	check(_player.hands.held != null, "a visual in the hand")
 	_player.select_belt(0)
 	check(_player.held_stack == null and _player.hands.held == null, "again empties the hands")
-	_player.step_belt(1)
+	_player.belt.step(1)
 	check_eq(_player.held_slot, 0, "next from nothing: first slot")
-	_player.step_belt(1)
+	_player.belt.step(1)
 	check_eq(_player.held_slot, 1, "next: second slot")
-	_player.step_belt(-1)
-	_player.step_belt(-1)
+	_player.belt.step(-1)
+	_player.belt.step(-1)
 	check_eq(_player.held_slot, -1, "previous onto an empty slot empties the hands")
 
 
@@ -84,10 +84,38 @@ func test_letting_go_and_hands_full() -> void:
 	_player.select_belt(1)
 	_player.inventory.remove(1)
 	check(_player.held_stack == null and _player.hands.held == null, "slot emptied: hand lets go")
-	check(_player.hold_stack(ItemStack.of(_stick, 2), -1), "holding an item from the world")
+	var sticks := ItemStack.of(_stick, 2)
+	check(_player.hold_stack(sticks, -1), "holding an item from the world")
+	var bag := _player.inventory
+	for i in range(1, bag.slots.size()):
+		bag.slots[i] = ItemStack.of((bag.slots[0] as ItemStack).def)
 	_player.select_belt(0)
-	check_eq(_messages, ["msg.hands_full"] as Array[String], "hands full")
-	check_eq(_player.held_slot, -1, "still holding the world item")
+	check_eq(_messages, ["msg.hands_full"] as Array[String], "no room: hands full")
+	check(_player.held_stack == sticks, "still holding the world item")
+	bag.slots[3] = null
+	_player.select_belt(0)
+	check_eq(_player.held_slot, 0, "with room the hands take the belt item")
+	check_eq(bag.count_of(_stick.id), 2, "the world item is in the bag")
+
+
+func test_the_stow_key_empties_the_hands_and_takes_out_again() -> void:
+	if not _ready_player():
+		return
+	_player.belt.stow()
+	check(_player.held_stack == null, "nothing to take out yet")
+	_player.select_belt(0)
+	var tool := _player.held_stack
+	_player.belt.stow()
+	check(_player.held_stack == null and _player.hands.held == null, "empty hands")
+	for i in 5:
+		await tree.physics_frame
+	check(_player.held_stack == null, "and they stay empty")
+	_player.belt.stow()
+	check(_player.held_stack == tool and _player.held_slot == 0, "the same tool again")
+	_player.belt.stow()
+	_player.inventory.remove(0)
+	_player.belt.stow()
+	check(_player.held_stack == null, "what is gone is not taken out")
 
 
 ## The hand with the item stays inside the view, wherever the player looks.

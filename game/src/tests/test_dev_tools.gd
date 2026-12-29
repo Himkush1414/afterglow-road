@@ -96,7 +96,9 @@ func test_the_keys_in_a_game() -> void:
 	check(d.flying and not p.motor.can_process(), "flies")
 	d.act(&"fly")
 	check(p.motor.can_process(), "walks again")
-	d._keep_tool()
+	d._give_tool()
+	p.release_held()
+	d.act(&"tool")
 	var tool := StringName(ContentDB.tuning("explore").get("tool", ""))
 	if ContentDB.item(tool) != null:
 		check(p.held_stack != null and p.held_stack.def.id == tool, "tool in the hand")
@@ -104,6 +106,10 @@ func test_the_keys_in_a_game() -> void:
 		for i in 50:
 			p.tools.use.wear_hit(p.held_stack)
 		check_eq(p.held_stack.dur, dur, "it does not wear")
+		p.belt.stow()
+		d._give_tool()
+		check(p.held_stack == null, "put away, the hands stay empty")
+		check_eq(p.inventory.count_of(tool), 1, "one of it in the bag")
 	for part: String in ["X ", "Z ", "direction", "time"]:
 		check(d.panel_text().contains(part), part)
 	await App.show_title()

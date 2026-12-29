@@ -46,6 +46,8 @@ var effects := StatusEffects.new()
 var consumer := Consumer.new()
 ## Lighting rules for igniters in hand (09 §3.2).
 var ignition := Ignition.new()
+## What the hands take from the belt and put away.
+var belt := PlayerBelt.new(self)
 ## Interact on a focused fire: quick actions, the lighting hold, the panel.
 var fire_use := PlayerFireUse.new(self)
 var tools := PlayerTools.new(self)
@@ -353,6 +355,8 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	elif intent == &"secondary":
 		if not work_on_building.call(kind == &"press") and kind == &"press":
 			toggle_placement()
+	elif intent == &"stow" and kind == &"press":
+		belt.stow()
 	elif intent == &"offhand" and kind == &"press":
 		_toggle_offhand()
 	elif placing() and intent == &"primary" and kind == &"press":
@@ -372,30 +376,16 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 	elif kind == &"press" and String(intent).begins_with("belt_"):
 		match intent:
 			&"belt_next":
-				step_belt(1)
+				belt.step(1)
 			&"belt_prev":
-				step_belt(-1)
+				belt.step(-1)
 			_:
 				select_belt(int(String(intent).trim_prefix("belt_")) - 1)
 
 
-## Selects belt slot `n` (12 §5): its item goes into the right hand;
-## selecting the held slot again empties the hands. An item held from the
-## world keeps the hands busy ("hands full").
+## Selects belt slot `n` (12 §5, PlayerBelt).
 func select_belt(n: int) -> void:
-	if n < 0 or n >= inventory.belt_slots:
-		return
-	if n == held_slot:
-		release_held()
-		return
-	if held_stack != null and held_slot < 0:
-		message.emit("msg.hands_full", {})
-		return
-	var s: ItemStack = inventory.slots[n]
-	if s == null:
-		release_held()
-		return
-	hold_stack(s, n)
+	belt.select(n)
 
 
 ## Takes a torch from the belt into the left hand, or stows it (12 §5).
@@ -403,15 +393,6 @@ func _toggle_offhand() -> void:
 	var r := offhand.toggle(held_stack, held_slot, float(clock_now.call()))
 	if r.begins_with("msg."):
 		message.emit(r, {})
-
-
-## Steps the held belt slot by `dir` (wrapping).
-func step_belt(dir: int) -> void:
-	var count := inventory.belt_slots
-	if count <= 0:
-		return
-	var from := held_slot if held_slot >= 0 else (-1 if dir > 0 else count)
-	select_belt(posmod(from + dir, count))
 
 
 ## Puts `stack` (from inventory slot `slot`, or -1) in the right hand with

@@ -36,7 +36,7 @@ func test_each_device_family_reaches_the_intents_it_should() -> void:
 	# Every gameplay intent of 18 §3.2 has a keyboard/mouse binding; every one
 	# of 18 §3.3 has a gamepad binding.
 	var defaults: Dictionary = _r.defaults
-	var pad_less := [&"crouch_hold", &"walk", &"map", &"console"]
+	var pad_less := [&"crouch_hold", &"walk", &"map", &"stow", &"console"]
 	pad_less.append_array([&"belt_1", &"belt_2", &"belt_3", &"belt_4", &"belt_5", &"belt_6"])
 	for name: StringName in defaults:
 		if not name.begins_with("look_") and name != &"rotate_ccw":
