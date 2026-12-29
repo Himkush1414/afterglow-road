@@ -6,6 +6,7 @@ extends Node3D
 ## camera, mist.
 
 const SHADER := "res://shaders/falls.gdshader"
+const SPRAY := "res://shaders/spray.gdshader"
 const COLUMNS := 16
 const ROWS := 28
 ## Speed of the water over the crest, m/s.
@@ -364,19 +365,8 @@ func _shown(mesh: Mesh, settings: Dictionary, gone: float) -> MeshInstance3D:
 
 
 func _mist(wide_m: float, drop_m: float) -> CPUParticles3D:
-	var look := StandardMaterial3D.new()
-	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	look.vertex_color_use_as_albedo = true
-	var soft := GradientTexture2D.new()
-	soft.fill = GradientTexture2D.FILL_RADIAL
-	soft.fill_from = Vector2(0.5, 0.5)
-	soft.fill_to = Vector2(1.0, 0.5)
-	soft.gradient = Gradient.new()
-	soft.gradient.set_color(0, Color.WHITE)
-	soft.gradient.set_color(1, Color(1, 1, 1, 0))
-	look.albedo_texture = soft
+	var look := ShaderMaterial.new()
+	look.shader = load(SPRAY)
 	var quad := QuadMesh.new()
 	var low := minf(drop_m, 14.0)
 	var tall := smoothstep(14.0, 150.0, drop_m)
