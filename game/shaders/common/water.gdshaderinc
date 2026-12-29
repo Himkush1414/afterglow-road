@@ -26,6 +26,9 @@ uniform vec3 absorption = vec3(0.45, 0.25, 0.35);
 // Up to this rise of the mirrored ray (0 level, 1 straight up) the mirror
 // shows the banks; 0: open water, always the sky.
 uniform float bank_mirror : hint_range(0.0, 1.0) = 0.0;
+// Share of the sky's light the mirror gives back: less shows the colour of the
+// water itself, as lakes between mountains and woods have it.
+uniform float sky_mirror : hint_range(0.0, 1.0) = 1.0;
 // Seconds after which a flow phase starts anew.
 uniform float flow_period_s = 6.0;
 // Distance at which the ripples are half as strong.
