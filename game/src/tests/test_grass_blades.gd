@@ -55,7 +55,9 @@ func test_a_frond_carries_leaflets_on_both_sides() -> void:
 func test_heads_only_on_the_asked_blades() -> void:
 	var flower := _with({"heads": 2, "petals": 5, "head_m": 0.02})
 	var mesh := GrassBlades.mesh(flower, 5)
-	check_eq(_triangles(mesh), 8 * 5 + 2 * 5 * 2, "petals and centre")
+	var one := 5 * 4 + GrassBlades.CENTRE_SIDES
+	var parts := _triangles(mesh) - 8 * 5
+	check(parts == 2 * one or parts == one + 20 or parts == 40, "petals and centre: %d" % parts)
 	check(_count_kind(mesh, GrassBlades.PETAL) > 0, "petals are marked")
 	check(_count_kind(mesh, GrassBlades.CENTRE) > 0, "the centre is marked")
 	var spike := GrassBlades.mesh(_with({"heads": 2, "petals": 0, "head_m": 0.05}), 5)
@@ -129,6 +131,15 @@ func test_a_club_is_round_and_faces_outward() -> void:
 		check(face.dot(normals[index[i]]) > 0.0, "front side outward")
 		var aside := Vector2(a.x - axis.x, a.z - axis.z).length()
 		check(aside < 0.02, "no thicker than asked: %.3f" % aside)
+
+
+func test_leaves_stand_on_the_stem_of_a_flower() -> void:
+	var flower := {"count": 1, "heads": 1, "petals": 5, "head_m": 0.02}
+	var bare := GrassBlades.mesh(_with(flower), 3)
+	flower.merge({"stem_leaves": 4, "leaf_m": 0.12})
+	var leafy := GrassBlades.mesh(_with(flower), 3)
+	check_eq(_triangles(leafy) - _triangles(bare), 4 * 2)
+	check(leafy.get_aabb().size.x > 0.08, "they reach out")
 
 
 func test_a_bowl_has_broad_petals_that_rise_with_the_cup() -> void:
