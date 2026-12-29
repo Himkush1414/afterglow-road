@@ -18,6 +18,7 @@ quick=0
 log_dir="$(mktemp -d)"
 trap 'rm -rf "${log_dir}"' EXIT
 max_jobs="$(nproc)"
+SHARD_MB=1500  # memory a test engine may come to need with a large map
 timing=0
 declare -a names=()   # suites in the order they are reported
 declare -A skipped=()
@@ -109,6 +110,13 @@ if ((!quick)); then
 			shards=$((max_jobs / 2))
 			((shards < 1)) && shards=1
 			((shards > 12)) && shards=12
+			# Each loads the map of its own: no more of them than the free memory
+			# holds, or the system kills one in the middle.
+			free_mb="$(awk '/^MemAvailable/ {print int($2 / 1024)}' /proc/meminfo 2>/dev/null)"
+			if [[ -n "${free_mb}" ]] && ((shards > free_mb / SHARD_MB)); then
+				shards=$((free_mb / SHARD_MB))
+				((shards < 1)) && shards=1
+			fi
 			timing=1
 			for ((i = 0; i < shards; i++)); do
 				run "unit tests $((i + 1)) of ${shards}" env XDG_DATA_HOME="${log_dir}/user_${i}" \
