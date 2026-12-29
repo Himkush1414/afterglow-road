@@ -28,7 +28,13 @@ const SEA_FAR_M := 60000.0
 const REGION_M := 512.0
 ## Optional numbers of the "water" tuning that go to the shader as they are.
 const LOOK_KEYS: Array[String] = [
-	"bank_m", "shore_fade_m", "ripple_strength", "foam_amount", "flow_period_s", "ripple_range_m"
+	"bank_m",
+	"shore_fade_m",
+	"ripple_strength",
+	"foam_amount",
+	"flow_period_s",
+	"ripple_range_m",
+	"sky_mirror"
 ]
 ## Share of the banks that counts as water.
 const BANK_SHARE := 0.75

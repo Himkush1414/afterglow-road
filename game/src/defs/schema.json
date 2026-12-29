@@ -2143,6 +2143,12 @@
 					"min": 1,
 					"optional": true
 				},
+				"sky_mirror": {
+					"type": "number",
+					"min": 0,
+					"max": 1,
+					"optional": true
+				},
 				"foam_color": {
 					"type": "list",
 					"of": {
