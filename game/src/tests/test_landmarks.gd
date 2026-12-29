@@ -146,6 +146,13 @@ func test_an_object_wears_its_looks() -> void:
 	check(_marks.errors[0].contains("stone"), "named")
 
 
+func test_a_tint_may_lighten() -> void:
+	check_eq(Landmarks.tint_of({}), Color.WHITE, "as painted")
+	var light := Landmarks.tint_of({"tint": "#ff8080", "gain": 1.5}).srgb_to_linear()
+	check_near(light.r, 1.5, 1e-3, "over 1")
+	check_near(light.g, 1.5 * Color.html("#808080").srgb_to_linear().g, 1e-3, "each share alike")
+
+
 func test_entries_of_one_model_share_its_shape_and_material() -> void:
 	_slab()
 	var one := {"id": "one", "model": "slab.tscn", "map": [40.0, 60.0]}

@@ -8717,6 +8717,10 @@
 												"type": "bool",
 												"optional": true
 											},
+											"gain": {
+												"type": "number",
+												"optional": true
+											},
 											"tint": {
 												"type": "string",
 												"optional": true

@@ -5,8 +5,8 @@ extends Node3D
 ## tier, so limbs can be stood on. An entry with "looks" is a plain object,
 ## such as a carved stone: all meshes of its model as they are, each surface
 ## with the look named like its material; the look {"masonry": true, "moss":
-## 0..1} is the stone of ruined houses, {"stonework": true, "moss", "tint"}
-## that of very large buildings. "far_model" is a simpler model of the
+## 0..1} is the stone of ruined houses, {"stonework": true, "moss", "tint", "gain"}
+## that of very large buildings (tint_of). "far_model" is a simpler model of the
 ## same shape that takes over "far_from_m" away. "plants" lets plants of the ground
 ## cover grow on and around an entry, "roof_m" is how far from its middle its
 ## crown keeps the rain off. Data: landmarks.json of the content.
@@ -72,6 +72,13 @@ func setup(world: WorldData, items: Array, root: String) -> bool:
 	_looks.clear()
 	_solids.clear()
 	return errors.is_empty()
+
+
+## The colour of a look's stone: its "tint", made lighter by its "gain".
+static func tint_of(look: Dictionary) -> Color:
+	var own := Color.html(String(look.get("tint", "#ffffff"))).srgb_to_linear()
+	var gain := float(look.get("gain", 1.0))
+	return Color(own.r * gain, own.g * gain, own.b * gain).linear_to_srgb()
 
 
 ## Distances [from, to] in metres at which tier `k` shows; to = 0: no end.
@@ -150,8 +157,7 @@ func _show(
 					var moss := float(item.looks[look].get("moss", 0.0))
 					show.set_instance_shader_parameter("moss", moss)
 					if item.looks[look].has("tint"):
-						var tint := Color.html(String(item.looks[look].tint))
-						show.set_instance_shader_parameter("tint", tint)
+						show.set_instance_shader_parameter("tint", tint_of(item.looks[look]))
 			else:
 				errors.append("%s: no look for the material '%s'" % [item.id, look])
 		node.add_child(show)
