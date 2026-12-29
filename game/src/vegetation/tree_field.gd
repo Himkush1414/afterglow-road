@@ -212,6 +212,12 @@ static func record_hash(chunk_index: int, i: int) -> int:
 	return h
 
 
+## TrunkColliders.foot_y for the tree of a decoded record.
+func _foot(r: Dictionary, pos: Vector3) -> float:
+	var trunk := float((_defs[r.model] as Dictionary).get("trunk_r_m", 0.0))
+	return TrunkColliders.foot_y(_world, pos, trunk * float(r.scale))
+
+
 ## Record i of a chunk's decoded bytes: {model, map (x, z in map metres),
 ## yaw (radians), scale}.
 static func decode(raw: PackedByteArray, chunk: Vector2i, i: int) -> Dictionary:
@@ -290,7 +296,7 @@ func tile_buffer(tile: Vector2i, from: Vector3 = Vector3.INF) -> Array:
 				var v: Array = options[h % options.size()]
 				var k: float = v[1] * r.scale
 				var pos := _world.grid_to_world(Vector3(r.map.x, 0.0, r.map.y))
-				pos.y = _world.height_at(pos.x, pos.z) + float(v[2]) * r.scale
+				pos.y = _foot(r, pos) + float(v[2]) * r.scale
 				var tint := ((h >> 16) & 255) / 127.5 - 1.0
 				buf.append_array([k, 0.0, 0.0, pos.x, 0.0, k, 0.0, pos.y, 0.0, 0.0, k, pos.z])
 				buf.append_array([((h >> 8) & 255) / 255.0, tint, 0.0, float(v[0])])
@@ -481,7 +487,7 @@ static func _empty_slots(n: int) -> Array:
 
 func _instance_row(r: Dictionary, h: int, v: Array) -> PackedFloat32Array:
 	var pos := _world.grid_to_world(Vector3(r.map.x, 0.0, r.map.y))
-	pos.y = _world.height_at(pos.x, pos.z)
+	pos.y = _foot(r, pos)
 	var b := Basis(Vector3.UP, r.yaw).scaled(Vector3.ONE * r.scale)
 	var row := PackedFloat32Array([b.x.x, b.y.x, b.z.x, pos.x, b.x.y, b.y.y, b.z.y, pos.y])
 	row.append_array([b.x.z, b.y.z, b.z.z, pos.z])
@@ -685,7 +691,7 @@ func chunk_buffers(chunk: Vector2i, from: Vector3 = Vector3.ZERO) -> Dictionary:
 		if model < 0:
 			continue
 		var pos := _world.grid_to_world(Vector3(r.map.x, 0.0, r.map.y))
-		pos.y = _world.height_at(pos.x, pos.z)
+		pos.y = _foot(r, pos)
 		var b := Basis(Vector3.UP, r.yaw).scaled(Vector3.ONE * r.scale)
 		var entry: Array = out.get_or_add(model, [PackedFloat32Array(), 0, PackedFloat32Array()])
 		var buf: PackedFloat32Array = entry[0]

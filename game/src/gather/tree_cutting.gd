@@ -194,7 +194,7 @@ func awake() -> Array[FallingTree]:
 func _drop(id: int, rec: Dictionary, yaw: float) -> void:
 	var map: Vector2 = rec.map
 	var base := _world.grid_to_world(Vector3(map.x, 0.0, map.y))
-	base.y = _world.height_at(base.x, base.z)
+	base.y = TrunkColliders.foot_y(_world, base, float(rec.def.trunk_r_m) * float(rec.scale))
 	_fallen[id] = rec
 	var body := FallingTree.new()
 	body.setup(id, rec.def, base, rec.yaw, rec.scale, yaw, _mesh_of(id, rec.model), _cfg)
