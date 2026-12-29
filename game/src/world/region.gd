@@ -302,14 +302,19 @@ func _carries(row: Array) -> bool:
 
 ## The place `xf` of a cliff face with a turn, a size and a depth of its own,
 ## always the same for a row: the faces come in rows on a grid, and all alike
-## they would show it.
+## they would show it. A row can name its size after the pitch; its depth grows
+## with it, so that a large face stands no further out of the slope.
 static func loosened(xf: Transform3D, row: Array) -> Transform3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector2(float(row[1]), float(row[3])))
 	var normal := xf.basis.z.normalized()
 	var half := Vector3(0.0, RockKit.STAND_IN_M.y * 0.5, 0.0)
-	var centre := xf * half + normal * rng.randf_range(-FACE_DEPTH_M, FACE_DEPTH_M)
+	var depth := rng.randf_range(-FACE_DEPTH_M, FACE_DEPTH_M)
 	var size := rng.randf_range(FACE_SCALE.x, FACE_SCALE.y)
+	if row.size() > 6:
+		size = float(row[6])
+		depth *= size / FACE_SCALE.y
+	var centre := xf * half + normal * depth
 	var turn := rng.randf_range(-FACE_TURN, FACE_TURN) + (PI if rng.randf() < 0.5 else 0.0)
 	var basis := (Basis(normal, turn) * xf.basis).scaled(Vector3.ONE * size)
 	return Transform3D(basis, centre - basis * half)
