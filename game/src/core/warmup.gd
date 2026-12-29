@@ -52,6 +52,7 @@ const SHADERS: Array[String] = [
 	"res://shaders/mist.gdshader",
 	"res://shaders/node_rock.gdshader",
 	"res://shaders/mist_soft.gdshader",
+	"res://shaders/spray.gdshader",
 	"res://shaders/mist_far.gdshader",
 	"res://shaders/water.gdshader",
 	"res://shaders/water_desktop.gdshader",
