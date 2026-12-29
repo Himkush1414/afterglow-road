@@ -6,9 +6,7 @@ extends TestCase
 func test_features_and_environment_follow_the_preset() -> void:
 	var w: Warmup = (load(Warmup.SCENE) as PackedScene).instantiate()
 	tree.root.add_child(w)
-	for type: String in [
-		"DirectionalLight3D", "OmniLight3D", "ReflectionProbe", "Decal", "Camera3D"
-	]:
+	for type: String in ["DirectionalLight3D", "OmniLight3D", "Decal", "Camera3D"]:
 		check(not w.find_children("*", type, false).is_empty(), type)
 	for light: Light3D in w.find_children("*", "Light3D", false):
 		check(light.shadow_enabled, "%s casts shadows" % light.name)
@@ -72,4 +70,14 @@ func test_the_fire_effects_are_drawn() -> void:
 		check(look.ground.glow.visible and look.ground.scorch.visible, "ground marks")
 		check(look.ground.ash.visible, "ash bed")
 		check(look.haze.visible or not look.haze.enabled, "haze where built")
+	w.free()
+
+
+## A reflection probe makes the renderer keep half a gigabyte until the game
+## ends, and no scene of the game has one.
+func test_it_has_no_reflection_probe() -> void:
+	var w: Warmup = (load(Warmup.SCENE) as PackedScene).instantiate()
+	tree.root.add_child(w)
+	var probes := w.find_children("*", "ReflectionProbe", true, false)
+	check(probes.is_empty(), "no reflection probe")
 	w.free()
