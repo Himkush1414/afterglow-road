@@ -211,15 +211,15 @@ func _works() -> bool:
 	return can_swing() or arms.shoots() or rod.holds_rod()
 
 
-## Whose poses the held item has: its tool class at work, else the first of
-## its id, tool class and held pose that has some.
+## Whose poses the held item has: at work its own or those of its tool class,
+## else the first of its id, tool class and held pose that has some.
 func _view_name() -> StringName:
 	var d := _held()
 	if d == null:
 		return &""
 	var tool_class := d.tool.tool_class if d.tool != null else &""
 	if _works():
-		return tool_class
+		return d.id if view.has_own(d.id) else tool_class
 	for name: StringName in [d.id, tool_class, d.held_pose]:
 		if view.has_own(name):
 			return name

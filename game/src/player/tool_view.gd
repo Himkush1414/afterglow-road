@@ -3,8 +3,8 @@ extends RefCounted
 ## Where a held swing tool is in the first-person view (Q-285): three key poses
 ## of its grip (rest, drawn back, strike) blended by ToolSwing.motion, and an
 ## optional fourth, "follow", that a miss swings on to. "classes" gives a tool
-## class poses, an arc and a support of its own; what it leaves out is as for
-## the others. Its optional "back" has the poses of every second stroke of a
+## class (or one tool, by its id) poses, an arc and a support of its own; what
+## it leaves out is as for the others. Its optional "back" has the poses of every second stroke of a
 ## blade that cuts both ways. The grip strikes along an "arc" bulging that far
 ## (m). When the swing will strike something, the strike pose is moved so that
 ## the tool's working edge meets the struck point, so the tool stops on the

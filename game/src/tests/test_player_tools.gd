@@ -180,3 +180,15 @@ func test_a_thing_that_does_not_swing_has_its_own_place() -> void:
 	var at := _p.tools.view.grip(Vector2.ZERO)
 	check(at.origin.distance_to(Vector3(0.3, -0.4, -0.5)) < 1e-5, "held low")
 	check(not _p.tools.view.has_support(), "in one hand")
+
+
+func test_a_tool_at_work_can_have_poses_of_its_own() -> void:
+	var rest := {"at": [0.2, -0.2, -0.5], "handle": [0, 1, 0], "edge": [0, 0, -1]}
+	var cfg := {"contact_max_m": 1.0, "rest": rest, "draw": rest, "strike": rest}
+	cfg.classes = {"mine": {}, "pick": {}}
+	check(_p.tools.view.setup(cfg), ", ".join(_p.tools.view.errors))
+	_p.held_stack = ItemStack.of(_pick, 1)
+	check_eq(_p.tools._view_name(), &"pick", "its own before those of its class")
+	var other := _tool(&"other", &"mine", 1, 12.0, 100)
+	_p.held_stack = ItemStack.of(other, 1)
+	check_eq(_p.tools._view_name(), &"mine", "else those of its class")
