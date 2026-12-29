@@ -9,6 +9,7 @@ render_mode cull_disabled;
 #include "res://shaders/common/tree_fade.gdshaderinc"
 #include "res://shaders/common/plant_look.gdshaderinc"
 #include "res://shaders/common/land_colour.gdshaderinc"
+#include "res://shaders/common/area_look.gdshaderinc"
 
 uniform sampler2D atlas_ca : source_color, filter_linear_mipmap;
 uniform sampler2D atlas_n : filter_linear_mipmap;
@@ -24,6 +25,7 @@ varying flat vec2 vis;
 varying flat float tint;
 varying vec2 cell_uv;
 varying flat vec4 land;
+varying flat vec4 look;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -45,6 +47,7 @@ void vertex() {
 	vis = tree_tier_visibility(3, origin);
 	tint = INSTANCE_CUSTOM.g;
 	land = land_colour(origin.xz, INSTANCE_CUSTOM.r);
+	look = area_look(origin.xz);
 	land.a *= cell_land[clamp(cell, 0, 63)];
 }
 
@@ -54,7 +57,7 @@ void fragment() {
 	}
 	vec4 c = texture(atlas_ca, cell_uv);
 	vec3 leaf = land_coloured(c.rgb, vec4(land.rgb, land.a * leaf_part(c.rgb)));
-	ALBEDO = plant_colour(tree_tinted(leaf, tint));
+	ALBEDO = looked(plant_colour(tree_tinted(leaf, tint)), look);
 	BACKLIGHT = ALBEDO * plant_look.z;
 	SPECULAR = plant_look.w;
 	ALPHA = c.a;

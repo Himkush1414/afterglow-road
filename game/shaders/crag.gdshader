@@ -7,6 +7,8 @@ render_mode world_vertex_coords;
 // INSTANCE_CUSTOM: moss 0..1, tone 0..1, then above the origin of the rock: the
 // level of the water beside it (far below when there is none) and the ground.
 
+#include "res://shaders/common/area_look.gdshaderinc"
+
 uniform bool textured = false;
 uniform sampler2D albedo_height : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_rough_ao : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -99,7 +101,7 @@ void fragment() {
 	float over = v_pos.y - v_own.z + (grain - 0.5) * 0.12;
 	float soaked = max(1.0 - smoothstep(0.12, 0.3, over), wetness * clamp(0.4 + n.y, 0.0, 1.0));
 	soaked = max(soaked, v_wet);
-	ALBEDO = rock * mix(1.0, 0.48, soaked);
+	ALBEDO = looked(rock, area_look(v_pos.xz)) * mix(1.0, 0.48, soaked);
 	ROUGHNESS = mix(rough, 0.38, soaked * (1.0 - 0.5 * green));
 	AO = ao;
 	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);

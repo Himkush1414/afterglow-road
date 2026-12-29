@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 
 #include "res://shaders/common/flower_drifts.gdshaderinc"
+#include "res://shaders/common/area_look.gdshaderinc"
 
 const int FIELDS = 6;
 // Map x and z, the radius up to which flowers grow and the one where they end.
@@ -59,6 +60,7 @@ void fragment() {
 	n = normalize(n - vec3(g.x, 0.0, g.y) * 0.13 * steep);
 	float worn = texture(ground_noise, map / 1100.0).g;
 	colour *= mix(1.0, 0.70 + 0.6 * worn, steep);
+	colour = looked(colour, area_look(v_pos.xz));
 	if (snow_from_m > 0.0) {
 		float lies = smoothstep(-60.0, 160.0, v_pos.y - snow_from_m - (worn - 0.5) * 420.0);
 		colour = mix(colour, vec3(0.80, 0.84, 0.90), lies * smoothstep(0.42, 0.66, n.y));

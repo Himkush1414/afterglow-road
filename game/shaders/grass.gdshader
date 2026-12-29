@@ -15,6 +15,7 @@ render_mode cull_disabled;
 
 #include "res://shaders/common/wind.gdshaderinc"
 #include "res://shaders/common/plant_look.gdshaderinc"
+#include "res://shaders/common/area_look.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool use_texture = false;
@@ -59,6 +60,7 @@ uniform vec3 ground_share = vec3(0.0);
 varying flat float dry;
 varying flat vec3 ground;
 varying flat float away_share;
+varying flat vec4 look;
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -68,6 +70,7 @@ void vertex() {
 	dry = smoothstep(0.45, 0.9, broad) * 0.6 + 0.35 * pow(fract(INSTANCE_CUSTOM.g * 7.31), 3.0);
 	vec3 eye = INV_VIEW_MATRIX[3].xyz;
 	float d = distance(origin.xz, eye.xz);
+	look = area_look(origin.xz);
 	ground = vec3(0.0);
 	away_share = 0.0;
 	if (ground_map.y > 0.0) {
@@ -145,6 +148,9 @@ void fragment() {
 	if (ground_map.y > 0.0 && COLOR.g < 0.25) {
 		float share = mix(ground_share.x, ground_share.y, smoothstep(0.0, 0.7, COLOR.r));
 		c = mix(c, ground, max(share, away_share));
+	}
+	if (COLOR.g < 0.25 || solid) {
+		c = looked(c, look);  // flowers stay as bright as they are
 	}
 	// Little light reaches the foot of a tuft.
 	ALBEDO = c * (blades ? mix(0.35, 1.0, smoothstep(0.0, 0.6, COLOR.r)) : 0.6 + 0.4 * COLOR.r);

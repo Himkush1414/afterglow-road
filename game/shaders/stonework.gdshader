@@ -8,6 +8,8 @@ shader_type spatial;
 // metal 1), a random number per piece, light, ivy. UV: metres along and up.
 // UV2: height above the foot of the wall, how worn it is.
 
+#include "res://shaders/common/area_look.gdshaderinc"
+
 uniform bool textured = false;
 uniform sampler2D albedo_height : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_rough_ao : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -21,10 +23,12 @@ instance uniform vec4 tint : source_color = vec4(1.0);
 
 varying vec3 v_pos;
 varying vec3 v_normal;
+varying flat vec4 look;
 
 void vertex() {
 	v_pos = VERTEX;
 	v_normal = NORMAL;
+	look = area_look(MODEL_MATRIX[3].xz);
 }
 
 float hash(vec2 p) {
@@ -186,7 +190,7 @@ void fragment() {
 	vec3 up_way = cross(n, side_way);
 	vec3 bent = normalize(n + side_way * slant.x * 1.1 - up_way * slant.y * 1.1);
 	float soak = wetness * clamp(0.45 + n.y, 0.0, 1.0);
-	ALBEDO = color * tint.rgb * mix(1.0, 0.55, soak);
+	ALBEDO = looked(color * tint.rgb, look) * mix(1.0, 0.55, soak);
 	ROUGHNESS = mix(rough, 0.3, soak * (1.0 - 0.6 * leaves));
 	SPECULAR = shine;
 	AO = ao;
