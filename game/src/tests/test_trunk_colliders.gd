@@ -273,3 +273,24 @@ func test_a_leaning_trunk_is_hit_where_it_is_drawn() -> void:
 		check_eq((hit.collider as Object).get_meta(&"tree_id"), id, "that tree")
 		var off := (hit.point as Vector3).distance_to(drawn)
 		check_near(off, 0.2 * r.scale, 0.03, "on its outer surface")
+
+
+## A trunk of the content that is thick enough stops a body at what is drawn,
+## from every side, foot and all.
+func test_thick_trunks_are_as_solid_as_they_are_drawn() -> void:
+	var mesh := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	# A wide foot on one side only: a wall at x 2 below, at x 1 above.
+	var at := PackedVector3Array(
+		[Vector3(2, 0, -1), Vector3(2, 0, 1), Vector3(1, 2, 1), Vector3(9, 5, 0), Vector3(9, 5, 1)]
+	)
+	arrays[Mesh.ARRAY_VERTEX] = at
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 2, 3, 4])
+	var bark := Color(0, 0, 0)
+	var leaf := Color(0, 1, 1)
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray([bark, bark, bark, leaf, leaf])
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var faces := TrunkColliders.trunk_shape(mesh).get_faces()
+	check_eq(faces, at.slice(0, 3), "the trunk without the branch")
+	check(TrunkColliders.trunk_shape(null) == null, "nothing without a model")

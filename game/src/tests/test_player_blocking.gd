@@ -12,6 +12,9 @@ const CONTACT_SLACK_M := 0.08
 const BODY_MIDDLE_M := 0.9
 ## A trunk whose axis points up at least this much is standing.
 const STANDING_UP_Y := 0.7
+## A trunk is measured with this many rays from this far away, metres.
+const RAYS := 16
+const RAY_M := 8.0
 
 
 func before_each() -> void:
@@ -46,24 +49,23 @@ func test_the_player_cannot_walk_through_a_tree_trunk() -> void:
 		check(true, "skipped: content has no body scenes")
 		return
 	var motor := g.player.motor
+	# The rays below meet a collider once the physics has seen it at its place.
+	for i in 3:
+		await tree.physics_frame
 	var trunk: StaticBody3D = null
 	for b: StaticBody3D in g.trunk_colliders.colliders_of(motor):
-		if float((b.get_child(0) as CollisionShape3D).shape.get("radius")) < MIN_TRUNK_R_M:
-			continue
 		if b.global_basis.y.y < STANDING_UP_Y:
 			continue  # a fallen log: the player may step over it
+		if _reach(b, _middle(g, b)).x < MIN_TRUNK_R_M:
+			continue
 		var d := b.global_position.distance_to(motor.global_position)
 		if trunk == null or d < trunk.global_position.distance_to(motor.global_position):
 			trunk = b
 	if not check(trunk != null, "a trunk collider near the start"):
 		return
-	var shape := (trunk.get_child(0) as CollisionShape3D).shape
-	var r: float = shape.get("radius")
-	# A trunk can lean: where its axis is at the height of the body.
-	var t := trunk.global_position
-	var up := trunk.global_basis.y
-	t += up * ((g.world.height_at(t.x, t.z) + BODY_MIDDLE_M - t.y) / up.y)
-	var from := t + Vector3(3.0, 0.0, 0.0)
+	var t := _middle(g, trunk)
+	var r := _reach(trunk, t)
+	var from := t + Vector3(r.y + 3.0, 0.0, 0.0)
 	from.y = g.world.height_at(from.x, from.z) + 0.2
 	g.player.reads_input = false
 	g.player.cam.yaw = PI / 2.0  # face -x, toward the trunk; the camera drives the motor yaw
@@ -75,11 +77,35 @@ func test_the_player_cannot_walk_through_a_tree_trunk() -> void:
 	await tree.physics_frame
 	g.trunk_colliders.update(motor)
 	var d := await _closest_on_walk(g.player, t, 3.0)
-	var reach := r + float(ContentDB.tuning("movement").capsule_radius_m)
-	check(
-		d >= reach - CONTACT_SLACK_M, "never inside the trunk (%.2f m, contact %.2f m)" % [d, reach]
-	)
-	check(d <= reach + 0.3, "walked up to it (%.2f m)" % d)
+	r += Vector2.ONE * float(ContentDB.tuning("movement").capsule_radius_m)
+	check(d >= r.x - CONTACT_SLACK_M, "never inside the trunk (%.2f m, contact %.2f m)" % [d, r.x])
+	check(d <= r.y + 0.3, "walked up to it (%.2f m)" % d)
+
+
+## Where the axis of a trunk is at the height of the body (a trunk can lean).
+func _middle(g: Game, trunk: StaticBody3D) -> Vector3:
+	var t := trunk.global_position
+	var up := trunk.global_basis.y
+	return t + up * ((g.world.height_at(t.x, t.z) + BODY_MIDDLE_M - t.y) / up.y)
+
+
+## The least and the greatest distance of the surface of a trunk from `t`, on
+## the level of `t`, whatever its shape is; (0, 0) when no ray meets it.
+func _reach(trunk: StaticBody3D, t: Vector3) -> Vector2:
+	var space := trunk.get_world_3d().direct_space_state
+	var reach := Vector2(INF, 0.0)
+	for i in RAYS:
+		var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / RAYS)
+		var query := PhysicsRayQueryParameters3D.create(t + out * RAY_M, t, trunk.collision_layer)
+		var hit := space.intersect_ray(query)
+		while not hit.is_empty() and hit.collider != trunk:
+			query.exclude = query.exclude + [hit.rid]
+			hit = space.intersect_ray(query)
+		if hit.is_empty():
+			return Vector2.ZERO
+		var d := t.distance_to(hit.position)
+		reach = Vector2(minf(reach.x, d), maxf(reach.y, d))
+	return reach
 
 
 func _wipe(dir: String) -> void:

@@ -5,7 +5,9 @@ extends Node3D
 ## layer 5 (radius trunk_r_m x scale, height height_m x scale, standing on
 ## the ground; metadata "tree_id"). With a model the capsule takes the lean
 ## and radius of the drawn lower trunk, so a swing aimed at the visible trunk
-## hits it (trunk_line()). The selection runs again once the body
+## hits it (trunk_line()); when the model tells its trunk from its branches,
+## the drawn trunk itself is solid (trunk_shape()), foot and lean and all, so
+## that nobody gets inside what is drawn. The selection runs again once the body
 ## has moved RESELECT_M. A lying trunk (no crown, lower than LYING_BELOW_M)
 ## gets a horizontal capsule along its model's main axis, resting on the
 ## ground; without a model it gets none. Tree chunks within RADIUS_M + PREFETCH_M are read on worker
@@ -26,8 +28,9 @@ const LAYER := 5
 const PREFETCH_M := 32.0
 ## Floats per tree in a decoded chunk: map x, map z (capsule centre; the foot
 ## of a standing tree), radius, length, id, axis x, axis z (axis 0, 0:
-## standing), lean x, lean z (metres sideways per metre up, standing trees).
-const STRIDE := 9
+## standing), lean x, lean z (metres sideways per metre up, standing trees),
+## its shape in _shapes (-1: a capsule), yaw, scale.
+const STRIDE := 12
 ## Vertices this near the model's ground are the foot of the trunk (m).
 const FOOT_M := 0.1
 ## Trunks from this radius on stand by the lowest ground around their foot,
@@ -42,10 +45,12 @@ var about_tree: Callable = func(_id: int) -> Dictionary: return {}
 var _field: TreeField
 var _world: WorldData
 ## Per tree type (record model index): [trunk radius m, height m, lying axes,
-## trunk lines] where lying axes is [] for a standing tree, else one
-## lying_axis() result per variant, and trunk lines has one trunk_line()
-## result per variant of a standing tree; [] when the type gets no collider.
+## trunk lines, shapes] where lying axes is [] for a standing tree, else one
+## lying_axis() result per variant, and trunk lines and shapes (into _shapes)
+## have one entry per variant of a standing tree; [] when the type gets no
+## collider.
 var _sizes: Array = []
+var _shapes: Array[ConcavePolygonShape3D] = []
 ## tracked body -> {"at": Vector2 map position of the last selection or NAN,
 ## "bodies": Array[StaticBody3D]}
 var _pools := {}
@@ -64,18 +69,26 @@ func setup(field: TreeField, world: WorldData, defs: Array) -> void:
 	_field = field
 	_world = world
 	_sizes.clear()
+	_shapes.clear()
 	for type in defs.size():
 		var d: Dictionary = defs[type]
 		var height := float(d.height_m)
-		var size := [float(d.trunk_r_m), height, [], []]
+		var size := [float(d.trunk_r_m), height, [], [], []]
 		if float(d.get("canopy_r_m", 0.0)) <= 0.0 and height < LYING_BELOW_M:
 			for mesh in field.variant_meshes(type):
 				(size[2] as Array).append(lying_axis(_vertices(mesh)))
 			if (size[2] as Array).all(func(a: Array) -> bool: return a.is_empty()):
 				size = []
 		else:
+			var full := field.variant_meshes(type, TreeField.T0)
 			for mesh in field.variant_meshes(type):
 				(size[3] as Array).append(trunk_line(mesh))
+				(size[4] as Array).append(-1)
+				var finest := full[(size[3] as Array).size() - 1]
+				var shape := trunk_shape(finest)
+				if shape != null:
+					size[4][-1] = _shapes.size()
+					_shapes.append(shape)
 		_sizes.append(size)
 	_wait_for_reads()
 	_cache.clear()
@@ -275,11 +288,12 @@ func _read(c: Vector2i) -> PackedFloat64Array:
 			var lines: Array = size[3]
 			var line: Array = lines[TreeField.record_hash(ci, i) % lines.size()] if lines else []
 			var lean := Vector3.ZERO
-			if not line.is_empty():
+			var shape: int = size[4][TreeField.record_hash(ci, i) % lines.size()] if lines else -1
+			if not line.is_empty() and shape < 0:
 				radius = float(line[1]) * scale
 				lean = Basis(Vector3.UP, float(r.yaw)) * Vector3(line[0].x, 0.0, line[0].y)
 			data.append_array([r.map.x, r.map.y, radius, float(size[1]) * scale, id])
-			data.append_array([0.0, 0.0, lean.x, lean.z])
+			data.append_array([0.0, 0.0, lean.x, lean.z, shape, r.yaw, scale])
 			continue
 		# The variant the renderer picks for this record (TreeField.chunk_buffers).
 		var lying: Array = axes[TreeField.record_hash(ci, i) % axes.size()]
@@ -303,6 +317,9 @@ func _read(c: Vector2i) -> PackedFloat64Array:
 					axis.z,
 					0.0,
 					0.0,
+					-1.0,
+					0.0,
+					scale,
 				]
 			)
 		)
@@ -383,6 +400,28 @@ static func trunk_line(mesh: Mesh) -> Array:
 	return [Vector2(mean.x, mean.z) / mean.y, r]
 
 
+## The drawn trunk of a standing tree model without its branches, as a solid
+## shape; null when there is none.
+static func trunk_shape(mesh: Mesh) -> ConcavePolygonShape3D:
+	if mesh == null or mesh.get_surface_count() == 0:
+		return null
+	var arrays := mesh.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_INDEX] == null or arrays[Mesh.ARRAY_COLOR] == null:
+		return null
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var faces := PackedVector3Array()
+	for t in range(0, index.size(), 3):
+		if not _off_trunk(arrays[Mesh.ARRAY_COLOR], index, t):
+			for k in 3:
+				faces.append(vertices[index[t + k]])
+	if faces.is_empty():
+		return null
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	return shape
+
+
 ## Whether a corner of the triangle at `t` is off the trunk: a branch or a
 ## leaf card (vertex colour B and G, tree_wind.gdshaderinc).
 static func _off_trunk(colours: PackedColorArray, index: PackedInt32Array, t: int) -> bool:
@@ -419,7 +458,18 @@ func _assign(bodies: Array[StaticBody3D], trees: Array) -> void:
 		var t: Array = want[id]
 		var b: StaticBody3D = free.pop_back()
 		var col := b.get_child(0) as CollisionShape3D
-		var shape := col.shape as CapsuleShape3D
+		b.set_meta(&"tree_id", id)
+		col.disabled = false
+		if int(t[9]) >= 0:
+			var foot := _world.grid_to_world(Vector3(t[0], 0.0, t[1]))
+			foot.y = foot_y(_world, foot, t[2])
+			b.global_transform = Transform3D(Basis(Vector3.UP, t[10]), foot)
+			col.shape = _shapes[int(t[9])]
+			col.scale = Vector3.ONE * float(t[11])
+			continue
+		var shape := b.get_meta(&"capsule") as CapsuleShape3D
+		col.shape = shape
+		col.scale = Vector3.ONE
 		var radius: float = t[2]
 		var height := maxf(float(t[3]), radius * 2.0)
 		shape.radius = radius
@@ -437,8 +487,6 @@ func _assign(bodies: Array[StaticBody3D], trees: Array) -> void:
 			basis = Basis(along.cross(Vector3.UP), along, Vector3.UP)
 			pos.y = ground + radius
 		b.global_transform = Transform3D(basis, pos)
-		b.set_meta(&"tree_id", id)
-		col.disabled = false
 	for b in free:
 		(b.get_child(0) as CollisionShape3D).disabled = true
 		b.set_meta(&"tree_id", -1)
@@ -453,6 +501,7 @@ func _new_body() -> StaticBody3D:
 	col.disabled = true
 	b.add_child(col)
 	b.set_meta(&"tree_id", -1)
+	b.set_meta(&"capsule", col.shape)
 	var target := ToolTarget.new()
 	target.tool_class = &"chop"
 	b.add_child(target)
