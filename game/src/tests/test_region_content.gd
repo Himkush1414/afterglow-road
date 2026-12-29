@@ -90,6 +90,9 @@ func test_every_cliff_face_differs_but_stays_itself() -> void:
 	check_near(size.x, size.z, 1e-5, "the same scale all ways")
 	check(size.x >= Region.FACE_SCALE.x and size.x <= Region.FACE_SCALE.y, "in the range")
 	check(a.basis.z.normalized().is_equal_approx(Vector3.BACK), "it still faces outward")
+	var big := Region.loosened(up, [1, 100.0, 5.0, 40.0, 0, 90, 5.5])
+	check_near(big.basis.get_scale().x, 5.5, 1e-4, "a size of its own")
+	check(big.basis.z.normalized().is_equal_approx(Vector3.BACK), "a big one too")
 
 
 func test_cliff_transform_math() -> void:
