@@ -48,6 +48,17 @@ func test_fire_panel_walkthrough() -> void:
 	var st := game.get_tree()
 	await _frames(st, 5)
 
+	# The view comes to rest first: the player looks up while waking.
+	var still := 0
+	var from := p.cam.global_basis.z
+	for i in 1200:
+		await st.physics_frame
+		still = still + 1 if from.is_equal_approx(p.cam.global_basis.z) else 0
+		from = p.cam.global_basis.z
+		if still >= 20:
+			break
+	check(still >= 20, "the view is at rest")
+
 	# A fire on the look ray, low enough for its body to be hit.
 	var eye := p.cam.global_position
 	var at := eye - p.cam.global_basis.z * 1.5 - Vector3(0.0, 0.3, 0.0)

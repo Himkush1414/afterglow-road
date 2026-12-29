@@ -3,20 +3,28 @@ extends RefCounted
 ## The player's Interact on a focused fire (09 §5). A tap runs the fire's
 ## quick action (FireActions.tap) with the held item: used pieces leave the
 ## bag slot or the hands, a stack handed back goes to the bag (the rest to
-## empty hands, else dropped), a message shows. A hold with an igniter on a
-## laid fire starts the lighting hold: the igniter's hold time in the fire's
-## wind, less the hold already made; letting go cancels; at its end one
-## attempt (FireActions.light, attempt()) pays the igniter and its
-## stamina. A hold with the unlit carry item or an unlit torch at a
-## burning fire takes a flame after carry_hold_s (_take_flame). A hold without either asks for
-## the panel (Player.fire_panel_requested), whose Light makes the same
-## attempt.
+## empty hands, else dropped), a message shows. With an igniter in the hand a
+## press, short or long, starts to light a cold fire: what the lay lacks comes
+## out of the bag (FireLay), or a message says at once what is missing. The
+## work then goes on by itself for the igniter's time in the fire's wind, as
+## long as the player stays and keeps the igniter in hand; info() is its
+## progress. At its end one attempt (FireActions.light) pays the igniter and
+## its stamina. The unlit carry item or an unlit torch takes a flame from a
+## burning fire in the same way. A long press with anything else asks for the
+## panel (Player.fire_panel_requested), whose Light makes the same attempt.
 
 ## The igniter of this id begins to be used at a place (engine position).
 signal striking(igniter: String, at: Vector3)
 
+## Farther than this from the fire, the lighting stops.
+const LEAVE_M := 3.0
+## The igniter is heard again after this long.
+const STRIKE_S := 1.5
+
 var _p: Player
-## A lighting hold under way: {"place": FirePlace, "left_s": seconds}.
+
+## The lighting under way: {"place": FirePlace, "held": ItemStack, "flame":
+## bool, "of_s": seconds in all, "done_s": seconds so far}.
 var _lighting := {}
 
 
@@ -30,9 +38,18 @@ func focused() -> FirePlace:
 	return it.get_parent() as FirePlace if it != null else null
 
 
-## True while a lighting hold runs.
+## True while a fire is being lit or a flame taken.
 func lighting() -> bool:
 	return not _lighting.is_empty()
+
+
+## The progress for the bar at the reticle (TargetLife.show_target), {} when
+## nothing is being lit.
+func info() -> Dictionary:
+	if _lighting.is_empty():
+		return {}
+	var share := float(_lighting.done_s) / maxf(float(_lighting.of_s), 1e-3)
+	return {"name_key": "fire.state.igniting", "left": share}
 
 
 ## Keeps the prompt of the fire in focus to what a tap and a hold do now.
@@ -40,17 +57,17 @@ func show_prompt() -> void:
 	var place := focused()
 	if place == null:
 		return
-	var held := _p.held_stack
-	var now: float = _p.clock_now.call()
-	var tap_key := FireActions.tap_prompt(place.fire, held)
-	var light := _can_take_flame(held, place.fire, now)
-	if place.fire.state == FireSource.State.LAID and _p.ignition.igniter_of(held, now) != "":
-		light = true
-	var hold_key := "prompt.light" if light else "prompt.look"
-	if tap_key == "" and not light:
-		hold_key = ""  # the tap shows the panel already
-	place.interactable.primary_key = tap_key if tap_key != "" else "prompt.look"
-	place.interactable.hold_key = hold_key
+	var tap_key := FireActions.tap_prompt(place.fire, _p.held_stack)
+	var light := _can_light(place) or _can_flame(place)
+	var both := light and tap_key != ""
+	if lighting():
+		tap_key = "fire.state.igniting"
+	elif tap_key == "":
+		tap_key = "prompt.light" if light else "prompt.look"
+	place.interactable.primary_key = tap_key
+	place.interactable.hold_key = "prompt.light" if both else "prompt.look"
+	if lighting() or (not both and tap_key in ["prompt.light", "prompt.look"]):
+		place.interactable.hold_key = ""
 
 
 ## Interact tapped; false when no fire is focused. When there is nothing to
@@ -60,9 +77,10 @@ func tap() -> bool:
 	if place == null:
 		return false
 	var held := _p.held_stack
-	if FireActions.tap_prompt(place.fire, held) == "":
-		_p.fire_panel_requested.emit(place)
+	if lighting():
 		return true
+	if FireActions.tap_prompt(place.fire, held) == "":
+		return hold()
 	var before := held.n if held != null else 0
 	var r := FireActions.tap(place.fire, held, _p.clock_now.call(), ContentDB.item)
 	if held != null:
@@ -79,52 +97,84 @@ func hold() -> bool:
 	var place := focused()
 	if place == null:
 		return false
-	if _can_take_flame(_p.held_stack, place.fire, _p.clock_now.call()):
-		_start_hold(place, _p.ignition.carry_hold_s(), true)
+	if lighting():
 		return true
-	var igniter := _p.ignition.igniter_of(_p.held_stack, _p.clock_now.call())
-	if igniter == "" or place.fire.state != FireSource.State.LAID:
+	if _can_flame(place):
+		_start(place, _p.ignition.carry_hold_s(), true)
+	elif _can_light(place):
+		_begin(place)
+	else:
 		_p.fire_panel_requested.emit(place)
-		return true
-	var w: Array = place.weather_at.call(place.global_position)
-	striking.emit(igniter, place.global_position)
-	_start_hold(place, _p.ignition.hold_s(igniter, float(w[1])), false)
 	return true
 
 
-## Starts a hold of `seconds` (the press already held counts) on `place`:
-## lighting it, or with `flame` taking a flame from it.
-func _start_hold(place: FirePlace, seconds: float, flame: bool) -> void:
-	_lighting = {"place": place, "left_s": seconds - InputRouter.HOLD_SECONDS, "flame": flame}
-	if float(_lighting.left_s) <= 0.0:
-		_finish()
+## Whether the hand holds what lights `place`, and it is cold.
+func _can_light(place: FirePlace) -> bool:
+	if place.fire.is_lit():
+		return false
+	return _p.ignition.igniter_of(_p.held_stack, _p.clock_now.call()) != ""
 
 
-## Interact let go: a lighting hold ends without an attempt.
-func release() -> void:
-	_lighting = {}
+func _can_flame(place: FirePlace) -> bool:
+	return _can_take_flame(_p.held_stack, place.fire, _p.clock_now.call())
 
 
-## Counts the lighting hold down by `delta` real seconds.
+## Starts to light `place`, or says what is missing.
+func _begin(place: FirePlace) -> void:
+	if not _ready_to_light(place):
+		return
+	var igniter := _p.ignition.igniter_of(_p.held_stack, _p.clock_now.call())
+	var w: Array = place.weather_at.call(place.global_position)
+	striking.emit(igniter, place.global_position)
+	_start(place, _p.ignition.hold_s(igniter, float(w[1])), false)
+
+
+## Fills the lay of `place` from the bag; false, with a message, when
+## something is still missing.
+func _ready_to_light(place: FirePlace) -> bool:
+	var key := FireLay.missing(place.fire, _p.inventory)
+	if key != "":
+		_p.message.emit(key, FireLay.words(key, _p.ignition))
+		return false
+	FireLay.fill(place.fire, _p.inventory, _p.ignition)
+	return true
+
+
+func _start(place: FirePlace, seconds: float, flame: bool) -> void:
+	_lighting = {
+		"place": place, "held": _p.held_stack, "flame": flame, "of_s": seconds, "done_s": 0.0
+	}
+
+
+## Counts the lighting on by `delta` real seconds.
 func tick(delta: float) -> void:
 	show_prompt()
 	if _lighting.is_empty():
 		return
-	_lighting.left_s = float(_lighting.left_s) - delta
-	if float(_lighting.left_s) <= 0.0:
+	var place: Variant = _lighting.place
+	if not is_instance_valid(place) or _lighting.held != _p.held_stack:
+		_lighting = {}
+		return
+	if (place as FirePlace).global_position.distance_to(_p.motor.global_position) > LEAVE_M:
+		_lighting = {}
+		return
+	var before := float(_lighting.done_s)
+	_lighting.done_s = before + delta
+	if float(_lighting.done_s) >= float(_lighting.of_s):
 		_finish()
+	elif not _lighting.flame and floorf(before / STRIKE_S) < floorf(_lighting.done_s / STRIKE_S):
+		var igniter := _p.ignition.igniter_of(_p.held_stack, _p.clock_now.call())
+		striking.emit(igniter, (place as FirePlace).global_position)
 
 
 func _finish() -> void:
-	var place: FirePlace = _lighting.get("place")
-	var flame := bool(_lighting.get("flame", false))
+	var place: FirePlace = _lighting.place
+	var flame := bool(_lighting.flame)
 	_lighting = {}
-	if not is_instance_valid(place):
-		return
 	if flame:
 		_take_flame(place)
 	else:
-		_try(place)
+		_try(place, _p.held_stack)
 
 
 ## Whether held stack `s` can take a flame from `fire` at `now`: the unlit
@@ -223,33 +273,38 @@ func _fuelled(s: ItemStack) -> bool:
 	return true
 
 
-## The panel's Light: one attempt at once.
+## The panel's Light: one attempt at once, with the igniter in the hand or
+## one from the bag.
 func attempt(place: FirePlace) -> void:
-	var igniter := _p.ignition.igniter_of(_p.held_stack, _p.clock_now.call())
-	if igniter != "":
-		striking.emit(igniter, place.global_position)
-	_try(place)
-
-
-## One lighting attempt on `place` with the held igniter (the end of the
-## hold, or the panel): the igniter and its stamina are paid, the
-## result shown. Nothing happens without an igniter or on an unlaid fire.
-func _try(place: FirePlace) -> void:
-	var held := _p.held_stack
-	if held == null:
-		return
 	var now: float = _p.clock_now.call()
-	var igniter := _p.ignition.igniter_of(held, now)
+	var with := _p.held_stack
+	if _p.ignition.igniter_of(with, now) == "":
+		var slot := FireLay.igniter_slot(_p.inventory, _p.ignition, now)
+		with = _p.inventory.slots[slot] if slot >= 0 else null
+	if with == null or place.fire.is_lit() or not _ready_to_light(place):
+		return
+	striking.emit(_p.ignition.igniter_of(with, now), place.global_position)
+	_try(place, with)
+
+
+## One lighting attempt on `place` with igniter `with`: it and its stamina are
+## paid, the result shown. Nothing happens on a fire that is not laid.
+func _try(place: FirePlace, with: ItemStack) -> void:
+	var now: float = _p.clock_now.call()
+	var igniter := _p.ignition.igniter_of(with, now)
 	var w: Array = place.weather_at.call(place.global_position)
-	var before := held.n
+	var before := with.n
 	var r := FireActions.light(
-		place.fire, _p.ignition, held, float(w[1]), float(w[2]), now, place.uid
+		place.fire, _p.ignition, with, float(w[1]), float(w[2]), now, place.uid
 	)
-	if igniter != "" and r.key != "":
-		_p.stamina.spend(_p.ignition.stamina(igniter))
-	_use_held(held, before - held.n, before)
-	if r.key != "":
-		_p.message.emit(r.key, {})
+	if r.key == "":
+		return
+	_p.stamina.spend(_p.ignition.stamina(igniter))
+	if with == _p.held_stack:
+		_use_held(with, before - with.n, before)
+	elif with.n <= 0:
+		_p.inventory.remove(_p.inventory.slots.find(with))
+	_p.message.emit(r.key, {})
 
 
 ## Takes `used` pieces of `held` (count `before`, now lower by `used`) out

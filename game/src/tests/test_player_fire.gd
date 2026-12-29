@@ -1,8 +1,8 @@
 extends TestCase
 ## The player at a fire (09 §5) with made-up fire numbers: a tap runs the
 ## quick action and keeps the hands and bag right, hands-back go to the bag,
-## messages show, a hold lights with an igniter after its hold time (letting
-## go cancels) or asks for the panel.
+## messages show, an igniter lights after its time (leaving stops it), a hold
+## without one asks for the panel.
 
 const VIS := preload("res://src/tests/test_fire_visual.gd")
 const IGN := preload("res://src/tests/test_fire_ignition.gd")
@@ -75,6 +75,11 @@ func _hold_in_hands(s: ItemStack) -> void:
 	_player.held_slot = -1
 
 
+func _lay() -> void:
+	_place.fire.add(_item("bark", 2.0, "T"))
+	_place.fire.add(_item("twig", 5.0, "K"))
+
+
 func test_a_tap_adds_fuel_from_the_hands_or_the_bag() -> void:
 	if not _ready_scene():
 		return
@@ -128,7 +133,7 @@ func test_a_hold_without_an_igniter_asks_for_the_panel() -> void:
 func test_a_hold_with_an_igniter_lights_after_its_time() -> void:
 	if not _ready_scene():
 		return
-	_place.fire.add(_item("bark", 2.0, "T"))
+	_lay()
 	var spark := ItemStack.of(_item("spark"))
 	spark.dur = 2
 	_hold_in_hands(spark)
@@ -138,7 +143,7 @@ func test_a_hold_with_an_igniter_lights_after_its_time() -> void:
 	_player.fire_use.hold()
 	await tree.physics_frame
 	check_eq(_place.fire.state, FireSource.State.LAID, "not before the hold time")
-	for i in 20:
+	for i in 40:
 		await tree.physics_frame
 	check_eq(_place.fire.state, FireSource.State.IGNITING, "lit after 0.5 s in all")
 	check_eq(_messages, ["fire.caught"] as Array[String], "told")
@@ -147,19 +152,54 @@ func test_a_hold_with_an_igniter_lights_after_its_time() -> void:
 	check(_player.stamina.value < stamina, "stamina paid")
 
 
-func test_letting_go_cancels_the_lighting() -> void:
+func test_a_short_press_lights_from_the_bag() -> void:
 	if not _ready_scene():
 		return
-	_place.fire.add(_item("bark", 2.0, "T"))
 	var spark := ItemStack.of(_item("spark"))
 	spark.dur = 2
 	_hold_in_hands(spark)
-	_player.reads_input = true
-	_player.fire_use.hold()
-	InputRouter.intent.emit(&"interact", &"release")
-	_player.reads_input = false
-	for i in 20:
+	_player.fire_use.show_prompt()
+	check_eq(_place.interactable.primary_key, "prompt.light", "the prompt offers it")
+	_player.fire_use.tap()
+	check_eq(_messages, ["fire.needs_kindling"] as Array[String], "no wood: told at once")
+	_player.inventory.slots[0] = ItemStack.of(_item("twig", 5.0, "K"), 9)
+	_player.fire_use.tap()
+	check_eq(_messages[-1], "fire.needs_tinder", "nothing dry: told at once")
+	check(not _player.fire_use.lighting() and spark.dur == 2, "nothing started, nothing paid")
+	check_eq(_player.inventory.count_of(&"twig"), 9, "nothing used")
+	_player.inventory.slots[1] = ItemStack.of(_item("bark", 2.0, "T"), 3)
+	_player.fire_use.tap()
+	check(_player.fire_use.lighting(), "it works by itself now")
+	check_eq(_player.inventory.count_of(&"bark"), 2, "one tinder out of the bag")
+	check(_player.inventory.count_of(&"twig") < 9, "and kindling")
+	for i in 10:
 		await tree.physics_frame
+	var share := float(_player.fire_use.info().left)
+	check(share > 0.0 and share < 1.0, "its progress: %.2f" % share)
+	_player.fire_use.tap()
+	check(float(_player.fire_use.info().left) >= share, "pressing again changes nothing")
+	for i in 30:
+		await tree.physics_frame
+	check_eq(_place.fire.state, FireSource.State.IGNITING, "lit")
+	check(_player.fire_use.info().is_empty(), "no progress any more")
+
+
+func test_leaving_or_putting_it_away_stops_the_lighting() -> void:
+	if not _ready_scene():
+		return
+	_lay()
+	var spark := ItemStack.of(_item("spark"))
+	spark.dur = 2
+	_hold_in_hands(spark)
+	_player.fire_use.tap()
+	_player.release_held()
+	await tree.physics_frame
+	check(not _player.fire_use.lighting(), "put away")
+	_hold_in_hands(spark)
+	_player.fire_use.tap()
+	_place.position.x += PlayerFireUse.LEAVE_M + 1.0
+	await tree.physics_frame
+	check(not _player.fire_use.lighting(), "too far")
 	check_eq(_place.fire.state, FireSource.State.LAID, "no attempt")
 	check_eq(spark.dur, 2, "nothing paid")
 
@@ -190,7 +230,7 @@ func test_a_hold_with_the_carry_item_takes_a_flame() -> void:
 	_player.fire_panel_requested.connect(func(p: FirePlace) -> void: asked.append(p))
 	check(_player.fire_use.hold(), "taken")
 	check(_player.fire_use.lighting() and asked.is_empty(), "a hold, not the panel")
-	for i in 20:
+	for i in 40:
 		await tree.physics_frame
 	var lit := _player.held_stack
 	check(lit != null and lit.n == 1 and lit.lit_until > 5.0, "one lit unit in the hands")
@@ -199,7 +239,7 @@ func test_a_hold_with_the_carry_item_takes_a_flame() -> void:
 	var single := ItemStack.of(carry, 1)
 	_hold_in_hands(single)
 	_player.fire_use.hold()
-	for i in 20:
+	for i in 40:
 		await tree.physics_frame
 	check(_player.held_stack == single and single.lit_until > 5.0, "a single unit lit in place")
 
@@ -212,7 +252,7 @@ func test_a_flame_hold_from_the_world_keeps_the_rest_and_needs_the_fire() -> voi
 	var pair := ItemStack.of(carry, 2)
 	_hold_in_hands(pair)
 	_player.fire_use.hold()
-	for i in 20:
+	for i in 40:
 		await tree.physics_frame
 	check(_player.held_stack != pair and _player.held_stack.n == 1, "one lit unit held")
 	check_eq(_player.inventory.count_of(carry.id), 1, "the rest went to the bag")
@@ -220,7 +260,7 @@ func test_a_flame_hold_from_the_world_keeps_the_rest_and_needs_the_fire() -> voi
 	_hold_in_hands(more)
 	_player.fire_use.hold()
 	_place.fire.smother(5.0)  # the fire stops burning before the end
-	for i in 20:
+	for i in 40:
 		await tree.physics_frame
 	check(more.lit_until <= 5.0, "no flame from a fire that went down")
 
@@ -235,7 +275,7 @@ func test_a_hold_with_an_unlit_torch_lights_one_torch() -> void:
 	_player.inventory.slots[0] = ItemStack.of(torch, 2)
 	_player.select_belt(0)
 	check(_player.fire_use.hold() and _player.fire_use.lighting(), "a flame hold")
-	for i in 20:
+	for i in 40:
 		await tree.physics_frame
 	var lit := _player.held_stack
 	check(lit != null and lit.n == 1 and TorchRules.is_lit(lit, 5.0), "one lit torch in hand")
@@ -248,16 +288,21 @@ func test_a_hold_with_an_unlit_torch_lights_one_torch() -> void:
 func test_an_attempt_from_the_panel_lights_at_once() -> void:
 	if not _ready_scene():
 		return
-	_place.fire.add(_item("bark", 2.0, "T"))
+	_lay()
 	var spark := ItemStack.of(_item("spark"))
 	spark.dur = 2
 	_hold_in_hands(spark)
 	_player.fire_use.attempt(_place)
 	check_eq(_place.fire.state, FireSource.State.IGNITING, "lit without a hold")
 	check_eq(spark.dur, 1, "the igniter paid")
+	_place.fire.state = FireSource.State.LAID
 	_player.held_stack = null
 	_player.fire_use.attempt(_place)
-	check_eq(_messages, ["fire.caught"] as Array[String], "empty hands: nothing")
+	check_eq(_messages, ["fire.caught"] as Array[String], "no igniter: nothing")
+	_player.inventory.slots[2] = spark
+	_player.fire_use.attempt(_place)
+	check_eq(_place.fire.state, FireSource.State.IGNITING, "with the one in the bag")
+	check(_player.inventory.slots[2] == null, "its last use")
 
 
 func test_a_lamp_is_filled_and_lit_in_the_hands_and_put_out_again() -> void:

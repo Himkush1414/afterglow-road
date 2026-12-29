@@ -4,7 +4,8 @@ extends Control
 ## fuel bar (no digits), the tinder slot and the kindling slots, the grill
 ## slots with their progress, the pot with its water level and boiling
 ## state, and the Light button with the chance for the held igniter in
-## words (disabled without an igniter or when the fire is not laid). Words
+## words (disabled while it burns or lacks something, which is then named; the
+## igniter, tinder and kindling may be in the bag). Words
 ## and shares come from FireView. Beside it the bag (belt row and grid): a
 ## tap on a bag stack runs the fire's quick action with it (FireActions.tap:
 ## add fuel, grill food, the pot, douse) and the used pieces leave the
@@ -36,6 +37,8 @@ var clock_now: Callable = func() -> float: return 0.0
 var light_with: Callable = func(_p: FirePlace) -> void: pass
 
 var state_label: Label
+## What the fire still needs before it can be lit.
+var needs_label: Label
 var warnings: HBoxContainer
 var fuel_bar: ProgressBar
 var tinder_button: Button
@@ -78,6 +81,7 @@ func _init() -> void:
 	var top := PanelParts.row(rows)
 	state_label = PanelParts.label(top, "")
 	warnings = PanelParts.row(top)
+	needs_label = PanelParts.label(rows, "")
 	fuel_bar = PanelParts.bar(rows)
 	PanelParts.label(rows, "fire.tinder")
 	var lay := PanelParts.row(rows)
@@ -273,18 +277,29 @@ func refresh() -> void:
 		work_rows.refresh(f, PanelParts.show_stack, by_hand.call(StringName(f.kind)))
 	grill_label.visible = not cooking.grill.is_empty()
 	pot_title.visible = not cooking.pots.is_empty()
-	var held: ItemStack = held_of.call()
-	var igniter := ignition.igniter_of(held, clock_now.call()) if ignition else ""
-	var laid := f.state == FireSource.State.LAID
-	light_button.disabled = igniter == "" or not laid
+	var igniter := _igniter()
+	var needs := "" if f.is_lit() else FireLay.missing(f, inventory)
+	if needs == "" and igniter == "" and not f.is_lit():
+		needs = "fire.needs_igniter"
+	needs_label.visible = needs != ""
+	needs_label.text = tr(needs).format(FireLay.words(needs, ignition)) if needs != "" else ""
+	light_button.disabled = f.is_lit() or needs != ""
 	light_button.text = tr("fire.light")
-	if igniter != "" and laid and not f.tinder.is_empty():
+	if not light_button.disabled and not f.tinder.is_empty():
 		var pct := ignition.chance(igniter, float(w[1]), f.wetness, float(w[2]), str(f.tinder[0]))
 		light_button.text += " · " + tr(view.chance_key(pct))
 	if bag_buttons.size() != inventory.slots.size():
 		_build_bag()
 	for i in bag_buttons.size():
 		PanelParts.show_stack(bag_buttons[i], inventory.slots[i])
+
+
+## What lights the fire: the igniter in the hand, else one from the bag.
+func _igniter() -> String:
+	var now: float = clock_now.call()
+	var id := ignition.igniter_of(held_of.call(), now)
+	var slot := FireLay.igniter_slot(inventory, ignition, now)
+	return id if id != "" or slot < 0 else ignition.igniter_of(inventory.slots[slot], now)
 
 
 func _show_pot(pot: Dictionary, f: FireSource) -> void:

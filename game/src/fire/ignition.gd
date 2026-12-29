@@ -46,6 +46,20 @@ func is_igniter(id: String) -> bool:
 	return (_cfg.get("igniters", {}) as Dictionary).has(id)
 
 
+## Every igniter item and every tinder the rules name.
+func igniter_ids() -> Array:
+	return (_cfg.get("igniters", {}) as Dictionary).keys()
+
+
+func tinder_ids() -> Array:
+	return (_cfg.get("tinders", {}) as Dictionary).keys()
+
+
+## What tinder `id` adds to the chance, in percent.
+func tinder_points(id: String) -> float:
+	return float((_cfg.get("tinders", {}) as Dictionary).get(id, {}).get("points", 0.0))
+
+
 ## The id that stands for a burning torch or stick.
 func flame() -> String:
 	return str(_cfg.get("flame", ""))

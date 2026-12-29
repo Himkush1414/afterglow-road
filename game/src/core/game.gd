@@ -406,7 +406,9 @@ func spawn_player() -> void:
 		prompt.fade.configure(ContentDB.tuning("hud"))
 		$UI.add_child(prompt)
 		$UI.move_child(prompt, 0)  # under the pause menu
-	prompt.follow(player.interactor, player.tools.can_strike, player.tools.target_info)
+	var info := func() -> Dictionary:
+		return player.fire_use.info() if player.fire_use.lighting() else player.tools.target_info()
+	prompt.follow(player.interactor, player.tools.can_strike, info)
 	if toasts == null:
 		toasts = Toasts.new()
 		toasts.name = "Toasts"
