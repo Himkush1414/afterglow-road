@@ -16,6 +16,8 @@ const KEYS: Array[String] = [
 ]
 ## Most bodies one sweep steps through.
 const MAX_HITS := 8
+## So far behind the first touch the sweep looks what it met.
+const TOUCH_M := 0.01
 
 var errors: PackedStringArray = []
 var focused: Interactable
@@ -98,13 +100,14 @@ func pick(space: PhysicsDirectSpaceState3D, origin: Vector3, dir: Vector3) -> In
 		var d := part[1] * reach_m
 		if d > limit:
 			break
-		_query.transform = Transform3D(Basis.IDENTITY, origin + dir * d)
+		# right at the first touch the overlap may still be nothing: a bit deeper
+		_query.transform = Transform3D(Basis.IDENTITY, origin + dir * (d + TOUCH_M))
 		_query.motion = Vector3.ZERO
-		var info := space.get_rest_info(_query)
-		if info.is_empty():
+		var met := space.intersect_shape(_query, 1)
+		if met.is_empty():
 			break
-		skip.append(info.rid)
-		var it := Interactable.of(instance_from_id(info.collider_id))
+		skip.append(met[0].rid)
+		var it := Interactable.of(met[0].collider as Object)
 		if it == null or not it.enabled:
 			continue
 		if best == null or it.priority > best.priority:
