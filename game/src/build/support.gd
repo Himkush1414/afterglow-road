@@ -132,6 +132,15 @@ static func _from_below(s: Structure, have: Dictionary, def: PieceDef, key: Vect
 	return best
 
 
+## Whether a piece at `key` would rest on something poured that is still wet.
+static func waits(s: Structure, key: Vector4i) -> bool:
+	for off: Vector4i in UNDER[key.w]:
+		var p := s.at(_next(key, off))
+		if p != null and p.stage < p.def.stages:
+			return true
+	return false
+
+
 ## Whether a piece can be held from the side; foundations hold themselves.
 static func _leans(def: PieceDef) -> bool:
 	return def.support_h > 0.0
