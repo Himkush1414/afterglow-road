@@ -37,6 +37,7 @@ func _physics_process(delta: float) -> void:
 	step(delta, p.motor.global_position, -p.cam.global_basis.z, pace)
 	if not p.tools.arms.released.is_connected(_on_shot):
 		p.tools.arms.released.connect(_on_shot)
+		p.called.connect(_on_called)
 
 
 func add(def: AnimalDef, look: Dictionary, at: Vector3) -> Animal:
@@ -47,6 +48,11 @@ func add(def: AnimalDef, look: Dictionary, at: Vector3) -> Animal:
 
 func _on_shot(shot: Projectile) -> void:
 	shot.ended.connect(func(at: Vector3, _t: Node, _d: float) -> void: shot_landed(at))
+
+
+## What the player blows is heard: animals run from it.
+func _on_called(_id: String, reach_m: float) -> void:
+	frighten(_game.player.motor.global_position, reach_m)
 
 
 func _on_skinned(a: Animal) -> void:

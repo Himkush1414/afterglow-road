@@ -37,6 +37,13 @@ func test_surfaces_show_their_vertex_colours() -> void:
 	root.free()
 
 
+func test_glass_lets_the_light_through() -> void:
+	var root := ItemLook.apply(_model("glass", true))
+	check(_material(root).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED, "clear")
+	check(_material(root).albedo_color.a < 0.6, "one sees through it")
+	root.free()
+
+
 func test_an_unknown_surface_and_a_plain_mesh() -> void:
 	var odd := _model("jelly", true)
 	ItemLook.apply(odd)

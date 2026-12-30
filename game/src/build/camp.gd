@@ -17,6 +17,7 @@ const TROUGH := &"trough"
 const SNARE := &"snare"
 const RACK := &"rack"
 const BARREL := &"barrel"
+const LAMP := &"lamp"
 const PLAIN := &"plain"
 ## Layers: 2 world (stops walkers), 3 player pieces (keeps rain off), 9 wind.
 const SOLID := 1 << 1
@@ -347,6 +348,8 @@ func put(id: StringName, at: Transform3D, paid: Array, uid := 0, extra: Variant 
 			node = _rack(piece, extra)
 		BARREL:
 			node = _barrel(piece, extra)
+		LAMP:
+			node = CampLamp.of(piece, _game, extra)
 		PLAIN:
 			node = _solid(CampStation.new(), piece)
 	if node == null:
@@ -830,7 +833,7 @@ func to_save() -> Array:
 			extra = (node as Snare).to_save()
 		elif node is CampTrough:
 			extra = (node as CampTrough).mix.to_save()
-		elif node is CampRack or node is CampBarrel:
+		elif node is CampRack or node is CampBarrel or node is CampLamp:
 			extra = node.call(&"to_save")
 		(
 			out

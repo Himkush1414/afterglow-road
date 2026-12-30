@@ -212,6 +212,23 @@ func test_carried_flame() -> void:
 	check_near(one.lit_until, 3.0, 1e-6, "lit in place for carry_gmin")
 
 
+func test_of_a_stack_of_matches_one_is_used() -> void:
+	var cfg := CFG.duplicate(true)
+	cfg.igniters["match"] = {
+		"hold_s": 1.0, "chance": 50.0, "wind_points": 1.0, "stamina": 0.0, "single": true
+	}
+	var ign := Ignition.new()
+	check(ign.setup(cfg), ", ".join(ign.errors))
+	var s := ItemStack.new()
+	s.def = ItemDef.new()
+	s.def.id = &"match"
+	s.n = 2
+	check_eq(ign.igniter_of(s, 0.0), "match", "it lights")
+	check(not ign.pay(s, 0.0), "one is left")
+	check_eq(s.n, 1)
+	check(ign.pay(s, 0.0), "the last one is used up")
+
+
 static func _flame_def() -> ItemDef:
 	var d := ItemDef.new()
 	d.id = &"flame"

@@ -44,6 +44,8 @@ func test_every_item_of_the_content_can_be_used() -> void:
 	var at := bag.belt_slots  # the first place that is not on the belt
 	var drinks := [0]
 	_p.drank.connect(func(_t: float, _i: float) -> void: drinks[0] += 1)
+	var calls: Array[String] = []
+	_p.called.connect(func(what: String, _reach_m: float) -> void: calls.append(what))
 	for id: String in ContentDB.ids("items"):
 		var d := ContentDB.item(StringName(id))
 		var way := ItemUse.kind(d)
@@ -70,6 +72,8 @@ func test_every_item_of_the_content_can_be_used() -> void:
 				check(bag.slots[at] == null, "%s is used up" % id)
 			ItemUse.DRINK:
 				check_eq(drinks[0], drunk + 1, "%s: drank" % id)
+			ItemUse.CALL:
+				check(id in calls, "%s is heard" % id)
 			ItemUse.WEAR:
 				check(_p.equipment.worn[Equipment.slot_of(d)].def == d, "%s is worn" % id)
 			ItemUse.HONE:

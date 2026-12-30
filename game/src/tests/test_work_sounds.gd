@@ -6,6 +6,7 @@ const CFG := {
 	"wrong": "wrong_tool",
 	"hit": {"chop": "chop_fresh"},
 	"strike": {"match": "match_strike"},
+	"call": {"pipe": "pipe_tone"},
 	"impact": {"": "impact_soft", "stone": "impact_stone"}
 }
 
@@ -21,6 +22,11 @@ func test_hits() -> void:
 	check_eq(w.hit_event(&"chop", ToolUse.HIT), "chop_fresh")
 	check_eq(w.hit_event(&"chop", ToolUse.WRONG), "wrong_tool")
 	check_eq(w.hit_event(&"mine", ToolUse.HIT), "", "no name, no sound")
+
+
+func test_calls() -> void:
+	check_eq(_work().call_event("pipe"), "pipe_tone")
+	check_eq(_work({}).call_event("pipe"), "", "no name, no sound")
 
 
 func test_igniters() -> void:

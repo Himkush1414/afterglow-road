@@ -17,6 +17,7 @@ const BY_USE := {
 	ItemUse.SHOOT: &"hunt",
 	ItemUse.AMMO: &"hunt",
 	ItemUse.FISH: &"hunt",
+	ItemUse.CALL: &"tools",
 	ItemUse.TOOL: &"tools",
 	ItemUse.HONE: &"tools",
 	ItemUse.DRINK: &"camp",

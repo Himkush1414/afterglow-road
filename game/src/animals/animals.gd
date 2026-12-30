@@ -111,8 +111,13 @@ static func scent_m(def: AnimalDef, way: Vector3, wind: Vector3, cfg: Dictionary
 
 ## Animals within shot_scare_m of `at` run.
 func shot_landed(at: Vector3) -> void:
+	frighten(at, float(_cfg.shot_scare_m))
+
+
+## Animals within `reach_m` of `at` run from it.
+func frighten(at: Vector3, reach_m: float) -> void:
 	for a in list():
-		if a.global_position.distance_to(at) < float(_cfg.shot_scare_m):
+		if a.global_position.distance_to(at) < reach_m:
 			a.scare(at)
 
 
