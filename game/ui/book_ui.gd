@@ -49,6 +49,8 @@ var station := &""
 var things: Array[BookThing] = []
 ## Chapter -> its ribbon.
 var ribbons := {}
+## The pictures found on old stones (see BookPictures.pages).
+var records: Callable = func() -> Array: return []
 ## Printed pages (notes, how the player is) and the first one shown.
 var prints: Array[BookText] = []
 var at_print := 0
@@ -340,6 +342,7 @@ func _made_here(t: BookThing) -> bool:
 ## The pages of the notes, or of how the player is.
 func _print() -> void:
 	if chapter == &"notes":
+		prints.append_array(BookPictures.pages(records.call(), 1))
 		for g in BookRecipes.guide():
 			var note := BookText.new(g.title, [], prints.size() + 1)
 			note.text = g.text

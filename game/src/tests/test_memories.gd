@@ -19,6 +19,56 @@ func test_subtitles_show_line_after_line() -> void:
 	out.free()
 
 
+func test_a_picture_is_drawn_into_the_book_once() -> void:
+	await App.start_game("slot_1", true)
+	var g := Game.current
+	var m := g.get_node_or_null(^"Memories") as Memories
+	if m == null or g.player == null:
+		check(true, "skipped: no memories or no body scenes")
+		return
+	m.set_process(false)
+	var record := {"title": "a", "text": "b", "picture": ""}
+	var one := {"id": "one", "writing": {"lines": ["x"], "record": record}}
+	var two := {"id": "two", "writing": {"lines": ["x"], "record": record}}
+	var before := m._items
+	m._items = [one, two]
+	var told: Array[Dictionary] = []
+	g.player.message.connect(
+		func(key: String, args: Dictionary) -> void:
+			if key == "msg.drawn":
+				told.append(args)
+	)
+	var known := func() -> Array:
+		return m.records().map(func(r: Dictionary) -> bool: return r.known)
+	check_eq(known.call(), [false, false], "nothing found")
+	m.read(two)
+	m.read(two)
+	check_eq(known.call(), [false, true], "in the order of the story")
+	check_eq(told, [{"n": 1, "of": 2}] as Array[Dictionary], "told once")
+	var saved: Variant = m.to_save()
+	m.load_save(["old"])
+	check_eq(known.call(), [false, false], "another game")
+	check(m.has_met("old"), "a save from before the pictures")
+	m.load_save(saved)
+	check_eq(known.call(), [false, true], "saved")
+	m._items = before
+
+
+func test_the_pages_of_the_pictures() -> void:
+	var icon := "user://test_picture.tres"
+	check_eq(ResourceSaver.save(PlaceholderTexture2D.new(), icon), OK)
+	var found := {"title": "a", "text": "b", "picture": icon, "known": true}
+	var missing := {"title": "c", "text": "d", "picture": icon, "known": false}
+	check(BookPictures.pages([missing], 1).is_empty(), "no pages before the first one")
+	var pages := BookPictures.pages([missing, found], 3)
+	check_eq(pages.size(), 2, "all of them, then the one that was found")
+	check(pages[0].tiles[0] == null and pages[0].tiles[1] != null, "an empty frame for the other")
+	check(pages[1].picture != null and pages[1].number == 4)
+	for p in pages:
+		p.free()
+	DirAccess.remove_absolute(icon)
+
+
 func test_a_meeting_happens_once_and_leaves_its_gift() -> void:
 	await App.start_game("slot_1", true)
 	var g := Game.current

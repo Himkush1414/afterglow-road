@@ -443,6 +443,7 @@ func spawn_player() -> void:
 	book.page.use_hindrance = func(i: int) -> String: return ItemUse.hindrance(player, i)
 	crafting.attach(player, book.maker, toasts, _saved_player.get("crafting"))
 	book.follow(crafting.rules, player.clock_now)
+	book.records = Memories.records_of.bind(self)
 	if camp != null:
 		book.maker.near = camp.near
 	if container_ui == null:

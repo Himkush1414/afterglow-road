@@ -2,7 +2,7 @@ class_name BookText
 extends Control
 ## One printed page of the book: a heading, then rows. A row is a name with
 ## a hand-drawn bar and a percentage (a vital), a name with a count or a
-## plain line. A page may also be running text; without a heading it is an
+## plain line. A page may also be running text, with pictures above it; without a heading it is an
 ## empty sheet. Ink on paper, in a serif face of the system.
 
 const SIZE := Vector2(900.0, 1260.0)
@@ -23,6 +23,11 @@ const LOW_SHARE := 0.25
 
 const LINE_PX := 47.0
 
+const PICTURE_PX := 640.0
+const TILES := 3
+const TILE_PX := 210.0
+const TILE_GAP_PX := 36.0
+
 ## Rows that fit below a heading and above the page number.
 const ROWS := 13
 
@@ -31,6 +36,10 @@ var heading := ""
 var rows: Array[Dictionary] = []
 ## Running text below the heading, instead of rows.
 var text := ""
+## A large picture between the heading and the text.
+var picture: Texture2D
+## Small pictures in rows of TILES above the text; null: an empty frame.
+var tiles: Array[Texture2D] = []
 var number := 0
 ## The spine is at the right edge of a left page.
 var left_page := false
@@ -64,13 +73,31 @@ func _draw() -> void:
 		_draw_row(row, at, wide)
 		at.y += ROW_PX
 	if text != "":
-		at.y = MARGIN.y + HEAD_ROW_PX + 20.0
+		at.y = MARGIN.y + HEAD_ROW_PX + 20.0 + _draw_pictures()
 		var most := int((SIZE.y - at.y - MARGIN.y) / LINE_PX)
 		draw_multiline_string(
 			_face, at, text, HORIZONTAL_ALIGNMENT_LEFT, wide, TEXT_PX - 4, most, INK
 		)
 	var foot := Vector2(MARGIN.x, SIZE.y - 50.0)
 	draw_string(_face, foot, str(number), HORIZONTAL_ALIGNMENT_CENTER, wide, 30, FAINT)
+
+
+## Draws the picture or the tiles below the heading; the height they take.
+func _draw_pictures() -> float:
+	var top := MARGIN.y + HEAD_ROW_PX - 10.0
+	if picture != null:
+		var left := (SIZE.x - PICTURE_PX) * 0.5
+		draw_texture_rect(picture, Rect2(left, top, PICTURE_PX, PICTURE_PX), false)
+		return PICTURE_PX + 20.0
+	var step := TILE_PX + TILE_GAP_PX
+	var side := (SIZE.x - TILES * step + TILE_GAP_PX) * 0.5
+	for i in tiles.size():
+		var box := Rect2(side + i % TILES * step, top + i / TILES * step, TILE_PX, TILE_PX)
+		if tiles[i] != null:
+			draw_texture_rect(tiles[i], box, false)
+		else:
+			draw_rect(box.grow(-8.0), FAINT, false, 3.0)
+	return ceilf(float(tiles.size()) / TILES) * step
 
 
 ## Darker toward the spine and slightly worn at the edges.

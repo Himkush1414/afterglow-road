@@ -2,7 +2,9 @@ class_name Memories
 extends Node3D
 ## Places that remember: an old writing the player can read (its meaning comes
 ## as subtitles), and a spirit that rises when the player comes near for the
-## first time, speaks, may give an item, and fades. What was met is saved.
+## first time, speaks, may give an item, and fades. A writing with a picture
+## is drawn into the notes of the book when it is read. What was met and
+## drawn is saved.
 ## Data: memories.json of the content; texts are translation keys.
 
 const FILE := "memories.json"
@@ -28,6 +30,8 @@ var _game: Game
 var _items: Array = []
 ## Ids of the memories whose spirit was met.
 var _met := {}
+## Ids of the writings whose picture the player has.
+var _drawn := {}
 var _wait := 0.0
 ## The one that speaks now: {item, node, material, there, goes}.
 var _now := {}
@@ -83,15 +87,51 @@ func setup(items: Array) -> void:
 
 
 func to_save() -> Variant:
-	return _met.keys()
+	return {"met": _met.keys(), "drawn": _drawn.keys()}
 
 
+## Older saves hold only the list of those met.
 func load_save(data: Variant) -> bool:
 	_met.clear()
-	for id: Variant in data if data is Array else []:
+	_drawn.clear()
+	var all: Dictionary = data if data is Dictionary else {"met": data if data is Array else []}
+	for id: Variant in all.get("met", []):
 		_met[String(id)] = true
+	for id: Variant in all.get("drawn", []):
+		_drawn[String(id)] = true
 	_show_relics()
-	return data is Array
+	return data is Dictionary or data is Array
+
+
+## The same for the memories of `game`; none without them.
+static func records_of(game: Game) -> Array:
+	var m := game.get_node_or_null(^"Memories") as Memories
+	return m.records() if m != null else []
+
+
+## The pictures of the writings in the order of the data (BookPictures).
+func records() -> Array:
+	var out := []
+	for item: Dictionary in _items:
+		var r: Dictionary = (item.get("writing", {}) as Dictionary).get("record", {})
+		if not r.is_empty():
+			out.append(r.merged({"known": _drawn.has(String(item.id))}))
+	return out
+
+
+## The player reads the writing of `item`: its lines come as subtitles, and
+## its picture goes into the book.
+func read(item: Dictionary) -> void:
+	if present():
+		return
+	subtitles.say(item.writing.lines)
+	if not item.writing.has("record") or _drawn.has(String(item.id)):
+		return
+	_drawn[String(item.id)] = true
+	if _game.player != null:
+		var all := records()
+		var n := all.filter(func(r: Dictionary) -> bool: return r.known).size()
+		_game.player.message.emit("msg.drawn", {"n": n, "of": all.size()})
 
 
 func has_met(id: String) -> bool:
@@ -143,9 +183,7 @@ func _writing(item: Dictionary) -> Writing:
 	body.add_child(shape)
 	body.position = _place(w.map) + Vector3.UP * float(size[1]) * 0.5
 	body.rotation.y = deg_to_rad(float(w.get("yaw_deg", 0.0)))
-	body.read = func() -> void:
-		if not present():
-			subtitles.say(w.lines)
+	body.read = read.bind(item)
 	var focus := Interactable.new()
 	focus.name_key = String(w.name)
 	focus.primary_key = String(w.action)
