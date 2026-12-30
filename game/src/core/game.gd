@@ -148,6 +148,7 @@ func _ready() -> void:
 		grass_field = GroundCover.add_to(self)
 		rain.roofs = Landmarks.add_to(self, world)
 		Memories.add_to(self)
+		OldHearths.add_to(self)
 		PondFish.add_to(self, world, water)
 		terrain_collision = TerrainCollision.new()
 		terrain_collision.name = "TerrainCollision"
@@ -645,10 +646,9 @@ func climate_at(pos: Vector3) -> Dictionary:
 	}
 
 
-## Places a fire of type `kind` (the "fire" tuning types) at engine
-## transform `xform` (09 §2, §6): named after the build piece of the same
-## id when there is one, running on the game clock with the wind and rain
-## at its position. Null, with the errors logged, when it cannot be built.
+## Places a fire of type `kind` (the "fire" tuning types) at `xform` (09 §2,
+## §6), named after the build piece of the same id, with the clock, wind and
+## rain of the game. Null, with the errors logged, when it cannot be built.
 func add_fire(kind: String, xform: Transform3D) -> FirePlace:
 	var place := FirePlace.new()
 	place.uid = Ids.next()

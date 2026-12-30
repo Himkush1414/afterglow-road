@@ -8724,6 +8724,72 @@
 				}
 			}
 		},
+		"hearths.json": {
+			"required": false,
+			"spec": {
+				"type": "object",
+				"fields": {
+					"hearths": {
+						"type": "list",
+						"of": {
+							"type": "object",
+							"fields": {
+								"id": {
+									"type": "string"
+								},
+								"landmark": {
+									"type": "string"
+								},
+								"fire": {
+									"type": "string"
+								},
+								"at": {
+									"type": "list",
+									"of": {
+										"type": "number"
+									},
+									"min_len": 3
+								},
+								"name": {
+									"type": "string"
+								},
+								"next": {
+									"type": "string",
+									"optional": true
+								},
+								"hum": {
+									"type": "string",
+									"optional": true
+								},
+								"lines": {
+									"type": "list",
+									"of": {
+										"type": "string"
+									},
+									"min_len": 1,
+									"optional": true
+								},
+								"glow": {
+									"type": "object",
+									"fields": {
+										"slot": {
+											"type": "string"
+										},
+										"colour": {
+											"type": "string"
+										},
+										"energy": {
+											"type": "number",
+											"min": 0
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"landmarks.json": {
 			"required": false,
 			"spec": {
