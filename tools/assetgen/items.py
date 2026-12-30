@@ -6,7 +6,8 @@ world meshes", T-22-4):
 Preset: {"category": str, "colours": {name: "#rrggbb"}, "items": [item]}.
 Item: {"id": str, "parts": [part], "grip_r": marker, "grip_l": marker
 (optional), "variants": files to make (default 1; each gives its branches
-another seed)}. Part: {"shape": "box" | "cyl" | "ball" | "blade" | "lathe" | "rod", "surface": material
+another seed)}. Part: {"shape": "box" | "cyl" | "ball" | "blade" | "lathe" | "rod" |
+"slab" | "lump", "surface": material
 name, "colour": palette name or "#rrggbb", "pos": [x, y, z] m (default 0),
 "rot": [x, y, z] degrees, XYZ order (default 0)} and per shape:
   box   "size": [x, y, z] m, "bevel_m" (optional, one segment);
@@ -17,6 +18,8 @@ name, "colour": palette name or "#rrggbb", "pos": [x, y, z] m (default 0),
         (blade.py);
   lathe "profile", "sides": a body turned about Y, solid or hollow, and
   rod   "points", "r" (one or one per point), "sides": a bent bar (turned.py);
+  slab  "outline", "thick", "rim": a flat soft thing lying down, and
+  lump  "size", "seed", "rough", "cuts": a stone or a lump of clay (soft.py);
   branch  a crooked, tapered piece of wood with bark ridges and side twigs
         (branch.py); "cut" is the colour of its cut ends, "skin": "bark" gives
         all but the ends the surface "bark".
@@ -45,6 +48,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from tools.assetgen.blade import blade  # noqa: E402
 from tools.assetgen.branch import branch  # noqa: E402
 from tools.assetgen import grain  # noqa: E402
+from tools.assetgen.soft import lump, slab  # noqa: E402
 from tools.assetgen.turned import lathe, rod  # noqa: E402
 from tools.assetgen.glb import sort_triangles  # noqa: E402  (Blender runs this file as a script)
 
@@ -124,11 +128,15 @@ def add_part(bm, part, uv=None, number=0):
         cylinder(bm, part["r"], part.get("r2", part["r"]), part["len"], part["sides"])
     elif shape == "ball":
         ellipsoid(bm, Vector(part["size"]) * 0.5, part["segs"], part["rings"])
-    elif shape in ("blade", "lathe", "rod"):
+    elif shape in ("blade", "lathe", "rod", "slab", "lump"):
         if shape == "blade":
             points, polygons = blade(part["sections"], part["rows"])
         elif shape == "lathe":
             points, polygons = lathe(part["profile"], part["sides"])
+        elif shape == "slab":
+            points, polygons = slab(part["outline"], part["thick"], part["rim"])
+        elif shape == "lump":
+            points, polygons = lump(part["size"], part["seed"], part.get("rough", 0.12), part.get("cuts", 5))
         else:
             points, polygons = rod(part["points"], part["r"], part["sides"])
         verts = [bm.verts.new(p) for p in points]
