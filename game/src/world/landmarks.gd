@@ -179,6 +179,7 @@ func _show(
 			node.add_child(shade)
 		if solid:
 			var body := StaticBody3D.new()
+			body.collision_layer |= Region.CLIFF_LAYERS  # it keeps rain and wind off too
 			var shape := CollisionShape3D.new()
 			if not _solids.has(found.mesh):
 				_solids[found.mesh] = found.mesh.create_trimesh_shape()

@@ -8790,6 +8790,52 @@
 				}
 			}
 		},
+		"left_things.json": {
+			"required": false,
+			"spec": {
+				"type": "object",
+				"fields": {
+					"things": {
+						"type": "list",
+						"of": {
+							"type": "object",
+							"fields": {
+								"id": {
+									"type": "string"
+								},
+								"landmark": {
+									"type": "string"
+								},
+								"at": {
+									"type": "list",
+									"of": {
+										"type": "number"
+									},
+									"min_len": 3
+								},
+								"yaw_deg": {
+									"type": "number",
+									"optional": true
+								},
+								"look": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								},
+								"table": {
+									"type": "string"
+								},
+								"capacity": {
+									"type": "int",
+									"min": 1
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"landmarks.json": {
 			"required": false,
 			"spec": {
