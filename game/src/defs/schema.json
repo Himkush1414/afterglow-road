@@ -8917,6 +8917,10 @@
 									"optional": true,
 									"min": 1
 								},
+								"stream": {
+									"type": "bool",
+									"optional": true
+								},
 								"looks": {
 									"type": "map",
 									"optional": true,

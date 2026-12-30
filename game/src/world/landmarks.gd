@@ -7,7 +7,8 @@ extends Node3D
 ## material; the look {"masonry": true, "moss": 0..1} is the stone of ruined houses,
 ## {"stonework": true, "moss", "tint", "gain"} that of very large buildings (tint_of;
 ## "roof" {"tint", "gain"}: its slates). "far_model" is a simpler model of the same
-## shape that takes over "far_from_m" away. "plants" lets plants of the ground cover
+## shape that takes over "far_from_m" away; with "stream" the close-up one is only
+## loaded while the eye is near (NearModels). "plants" lets plants of the ground cover
 ## grow on and around an entry, "roof_m" is how far from its middle its crown keeps
 ## the rain off. Data: landmarks.json of the content.
 
@@ -28,6 +29,10 @@ var roofs: Array[Vector4] = []
 var _models := {}
 var _looks := {}
 var _solids := {}
+## Tree model -> its merged tier meshes and solid shape.
+var _trees := {}
+## What NearModels gets: [node, path, from, make].
+var _near: Array[Array] = []
 
 
 ## Adds the landmarks of the content to `parent`, none without their file.
@@ -71,6 +76,13 @@ func setup(world: WorldData, items: Array, root: String) -> bool:
 	_models.clear()
 	_looks.clear()
 	_solids.clear()
+	_trees.clear()
+	if not _near.is_empty():
+		var streams := NearModels.new()
+		add_child(streams)
+		for one in _near:
+			streams.add.callv(one)
+		_near.clear()
 	return errors.is_empty()
 
 
@@ -118,8 +130,16 @@ func _object(item: Dictionary, root: String) -> Node3D:
 		var from := float(item.far_from_m)
 		var far := item.duplicate()
 		far.model = item.far_model
-		found = _show(node, item, looks, root, Vector2(0.0, from), false, false)
-		found = _show(node, far, looks, root, Vector2(from, gone), true, solid) and found
+		var near := func(scene: PackedScene) -> void:
+			_models[root.path_join(String(item.model))] = scene
+			_show(node, item, looks, root, Vector2(0.0, from), false, false)
+			_models.clear()
+		if item.get("stream", false):
+			found = _show(node, far, looks, root, Vector2(from, gone), true, solid)
+			_near.append([node, root.path_join(String(item.model)), from, near])
+		else:
+			found = _show(node, item, looks, root, Vector2(0.0, from), false, false)
+			found = _show(node, far, looks, root, Vector2(from, gone), true, solid) and found
 	else:
 		found = _show(node, item, looks, root, Vector2(0.0, gone), true, solid)
 	if not found:
@@ -333,11 +353,13 @@ func _build(item: Dictionary, root: String) -> Node3D:
 	if meshes.size() < TIERS:
 		errors.append("%s: needs %d tiers" % [path, TIERS])
 		return null
+	if not _trees.has(path):  # one mesh for all trees of a kind
+		_trees[path] = meshes.map(TreeModels.merged_surfaces) + [_solid_of(meshes[1])]
 	var node := Node3D.new()
 	node.name = String(item.id)
 	var tiers_m: Array = item.tiers_m
 	for k in TIERS:
-		var show := _part(TreeModels.merged_surfaces(meshes[k]), _material(item, k, root))
+		var show := _part(_trees[path][k], _material(item, k, root))
 		var reach := tier_range(tiers_m, k)
 		show.visibility_range_begin = reach.x
 		show.visibility_range_begin_margin = reach.x * HOLD
@@ -355,7 +377,7 @@ func _build(item: Dictionary, root: String) -> Node3D:
 			shade.visibility_range_end = reach.x
 			node.add_child(shade)
 	if item.get("solid", true):
-		node.add_child(_solid(meshes[1]))
+		node.add_child(_solid(_trees[path][TIERS]))
 	return node
 
 
@@ -367,14 +389,19 @@ func _part(mesh: Mesh, material: Material) -> MeshInstance3D:
 
 
 ## The first surface (bark) as a solid that can be walked and climbed on.
-func _solid(mesh: Mesh) -> StaticBody3D:
-	var bark := ArrayMesh.new()
-	bark.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(0))
+func _solid(form: Shape3D) -> StaticBody3D:
 	var shape := CollisionShape3D.new()
-	shape.shape = bark.create_trimesh_shape()
+	shape.shape = form
 	var body := StaticBody3D.new()
 	body.add_child(shape)
 	return body
+
+
+## The bark of a tree's tier as a solid shape.
+func _solid_of(mesh: Mesh) -> Shape3D:
+	var bark := ArrayMesh.new()
+	bark.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(0))
+	return bark.create_trimesh_shape()
 
 
 func _material(item: Dictionary, tier: int, root: String) -> ShaderMaterial:
