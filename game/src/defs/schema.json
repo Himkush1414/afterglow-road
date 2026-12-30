@@ -8622,8 +8622,7 @@
 										"map": {
 											"type": "list",
 											"of": {
-												"type": "number",
-												"min": 0
+												"type": "number"
 											},
 											"min_len": 2
 										},
@@ -8651,6 +8650,21 @@
 												"type": "string"
 											},
 											"min_len": 1
+										},
+										"record": {
+											"type": "object",
+											"optional": true,
+											"fields": {
+												"picture": {
+													"type": "string"
+												},
+												"title": {
+													"type": "string"
+												},
+												"text": {
+													"type": "string"
+												}
+											}
 										}
 									},
 									"optional": true
@@ -8661,8 +8675,7 @@
 										"map": {
 											"type": "list",
 											"of": {
-												"type": "number",
-												"min": 0
+												"type": "number"
 											},
 											"min_len": 2
 										},
