@@ -596,9 +596,12 @@ func _consume_held() -> void:
 ## Drinks once from the held water container (12 §6). False when nothing
 ## to drink is held.
 func _drink_held() -> bool:
-	if held_stack == null:
-		return false
-	var d := WaterRules.drink(held_stack, ContentDB.tuning("drink"))
+	return held_stack != null and drink_from(held_stack)
+
+
+## Drinks once from the water container `s`; false when it holds nothing.
+func drink_from(s: ItemStack) -> bool:
+	var d := WaterRules.drink(s, ContentDB.tuning("drink"))
 	if d.is_empty():
 		return false
 	inventory.changed.emit()  # the weight changed
