@@ -19,6 +19,11 @@ func test_subtitles_show_line_after_line() -> void:
 	out.free()
 
 
+func test_the_lines_stay_above_the_belt() -> void:
+	check(Subtitles.belt_room(1080.0, false) > 24.0 + 72.0 + 8.0, "over the raised slot")
+	check(Subtitles.belt_room(1080.0, true) > 1080.0 * 0.14, "over the larger slots for fingers")
+
+
 func test_a_picture_is_drawn_into_the_book_once() -> void:
 	await App.start_game("slot_1", true)
 	var g := Game.current
