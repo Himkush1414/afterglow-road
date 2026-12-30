@@ -21,6 +21,8 @@ var name_key := ""
 ## The piece it was set up as, and its model when it is not a noose.
 var piece := &"snare"
 var look: Node3D
+## What hangs in it after a catch when the animal has no body of its own.
+var catch_look: Node3D
 ## Game minute of the catch; -1: it is set and empty.
 var caught_gmin := -1.0
 ## Catches it still survives.
@@ -51,11 +53,15 @@ func _ready() -> void:
 	else:
 		_set.add_child(model(true))
 		_sprung.add_child(model(false))
+	var body: Node3D = catch_look
 	if not _look.is_empty():
-		var body := AnimalBody.new()
-		body.setup(_look)
+		body = AnimalBody.new()
+		(body as AnimalBody).setup(_look)
 		body.rotation.z = PI * 0.5
-		body.position = Vector3(0.0, 0.05, 0.1)
+	if body != null:
+		# in a noose it lies on the ground, in a net or basket it hangs halfway up
+		var up := 0.05 if look == null else WorldItem.bounds_of(look).get_center().y
+		body.position = Vector3(0.0, up, 0.1)
 		_sprung.add_child(body)
 	add_child(_set)
 	add_child(_sprung)

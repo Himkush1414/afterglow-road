@@ -66,9 +66,13 @@ static func give(game: Game, def: AnimalDef, at: Vector3, gmin: float) -> void:
 	var knife := has_cutter(p.inventory.slots)
 	var hide_item := StringName(str(ContentDB.tuning("animals").get("hide_item", "")))
 	var out: Array[ItemStack] = []
+	var left := false
 	for d: Dictionary in def.drops:
 		var item := ContentDB.item(StringName(d.item))
-		if item == null or (item.id == hide_item and not knife):
+		if item == null:
+			continue
+		if item.id == hide_item and not knife:
+			left = true
 			continue
 		var n := int(d.qty)
 		while n > 0:
@@ -76,7 +80,7 @@ static func give(game: Game, def: AnimalDef, at: Vector3, gmin: float) -> void:
 			n -= s.n
 			out.append(s)
 	GameSpots.hand_over(game, out, at)
-	if not knife:
+	if left:
 		p.message.emit("msg.wrong_tool", {"tool": p.tr("tool.cut")})
 
 

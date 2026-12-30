@@ -34,6 +34,8 @@ var done := Callable()
 ## For a piece of a building: Callable(origin, end, hit, turns) -> [place,
 ## reason], or [] where nothing can go; it finds the place itself.
 var snap := Callable()
+## Told a free place, says why the piece cannot go there ("" when it can).
+var refuses := Callable()
 ## What `reason` says while `snap` finds no place.
 var nowhere := NOWHERE
 ## How often the ghost was turned (snapped pieces).
@@ -62,14 +64,15 @@ func start(item: ItemDef, handling: Dictionary, reach_m: float) -> void:
 
 
 ## Shows the ghost of the piece `look`; `rules`: size (Vector3), slope_deg,
-## upright (else it lies on the slope), reach_m, step_deg. `when_done` gets
-## its place.
+## upright (else it lies on the slope), reach_m, step_deg, and optionally
+## refuses (see there). `when_done` gets its place.
 func start_free(look: Node3D, rules: Dictionary, when_done: Callable) -> void:
 	stop()
 	_slope_deg = rules.slope_deg
 	_step_deg = rules.step_deg
 	_reach_m = rules.reach_m
 	_upright = rules.upright
+	refuses = rules.get("refuses", Callable())
 	_lift_m = FREE_LIFT_M
 	done = when_done
 	_show(look)
@@ -111,6 +114,7 @@ func stop() -> void:
 	valid = false
 	done = Callable()
 	snap = Callable()
+	refuses = Callable()
 	nowhere = NOWHERE
 	last_turns = turns
 	turns = 0
@@ -161,7 +165,8 @@ func update(space: PhysicsDirectSpaceState3D, origin: Vector3, dir: Vector3) -> 
 	elif _overlaps(space):
 		_mark(false, "ghost.blocked")
 	else:
-		_mark(true, "")
+		var why: String = refuses.call(hit.position) if refuses.is_valid() else ""
+		_mark(why == "", why)
 
 
 ## A basis whose y is `up`, turned by `yaw` about it.

@@ -269,6 +269,7 @@ func begin(recipe: RecipeDef) -> void:
 			"upright": piece.upright,
 			"reach_m": REACH_M,
 			"step_deg": float(ContentDB.tuning("handling").get("place_step_deg", 15.0)),
+			"refuses": _no_trap_here.bind(piece),
 		},
 		func(at: Transform3D) -> void: _pay_at(at, _pay_and_put.bind(recipe, piece, at))
 	)
@@ -514,19 +515,27 @@ func _box(piece: PieceDef, uid: int, saved: Variant) -> CampBox:
 ## Puts down a snare from the bag; it is a thing of its own, not a recipe.
 func _put_snare(piece: PieceDef, at: Transform3D) -> void:
 	var player := _game.player
-	var water: Array = _trap(piece.id).get("water_m", [])
-	var fits := _is_run(at.origin)
-	if water.size() == 2:
-		var depth: float = _game.water.depth_at(at.origin)
-		fits = depth >= float(water[0]) and depth <= float(water[1])
-	if not fits:
-		player.message.emit("msg.trap_water" if water.size() == 2 else "msg.snare_ground", {})
+	var why := _no_trap_here(at.origin, piece)
+	if why != "":
+		player.message.emit(why, {})
 		return
 	var cost: Dictionary = piece.cost[0][0]
 	if player.inventory.take_out(StringName(str(cost.item)), int(cost.qty)) < int(cost.qty):
 		player.message.emit("msg.missing_parts", {})
 		return
 	put(piece.id, at, [cost])
+
+
+## Why `piece` catches nothing at `at`, or "" (also for what is no trap).
+func _no_trap_here(at: Vector3, piece: PieceDef) -> String:
+	if piece.use != SNARE:
+		return ""
+	var water: Array = _trap(piece.id).get("water_m", [])
+	if water.size() != 2:
+		return "" if _is_run(at) else "msg.snare_ground"
+	var depth: float = _game.water.depth_at(at)
+	var fits := depth >= float(water[0]) and depth <= float(water[1])
+	return "" if fits else "msg.trap_water"
 
 
 ## The numbers of trap `id`: the common ones with its own over them.
@@ -558,6 +567,9 @@ func _snare(piece: PieceDef, uid: int, saved: Variant) -> Snare:
 	s.piece = piece.id
 	if piece.scene != "":
 		s.look = look_of(piece)
+	if not kinds.has(String(animal.id)) and not animal.drops.is_empty():
+		var item := ContentDB.item(StringName(str(animal.drops[0].item)))
+		s.catch_look = WorldItem.visual_of(item) if item != null else null
 	s.name_key = piece.name_key
 	s.collision_layer = 1 << (ResourceSpot.SOFT_LAYER - 1)
 	s.collision_mask = 0
