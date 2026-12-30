@@ -73,6 +73,18 @@ func test_only_full_hours_after_it_was_set_count() -> void:
 	check_eq(s.interactable.primary_key, "prompt.take_catch")
 
 
+func test_a_net_shows_the_thing_it_caught() -> void:
+	var s := Snare.new()
+	s.look = Node3D.new()
+	s.catch_look = Node3D.new()
+	s.setup(_rabbit(), {}, 3, 0.0)
+	tree.root.add_child(s)
+	check(not s.catch_look.is_visible_in_tree(), "empty at first")
+	s.look_in(600.0, 1.0)
+	check(s.catch_look.is_visible_in_tree(), "it hangs in the net")
+	s.free()
+
+
 func test_it_wears_out_and_is_saved() -> void:
 	var s := _snare(1)
 	s.look_in(600.0, 1.0)

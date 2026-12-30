@@ -91,6 +91,28 @@ func test_a_free_piece_stands_upright_and_reports_its_place() -> void:
 	check(not _place.done.is_valid(), "forgotten when it ends")
 
 
+func test_a_free_piece_can_be_refused_by_its_own_rule() -> void:
+	_box(Vector3(20.0, 1.0, 20.0), Vector3(0.0, -0.5, 0.0))
+	var look := MeshInstance3D.new()
+	look.mesh = BoxMesh.new()
+	(look.mesh as BoxMesh).size = Vector3(0.4, 0.4, 0.4)
+	var rules := {
+		"slope_deg": 20.0,
+		"upright": true,
+		"reach_m": 4.0,
+		"step_deg": 15.0,
+		"refuses": func(at: Vector3) -> String: return "msg.trap_water" if at.x > 1.0 else "",
+	}
+	_place.start_free(look, rules, func(_at: Transform3D) -> void: pass)
+	await _aim(Vector3(0.0, 0.0, -2.0))
+	check(_place.valid, _place.reason)
+	await _aim(Vector3(1.5, 0.0, -2.0))
+	check(not _place.valid, "its own rule says no")
+	check_eq(_place.reason, "msg.trap_water")
+	_place.stop()
+	check(not _place.refuses.is_valid(), "forgotten when it ends")
+
+
 func test_t_12_6_table_slope_water() -> void:
 	var table := _box(Vector3(1.0, 0.1, 1.0), Vector3(0.0, 0.75, -1.0))
 	await _aim(Vector3(0.0, 0.8, -1.0))
