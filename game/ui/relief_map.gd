@@ -39,6 +39,9 @@ var picks := false
 ## Metres from the middle to the rim of the large map.
 var big_m := 1100.0
 
+## Marks that come and go with what the player does, like the places.
+var marks: Callable = func() -> Array[Dictionary]: return []
+
 var _world: WorldData
 var _clock: GameClock
 var _motor: Node3D
@@ -66,6 +69,7 @@ static func add_to(game: Game) -> void:
 	ui.add_child(out)
 	ui.move_child(out, 0)
 	out.setup(game.world, game.clock, game.player.motor, game.player.cam, game.terrain)
+	out.marks = OldHearths.marks_of.bind(game)
 
 
 func _init() -> void:
@@ -314,7 +318,7 @@ func _draw() -> void:
 	draw_texture_rect(_view.get_texture(), Rect2(c - half, half * 2.0), false)
 	draw_polyline(rim, Color(INK, 0.85), 2.0 if not big else 3.0, true)
 	var m := _world.world_to_map(_motor.global_position)
-	for place in _places:
+	for place: Dictionary in _places + marks.call():
 		_draw_place(font, place, Vector2(m.x, m.z))
 	_draw_compass(font, c, yaw)
 	_draw_me(c, _cam.yaw - yaw)
