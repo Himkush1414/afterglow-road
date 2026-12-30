@@ -4,7 +4,8 @@ extends Node3D
 ## the torch is held and trails behind when it is moved, a light at the head
 ## and a few embers. Numbers: the "torch" entry of the "fire" tuning
 ## (flame_m, light_range_m, light_energy, embers; without them the look of
-## its heat level) and the "fire_fx" group.
+## its heat level) and the "fire_fx" group. light_up_m: the light sits this
+## high over the head, so that it does not burn out the hand that holds it.
 
 ## Metres per second at which the flame trails as in a wind of that speed.
 const DRAG := 1.0
@@ -62,7 +63,7 @@ func _setup(torch: Dictionary, fx: Dictionary, phone: bool) -> bool:
 		card.set_instance_shader_parameter("gain", float(torch.get("flame_gain", 1.0)))
 		card.set_instance_shader_parameter("round_foot", 1.0)
 	flame.position.y = -SUNK * tall
-	light.position = Vector3(0.0, tall * 0.5, 0.0)
+	light.position = Vector3(0.0, maxf(tall * 0.5, float(torch.get("light_up_m", 0.0))), 0.0)
 	add_child(flame)
 	add_child(light)
 	var few := int(torch.get("embers", 0))

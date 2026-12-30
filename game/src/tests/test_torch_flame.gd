@@ -60,6 +60,16 @@ func test_its_own_numbers_come_first() -> void:
 	check_eq(t.embers.count, 6, "half of them on a phone")
 
 
+func test_the_light_can_sit_over_the_head() -> void:
+	var low := _keep(TorchFlame.create({"level": 1, "flame_m": 0.1}, FX, false)) as TorchFlame
+	check_near(low.light.position.y, 0.05, 1e-5, "in the flame")
+	var high := (
+		_keep(TorchFlame.create({"level": 1, "flame_m": 0.1, "light_up_m": 0.4}, FX, false))
+		as TorchFlame
+	)
+	check_near(high.light.position.y, 0.4, 1e-5, "over it")
+
+
 func test_none_without_the_numbers() -> void:
 	check(TorchFlame.create({}, FX, false) == null, "no heat level")
 	check(TorchFlame.create({"level": 1}, {}, false) == null, "no flame numbers")
