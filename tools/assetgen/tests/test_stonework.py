@@ -61,10 +61,15 @@ GATE = {"kind": "gate", "from": [-12, 0], "to": [12, 0], "y0": -4, "y1": 24, "si
 BRIDGE = {"kind": "bridge", "length_m": 60, "wide_m": 6, "deck": 12, "ends": 9, "foot": -4, "arches": [[15, 9, 0], [45, 9, 0]]}
 SLABS = {"kind": "slabs", "at": [[0, 0, 0, 10, "round"], [3, 0, 0, 0, "cross"], [6, 0, 0, 0, "table"], [9, 0, 0, 0, "broken"]]}
 
+ARCADE = {"kind": "arcade", "from": [-20, 0], "to": [20, 0], "y0": 0, "high_m": 6, "lean_m": 2.5}
+STAIR = {"kind": "stair", "from": [0, 20], "to": [0, -10], "y0": 0, "y1": 12, "wide_m": 8, "foot": -2, "landings": 2}
+TURRET = {"kind": "turret", "at": [0, 0], "r_m": 2.5, "y0": 10, "y1": 18, "roof_m": 7}
+FALLEN = {"kind": "fallen", "at": [0, 0], "r_m": 6, "count": 40, "y": 0}
+
 
 class Stonework(unittest.TestCase):
     def test_every_part_is_built_near_and_far(self):
-        for part in (CURTAIN, TOWER, HALL, KEEP, GATE, BRIDGE):
+        for part in (CURTAIN, TOWER, HALL, KEEP, GATE, BRIDGE, ARCADE, STAIR, TURRET, FALLEN, dict(HALL, flyers={"every_m": 7, "out_m": 8})):
             near = stonework.build(model(part))["all"]
             far = stonework.build(model(part), False)["all"]
             self.assertTrue(np.isfinite(np.asarray(near.pos)).all(), part["kind"])
@@ -98,6 +103,40 @@ class Stonework(unittest.TestCase):
                 down = hits(shell, (x, 40, 0.1), (0, -1, 0))
                 self.assertGreater(len(down), 0)
                 self.assertTrue(8.5 < 40 - down[0] < 12.5, x)
+
+    def test_a_stair_climbs_step_by_step_and_has_no_gaps(self):
+        shell = stonework.build(model(STAIR))["all"]
+        tops = [40 - hits(shell, (0.3, 40, z), (0, -1, 0))[0] for z in np.arange(19.9, -9.95, -0.05)]
+        self.assertAlmostEqual(tops[-1], 12.0, places=5)
+        climb = np.diff(tops)
+        self.assertTrue((climb >= -1e-6).all())
+        self.assertLess(climb.max(), 0.4)
+        for y in (-1.0, 1.0):
+            self.assertGreater(len(hits(shell, (30, y, -5), (-1, 0, 0))), 1, "its sides are walls")
+
+    def test_one_can_look_through_an_arcade(self):
+        shell = stonework.build(model(ARCADE))["all"]
+        bay = 40 / 9
+        self.assertEqual(len(hits(shell, (bay * 0.5 - 20, 1.5, 40), (0, 0, -1))), 0)
+        self.assertGreater(len(hits(shell, (bay - 20, 1.5, 40), (0, 0, -1))), 0)
+
+    def test_the_new_parts_show_their_outside(self):
+        for part, high in ((STAIR, 14), (TURRET, 26), (FALLEN, 2), (dict(HALL, flyers={"every_m": 7, "out_m": 8}), 18), (dict(ARCADE, lean_m=0), 7)):
+            shell = stonework.build(model(part))["all"]
+            for at in ((18, 9, 40), (-25, 30, 30), (3, 22, 45)):
+                ways = [np.array([x, y, z]) - at for x in (-14, -6, -1, 2, 7, 13) for y in np.linspace(0.4, high, 6) for z in (-0.1, 4, 9)]
+                seen = first_faces_look_back(shell, at, ways)
+                self.assertTrue(all(seen), (part["kind"], at, [np.round(w + at, 1).tolist() for w, ok in zip(ways, seen) if not ok][:4]))
+
+    def test_a_part_can_be_moved_and_turned(self):
+        there = {"at": [100, 50], "y": 7, "turn_deg": 90}
+        one = stonework.build(model(HALL))["all"]
+        two = stonework.build(model(dict(TOWER, group="b"), dict(HALL, place=there), seed=1))["all"]
+        p, q = np.asarray(one.pos), np.asarray(two.pos)
+        self.assertEqual(p.shape, q.shape)
+        self.assertAlmostEqual(q[:, 0].max() - q[:, 0].min(), p[:, 2].max() - p[:, 2].min(), delta=0.01)
+        np.testing.assert_allclose((q.max(0) + q.min(0))[1] / 2 - (p.max(0) + p.min(0))[1] / 2, 7, atol=0.01)
+        self.assertLess(abs((q[:, 0].max() + q[:, 0].min()) / 2 - 100), 1.0)
 
     def test_openings_have_a_back(self):
         shell = stonework.build(model(HALL))["all"]
