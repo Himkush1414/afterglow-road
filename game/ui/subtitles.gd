@@ -4,7 +4,8 @@ extends Control
 ## the other, each long enough to be read.
 
 const SIDE := 0.2
-const BOTTOM_PX := 96.0
+## Gap between the lines and the belt below them.
+const GAP_PX := 10.0
 const FONT_PX := 24
 const FADE_S := 0.45
 ## Reading time: a start and so much for every letter.
@@ -24,7 +25,6 @@ func _init() -> void:
 	_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_label.anchor_left = SIDE
 	_label.anchor_right = 1.0 - SIDE
-	_label.offset_top = -BOTTOM_PX
 	_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -43,6 +43,9 @@ func say(keys: Array, done := Callable()) -> void:
 	for key: String in keys:
 		_lines.append(tr(key))
 	_done = done
+	var room := belt_room(size.y, InputRouter.device == InputRouter.Device.TOUCH)
+	_label.offset_top = -room
+	_label.offset_bottom = -room
 	_next()
 
 
@@ -52,6 +55,13 @@ func speaking() -> bool:
 
 func text() -> String:
 	return _label.text if visible else ""
+
+
+## Height that the belt takes at the bottom of a screen `high` tall.
+static func belt_room(high: float, touch: bool) -> float:
+	if touch:
+		return high * (1.0 - BeltRow.TOUCH_Y + BeltRow.TOUCH_SLOT * 0.5) + GAP_PX
+	return BeltRow.MARGIN_PX + BeltRow.SLOT_PX + BeltRow.RAISED_PX + GAP_PX
 
 
 static func seconds_for(line: String) -> float:
