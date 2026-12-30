@@ -18,7 +18,7 @@ the trunk on the ground; "roots" swells its foot into lobes; "stems" > 1 grows s
 may name a "shape" other than its species (two shapes of one species).
 A shape's "sizes" maps a tree size to overrides (tools/assetgen/shapes.py).
 
-A crown is one of three kinds ("crown": {"kind"}):
+A crown is one of four kinds ("crown": {"kind"}):
 - "clouds": leaf clouds fill the outline "profile" ([height 0-1 of the crown,
   radius 0-1 of canopy_r_m], from "base" x height_m up); "clouds" of them,
   each "cloud_r" x canopy_r_m wide and "squash" as high as wide, sit in a
@@ -36,6 +36,11 @@ A crown is one of three kinds ("crown": {"kind"}):
   and come down again to the rim, whose foliage hangs "rim" x height_m above
   the ground; "dome" is the power of the outline (2: round, more: flat on
   top). "clouds" of leaves cover the dome, each on a bough of the nearest limb.
+- "pads": a tree drawn by hand, bent by wind or age. The trunk follows "path"
+  (trunk: [x, y, z, radius], places as shares of height_m, the radius of
+  trunk_r_m); flat pads of leaves lie at "pads" ([x, y, z, radius], shares of
+  height_m), each filled with "per" clouds "squash" as high as wide, on a limb
+  from the nearest place of the trunk above the share "from" of its length.
 Cards point "hang" (-1 down .. 1 up), are "aspect" times as high as wide and
 "card_m" [T0, T1, T2] wide before they are scaled to cover the same area.
 
@@ -144,9 +149,26 @@ def point_at(branch, t):
     return a.lerp(b, f), (b - a).normalized(), r, reach
 
 
+def drawn_trunk(path, height, trunk_r):
+    """A trunk through the places of `path` (see "pads" above)."""
+    trunk = Branch(0, 0.0)
+    for x, y, z, r in path:
+        p = Vector((x, y, z)) * height
+        step = (p - trunk.points[-1]).length if trunk.points else 0.0
+        trunk.reach.append(trunk.reach[-1] + step if trunk.reach else 0.0)
+        trunk.points.append(p)
+        trunk.radii.append(r * trunk_r)
+    return trunk
+
+
 def skeleton(rnd, tree, sp):
     height, trunk_r = tree["height_m"], tree["trunk_r_m"]
     trunk_spec = sp["trunk"]
+    if "path" in trunk_spec:
+        trunk = drawn_trunk(trunk_spec["path"], height, trunk_r)
+        smooth(trunk, trunk_spec.get("smooth", 4))
+        trunk.closed = True
+        return [trunk]
     lying = "lie_length_m" in trunk_spec
     stems = []
     for k in range(trunk_spec.get("stems", 1)):
@@ -403,6 +425,44 @@ def spread_crown(rnd, branches, tree, sp):
     return out
 
 
+def nearest_start(trunk, centre, low):
+    """Share of the trunk's length, not under `low`, from where a limb to
+    `centre` is short and does not lead down."""
+
+    def cost(t):
+        p = point_at(trunk, t)[0]
+        return (p - centre).length + 2.0 * max(p.z - centre.z, 0.0)
+
+    return min((low + (0.98 - low) * i / 24 for i in range(25)), key=cost)
+
+
+def pad_crown(rnd, branches, tree, sp):
+    """Flat pads of leaf clouds at drawn places, each on its own limb."""
+    c, limb, height, trunk = sp["crown"], sp["limbs"], tree["height_m"], branches[0]
+    out = []
+    for x, y, z, wide in c["pads"]:
+        centre, wide = Vector((x, y, z)) * height, wide * height
+        start, d, r_at, _ = point_at(trunk, nearest_start(trunk, centre, c["from"]))
+        b = Branch(1, rnd.uniform(PHASE_MIN, 1.0))
+        r0 = max(limb["min_r_m"], r_at * limb["share"])
+        end = centre - UP * wide * 0.12
+        reach_to(rnd, b, start, d + (end - start).normalized() * 0.8, end, r0, max(0.6 * limb["min_r_m"], 0.3 * r0), limb, 0.0)
+        trunk.children += 1
+        branches.append(b)
+        for i in range(c["per"]):
+            off, a = wide * 0.72 * math.sqrt((i + 0.3) / c["per"]), i * 2.39996 + rnd.uniform(-0.3, 0.3)
+            r = wide * rnd.uniform(0.38, 0.52)
+            up = r * c["squash"]
+            q = centre + Vector((math.cos(a) * off, math.sin(a) * off, up * rnd.uniform(-0.5, 0.5) - 0.22 * off))
+            p, pd, pr, preach = point_at(b, rnd.uniform(0.55, 0.96))
+            twig = Branch(2, b.phase)
+            reach_to(rnd, twig, p, pd + (q - p) * 0.5, q, max(0.5 * limb["min_r_m"], 0.5 * pr), 0.4 * limb["min_r_m"], limb, preach)
+            b.children += 1
+            branches.append(twig)
+            out.append({"c": q, "r": Vector((r, r, up)), "phase": b.phase, "reach": twig.reach[-1]})
+    return out
+
+
 def spray_crown(rnd, branches, tree, sp):
     """Branches with flat sprays along them: [{b, len}]."""
     c, limb = sp["crown"], sp["limbs"]
@@ -427,7 +487,7 @@ def spray_crown(rnd, branches, tree, sp):
     return out
 
 
-CROWNS = {"clouds": cloud_crown, "spread": spread_crown, "sprays": spray_crown}
+CROWNS = {"clouds": cloud_crown, "pads": pad_crown, "spread": spread_crown, "sprays": spray_crown}
 
 
 def fit(branches, tree, sp):
