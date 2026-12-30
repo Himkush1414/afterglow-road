@@ -16,6 +16,8 @@ a mesh of its own, so that the engine can leave out what is not seen.
 Vertex colour: R what a face is made of (KINDS), G a random number of the
 piece, B how much light reaches it, A how much ivy grows there. UV: metres
 along and up. UV2: x the height above the foot of the wall, y how worn it is.
+Any part can have a "place" {"at": [x, z], "y", "turn_deg"}: built round the
+middle, then turned and moved there.
 Units are metres, y is up. A wall from a to b (x, z) has its outside to the
 right of the way, seen with z towards you: a front wall runs from -x to +x.
 """
@@ -265,7 +267,7 @@ def beam(s, a, b, wide, high, kind="wood", ends=False):
         s.face([a + p - q, a + p + q, b + p + q, b + p - q][::-1], kind, on, shade)
     if ends:
         ring = [side + up, side - up, -side - up, -side + up]
-        for at, way in ((a, ring), (b, ring[::-1])):
+        for at, way in ((a, ring[::-1]), (b, ring)):
             s.face([at + q for q in way], kind, [(0, 0), (0, high), (wide, high), (wide, 0)], shade)
 
 
@@ -582,6 +584,11 @@ def block(s, rnd, p):
             for k in range(n + 1):
                 u = min(max(w.length * k / n, 0.9), w.length - 0.9)
                 spire(s, w, u, y0, eave, p.get("pinnacle_m", 5.0))
+        fly = p.get("flyers") if side in ("front", "back") else None
+        if fly:
+            n = max(1, int(w.length / fly["every_m"]))
+            for k in range(n + 1):
+                flyer(s, w, min(max(w.length * k / n, 1.0), w.length - 1.0), y0, eave, fly)
     a, b = walls[0], walls[2]
     if roof == "flat":
         s.quad([a.at(0, eave), a.at(a.length, eave), b.at(0, eave), b.at(b.length, eave)], "paving", shade=0.4)
@@ -611,6 +618,29 @@ def spire(s, w, u, y0, eave, high):
         tip = w.at(u, y + high, m)
         for k in range(4):
             s.face([ring[k], ring[(k + 1) % 4], tip], "ashlar", [(0, 0), (1.2, 0), (0.6, high)], 0.65)
+
+
+def flyer(s, w, u, y0, eave, p):
+    """A flying buttress: a pier out in the yard, a half arch to the wall."""
+    out, thick = p["out_m"], p.get("thick_m", 1.3)
+    top = y0 + (eave - y0) * p.get("top", 0.62)
+    pbox(s, w, u - thick / 2, u + thick / 2, y0, top, out - 1.3, out + 1.3, taper=-0.6, shade=0.5, back=True)
+    ring = [w.at(u + a * thick / 2, top, out + b * 1.1) for a, b in ((-1, -1), (-1, 1), (1, 1), (1, -1))]
+    tip = w.at(u, top + p.get("pinnacle_m", 6.0), out)
+    for k in range(4):
+        s.face([ring[k], ring[(k + 1) % 4], tip], "ashlar", [(0, 0), (1.3, 0), (0.65, 6.0)], 0.65)
+    n = 5 if s.near else 2
+    high = y0 + (eave - y0) * p.get("meets", 0.86)
+    for i in range(n):  # the arch: its back a straight slope, its belly round
+        f0, f1 = i / n, (i + 1) / n
+        o0, o1 = (out - 1.3) * (1 - f0), (out - 1.3) * (1 - f1)
+        t0, t1 = (top + (high - top) * f for f in (f0, f1))
+        b0, b1 = (t - 1.0 - 3.2 * (1.0 - math.sqrt(max(0.0, 1.0 - (1.0 - f) ** 2))) for t, f in ((t0, f0), (t1, f1)))
+        l, r = u - thick / 2, u + thick / 2
+        s.quad([w.at(l, t1, o1), w.at(l, t0, o0), w.at(r, t0, o0), w.at(r, t1, o1)], "ashlar", shade=0.6)
+        s.quad([w.at(l, b0, o0), w.at(l, b1, o1), w.at(r, b1, o1), w.at(r, b0, o0)], "ashlar", shade=0.5, light=0.6)
+        s.quad([w.at(r, b0, o0), w.at(r, b1, o1), w.at(r, t1, o1), w.at(r, t0, o0)], "ashlar", shade=0.55)
+        s.quad([w.at(l, b1, o1), w.at(l, b0, o0), w.at(l, t0, o0), w.at(l, t1, o1)], "ashlar", shade=0.55)
 
 
 def gable(s, w, eave, rise, steps, kind, hole=None):
@@ -736,17 +766,116 @@ def keep(s, rnd, p):
             missing = i in t.get("lost", [])
             part = {"at": [x, z], "r_m": t["r_m"], "y0": y1 - t["down_m"], "y1": y1 + t["up_m"] * (0.45 if missing else 1.0), "batter_m": 0.0, "sides": [16, 8], "windows": [[y1 + 1.6, "slit", 3.2, 0.9]], "courses": [y1 - 0.4], "ivy": 0.0}
             part.update({"worn_m": 4.0} if missing else {"roof_m": t["roof_m"], "head_m": 2.4, "head_out_m": 0.7})
-            if s.near:  # it grows out of the corner on a cone of stone
-                foot = Round(x, z, t["r_m"], None, (16, 8), 0.0)
-                cuts = foot.splits(True)
-                tip = np.array([x, y1 - t["down_m"] - t["r_m"] * 2.2, z])
-                for a, b in zip(cuts, cuts[1:]):
-                    s.face([tip, foot.at(b, part["y0"]), foot.at(a, part["y0"])][::-1], "ashlar", [(a, 0), (b, 0), (a, 3)], light=0.75)
+            hanging(s, x, z, part)
             tower(s, rnd, part)
     if p.get("roof_m"):
         x, z = p["at"]
         r = half / math.sqrt(2.0) * p.get("roof_wide", 0.86)
         cone(s, x, z, r, y1 + 0.3, p["roof_m"], (4, 4), over=0.4, gone=p.get("roof_gone"), start=math.radians(45.0 - p.get("turn_deg", 0.0)))
+
+
+def hanging(s, x, z, part):
+    """The cone of stone on which a turret grows out of a wall."""
+    if not s.near:
+        return
+    r, foot = part["r_m"], Round(x, z, part["r_m"], None, (16, 8), 0.0)
+    cuts = foot.splits(True)
+    tip = np.array([x, part["y0"] - r * 2.2, z])
+    for a, b in zip(cuts, cuts[1:]):
+        s.face([tip, foot.at(b, part["y0"]), foot.at(a, part["y0"])], "ashlar", [(a, 0), (b, 3), (a, 3)], light=0.75)
+
+
+def turret(s, rnd, p):
+    """A small tower that hangs on a wall or corner: as tower, y0 is the end
+    of its cone."""
+    x, z = p["at"]
+    part = {"sides": [16, 8], "batter_m": 0.0, "head_m": 2.4, "head_out_m": 0.7, **p}
+    hanging(s, x, z, part)
+    tower(s, rnd, part)
+
+
+def arcade(s, rnd, p):
+    """An open gallery before a wall: from, to, y0 (floor), high_m, every_m,
+    deep_m, lean_m (rise of its roof to the wall behind; 0: a walk with
+    battlements on top), gone (share of the bays whose roof has fallen in)."""
+    w, deep, y0, high = Flat(p["from"], p["to"]), p.get("deep_m", 4.0), p["y0"], p["high_m"]
+    n = max(1, int(round(w.length / p.get("every_m", 4.5))))
+    each = w.length / n
+    half = each * 0.36
+    holes = [{"u0": each * (i + 0.5) - half, "u1": each * (i + 0.5) + half, "y0": y0, "spring": y0 + high * 0.55, "y1": y0 + high * 0.9, "deep": 0.9, "through": True} for i in range(n)]
+    skin(s, w, y0, y0 + high, holes, worn=0.5, ivy=p.get("ivy", 0.0))
+    inside = Moved(Flat(p["to"], p["from"]), 0.9)
+    skin(s, inside, y0, y0 + high, [dict(o, deep=0.02) for o in holes], worn=0.5, light=lambda y: 0.6)
+    course(s, w, y0 + high - 0.4)
+    s.quad([w.at(0, y0 + 0.05), w.at(w.length, y0 + 0.05), w.at(w.length, y0 + 0.05, -deep), w.at(0, y0 + 0.05, -deep)], "paving", light=0.7)
+    for u, turn in ((0.0, False), (w.length, True)):
+        end = [w.at(u, y0, -deep), w.at(u, y0), w.at(u, y0 + high), w.at(u, y0 + high, -deep)]
+        s.quad(end, "ashlar", light=0.6 if turn else 0.8)
+        s.quad(end[::-1], "ashlar", light=0.8 if turn else 0.6)
+    if s.near:
+        for i in range(n + 1):
+            u = min(max(each * i, 0.35), w.length - 0.35)
+            pbox(s, w, u - 0.35, u + 0.35, y0, y0 + high * 0.55, 0.0, 0.28, shade=0.7)
+            pbox(s, w, u - 0.5, u + 0.5, y0 + high * 0.55, y0 + high * 0.55 + 0.35, 0.0, 0.42, shade=0.75)
+    rise = p.get("lean_m", 0.0)
+    if not rise:
+        s.quad([w.at(0, y0 + high), w.at(w.length, y0 + high), w.at(w.length, y0 + high, -deep), w.at(0, y0 + high, -deep)], "paving")
+        battlements(s, w, y0 + high, lost=0.15)
+        return
+    long = math.hypot(deep, rise)
+    for i in range(n):
+        a, b = each * i, each * (i + 1)
+        if rnd.random() < p.get("gone", 0.0):
+            for u in (a + 0.2, (a + b) / 2.0):
+                beam(s, w.at(u, y0 + high, 0.3), w.at(u, y0 + high + rise, -deep), 0.2, 0.26)
+            continue
+        roof = [w.at(a, y0 + high - 0.1, 0.4), w.at(b, y0 + high - 0.1, 0.4), w.at(b, y0 + high + rise, -deep), w.at(a, y0 + high + rise, -deep)]
+        s.face(roof, "slate", [(a, 0), (b, 0), (b, long), (a, long)], 0.4)
+        s.face(roof[::-1], "wood", [(0, 0), (1, 0), (1, 1), (0, 1)], light=0.45)
+
+
+def stair(s, rnd, p):
+    """A great open stair from the middle of its foot to that of its head:
+    from, to (x, z), y0, y1, wide_m, foot (y its sides go down to), landings."""
+    a, b = np.array([p["from"][0], 0.0, p["from"][1]]), np.array([p["to"][0], 0.0, p["to"][1]])
+    long = float(np.linalg.norm(b - a))
+    way = (b - a) / long
+    side = np.cross(way, UP) * p["wide_m"] / 2.0
+    rise, foot = p["y1"] - p["y0"], p.get("foot", p["y0"])
+    n = max(2, int(rise / (0.32 if s.near else 2.4)))
+    rests = p.get("landings", 0)
+    tread = long / (n + rests * 8)
+    u, y = 0.0, p["y0"]
+    for i in range(n):
+        deep = tread * (9 if rests and i % max(1, n // (rests + 1)) == 0 and 0 < i <= rests * (n // (rests + 1)) else 1)
+        y += rise / n
+        c, d = a + way * u, a + way * min(u + deep, long)
+        s.quad([c - side + UP * (y - rise / n), c + side + UP * (y - rise / n), c + side + UP * y, c - side + UP * y], "ashlar", shade=rnd.random(), light=0.85)
+        s.quad([c - side + UP * y, c + side + UP * y, d + side + UP * y, d - side + UP * y], "paving", shade=0.5)
+        for q, turn in ((side, False), (-side, True)):
+            wall = [c + q + UP * foot, d + q + UP * foot, d + q + UP * y, c + q + UP * y]
+            s.quad(wall[::-1] if turn else wall, "ashlar", shade=0.5)
+        u += deep
+    e = a + way * long
+    s.quad([e + side + UP * foot, e - side + UP * foot, e - side + UP * y, e + side + UP * y], "ashlar")
+    for q in (side, -side):  # its low walls
+        k = max(1, int(long / 6.0))
+        for i in range(k):
+            c, d = (a + way * long * f + q + UP * (p["y0"] + rise * f + 0.7) for f in (i / k, (i + 1) / k))
+            if rnd.random() > 0.08:
+                beam(s, c, d, 0.8, 1.4, "ashlar", ends=True)
+
+
+def fallen(s, rnd, p):
+    """Blocks that have come down: at (x, z), r_m, count, y, size_m."""
+    size = p.get("size_m", 1.0)
+    for _ in range(p["count"] if s.near else p["count"] // 4):
+        t, r = rnd.uniform(0, math.tau), p["r_m"] * math.sqrt(rnd.random())
+        k = size * rnd.uniform(0.5, 1.5)
+        c = np.array([p["at"][0] + r * math.cos(t), p["y"] + k * rnd.uniform(-0.1, 0.25) + (1.0 - r / p["r_m"]) * p.get("heap_m", 0.0), p["at"][1] + r * math.sin(t)])
+        way = np.array([rnd.uniform(-1, 1), rnd.uniform(-0.35, 0.35), rnd.uniform(-1, 1)])
+        way = way / np.linalg.norm(way) * k * rnd.uniform(0.6, 1.1)
+        beam(s, c - way, c + way, k, k * rnd.uniform(0.6, 1.0), "ashlar", ends=True)
 
 
 def gate(s, rnd, p):
@@ -904,7 +1033,31 @@ def beams(s, rnd, p):
                 beam(s, c, ring[k], wide * 0.6, wide * 0.6)
 
 
-PARTS = {"beams": beams, "curtain": curtain, "tower": tower, "block": block, "keep": keep, "gate": gate, "ground": ground, "bridge": bridge, "slabs": slabs}
+PARTS = {
+    "arcade": arcade,
+    "beams": beams,
+    "block": block,
+    "bridge": bridge,
+    "curtain": curtain,
+    "fallen": fallen,
+    "gate": gate,
+    "ground": ground,
+    "keep": keep,
+    "slabs": slabs,
+    "stair": stair,
+    "tower": tower,
+    "turret": turret,
+}
+
+
+def settle(shell, since, place):
+    """Moves what was built after the point number `since`: {"at": [x, z],
+    "y", "turn_deg"}."""
+    a = math.radians(place.get("turn_deg", 0.0))
+    turn = np.array([[math.cos(a), 0.0, math.sin(a)], [0.0, 1.0, 0.0], [-math.sin(a), 0.0, math.cos(a)]])
+    by = np.array([place["at"][0], place.get("y", 0.0), place["at"][1]])
+    shell.pos[since:] = [turn @ p + by for p in shell.pos[since:]]
+    shell.nrm[since:] = [turn @ n for n in shell.nrm[since:]]
 
 
 def build(spec, near=True):
@@ -914,7 +1067,10 @@ def build(spec, near=True):
         key = f"{spec['name']}:{spec['seed']}:{i}"
         s_rnd.seed(key)
         shell = out.setdefault(part.get("group", "all") if near else "all", Shell(near))
+        since = len(shell.pos)
         PARTS[part["kind"]](shell, random.Random(key), part)
+        if "place" in part:
+            settle(shell, since, part["place"])
     return {k: v for k, v in out.items() if v.pos}
 
 
