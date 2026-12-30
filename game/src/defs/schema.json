@@ -564,6 +564,7 @@
 						"camp",
 						"station",
 						"timber",
+						"blocks",
 						"cement",
 						"story"
 					]
@@ -672,6 +673,7 @@
 						"rack",
 						"barrel",
 						"lamp",
+						"block",
 						"plain"
 					],
 					"optional": true

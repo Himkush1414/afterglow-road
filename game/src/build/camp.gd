@@ -18,6 +18,7 @@ const SNARE := &"snare"
 const RACK := &"rack"
 const BARREL := &"barrel"
 const LAMP := &"lamp"
+const BLOCK := &"block"
 const PLAIN := &"plain"
 ## Layers: 2 world (stops walkers), 3 player pieces (keeps rain off), 9 wind.
 const SOLID := 1 << 1
@@ -35,6 +36,8 @@ const SLOPE_DEG := 20.0
 const CANVAS_M := 0.03
 ## The share of its cost a piece leaves when it falls.
 const RUINS := 0.5
+## What stands higher over the ground than this leaves the plants alone (m).
+const PLANTS_M := 1.0
 ## Real seconds between looks at the snares.
 const SNARE_LOOK_S := 1.0
 
@@ -46,9 +49,12 @@ var buildings: BuildSystem
 var _builder := Builder.new()
 var _work: BuildWork
 var _smoke := SmokyRooms.new()
+var _blocks := BlockSnap.new()
 
 var _game: Game
 var _look_s := 0.0
+## While a save is set up the plants wait for the last piece.
+var _loading := false
 var _trough_panel: TroughPanel
 ## The trough the panel is open on.
 var _open_trough: CampTrough
@@ -249,6 +255,9 @@ func begin(recipe: RecipeDef) -> void:
 	if Structure.PLACES.has(piece.slot):
 		_begin_building(recipe, piece)
 		return
+	if piece.use == BLOCK:
+		_begin_block(recipe, piece)
+		return
 	var bed: bool = piece.use == BED
 	var wet := piece.use == SNARE and _trap(piece.id).has("water_m")
 	player.placement.water = null if wet else player.motor.water
@@ -283,6 +292,33 @@ func _begin_building(recipe: RecipeDef, piece: PieceDef, turns := 0) -> void:
 		player.placement.nowhere = BuildSnap.REACH
 	player.interactor.blocked = true
 	InputRouter.placing = true
+
+
+## Like begin, for a block: the next one follows while there is something to
+## pay with.
+func _begin_block(recipe: RecipeDef, piece: PieceDef, turns := 0) -> void:
+	var player := _game.player
+	_blocks.space = _game.get_world_3d().direct_space_state
+	_blocks.height_at = _game.world.height_at
+	_blocks.depth_at = _game.water.depth_at
+	_blocks.exclude = player.placement.exclude
+	player.placement.start_snapped(
+		look_of(piece),
+		REACH_M,
+		_blocks.find.bind(piece),
+		func(at: Transform3D) -> void: _pay_at(at, _pay_and_stack.bind(recipe, piece, at))
+	)
+	player.placement.turns = turns
+	player.placement.nowhere = "ghost.reach"
+	player.interactor.blocked = true
+	InputRouter.placing = true
+
+
+func _pay_and_stack(recipe: RecipeDef, piece: PieceDef, at: Transform3D) -> void:
+	var turns := _game.player.placement.last_turns
+	_pay_and_put(recipe, piece, at)
+	if _game.crafting.rules.can_make(recipe):
+		_begin_block(recipe, piece, turns)
 
 
 ## Calls `pay` with what lies ready around `at`, not around the player.
@@ -350,6 +386,8 @@ func put(id: StringName, at: Transform3D, paid: Array, uid := 0, extra: Variant 
 			node = _barrel(piece, extra)
 		LAMP:
 			node = CampLamp.of(piece, _game, extra)
+		BLOCK:
+			node = CampBlock.of(piece, look_of(piece))
 		PLAIN:
 			node = _solid(CampStation.new(), piece)
 	if node == null:
@@ -369,9 +407,14 @@ func put(id: StringName, at: Transform3D, paid: Array, uid := 0, extra: Variant 
 
 ## Keeps plants from growing through what stands here.
 func _clear_ground() -> void:
+	if _loading:
+		return
 	var holes := PackedVector3Array()
 	for uid: int in pieces:
 		var node: Node3D = pieces[uid].node
+		var foot := node.global_position
+		if foot.y - _game.world.height_at(foot.x, foot.z) > PLANTS_M:
+			continue
 		var id: StringName = pieces[uid].id
 		var size := ContentDB.piece(id).size_m
 		if ContentDB.piece(id).use == BED:  # its model lies along Z
@@ -720,6 +763,9 @@ func pack(uid: int) -> bool:
 	if p.node is CampBox and not (p.node as CampBox).is_empty():
 		_game.player.message.emit("msg.box_not_empty", {})
 		return false
+	if p.node is CampBlock and (p.node as CampBlock).carries():
+		_game.player.message.emit("msg.block_carries", {})
+		return false
 	var node: Node3D = p.node
 	if node is Snare and (node as Snare).caught_gmin >= 0.0:
 		_take_catch(node as Snare)
@@ -860,6 +906,7 @@ func load_save(data: Variant) -> bool:
 	for uid: int in pieces:
 		(pieces[uid].node as Node).queue_free()
 	pieces.clear()
+	_loading = true
 	for e: Variant in data:
 		if not e is Dictionary or not e.get("at") is Array or not e.get("turn") is Array:
 			continue
@@ -880,4 +927,6 @@ func load_save(data: Variant) -> bool:
 		)
 		if made == null:
 			Log.warn("camp", "saved piece %s is not in the content" % e.get("id"))
+	_loading = false
+	_clear_ground()
 	return true

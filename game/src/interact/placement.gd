@@ -38,6 +38,8 @@ var snap := Callable()
 var nowhere := NOWHERE
 ## How often the ghost was turned (snapped pieces).
 var turns := 0
+## How often the one put down last was turned.
+var last_turns := 0
 
 var _material := ShaderMaterial.new()
 var _bounds := AABB()
@@ -110,6 +112,7 @@ func stop() -> void:
 	done = Callable()
 	snap = Callable()
 	nowhere = NOWHERE
+	last_turns = turns
 	turns = 0
 	_upright = false
 	_lift_m = LIFT_M
