@@ -126,19 +126,6 @@ func test_heal_clothing_bag_and_carry() -> void:
 	check_eq(_extra(ItemStack.of(log)), PackedStringArray(["Carried on the shoulder"]))
 
 
-func test_panel_passes_the_game_time() -> void:
-	var inv := Inventory.new()
-	check(inv.setup({"base_slots": 8, "belt_slots": 6, "base_kg": 12}), ", ".join(inv.errors))
-	var ui := InventoryUi.new()
-	tree.root.add_child(ui)
-	ui.clock_now = func() -> float: return 60.0 * 80.0
-	ui.follow(inv)
-	inv.slots[6] = ItemStack.of(_food({"hunger": 10, "spoil_gh": 72}), 1, 0.0)
-	ui.press_slot(6)
-	check(ui.tip_label.text.contains("Spoiled"), "freshness from the clock")
-	ui.free()
-
-
 func test_every_content_item_reads_without_raw_keys() -> void:
 	var ids := ContentDB.ids("items")
 	check(not ids.is_empty(), "content has items")
@@ -154,25 +141,3 @@ func test_every_content_item_reads_without_raw_keys() -> void:
 func test_no_description_line_without_its_text() -> void:
 	var got := ItemTooltip.lines(ItemStack.of(_def({"name_key": "inv.sort"})))
 	check_eq(got, PackedStringArray(["Sort", "0.5 kg"]), "name and weight only")
-
-
-func test_panel_info_box_follows_hover_then_selection() -> void:
-	var inv := Inventory.new()
-	check(inv.setup({"base_slots": 8, "belt_slots": 6, "base_kg": 12}), ", ".join(inv.errors))
-	var ui := InventoryUi.new()
-	tree.root.add_child(ui)
-	ui.follow(inv)
-	inv.slots[6] = ItemStack.of(_def({}))
-	inv.slots[7] = ItemStack.of(_def({"name_key": "inv.sort"}))
-	ui.refresh()
-	check_eq(ui.tip_label.text, "", "nothing shown")
-	ui.press_slot(6)
-	check(ui.tip_label.text.begins_with("Smoke\n"), "the selected stack")
-	ui.hover_slot(7)
-	check_eq(ui.tip_label.text, "Sort\n0.5 kg", "hover wins")
-	ui.hover_slot(2)
-	check(ui.tip_label.text.begins_with("Smoke\n"), "an empty hovered slot shows the selection")
-	ui.hover_slot(-1)
-	ui.press_slot(6)
-	check_eq(ui.tip_label.text, "", "cleared with the selection")
-	ui.free()

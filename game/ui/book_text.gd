@@ -1,9 +1,9 @@
 class_name BookText
 extends Control
 ## One printed page of the book: a heading, then rows. A row is a name with
-## a hand-drawn bar and a percentage (a vital), a name with a count (an item)
-## or a plain line; a recipe has its icon and what it takes below its name. A
-## page may also be running text. Ink on paper, in a serif face of the system.
+## a hand-drawn bar and a percentage (a vital), a name with a count or a
+## plain line. A page may also be running text; without a heading it is an
+## empty sheet. Ink on paper, in a serif face of the system.
 
 const SIZE := Vector2(900.0, 1260.0)
 const INK := Color(0.17, 0.12, 0.08)
@@ -21,8 +21,6 @@ const END_PX := 130.0
 ## A vital below this share is written in red.
 const LOW_SHARE := 0.25
 
-const NOTE_PX := 25
-const ICON_PX := 58.0
 const LINE_PX := 47.0
 
 ## Rows that fit below a heading and above the page number.
@@ -54,6 +52,8 @@ func _init(title := "", lines: Array[Dictionary] = [], page_number := 0) -> void
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, SIZE), BookUi.PAPER)
 	_draw_paper()
+	if heading == "":
+		return  # an empty sheet
 	var wide := SIZE.x - 2.0 * MARGIN.x
 	var at := MARGIN + Vector2(0.0, HEAD_PX)
 	draw_string(_face, at, heading, HORIZONTAL_ALIGNMENT_CENTER, wide, HEAD_PX, INK)
@@ -86,9 +86,6 @@ func _draw_paper() -> void:
 
 
 func _draw_row(row: Dictionary, at: Vector2, wide: float) -> void:
-	if row.has("note"):
-		_draw_recipe(row, at, wide)
-		return
 	var share: float = row.get("share", 1.0)
 	var ink := LOW if share < LOW_SHARE else INK
 	var name_w := wide - (BAR.x + 20.0 if row.has("share") else 0.0) - END_PX
@@ -107,20 +104,3 @@ func _draw_row(row: Dictionary, at: Vector2, wide: float) -> void:
 	var end := at + Vector2(wide - END_PX, 0.0)
 	draw_string(_face, end, text, HORIZONTAL_ALIGNMENT_RIGHT, END_PX, TEXT_PX, ink)
 	draw_line(at + Vector2(0.0, 16.0), at + Vector2(wide, 16.0), Color(INK, 0.08), 2.0)
-
-
-func _draw_recipe(row: Dictionary, at: Vector2, wide: float) -> void:
-	var icon: Texture2D = row.get("icon")
-	if icon != null:
-		var box := Rect2(at + Vector2(0.0, -ICON_PX * 0.72), Vector2(ICON_PX, ICON_PX))
-		draw_texture_rect(icon, box, false, INK)
-	var from := at + Vector2(ICON_PX + 16.0, -13.0)
-	var left := HORIZONTAL_ALIGNMENT_LEFT
-	var room := wide - ICON_PX - 16.0
-	draw_string(_face, from, String(row.name), left, room, TEXT_PX - 6, INK)
-	var note := String(row.note)
-	var px := NOTE_PX
-	while px > 15 and _face.get_string_size(note, left, -1, px).x > room:
-		px -= 1
-	draw_string(_face, from + Vector2(0.0, 27.0), note, left, room, px, Color(INK, 0.75))
-	draw_line(at + Vector2(0.0, 22.0), at + Vector2(wide, 22.0), Color(INK, 0.08), 2.0)

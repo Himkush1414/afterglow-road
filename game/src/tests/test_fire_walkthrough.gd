@@ -142,7 +142,7 @@ func test_fire_panel_walkthrough() -> void:
 	InputRouter.intent.emit(&"inventory", &"press")
 	await _frames(st, 2)
 	check(not ui.visible, "the inventory key closed the panel")
-	check(not game.inventory_ui.visible, "the bag did not open")
+	check(not game.book.visible, "the book did not open")
 	check(UiState.playing() and not st.paused, "back in the game")
 
 

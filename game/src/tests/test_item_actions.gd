@@ -55,27 +55,21 @@ func _panel() -> InventoryUi:
 	return ui
 
 
-func _visible_buttons(ui: InventoryUi) -> Array[StringName]:
-	var out: Array[StringName] = []
-	for a: StringName in ItemActions.ORDER:
-		if (ui.action_buttons[a] as Button).visible:
-			out.append(a)
-	return out
-
-
-func test_bar_shows_handled_actions_of_the_selection() -> void:
+func test_handled_actions_of_the_selection() -> void:
 	var ui := _panel()
 	var stones := _of({"category": "resource", "stack": 5})
 	ui.inventory.slots[6] = ItemStack.of(stones, 3)
 	ui.refresh()
-	check_eq(_visible_buttons(ui), [] as Array[StringName], "nothing selected")
+	check_eq(ui.shown_actions(ui.selected), [] as Array[StringName], "nothing selected")
 	ui.press_slot(6)
-	check_eq(_visible_buttons(ui), [&"split"] as Array[StringName], "drop has no handler yet")
+	check_eq(
+		ui.shown_actions(ui.selected), [&"split"] as Array[StringName], "drop has no handler yet"
+	)
 	var dropped: Array = []
 	ui.register_action(&"drop", func(i: int) -> void: dropped.append(i))
 	ui.refresh()
-	check_eq(_visible_buttons(ui), [&"split", &"drop"] as Array[StringName], "in order")
-	(ui.action_buttons[&"drop"] as Button).pressed.emit()
+	check_eq(ui.shown_actions(ui.selected), [&"split", &"drop"] as Array[StringName], "in order")
+	ui.run_action(&"drop", 6)
 	check_eq(dropped, [6], "the handler gets the slot")
 	ui.run_action(&"eat", 6)
 	check_eq(dropped, [6], "an action not shown does nothing")
@@ -83,8 +77,7 @@ func test_bar_shows_handled_actions_of_the_selection() -> void:
 		ui.inventory.slots[i] = ItemStack.of(stones)
 	ui.inventory.slots[7] = ItemStack.of(stones)
 	ui.refresh()
-	check_eq(_visible_buttons(ui), [&"drop"] as Array[StringName], "no split without room")
-	check_eq((ui.action_buttons[&"empty"] as Button).text, "action.empty", "keyed text")
+	check_eq(ui.shown_actions(ui.selected), [&"drop"] as Array[StringName], "no split without room")
 	ui.free()
 
 
@@ -99,16 +92,15 @@ func test_split_and_empty_handlers() -> void:
 	s.clean = true
 	ui.inventory.slots[7] = s
 	ui.press_slot(7)
-	(ui.action_buttons[&"empty"] as Button).pressed.emit()
+	ui.run_action(&"empty", 7)
 	check(s.liters == 0.0 and not s.clean, "poured out")
-	check(not (ui.action_buttons[&"empty"] as Button).visible, "nothing left to pour")
+	check(not &"empty" in ui.shown_actions(7), "nothing left to pour")
 	ui.free()
 
 
 func test_right_click_runs_the_first_action() -> void:
 	var ui := _panel()
 	ui.inventory.slots[6] = ItemStack.of(_of({"category": "resource", "stack": 5}), 4)
-	ui.open()
 	await tree.process_frame
 	await tree.process_frame
 	var at := ui.slot_buttons[6].get_global_rect().get_center()

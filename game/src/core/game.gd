@@ -24,6 +24,8 @@ var grass_field: GrassField
 var player: Player
 var prompt: InteractionPrompt
 var toasts: Toasts
+## The book, and in it the page of the bag.
+var book: BookUi
 var inventory_ui: InventoryUi
 ## What the local player can make.
 var crafting := PlayerCrafting.new()
@@ -420,31 +422,29 @@ func spawn_player() -> void:
 	ReliefMap.add_to(self)
 	touch_controls = TouchControls.add_to($UI, player)
 	ControlLabels.add_to($UI, player, crafting.rules)
-	if inventory_ui == null:
-		inventory_ui = InventoryUi.new()
-		inventory_ui.name = "InventoryUi"
-		$UI.add_child(inventory_ui)
-		$UI.move_child(inventory_ui, $UI/PauseMenu.get_index())  # under the pause menu
-	inventory_ui.clock_now = player.clock_now
-	inventory_ui.register_action(&"drop", func(i: int) -> void: player.drop_slot(i))
-	inventory_ui.register_action(&"equip", func(i: int) -> void: player.equip_slot(i))
-	var consume := func(i: int) -> void:
-		player.consumer.use_slot(player.inventory, i, clock.now_gmin)
-	inventory_ui.register_action(&"eat", consume)
-	inventory_ui.register_action(&"use", consume)
-	inventory_ui.register_action(&"sharpen", ToolCare.sharpener(player.inventory, player.message))
-	inventory_ui.register_action(&"unequip", func(slot: StringName) -> void: player.unequip(slot))
-	inventory_ui.follow(player.inventory, player.equipment, player.vitals)
-	crafting.attach(player, inventory_ui, toasts, _saved_player.get("crafting"))
-	if $UI.get_node_or_null("BookUi") == null:
-		var book := BookUi.new()
+	if book == null:
+		book = BookUi.new()
 		book.name = "BookUi"
 		$UI.add_child(book)
 		$UI.move_child(book, $UI/PauseMenu.get_index())  # under the pause menu
 		book.setup(
-			func() -> Dictionary: return BookUi.facts(player, clock, crafting.rules),
+			func() -> Dictionary: return BookUi.facts(player, clock),
 			Quality.preset_id.begins_with("phone")
 		)
+	inventory_ui = book.bag
+	inventory_ui.register_action(&"drop", func(i: int) -> void: player.drop_slot(i))
+	inventory_ui.register_action(&"equip", func(i: int) -> void: player.equip_slot(i))
+	for a: StringName in [&"eat", &"use", &"drink"]:
+		inventory_ui.register_action(a, func(i: int) -> void: ItemUse.use(player, i))
+	inventory_ui.register_action(&"sharpen", ToolCare.sharpener(player.inventory, player.message))
+	inventory_ui.register_action(&"unequip", func(slot: StringName) -> void: player.unequip(slot))
+	inventory_ui.follow(player.inventory, player.equipment, player.vitals)
+	book.use_slot = func(i: int) -> bool: return ItemUse.use(player, i)
+	book.page.use_hindrance = func(i: int) -> String: return ItemUse.hindrance(player, i)
+	crafting.attach(player, book.maker, toasts, _saved_player.get("crafting"))
+	book.follow(crafting.rules, player.clock_now)
+	if camp != null:
+		book.maker.near = camp.near
 	if container_ui == null:
 		container_ui = ContainerUi.new()
 		container_ui.name = "ContainerUi"

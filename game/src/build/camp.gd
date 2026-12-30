@@ -25,6 +25,8 @@ const WIND := 1 << 8
 const BOX_SLOTS := 24
 ## How well a tent keeps weather out (16 §6).
 const TENT_ENCLOSURE := 0.9
+## How far from a work place its things can still be made.
+const WORK_M := 5.0
 const REACH_M := 4.5
 const BUILD_REACH_M := 6.0
 const BED_SLOPE_DEG := 15.0
@@ -241,7 +243,7 @@ func begin(recipe: RecipeDef) -> void:
 	var player := _game.player
 	if piece == null or player == null:
 		return
-	_game.inventory_ui.close()
+	_game.book.close()
 	player.cancel_placement()
 	if Structure.PLACES.has(piece.slot):
 		_begin_building(recipe, piece)
@@ -693,8 +695,17 @@ func _mix_speed() -> float:
 
 func _open_station(id: StringName) -> void:
 	_game.crafting.rules.used_station(id)
-	_game.inventory_ui.open()
-	_game.inventory_ui.craft.at(id)
+	_game.book.open_station(id)
+
+
+## Whether a work place `id` stands within reach of the player.
+func near(id: StringName) -> bool:
+	var at := _game.player.motor.global_position
+	for uid: int in pieces:
+		var p: Dictionary = pieces[uid]
+		if p.id == id and (p.node as Node3D).global_position.distance_to(at) < WORK_M:
+			return true
+	return false
 
 
 ## Takes piece `uid` down: what was paid goes to the player, what has no room

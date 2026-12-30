@@ -39,7 +39,7 @@ func test_the_view_does_not_jump_after_a_panel_closes() -> void:
 	InputRouter.intent.emit(&"inventory", &"press")
 	for f in 3:
 		await tree.process_frame
-	if not check_eq(UiState.panel, &"inventory", "inventory open"):
+	if not check_eq(UiState.panel, BookUi.KIND, "inventory open"):
 		return
 	var y1 := p.cam.yaw
 	await _move_mouse(300.0)

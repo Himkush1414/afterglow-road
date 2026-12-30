@@ -1,8 +1,7 @@
 extends TestCase
-## Bag panel (12 §9, 18 §6, Q-154): layout of the centre column, refresh on
-## change, opening and closing by intent, moving by tap and by drag,
-## splitting by hold, the equipment column, the phone tabs, and in the
-## game: Esc closes the panel without opening the pause menu.
+## The bag's page (12 §9, 18 §6, Q-154): layout, refresh on change, moving by
+## tap and by drag, splitting by hold, what is worn, and in the game: every
+## device opens the book at it, Esc closes the book without the pause menu.
 
 const ITEMS := preload("res://src/tests/test_inventory.gd")
 const DIR := "user://tests/inventory_ui_saves"
@@ -33,8 +32,7 @@ func after_each() -> void:
 func test_belt_row_bag_grid_and_load() -> void:
 	check_eq(_ui.belt_row.get_child_count(), 6, "belt row")
 	check_eq(_ui.grid.get_child_count(), 2, "bag grid holds the rest")
-	check_eq(_ui.grid.columns, 4, "four columns")
-	check(not _ui.tab_row.visible, "the desktop platform has no tabs")
+	check_eq(_ui.grid.columns, InventoryUi.PAGE_COLUMNS, "eight columns")
 	check_eq(_ui.load_label.text, "0 / 12 kg", "empty load")
 	check(_ui.slot_buttons.all(func(b: Button) -> bool: return b.text == ""), "all empty")
 
@@ -101,12 +99,13 @@ func test_tap_selects_then_moves() -> void:
 	check(_inv.slots[6] == null and _inv.slots[2].n == 5, "moved into an empty slot")
 	check_eq(_ui.selected, -1, "selection cleared after the move")
 	check(_ui.slot_buttons[2].get_theme_stylebox(&"normal") == _ui._slot_style, "plain again")
+	var told: Array[int] = []
+	_ui.selection_changed.connect(func(i: int) -> void: told.append(i))
 	_ui.press_slot(2)
 	_ui.press_slot(0)
-	check(_inv.slots[2] == null and _inv.slots[0].n == 8, "merged into the same item")
-	_ui.press_slot(0)
-	_ui.press_slot(7)
-	check(_inv.slots[0].def == _stone and _inv.slots[7].def == _stick, "swapped")
+	check_eq(_ui.selected, 0, "another stack is selected, not moved")
+	check_eq(told, [2, 0] as Array[int], "the page beside it is told")
+	check(_inv.slots[2].n == 5 and _inv.slots[0].n == 3, "both stay")
 
 
 func test_drag_and_drop_moves() -> void:
@@ -124,13 +123,11 @@ func test_drag_and_drop_moves() -> void:
 
 func test_mouse_click_and_drag_through_the_viewport() -> void:
 	_inv.slots[6] = ItemStack.of(_stone, 2)
-	_ui.open()
 	await tree.process_frame
 	await tree.process_frame  # layout
 	var at6 := _ui.slot_buttons[6].get_global_rect().get_center()
 	var at1 := _ui.slot_buttons[1].get_global_rect().get_center()
 	_motion(at6, Vector2.ZERO)
-	check_eq(_ui.hovered, 6, "the pointer hovers the slot")
 	_mouse(at6, true)
 	_mouse(at6, false)
 	check_eq(_ui.selected, 6, "a click selects")
@@ -178,7 +175,6 @@ func test_sort_button_sorts_by_the_shown_name() -> void:
 
 func test_hold_opens_the_split_and_ok_splits() -> void:
 	_inv.slots[6] = ItemStack.of(_stick, 5)
-	_ui.open()
 	_ui._on_slot_down(6)
 	_ui.advance_hold(InputRouter.HOLD_SECONDS * 0.5)
 	check(not _ui.split_box.visible, "not before the hold time")
@@ -212,20 +208,8 @@ func test_split_not_offered_and_drag_cancels() -> void:
 	check_eq(_ui.selected, 7, "then the release is a tap")
 
 
-func test_back_closes_the_slider_first() -> void:
-	_inv.slots[6] = ItemStack.of(_stick, 4)
-	_ui.open()
-	_ui.begin_split(6)
-	InputRouter.intent.emit(&"back", &"press")
-	check(not _ui.split_box.visible and _ui.visible, "slider closed, panel open")
-	check_eq(_inv.slots[6].n, 4, "nothing split")
-	InputRouter.intent.emit(&"back", &"press")
-	check(not _ui.visible, "second back closes the panel")
-
-
 func test_mouse_hold_through_the_viewport() -> void:
 	_inv.slots[6] = ItemStack.of(_stick, 4)
-	_ui.open()
 	await tree.process_frame
 	await tree.process_frame
 	var at6 := _ui.slot_buttons[6].get_global_rect().get_center()
@@ -245,7 +229,7 @@ func test_gear_column_selects_and_takes_off() -> void:
 	check_eq(_ui.gear.buttons.size(), 7, "seven worn slots")
 	check_eq(head.text, "Head", "slot name only while nothing is worn")
 	eq.equip(ItemStack.of(hat_def))
-	check_eq(head.text, "Head\nSort", "refreshed on an equipment change")
+	check_eq(head.text, "Sort", "refreshed on an equipment change")
 	_inv.slots[6] = ItemStack.of(_stone)
 	_ui.press_slot(6)
 	_ui.press_worn(&"feet")
@@ -253,15 +237,13 @@ func test_gear_column_selects_and_takes_off() -> void:
 	check_eq(_ui.selected, -1, "the bag selection clears")
 	_ui.press_worn(&"head")
 	check_eq(_ui.selected_worn, &"head", "worn slot selected")
-	check(_ui.tip_label.text.begins_with("Sort\n"), "its tooltip")
 	check(head.get_theme_stylebox(&"normal") == _ui._selected_style, "drawn selected")
-	check(not _ui.unequip_button.visible, "no Take off without a handler")
+	check_eq(_ui.worn_slot(hat_def), &"head", "found by what it is")
 	var taken: Array = []
+	_ui.take_off_slot(&"head")
+	check_eq(_ui.selected_worn, &"head", "nothing happens without a handler")
 	_ui.register_action(&"unequip", func(slot: StringName) -> void: taken.append(slot))
-	_ui.refresh()
-	check(_ui.unequip_button.visible, "Take off offered")
-	check_eq(_ui.unequip_button.text, "action.unequip", "keyed text")
-	_ui.unequip_button.pressed.emit()
+	_ui.take_off_slot(&"head")
 	check_eq(taken, [&"head"], "the handler gets the slot")
 	check_eq(_ui.selected_worn, &"", "selection cleared")
 	_ui.press_worn(&"head")
@@ -269,72 +251,26 @@ func test_gear_column_selects_and_takes_off() -> void:
 	check_eq(_ui.selected_worn, &"", "a bag tap clears the worn selection")
 
 
-func test_desktop_columns_and_phone_tabs() -> void:
-	_ui.set_phone(false)
-	check(not _ui.tab_row.visible, "desktop: no tabs")
-	check(_ui.gear.visible and _ui.grid.visible, "desktop: both columns")
-	_ui.set_phone(true)
-	check(_ui.tab_row.visible, "phone: tabs")
-	check(_ui.grid.visible and not _ui.gear.visible, "the bag tab first")
-	(_ui.tab_buttons[&"gear"] as Button).pressed.emit()
-	check(_ui.gear.visible and not _ui.grid.visible, "gear tab")
-	check(not _ui.load_bar.get_parent().visible, "no load row on the gear tab")
-	check(_ui.belt_row.visible, "the belt stays visible")
-	check(_ui.tab_buttons[&"gear"].get_theme_stylebox(&"normal") == _ui._selected_style, "marked")
-	(_ui.tab_buttons[&"bag"] as Button).pressed.emit()
-	check(_ui.grid.visible and not _ui.gear.visible, "back to the bag")
-	check_eq((_ui.tab_buttons[&"gear"] as Button).text, "inv.tab.gear", "keyed text")
-
-
-func test_closing_clears_the_selection() -> void:
-	_inv.slots[6] = ItemStack.of(_stone, 1)
-	_ui.open()
-	_ui.press_slot(6)
-	_ui.close()
-	check_eq(_ui.selected, -1, "cleared")
-
-
-func test_inventory_intent_opens_and_closes() -> void:
-	InputRouter.intent.emit(&"inventory", &"press")
-	check(_ui.visible and tree.paused, "open and paused")
-	check_eq(UiState.mode, UiState.Mode.PANEL)
-	check_eq(UiState.panel, InventoryUi.KIND)
-	InputRouter.intent.emit(&"inventory", &"press")
-	check(not _ui.visible and not tree.paused, "closed by inventory")
-	check(UiState.playing(), "back in play")
-	InputRouter.intent.emit(&"inventory", &"press")
-	InputRouter.intent.emit(&"back", &"press")
-	check(not _ui.visible and UiState.playing(), "closed by back")
-
-
-func test_does_not_open_outside_play() -> void:
-	UiState.set_mode(UiState.Mode.MENU)
-	InputRouter.intent.emit(&"inventory", &"press")
-	check(not _ui.visible, "no panel over the menu")
-	check_eq(UiState.mode, UiState.Mode.MENU, "menu kept")
-
-
 func test_in_game_escape_closes_only_the_panel() -> void:
 	_ui.free()
 	_wipe(DIR)
 	SaveGame.saves_dir = DIR
 	await App.start_game("slot_1", true)
-	var ui: InventoryUi = Game.current.inventory_ui
+	var ui: BookUi = Game.current.book
 	if Game.current.player == null:  # content without body scenes (the sample)
 		check(ui == null, "no panel without a player")
 	else:
 		var menu: Control = Game.current.get_node("UI/PauseMenu")
 		check(ui.get_index() < menu.get_index(), "drawn under the pause menu")
-		check(ui.inventory == Game.current.player.inventory, "shows the player's bag")
-		check(ui.handlers.has(&"drop"), "the game handles Drop")
-		check(ui.craft.crafting == Game.current.crafting.rules, "lists what can be made")
-		check(ui.craft.visible, "beside the bag")
-		check(ui.handlers.has(&"unequip"), "the game handles Take off")
-		check(ui.equipment == Game.current.player.equipment, "shows what the player wears")
+		check(ui.bag.inventory == Game.current.player.inventory, "shows the player's bag")
+		check(ui.bag.handlers.has(&"drop"), "the game handles Drop")
+		check(ui.maker.crafting == Game.current.crafting.rules, "tells what can be made")
+		check(ui.bag.handlers.has(&"unequip"), "the game handles Take off")
+		check(ui.bag.equipment == Game.current.player.equipment, "shows what the player wears")
 		var touch: TouchControls = Game.current.touch_controls
 		check(touch.get_index() < ui.get_index(), "the touch controls are under the panel")
 		InputRouter.intent.emit(&"inventory", &"press")
-		check(ui.visible, "opened")
+		check(ui.visible and ui.chapter == &"bag", "opened at the bag")
 		var e: InputEvent = InputRouter.event_from_id("key:%d" % KEY_ESCAPE)
 		InputRouter.handle_event(e)
 		check(not ui.visible and not menu.visible, "Esc closes the panel only")
@@ -354,7 +290,7 @@ func test_t_18_2_every_device_alone() -> void:
 	_wipe(DIR)
 	SaveGame.saves_dir = DIR
 	await App.start_game("slot_1", true)
-	var ui: InventoryUi = Game.current.inventory_ui
+	var ui: BookUi = Game.current.book
 	if Game.current.player != null:  # content without body scenes (the sample) has no panel
 		for pair: Array in [
 			["key:%d" % KEY_TAB, "key:%d" % KEY_ESCAPE],

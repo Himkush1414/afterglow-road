@@ -106,19 +106,21 @@ func test_take_all_and_store_same() -> void:
 	check_eq(_ui.take_all_button.text, "inv.take_all", "keyed text")
 
 
-func test_back_and_inventory_close_without_the_bag_panel() -> void:
-	var bag := InventoryUi.new()
-	tree.root.add_child(bag)
-	bag.follow(_inv)
-	tree.root.move_child(_ui, -1)  # the container panel answers last and first: both orders
-	for first_ui: Node in [_ui, bag]:
+func test_back_and_inventory_close_without_the_book() -> void:
+	var book := BookUi.new()
+	tree.root.add_child(book)
+	book.bag.follow(_inv, Equipment.new())
+	var c := Crafting.new()
+	c.setup([] as Array[RecipeDef], _inv)
+	book.follow(c, func() -> float: return 0.0)
+	for first_ui: Node in [_ui, book]:  # both orders of answering
 		tree.root.move_child(first_ui, 0)
 		_ui.open_for(_box, _inv)
 		InputRouter.intent.emit(&"inventory", &"press")
 		await tree.process_frame
-		check(not _ui.visible and not bag.visible, "inventory closes it, the bag stays shut")
+		check(not _ui.visible and not book.visible, "the key closes it, the book stays shut")
 		check(UiState.playing() and not tree.paused, "play resumes")
 	_ui.open_for(_box, _inv)
 	InputRouter.intent.emit(&"back", &"press")
 	check(not _ui.visible, "back closes it")
-	bag.free()
+	book.free()
