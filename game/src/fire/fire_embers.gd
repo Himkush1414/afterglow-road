@@ -18,8 +18,9 @@ const KEYS: Array[String] = [
 	"ember_wind",
 	"ember_burst",
 ]
-const COLOUR := Color(1.0, 0.45, 0.1)
-const HOT := Color(1.0, 0.8, 0.4)
+## Brighter than white, so that they glow over smoke and in the dark.
+const COLOUR := Color(3.0, 0.6, 0.06)
+const HOT := Color(6.0, 2.4, 0.5)
 
 ## The draw meshes by ember size.
 static var _draws := {}
@@ -100,6 +101,8 @@ static func _process_material(cfg: Dictionary) -> ParticleProcessMaterial:
 	pm.initial_velocity_min = float(cfg.ember_rise_ms) * 0.6
 	pm.initial_velocity_max = float(cfg.ember_rise_ms)
 	pm.gravity = Vector3.ZERO
+	pm.scale_min = 0.5
+	pm.scale_max = 1.2
 	pm.turbulence_enabled = true
 	pm.turbulence_noise_strength = 1.0
 	pm.turbulence_noise_scale = 2.0
@@ -110,6 +113,7 @@ static func _process_material(cfg: Dictionary) -> ParticleProcessMaterial:
 	fade.set_color(1, Color(COLOUR, 0.0))
 	var fade_tex := GradientTexture1D.new()
 	fade_tex.gradient = fade
+	fade_tex.use_hdr = true
 	pm.color_ramp = fade_tex
 	return pm
 
