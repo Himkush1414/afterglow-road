@@ -94,6 +94,22 @@ class Stonework(unittest.TestCase):
                     for y in (0.3, 1.5, 5.0, 11.0):
                         self.assertGreater(len(hits(shell, (x, y, 40), (0, 0, -1))), 0, (part["kind"], near, x, y))
 
+    def test_nobody_squeezes_between_the_bars_of_a_gate(self):
+        part = {"kind": "gate", "from": [-20, 0], "to": [20, 0], "y0": -3, "y1": 40, "sill": 0, "wide_m": 17, "high_m": 28, "deep_m": 8, "orders": 3, "shield_m": 8}
+        shell = stonework.build(model(part))["all"]
+        # at the height of a chest, straight in at every 5 cm: the bars stand
+        # nearer than the doors behind them, and never far apart
+        near = [x for x in np.arange(-8.4, 8.4, 0.05) if hits(shell, [x, 1.2, 9.0], [0, 0, -1])[0] < 15.0]
+        self.assertLess(np.diff([-8.5, *near, 8.5]).max(), 0.55)
+        ways = [[x * 0.02, 0.05, -1] for x in range(-12, 13)]
+        self.assertTrue(all(first_faces_look_back(shell, [0, 1.2, 30.0], ways)))
+
+    def test_the_rail_of_a_bridge_is_seen_from_its_deck(self):
+        part = {"kind": "bridge", "length_m": 60, "wide_m": 12, "deck": 9, "ends": 6, "foot": -2, "arches": [[30, 12, 1]]}
+        shell = stonework.build(model(part))["all"]
+        ways = [[0.1 * k, -0.08, side] for k in range(-5, 6) for side in (-1, 1)]
+        self.assertTrue(all(first_faces_look_back(shell, [0, 10.6, 0], ways)))
+
     def test_one_can_walk_and_look_under_a_bridge(self):
         for near in (True, False):
             shell = stonework.build(model(BRIDGE), near)["all"]
