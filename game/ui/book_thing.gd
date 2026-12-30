@@ -69,7 +69,9 @@ func chapter() -> StringName:
 	if piece != null:
 		if builds(piece):
 			return &"home"
-		return &"fire" if piece.use == &"fire" else &"camp"
+		if piece.use == Camp.BLOCK:
+			return &"home"
+		return &"fire" if piece.use in [Camp.FIRE, Camp.LAMP] else &"camp"
 	return BY_USE.get(ItemUse.kind(item), &"stuff")
 
 
