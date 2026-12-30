@@ -31,3 +31,8 @@ func item_container() -> ItemContainer:
 		_own = ItemContainer.new()
 		_own.setup(sid, capacity, table)
 	return _own
+
+
+## Back to never opened; a container of a region stays as it is there.
+func forget() -> void:
+	_own = null

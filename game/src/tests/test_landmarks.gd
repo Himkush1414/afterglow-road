@@ -140,7 +140,10 @@ func test_an_object_wears_its_looks() -> void:
 	check_near(look.roughness, 0.5, 0.001, "roughness")
 	check_near(show.position.y, 2.0, 0.001, "keeps its place in the model")
 	check_eq(show.visibility_range_end, 200.0, "gone far away")
-	check_eq(_marks.find_children("*", "StaticBody3D", true, false).size(), 1, "solid")
+	var solid := _marks.find_children("*", "StaticBody3D", true, false)
+	if check_eq(solid.size(), 1, "solid"):
+		var layers := (solid[0] as StaticBody3D).collision_layer
+		check_eq(layers & Region.CLIFF_LAYERS, Region.CLIFF_LAYERS, "it shelters like a cliff")
 	item["looks"] = {"wood": {}}
 	check(not _marks.setup(_world, [item], DIR), "a material without a look")
 	check(_marks.errors[0].contains("stone"), "named")

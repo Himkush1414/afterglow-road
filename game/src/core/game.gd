@@ -149,6 +149,7 @@ func _ready() -> void:
 		rain.roofs = Landmarks.add_to(self, world)
 		Memories.add_to(self)
 		OldHearths.add_to(self)
+		LeftThings.add_to(self)
 		PondFish.add_to(self, world, water)
 		terrain_collision = TerrainCollision.new()
 		terrain_collision.name = "TerrainCollision"
@@ -896,7 +897,7 @@ func _load_packs(data: Variant) -> bool:
 	return true
 
 
-## Puts the saved packs into the world (after it exists).
+## Puts the saved packs into the world.
 func _spawn_packs() -> void:
 	for d: Variant in _saved_packs:
 		if not d is Dictionary or not d.get("pos") is Array or not d.get("items") is Array:
@@ -924,9 +925,8 @@ func _return_from_death() -> void:
 	_finish_return(false)
 
 
-## The rest of the return; `home` moves the respawn point to the home place
-## (the start place until the forest house exists, Q-174) and resets the
-## death-loop count.
+## The rest of the return; `home` moves the respawn point to the start place
+## (until the forest house exists, Q-174) and resets the death-loop count.
 func _finish_return(home: bool) -> void:
 	var r := death.rules
 	if home:
