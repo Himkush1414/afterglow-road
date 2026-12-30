@@ -84,7 +84,7 @@ uniform float cover_to_m = 0.0;
 // colour and the upper end of its share, and how much of the ground they hide.
 #include "res://shaders/common/flower_drifts.gdshaderinc"
 // How large its single spots look (pixels), and how clearly they stand apart.
-uniform float speck_px = 4.0;
+uniform float speck_px = 3.2;
 uniform float speck_contrast : hint_range(0.0, 1.0) = 0.8;
 // How wet the ground is where the mask marks a shore, in any weather.
 uniform float shore_wet : hint_range(0.0, 1.0) = 0.0;
@@ -261,22 +261,49 @@ vec3 beds(vec2 map, float y) {
 		* (1.0 - 0.3 * smoothstep(0.6, 0.9, streak));
 }
 
-// Single patches of flowers far away: noise (evenly 0..1) whose spots stay a
-// few pixels large at any distance. Two sizes, one twice the other, blend, so
-// nothing jumps while one walks.
-vec2 specks(vec2 map) {
-	vec2 dx = dFdx(map);
-	vec2 dy = dFdy(map);
-	float a = length(dx);
-	float b = length(dy);
+float dot_hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+// One flower head or tuft in each cell of `size` metres: x how much of it lies
+// at `map` (0..1), y a random number of its own. A share `full` of the cells
+// has one. `soft`: how wide its edge is, in cells.
+vec2 one_dot(vec2 map, float size, float full, float soft) {
+	vec2 at = map / size;
+	vec2 cell = floor(at);
+	float own = dot_hash(cell);
+	float wide = mix(0.20, 0.44, dot_hash(cell + 71.7));
+	vec2 lie = vec2(dot_hash(cell + 13.1), dot_hash(cell + 37.9));
+	vec2 off = at - cell - mix(vec2(wide), vec2(1.0 - wide), lie);
+	off.x += off.y * (own - 0.5) * 0.9;
+	return vec2((1.0 - smoothstep(wide - soft, wide + soft, length(off))) * step(own, full), fract(own * 7.31));
+}
+
+// Single flowers far away: dots that stay a few pixels large at any distance.
+// Two sizes, one twice the other, blend, so nothing jumps while one walks; both
+// lie askew to the map and to each other, so no rows are seen. x: how much of a
+// flower, y: its random number, z: how clearly single ones can be told apart.
+vec3 specks(vec2 map, float full) {
+	float a = length(dFdx(map));
+	float b = length(dFdy(map));
 	// from the side a pixel covers a long strip of the ground: finer than that
 	// strip, else only bands are left, but not as fine as it is narrow
-	float pixel = pow(max(a, b), 0.55) * pow(max(min(a, b), 0.0001), 0.45);
-	float level = max(log2(pixel * speck_px * 6.0), 2.0);
+	float pixel = pow(max(a, b), 0.6) * pow(max(min(a, b), 0.0001), 0.4);
+	float level = max(log2(pixel * speck_px), -2.5);
 	float size = exp2(floor(level));
-	vec2 fine = textureGrad(ground_noise, map / size, dx * 0.3 / size, dy * 0.3 / size).rg;
-	vec2 wide = textureGrad(ground_noise, map / (size * 2.0) + 0.37, dx * 0.15 / size, dy * 0.15 / size).rg;
-	return mix(fine, wide, fract(level));
+	float soft = clamp(0.35 * pixel / size, 0.04, 0.3);
+	// the cells are bent by noise a few cells wide: no straight rows
+	vec2 bent = (texture(ground_noise, map / (size * 23.0)).rg - 0.5) * 5.0
+		+ (texture(ground_noise, map / (size * 61.0) + 0.37).gr - 0.5) * 9.0;
+	vec2 fine = one_dot(mat2(vec2(0.819, 0.574), vec2(-0.574, 0.819)) * map + bent * size, size, full, soft);
+	bent = (texture(ground_noise, map / (size * 46.0)).rg - 0.5) * 5.0
+		+ (texture(ground_noise, map / (size * 122.0) + 0.37).gr - 0.5) * 9.0;
+	vec2 wide = one_dot(mat2(vec2(0.946, -0.326), vec2(0.326, 0.946)) * map + bent * size * 2.0, size * 2.0, full, soft * 0.5);
+	float part = fract(level);
+	vec2 seen = vec2(fine.x * (1.0 - part), wide.x * part);
+	return vec3(seen.x + seen.y, seen.x > seen.y ? fine.y : wide.y, smoothstep(0.4, 1.6, size * (1.0 + part) / max(a, b)));
 }
 
 void fragment() {
@@ -422,13 +449,19 @@ void fragment() {
 		if (bloom > 0.01) {
 			// far away all colours together would look like bare soil: more and more green
 			float off = distance(v_pos, CAMERA_POSITION_WORLD);
-			vec2 spot = specks(map);
 			int set = blooms.y > blooms.x ? 1 : 0;
 			float share = drift_share[set] * mix(1.0, drift_far[set], smoothstep(60.0, 450.0, off));
-			share *= mix(1.0, 2.2 * smoothstep(0.35, 0.75, spot.r), speck_contrast);
+			share *= 0.45 + 1.1 * tufts;  // in clumps, some thick and some thin
+			// towards the edge of a patch fewer flowers, not paler ones
+			float grown = drift_grown(set, map);
+			vec3 spot = specks(map, clamp(share * 1.5, 0.0, 0.8) * grown * grown * bloom);
+			float single = speck_contrast * spot.z;
+			share = mix(share, spot.x * min(0.55 + share, 1.0), single);
 			plants *= smoothstep(0.72, 0.9, n.y);  // none on steep banks
 			albedo = mix(albedo, albedo * vec3(0.78, 1.0, 0.7), bloom * plants);
-			albedo = mix(albedo, drift_colour(set, map, off, spot.g), clamp(share + (tufts - 0.5) * 2.0 * share, 0.0, 1.0) * bloom * plants * drift_grown(set, map));
+			vec3 petal = drift_colour(set, map, off, mix(0.5, spot.y, single));
+			petal = max(mix(vec3(dot(petal, vec3(0.3, 0.6, 0.1))), petal, 1.0 + 0.45 * single), vec3(0.0));
+			albedo = mix(albedo, petal, clamp(share, 0.0, 1.0) * plants * mix(bloom * grown, 1.0, single));
 		}
 	}
 	nw = normalize(mix(nw, n, far));
