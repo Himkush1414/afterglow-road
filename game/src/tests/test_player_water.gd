@@ -182,3 +182,18 @@ func test_regeneration_waits_for_the_delay() -> void:
 		0.5,
 		"then regen_ps per second"
 	)
+
+
+func test_high_over_deep_water_the_feet_are_dry() -> void:
+	if not _ready_all():
+		return
+	_motor.global_position = Vector3(0.0, 9.0, 0.0)
+	_motor.tick(DT)
+	check_eq(_motor.depth_m, 0.0, "on a bridge")
+	check(not _motor.is_swimming() and not _motor.is_wading(), "no swimming there")
+	_motor.global_position = Vector3(0.0, 1.3, 0.0)
+	_motor.tick(DT)
+	check(_motor.is_wading() and not _motor.is_swimming(), "on a sunken wall one wades")
+	_motor.global_position = Vector3(0.0, 0.3, 0.0)
+	_motor.tick(DT)
+	check(_motor.is_swimming(), "fallen in: swimming")

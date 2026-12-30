@@ -247,6 +247,17 @@ func _physics_process(delta: float) -> void:
 		tick(delta)
 
 
+## Metres of water over the feet: on a bridge or a pier none, however deep the
+## water under it is. A swimmer counts the water down to the bed.
+func _water_over_feet() -> float:
+	if water == null:
+		return 0.0
+	var deep := float(water.depth_at(global_position))
+	if deep <= 0.0 or state == State.SWIMMING:
+		return deep
+	return clampf(float(water.surface_y(global_position)) - global_position.y, 0.0, deep)
+
+
 ## One physics tick of `delta` seconds.
 func tick(delta: float) -> void:
 	step_offset_prev_m = step_offset_m
@@ -254,7 +265,7 @@ func tick(delta: float) -> void:
 	if state == State.MANTLING:
 		_mantle_tick(delta)
 		return
-	depth_m = float(water.depth_at(global_position)) if water != null else 0.0
+	depth_m = _water_over_feet()
 	if state == State.SWIMMING and depth_m < float(_cfg.swim_exit_depth_m):
 		state = State.GROUNDED
 		swim_ended.emit()
