@@ -18,6 +18,8 @@ const FOOD_LITTLE_MAX := 6.0
 const FOOD_SOME_MAX := 12.0
 ## Freshness under this many game hours is shown in hours, else in days.
 const HOURS_SHOWN_BELOW := 48.0
+## Weights under this are shown in grams: "2 g", not "0 kg".
+const GRAMS_BELOW_KG := 0.095
 
 
 ## Lines for `s` at game minute `now_gmin` (freshness counts from it).
@@ -28,7 +30,7 @@ static func lines(s: ItemStack, now_gmin := 0.0) -> PackedStringArray:
 	var desc := d.name_key + ".desc"
 	if _tr(desc) != desc:
 		out.append(_tr(desc))
-	out.append(_tr("tip.weight").format({"kg": InventoryUi.kg_text(s.weight_kg())}))
+	out.append(weight_text(s.weight_kg()))
 	if ItemStack.stackable(d):
 		out.append(_tr("tip.stack").format({"n": d.stack}))
 	if d.tool != null and d.tool.durability > 0:
@@ -99,6 +101,12 @@ static func _keeps(left_gmin: float) -> String:
 	else:
 		time = _tr("fmt.days").format({"n": floori(hours / 24.0)})
 	return _tr("tip.keeps").format({"time": time})
+
+
+static func weight_text(kg: float) -> String:
+	if kg < GRAMS_BELOW_KG:
+		return _tr("tip.weight_g").format({"g": roundi(kg * 1000.0)})
+	return _tr("tip.weight").format({"kg": InventoryUi.kg_text(kg)})
 
 
 static func _tr(key: String) -> String:

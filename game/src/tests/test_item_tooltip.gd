@@ -48,6 +48,13 @@ func test_stackable_fuel_in_order() -> void:
 	check_eq(got[5], "Kindling", "fuel class")
 
 
+func test_what_weighs_little_is_shown_in_grams() -> void:
+	check_eq(ItemTooltip.weight_text(0.002), "2 g", "not 0 kg")
+	check_eq(ItemTooltip.weight_text(0.09), "90 g")
+	check_eq(ItemTooltip.weight_text(0.096), "0.1 kg")
+	check_eq(ItemTooltip.weight_text(0.5), "0.5 kg")
+
+
 func test_tools_uses_and_igniters_left() -> void:
 	var axe := ItemStack.of(_def({"tool": _tool("chop", 120), "weight_kg": 1.25}))
 	axe.dur = 37
