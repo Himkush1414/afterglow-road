@@ -64,6 +64,11 @@ func has_made(item: StringName) -> void:
 	_meet("item:" + String(item), true)
 
 
+## Whether an unlock condition such as "item:<id>" has happened.
+func has_met(event: String) -> bool:
+	return _met.has(event)
+
+
 func _meet(event: String, tell: bool) -> void:
 	if _met.has(event):
 		return

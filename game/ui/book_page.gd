@@ -62,6 +62,31 @@ static func outline(turn_at: float, w: float, cols: int) -> PackedVector2Array:
 	return out
 
 
+## Where the line from `from` along `way` (both in this sheet's own space) meets
+## the paper, as a point of the picture that lies on top (0..1), or null.
+func hit(from: Vector3, way: Vector3) -> Variant:
+	var line := outline(turn, width, columns)
+	var best := INF
+	var out: Variant = null
+	for i in columns:
+		var a := line[i] + Vector2(0.0, base)
+		var along := line[i + 1] - line[i]
+		var flat := Vector2(way.x, way.y)
+		var across := flat.cross(along)
+		if is_zero_approx(across):
+			continue
+		var to := a - Vector2(from.x, from.y)
+		var far := to.cross(along) / across
+		var share := to.cross(flat) / across
+		var v := (from.z + way.z * far) / height + 0.5
+		if far <= 0.0 or far >= best or share < 0.0 or share > 1.0 or v < 0.0 or v > 1.0:
+			continue
+		best = far
+		var u := (i + share) / columns
+		out = Vector2(u if turn < 0.5 else 1.0 - u, v)
+	return out
+
+
 func _build() -> void:
 	var m := mesh as ArrayMesh
 	if m == null:

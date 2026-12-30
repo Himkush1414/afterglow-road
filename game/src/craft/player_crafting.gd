@@ -1,7 +1,7 @@
 class_name PlayerCrafting
 extends RefCounted
 ## The local player's crafting: the content's recipes with the player's
-## inventory, what the save knows, the bag's column, a line for each new
+## inventory, what the save knows, the book's maker, a line for each new
 ## recipe, and things made without room laid down at the feet.
 
 ## A piece to set up was chosen in the list.
@@ -14,7 +14,7 @@ var _toasts: Toasts
 
 
 ## Starts afresh for `player`; `saved`: the player's saved crafting or null.
-func attach(player: Player, bag: InventoryUi, toasts: Toasts, saved: Variant) -> void:
+func attach(player: Player, maker: Maker, toasts: Toasts, saved: Variant) -> void:
 	_player = player
 	_toasts = toasts
 	rules = Crafting.new()
@@ -33,12 +33,10 @@ func attach(player: Player, bag: InventoryUi, toasts: Toasts, saved: Variant) ->
 	rules.free = ExploreMode.on()
 	rules.learned.connect(_on_learned)
 	rules.site = SiteStock.new(player)
-	bag.craft.clock_now = player.clock_now
-	if not bag.craft.made.is_connected(_on_made):
-		bag.craft.made.connect(_on_made)
-	if not bag.craft.place_wanted.is_connected(place_wanted.emit):
-		bag.craft.place_wanted.connect(place_wanted.emit)
-	bag.follow_crafting(rules)
+	if not maker.made.is_connected(_on_made):
+		maker.made.connect(_on_made)
+	if not maker.place_wanted.is_connected(place_wanted.emit):
+		maker.place_wanted.connect(place_wanted.emit)
 
 
 ## `list` without what is no item, and with a recipe that takes nothing for
