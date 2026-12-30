@@ -55,7 +55,9 @@ func test_every_item_of_the_content_can_be_used() -> void:
 		bag.slots[at] = s
 		match way:
 			ItemUse.DRINK:
-				check(not ItemUse.use(_p, at), "%s is empty" % id)
+				check(ItemUse.use(_p, at) and _p.held_stack == s, "%s: empty, into the hand" % id)
+				_empty()
+				bag.slots[at] = s
 				WaterRules.fill(s, true)
 			ItemUse.HONE:
 				check(not ItemUse.use(_p, at), "%s: nothing is blunt" % id)
@@ -81,7 +83,9 @@ func test_every_item_of_the_content_can_be_used() -> void:
 			ItemUse.AMMO:
 				check(ItemUse.kind(_p.held_stack.def) == ItemUse.SHOOT, "%s: bow in hand" % id)
 			_:
-				check(_p.held_stack != null and _p.held_stack.def == d, "%s in the hand" % id)
+				var flame := StringName(_p.torch_rules.struck(d))  # a box gives a match
+				var held := d.id if flame == &"" else flame
+				check(_p.held_stack != null and _p.held_stack.def.id == held, "%s in the hand" % id)
 				check(_p.held_slot < bag.belt_slots, "%s on the belt" % id)
 				check_eq(_p.placing(), way == ItemUse.PLACE, "%s: a place is chosen" % id)
 

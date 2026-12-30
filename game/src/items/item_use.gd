@@ -27,6 +27,9 @@ const FUEL := &"fuel"
 ## Only good for making other things.
 const STUFF := &"stuff"
 
+## The thing that burns when it is struck.
+const MATCH := &"match"
+
 const ALL: Array[StringName] = [
 	EAT,
 	HEAL,
@@ -84,6 +87,13 @@ static func kind(d: ItemDef) -> StringName:
 	return FUEL if d.fuel_class != &"" else STUFF
 
 
+## Whether using `s` happens in the bag: an empty bottle goes to the hand, to be
+## filled.
+static func in_the_bag(s: ItemStack) -> bool:
+	var way := kind(s.def)
+	return way in IN_THE_BAG and (way != DRINK or s.liters > 0.0)
+
+
 ## Why the stack in slot `i` of `p`'s bag cannot be used now: a text key, or
 ## "" when it can.
 static func hindrance(p: Player, i: int) -> String:
@@ -92,9 +102,6 @@ static func hindrance(p: Player, i: int) -> String:
 		EAT:
 			if s.fresh_left_gmin(p.clock_now.call()) <= 0.0:
 				return "book.no.spoiled"
-		DRINK:
-			if s.liters <= 0.0:
-				return "book.no.empty"
 		HONE:
 			if dull_slot(p.inventory) < 0:
 				return "book.no.sharp"
@@ -114,7 +121,7 @@ static func use(p: Player, i: int) -> bool:
 		EAT, HEAL:
 			return p.consumer.use_slot(p.inventory, i, p.clock_now.call())
 		DRINK:
-			return p.drink_from(s)
+			return p.drink_from(s) if s.liters > 0.0 else take_in_hand(p, i)
 		WEAR:
 			return p.equip_slot(i)
 		CALL:
@@ -136,7 +143,67 @@ static func use(p: Player, i: int) -> bool:
 			if not TorchRules.is_lit(s, p.clock_now.call()):
 				p.fire_use.light_in_hand()
 			return true
+		IGNITE:
+			if not take_in_hand(p, i):
+				return false
+			if p.torch_rules.struck(s.def) != "":
+				p.fire_use.strike()
+			return true
 	return take_in_hand(p, i)
+
+
+## Primary with something in the hand that is no tool, food, water or fire: it
+## is used where it is (worn, set up, blown). False when that is nothing.
+static func in_hand(p: Player) -> bool:
+	if p.held_stack == null:
+		return false
+	match kind(p.held_stack.def):
+		CALL:
+			return call_out(p, p.held_stack.def)
+		PLACE:
+			p.toggle_placement()
+			return true
+		WEAR, HONE, AMMO:
+			if p.held_slot < 0:
+				return false
+			var why := hindrance(p, p.held_slot)
+			if why != "":
+				p.message.emit(why, {})
+				return true
+			return use(p, p.held_slot)
+	return false
+
+
+## What the keys do now with what `p` holds: [[intent, text key], ...] in the
+## order they are shown; empty hands: none.
+static func hints(p: Player) -> Array:
+	if p.placing():
+		var out := [[&"primary", "held.put_down"], [&"rotate_cw", "prompt.turn"]]
+		return out + [[&"secondary", "held.stop"]]
+	var s := p.held_stack
+	if s == null:
+		return []
+	var now: float = p.clock_now.call()
+	var way := kind(s.def)
+	var key := "held." + String(way)
+	var lit := TorchRules.is_lit(s, now)
+	if lit and (way in [LAMP, IGNITE]):
+		key = "prompt.put_out" if p.torch_rules.fuel_of(s.def) != "" else "held.touch"
+	elif way == IGNITE and p.torch_rules.struck(s.def) == "":
+		key = "held.spark"
+	elif way == DRINK and s.liters <= 0.0:
+		key = ""
+	elif way in [FUEL, STUFF]:
+		key = ""
+	var out := [[&"primary", key]] if key != "" else []
+	if way == FUEL:
+		out.append([&"interact", "held.fuel"])
+	elif way == DRINK and s.liters < WaterRules.capacity(s):
+		out.append([&"interact", "held.fill"])
+	if way != PLACE:
+		out.append([&"secondary", "prompt.put_down"])
+	out.append([&"drop", "prompt.drop"])
+	return out
 
 
 ## `p` makes the noise `d` is for; false when it is for none.

@@ -8,7 +8,9 @@ extends RefCounted
 ## out of the bag (FireLay), or a message says at once what is missing. The
 ## work then goes on by itself for the igniter's time in the fire's wind, as
 ## long as the player stays and keeps the igniter in hand; info() is its
-## progress. At its end one attempt (FireActions.light) pays the igniter and
+## progress. Matches and lighters are also struck in the hand, anywhere (strike):
+## what burns then lights what it is held to. At its end
+## one attempt (FireActions.light) pays the igniter and
 ## its stamina. The unlit carry item or an unlit torch takes a flame from a
 ## burning fire in the same way. A long press with anything else asks for the
 ## panel (Player.fire_panel_requested), whose Light makes the same attempt.
@@ -18,6 +20,8 @@ signal striking(igniter: String, at: Vector3)
 
 ## Farther than this from the fire, the lighting stops.
 const LEAVE_M := 3.0
+## A flame in the hand reaches what burns this near to where it is held.
+const TOUCH_M := 0.25
 ## The igniter is heard again after this long.
 const STRIKE_S := 1.5
 
@@ -26,6 +30,8 @@ var _p: Player
 ## The lighting under way: {"place": FirePlace, "held": ItemStack, "flame":
 ## bool, "of_s": seconds in all, "done_s": seconds so far}.
 var _lighting := {}
+## What the burning match came from: back into the hand when it is out.
+var _box: ItemStack
 
 
 func _init(player: Player) -> void:
@@ -121,18 +127,20 @@ func _can_flame(place: FirePlace) -> bool:
 
 ## Starts to light `place`, or says what is missing.
 func _begin(place: FirePlace) -> void:
-	if not _ready_to_light(place):
-		return
 	var igniter := _p.ignition.igniter_of(_p.held_stack, _p.clock_now.call())
+	if not _ready_to_light(place, igniter):
+		return
 	var w: Array = place.weather_at.call(place.global_position)
 	striking.emit(igniter, place.global_position)
 	_start(place, _p.ignition.hold_s(igniter, float(w[1])), false)
 
 
-## Fills the lay of `place` from the bag; false, with a message, when
-## something is still missing.
-func _ready_to_light(place: FirePlace) -> bool:
-	var key := FireLay.missing(place.fire, _p.inventory)
+## Fills the lay of `place` from the bag for `igniter`; false, with a message,
+## when something is still missing. In developer mode it is laid from nothing.
+func _ready_to_light(place: FirePlace, igniter: String) -> bool:
+	if ExploreMode.on():
+		FireLay.give(place.fire)
+	var key := FireLay.missing(place.fire, _p.inventory, _p.ignition.bare(igniter))
 	if key != "":
 		_p.message.emit(key, FireLay.words(key, _p.ignition))
 		return false
@@ -223,6 +231,91 @@ func _hold_lit(held: ItemStack, lit: ItemStack) -> void:
 		_give(held)
 
 
+## Primary with something that makes fire in the hands: at a cold fire it
+## starts to light it; a flame already there is held to what is looked at;
+## matches and a lighter are struck. False when nothing of the kind is held.
+func strike() -> bool:
+	var held := _p.held_stack
+	if held == null:
+		return false
+	var place := focused()
+	if place != null and (_can_light(place) or _can_flame(place)):
+		return hold()
+	var now: float = _p.clock_now.call()
+	if TorchRules.is_lit(held, now) or _p.ignition.igniter_of(held, now) == _p.ignition.flame():
+		return touch() or _p.torch_rules.struck(held.def) == str(ItemUse.MATCH)
+	var gives := StringName(_p.torch_rules.struck(held.def))
+	if gives != &"":
+		_make_flame(held, gives, now)
+		return true
+	if _p.ignition.igniter_of(held, now) == "":
+		return false
+	_p.message.emit("fire.aim", {})  # sparks need a laid fire
+	return true
+
+
+## Strikes `held`: it burns itself (a lighter), or a burning `gives` out of it
+## comes into the hand (a match).
+func _make_flame(held: ItemStack, gives: StringName, now: float) -> void:
+	striking.emit(str(held.def.id), _p.chest_position())
+	if gives == held.def.id and _p.torch_rules.fuel_of(held.def) != "":
+		if _fuelled(held):
+			_p.torch_rules.light(held, now)
+			_p.inventory.changed.emit()
+		return
+	var before := held.n
+	if not ExploreMode.on() and _p.ignition.pay(held, now):
+		held.n = 0
+	_box = held if held.n > 0 else null
+	if held.n < before:
+		_use_held(held, before - held.n, before)
+	var lit := ItemStack.of(ContentDB.item(gives), 1, now)
+	_p.torch_rules.light(lit, now)
+	_p.hold_stack(lit, -1)
+	_p.inventory.changed.emit()
+
+
+## After a match in the hand went out: takes the rest of them in hand again.
+func take_back() -> void:
+	var slot := _p.inventory.slots.find(_box) if _box != null else -1
+	_box = null
+	if slot >= 0 and slot < _p.inventory.belt_slots:
+		_p.hold_stack(_p.inventory.slots[slot], slot)
+
+
+## Holds the flame in the hand to what is looked at: a light lying there or
+## anything that burns catches. False when there is nothing of the kind.
+func touch() -> bool:
+	var from := _p.cam.global_position
+	var ray := PhysicsRayQueryParameters3D.create(
+		from, from + _p.cam.aim_dir() * _p.interactor.reach_m
+	)
+	ray.exclude = _p.interactor.exclude
+	var space := _p.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(ray)
+	var now: float = _p.clock_now.call()
+	# a candle is thin: what the hand would reach for counts as well
+	var near := _p.interactor.pick(space, from, _p.cam.aim_dir())
+	var lamp := (near.get_parent() if near != null else hit.get("collider")) as WorldItem
+	if lamp != null and _p.torch_rules.is_torch(lamp.stack.def):
+		if _p.torch_rules.light(lamp.stack, now):
+			lamp.show_flame()
+			return true
+	if hit.is_empty():
+		return false
+	var best: Burnable
+	for b: Burnable in _p.get_tree().get_nodes_in_group(Burnable.GROUP):
+		if b.distance_to(hit.position) < TOUCH_M:
+			if best == null or b.distance_to(hit.position) < best.distance_to(hit.position):
+				best = b
+	if best == null or _p.vitals.rain_on > float(_p.torch_rules.numbers_wet()):
+		return false
+	if not best.ignite(now):
+		return false
+	_p.message.emit("fire.caught", {})
+	return true
+
+
 ## Primary with a torch or lamp in the hands: lights it with an igniter from
 ## the bag that works away from a fire, filling an empty lamp first; a lit lamp
 ## is put out. False when nothing of the kind is held.
@@ -256,14 +349,16 @@ func strike_for(s: ItemStack, at_place: Vector3) -> bool:
 		if one != null and able.has(str(one.def.id)) and one.dur != 0:
 			at = i
 			break
-	if at < 0:
+	if at < 0 and not ExploreMode.on():
 		_p.message.emit("msg.no_flame", {})
 		return false
 	if not _fuelled(s):
 		return false
+	if at < 0:
+		return true
 	var igniter: ItemStack = _p.inventory.slots[at]
 	striking.emit(str(igniter.def.id), at_place)
-	if _p.ignition.pay(igniter, now):
+	if not ExploreMode.on() and _p.ignition.pay(igniter, now):
 		_p.inventory.remove(at)
 	return true
 
@@ -273,6 +368,9 @@ func strike_for(s: ItemStack, at_place: Vector3) -> bool:
 func _fuelled(s: ItemStack) -> bool:
 	var fuel := StringName(_p.torch_rules.fuel_of(s.def))
 	if fuel == &"" or s.dur > 0:
+		return true
+	if ExploreMode.on():
+		TorchRules.fill(s)
 		return true
 	if _p.inventory.take_out(fuel, 1) < 1:
 		var def := ContentDB.item(fuel)
@@ -290,7 +388,11 @@ func attempt(place: FirePlace) -> void:
 	if _p.ignition.igniter_of(with, now) == "":
 		var slot := FireLay.igniter_slot(_p.inventory, _p.ignition, now)
 		with = _p.inventory.slots[slot] if slot >= 0 else null
-	if with == null or place.fire.is_lit() or not _ready_to_light(place):
+	if with == null and ExploreMode.on():
+		with = ItemStack.of(ContentDB.item(StringName(str(_p.ignition.igniter_ids()[0]))))
+	if with == null or place.fire.is_lit():
+		return
+	if not _ready_to_light(place, _p.ignition.igniter_of(with, now)):
 		return
 	striking.emit(_p.ignition.igniter_of(with, now), place.global_position)
 	_try(place, with)
@@ -304,14 +406,14 @@ func _try(place: FirePlace, with: ItemStack) -> void:
 	var w: Array = place.weather_at.call(place.global_position)
 	var before := with.n
 	var r := FireActions.light(
-		place.fire, _p.ignition, with, float(w[1]), float(w[2]), now, place.uid
+		place.fire, _p.ignition, with, float(w[1]), float(w[2]), now, place.uid, ExploreMode.on()
 	)
 	if r.key == "":
 		return
 	_p.stamina.spend(_p.ignition.stamina(igniter))
 	if with == _p.held_stack:
 		_use_held(with, before - with.n, before)
-	elif with.n <= 0:
+	elif with.n <= 0 and with in _p.inventory.slots:
 		_p.inventory.remove(_p.inventory.slots.find(with))
 	_p.message.emit(r.key, {})
 

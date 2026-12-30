@@ -265,11 +265,13 @@ func add(def: ItemDef) -> String:
 
 
 ## A successful light at game minute `now` (09 §3.2): the tinder starts to
-## burn. False when the fire is not laid or has no tinder.
-func ignite(now: float) -> bool:
-	if state != State.LAID or tinder.is_empty():
+## burn; with `bare` the kindling catches at once where there is no tinder.
+## False when the fire is not laid or has nothing that catches.
+func ignite(now: float, bare := false) -> bool:
+	var thin := bare and not kindling.is_empty()
+	if state != State.LAID or (tinder.is_empty() and not thin):
 		return false
-	state = State.IGNITING
+	state = State.BURNING if tinder.is_empty() else State.IGNITING
 	last_gmin = now
 	changed.emit()
 	return true
@@ -280,15 +282,15 @@ func ignite(now: float) -> bool:
 ## attempt index). A failure loses the tinder with chance `loss` (0..1).
 ## Returns fire.caught, fire.failed, fire.needs_tinder, or "" when the fire
 ## is not laid. The igniter's cost is the caller's.
-func try_light(chance_pct: float, loss: float, now: float, uid: int) -> String:
+func try_light(chance_pct: float, loss: float, now: float, uid: int, bare := false) -> String:
 	if state != State.LAID:
 		return ""
-	if tinder.is_empty():
+	if tinder.is_empty() and not (bare and not kindling.is_empty()):
 		return "fire.needs_tinder"
 	var rng := Rng.for_key(uid * 1000 + attempts)
 	attempts += 1
 	if rng.randf() * 100.0 < chance_pct:
-		ignite(now)
+		ignite(now, bare)
 		return "fire.caught"
 	if rng.randf() < loss:
 		tinder = []

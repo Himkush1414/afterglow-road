@@ -15,6 +15,11 @@ extends RigidBody3D
 ## (HandlingRules.Sound) and what was hit.
 signal impacted(energy_j: float, damage: float, sound: int, target: Node)
 
+## Falling faster than this (m/s) this far under the ground, it went through:
+## it is put back on top. Nothing falls so in a cave.
+const LOST_MS := 6.0
+const LOST_M := 2.0
+
 ## Stand-in box edge for items without a world scene, metres.
 ## All loose things in the world.
 const GROUP := &"loose_items"
@@ -33,6 +38,8 @@ var uid := 0
 var dropped_gmin := 0.0
 var by_player := false
 var interactable := Interactable.new()
+## Height of the ground (m) at an engine x, z: Callable(x, z).
+var ground_at := Callable()
 ## Present when the item's material can burn; it covers the collision box.
 var burnable: Burnable
 ## Present while the item is a lit torch on the ground.
@@ -75,6 +82,21 @@ func throw(velocity: Vector3, handling: Dictionary) -> void:
 func _physics_process(_delta: float) -> void:
 	if _thrown:
 		_speed = linear_velocity.length()  # speed just before a contact
+	if linear_velocity.y < -LOST_MS and ground_at.is_valid():
+		_come_back()
+
+
+## Puts it back on the ground when it fell through: far from the player the
+## ground has no solid shape, and a hard landing may miss it.
+func _come_back() -> void:
+	var top := float(ground_at.call(global_position.x, global_position.z))
+	if global_position.y > top - LOST_M:
+		return
+	global_position.y = top + (_shape.shape as BoxShape3D).size.y * 0.5
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	reset_physics_interpolation()
+	sleeping = true
 
 
 func _on_body_entered(target: Node) -> void:
@@ -139,6 +161,12 @@ func _attach_burnable() -> void:
 	burnable = b
 	add_child(b)
 	_fit_burnable()
+
+
+## It was lit while it lay here: it burns from now on.
+func show_flame() -> void:
+	if flame == null:
+		_attach_flame()
 
 
 ## A lit torch (the fire tuning's torch item with a lit_until) burns on

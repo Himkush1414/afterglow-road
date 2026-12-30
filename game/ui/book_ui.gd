@@ -107,6 +107,7 @@ func _init() -> void:
 	grid.picked.connect(func(t: BookThing) -> void: tell(t.id))
 	page.wanted.connect(tell)
 	page.use_wanted.connect(_on_use)
+	bag.use_wanted.connect(_use_slot)
 	maker.made.connect(_on_made)
 	hide()
 
@@ -427,6 +428,13 @@ func _on_made(r: RecipeDef, left: Array[ItemStack]) -> void:
 
 
 ## Uses `t`: in the bag, or in the hands with the book shut.
+## Uses the stack in slot `at` of the bag at once (a double click).
+func _use_slot(at: int) -> void:
+	var t: BookThing = _by.get(bag.inventory.slots[at].def.id)
+	page.show_thing(t, at)
+	_on_use(t, at)
+
+
 func _on_use(t: BookThing, slot: int) -> void:
 	if slot < 0 and maker.crafting.free and not t.recipes.is_empty():
 		maker.crafting.make(t.recipes[0], maker.item_of, maker.clock_now.call())
@@ -434,9 +442,10 @@ func _on_use(t: BookThing, slot: int) -> void:
 		slot = page.slot
 	var why := page.use_reason()
 	if slot < 0 or why != "":
+		_note = why  # stays when the page is drawn again
 		page.say(why)
 		return
-	if ItemUse.kind(t.item) in ItemUse.IN_THE_BAG:
+	if ItemUse.in_the_bag(bag.inventory.slots[slot]):
 		var name := t.title()
 		if use_slot.call(slot):
 			_note = tr("book.used." + String(ItemUse.kind(t.item))).format({"item": name})

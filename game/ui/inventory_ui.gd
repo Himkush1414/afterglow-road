@@ -14,6 +14,8 @@ extends Control
 
 ## Another stack was selected or none: `slot` of the bag, -1 for none.
 signal selection_changed(slot: int)
+## A stack was double-clicked: it is to be used.
+signal use_wanted(slot: int)
 ## What is worn in `slot` was selected.
 signal worn_selected(slot: StringName)
 
@@ -259,6 +261,12 @@ func _pour_out(i: int) -> void:
 ## Right-click on slot `i` runs its first shown action (18 §6).
 func _on_slot_gui_input(event: InputEvent, i: int) -> void:
 	var mb := event as InputEventMouseButton
+	if mb != null and mb.double_click and inventory.slots[i] != null:
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			_hold_slot = -1
+			use_wanted.emit(i)
+			accept_event()
+			return
 	if mb == null or mb.button_index != MOUSE_BUTTON_RIGHT or not mb.pressed:
 		return
 	var shown := shown_actions(i)

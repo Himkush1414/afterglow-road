@@ -13,6 +13,17 @@ const TOP_PX := 40.0
 var _left := {}
 
 
+## The toasts among the children of `ui`, made when there are none yet.
+static func add_to(ui: Node) -> Toasts:
+	var out := ui.get_node_or_null("Toasts") as Toasts
+	if out == null:
+		out = Toasts.new()
+		out.name = "Toasts"
+		ui.add_child(out)
+		ui.move_child(out, 0)
+	return out
+
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alignment = BoxContainer.ALIGNMENT_BEGIN

@@ -5,15 +5,36 @@ extends RefCounted
 
 
 ## Text key of what `f` lacks and `inv` does not have either: "" when it can be
-## lit, else fire.needs_kindling or fire.needs_tinder.
-static func missing(f: FireSource, inv: Inventory) -> String:
+## lit, else fire.needs_kindling or fire.needs_tinder. `bare`: it is lit with a
+## flame that needs no tinder where there is thin wood.
+static func missing(f: FireSource, inv: Inventory, bare := false) -> String:
 	var kindled := not f.kindling.is_empty() or not f.fuel.is_empty()
 	if not kindled and f.classes.has(String(FireSource.KINDLING)):
 		if _slot_of(inv, FireSource.KINDLING, null) < 0:
 			return "fire.needs_kindling"
 	if f.tinder.is_empty() and _slot_of(inv, FireSource.TINDER, null) < 0:
-		return "fire.needs_tinder"
+		if not bare:
+			return "fire.needs_tinder"
+		if f.kindling.is_empty() and _slot_of(inv, FireSource.KINDLING, null) < 0:
+			return "fire.needs_kindling"
 	return ""
+
+
+## Lays `f` with all it takes, from nothing (developer mode).
+static func give(f: FireSource) -> void:
+	for lay: Array in [
+		[FireSource.TINDER, f.tinder.is_empty(), 1],
+		[FireSource.KINDLING, f.kindling.is_empty(), 3],
+		[FireSource.FUEL, f.fuel.is_empty(), 2]
+	]:
+		if not lay[1]:
+			continue
+		for id: String in ContentDB.ids("items"):
+			var def := ContentDB.item(StringName(id))
+			if def.fuel_class == lay[0] and def.fuel_gmin > 0.0:
+				for n: int in lay[2]:
+					f.add(def)
+				break
 
 
 ## Puts into `f` what it lacks from `inv`: kindling when it has none, and the

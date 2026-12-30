@@ -6493,6 +6493,13 @@
 					"min": 0,
 					"optional": true
 				},
+				"strikes": {
+					"type": "map",
+					"optional": true,
+					"values": {
+						"type": "string"
+					}
+				},
 				"lit_with": {
 					"type": "list",
 					"optional": true,
@@ -6513,7 +6520,13 @@
 						"type": "object",
 						"fields": {
 							"fuel_item": {
-								"type": "string"
+								"type": "string",
+								"optional": true
+							},
+							"burn_gmin": {
+								"type": "number",
+								"min": 0.001,
+								"optional": true
 							},
 							"rain_above": {
 								"type": "number",
@@ -7234,6 +7247,10 @@
 				"single": {
 					"type": "bool",
 					"optional": true
+				},
+				"bare": {
+					"type": "bool",
+					"optional": true
 				}
 			}
 		},
@@ -7296,6 +7313,11 @@
 					"type": "number",
 					"min": 0,
 					"max": 1
+				},
+				"bare_points": {
+					"type": "number",
+					"min": 0,
+					"optional": true
 				},
 				"flame": {
 					"type": "string"

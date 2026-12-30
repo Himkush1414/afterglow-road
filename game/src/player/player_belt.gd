@@ -56,6 +56,9 @@ func put_away() -> bool:
 		_last = s
 		_p.release_held()
 		return true
+	if s.lit_until >= 0.0 and _p.torch_rules.struck(s.def) != "":
+		_p.release_held()  # a burning match is thrown away
+		return true
 	if _p.inventory.space_for(s) < s.n:
 		_p.message.emit("msg.hands_full", {})
 		return false

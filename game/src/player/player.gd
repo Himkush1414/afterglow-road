@@ -366,9 +366,9 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 		else:
 			confirm_placement()
 	elif intent == &"primary" and kind == &"press":
-		if _start_use() or _drink_held() or fire_use.light_in_hand():
+		if _start_use() or _drink_held() or fire_use.strike() or fire_use.light_in_hand():
 			return
-		if held_stack == null or not ItemUse.call_out(self, held_stack.def):
+		if not ItemUse.in_hand(self):
 			tools.press()
 	elif intent == &"primary" and kind == &"release":
 		_use_left_s = -1.0  # let go before the use time: nothing consumed
@@ -839,6 +839,7 @@ func _tick_torches() -> void:
 			inventory.remove(i)
 	if held_slot < 0 and _burnt_down(held_stack, now):
 		release_held()
+		fire_use.take_back()
 
 
 ## Follows light `s` as it burns; true when it is used up. A lamp that ran
