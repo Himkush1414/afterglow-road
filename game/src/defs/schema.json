@@ -6559,6 +6559,11 @@
 								"type": "number",
 								"min": 0,
 								"optional": true
+							},
+							"light_up_m": {
+								"type": "number",
+								"min": 0,
+								"optional": true
 							}
 						}
 					}
@@ -6616,6 +6621,11 @@
 								"type": "number",
 								"min": 0,
 								"optional": true
+							},
+							"light_up_m": {
+								"type": "number",
+								"min": 0,
+								"optional": true
 							}
 						}
 					}
@@ -6623,6 +6633,11 @@
 				"ground_reach_m": {
 					"type": "number",
 					"min": 0
+				},
+				"light_up_m": {
+					"type": "number",
+					"min": 0,
+					"optional": true
 				}
 			}
 		},
