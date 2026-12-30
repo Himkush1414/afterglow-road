@@ -64,15 +64,28 @@ func test_lakes_report_their_level_inside_and_nothing_outside() -> void:
 		if not _load(dir):
 			continue
 		for lake: Dictionary in _water.lakes():
-			var poly: PackedVector2Array = lake.polygon
-			var c := Vector2.ZERO
-			for v in poly:
-				c += v
-			c /= poly.size()
+			var c := _inside(lake.polygon)
 			var p := _wet_near(_at(c.x, c.y), float(lake.level))
 			check_eq(_water.kind_at(p), Water.LAKE, "%s middle" % lake.id)
 			check_near(_water.surface_y(p), lake.level, 1e-4, "%s level" % lake.id)
 			check_near(_water.depth_at(p), lake.level - _world.height_at(p.x, p.z), 1e-4)
+
+
+## The middle of the largest triangle of `poly`: always inside, however crooked
+## the shore is (the mean of its corners may lie on a headland).
+func _inside(poly: PackedVector2Array) -> Vector2:
+	var best := Vector2.ZERO
+	var most := 0.0
+	var tris := Geometry2D.triangulate_polygon(poly)
+	for i in range(0, tris.size(), 3):
+		var a := poly[tris[i]]
+		var b := poly[tris[i + 1]]
+		var c := poly[tris[i + 2]]
+		var area := absf((b - a).cross(c - a))
+		if area > most:
+			most = area
+			best = (a + b + c) / 3.0
+	return best
 
 
 ## The point nearest to `p` whose ground is below `level`: the middle of a lake
