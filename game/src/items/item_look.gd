@@ -18,8 +18,11 @@ const SURFACES := {
 	"paper": [0.9, 0.0],
 	"flesh": [0.55, 0.0],
 	"plastic": [0.4, 0.0],
+	"glass": [0.08, 0.0],
 }
 const DEFAULT := [0.8, 0.0]
+## surface name -> how much of what is behind it a surface hides.
+const CLEAR := {"glass": 0.34}
 ## surface name -> [texture for models with UV, the light that makes up for
 ## what it takes away]: the grain only darkens; bark is that of a tree.
 const TEXTURES := {
@@ -54,6 +57,10 @@ static func apply(root: Node3D) -> Node3D:
 			mat.albedo_color = Color.WHITE
 			mat.roughness = look[0]
 			mat.metallic = look[1]
+			if CLEAR.has(mat.resource_name):
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				mat.albedo_color.a = CLEAR[mat.resource_name]
+				mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			if ITEM_M.has(mat.resource_name):
 				_add_texture(mat)
 				mat.uv1_triplanar = true

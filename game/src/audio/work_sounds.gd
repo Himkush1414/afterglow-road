@@ -27,6 +27,9 @@ func follow(p: Player) -> void:
 	p.message.connect(_on_message)
 	p.equipment.changed.connect(func() -> void: _play("wear"))
 	p.consumer.used.connect(_play)
+	p.called.connect(
+		func(id: String, _reach_m: float) -> void: _sound(call_event(id), Audio.NOWHERE)
+	)
 	p.fire_use.striking.connect(
 		func(igniter: String, at: Vector3) -> void: _sound(strike_event(igniter), at)
 	)
@@ -64,6 +67,11 @@ func hit_event(tool_class: StringName, outcome: StringName) -> String:
 ## The event for an igniter that is used; "" for none.
 func strike_event(igniter: String) -> String:
 	return str((_cfg.get("strike", {}) as Dictionary).get(igniter, ""))
+
+
+## The event for something that is blown to be heard; "" for none.
+func call_event(id: String) -> String:
+	return str((_cfg.get("call", {}) as Dictionary).get(id, ""))
 
 
 ## The event for something of `material` that lands.

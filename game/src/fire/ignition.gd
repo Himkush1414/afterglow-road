@@ -80,11 +80,20 @@ func igniter_of(s: ItemStack, now: float) -> String:
 
 
 ## Pays one attempt with the held igniter `s` (09 §3.2): one durability (a
-## match, a use); the carried flame and items without durability cost
-## nothing. True when the igniter is used up and must be removed (12 §5).
+## match, a use); of a "single" igniter the stack loses one; the carried
+## flame and other items without durability cost nothing. True when the
+## igniter is used up and must be removed (12 §5).
 ## The stamina cost is the caller's (`stamina()`).
 func pay(s: ItemStack, now: float) -> bool:
-	if s.lit_until > now or s.dur < 0:
+	if s.lit_until > now:
+		return false
+	var row: Dictionary = (_cfg.igniters as Dictionary).get(str(s.def.id), {})
+	if bool(row.get("single", false)):
+		if s.n > 1:
+			s.n -= 1
+			return false
+		return true
+	if s.dur < 0:
 		return false
 	s.dur = maxi(s.dur - 1, 0)
 	return s.dur == 0

@@ -229,8 +229,7 @@ func _hold_lit(held: ItemStack, lit: ItemStack) -> void:
 func light_in_hand() -> bool:
 	var held := _p.held_stack
 	var rules := _p.torch_rules
-	var able := rules.lit_with()
-	if held == null or able.is_empty() or not rules.is_torch(held.def):
+	if held == null or rules.lit_with().is_empty() or not rules.is_torch(held.def):
 		return false
 	var now: float = _p.clock_now.call()
 	if TorchRules.is_lit(held, now):
@@ -239,23 +238,33 @@ func light_in_hand() -> bool:
 		rules.put_out(held, now)
 		_p.inventory.changed.emit()
 		return true
+	if strike_for(held, _p.chest_position()):
+		_light_one(held, now)
+		_p.inventory.changed.emit()
+	return true
+
+
+## Makes a flame for the unlit light `s` at `at`: fills an empty lamp and uses
+## an igniter from the bag that works away from a fire. False, with a message,
+## when either is missing.
+func strike_for(s: ItemStack, at_place: Vector3) -> bool:
+	var now: float = _p.clock_now.call()
+	var able := _p.torch_rules.lit_with()
 	var at := -1
 	for i in _p.inventory.slots.size():
-		var s: ItemStack = _p.inventory.slots[i]
-		if s != null and able.has(str(s.def.id)) and s.dur != 0:
+		var one: ItemStack = _p.inventory.slots[i]
+		if one != null and able.has(str(one.def.id)) and one.dur != 0:
 			at = i
 			break
 	if at < 0:
 		_p.message.emit("msg.no_flame", {})
-		return true
-	if not _fuelled(held):
-		return true
+		return false
+	if not _fuelled(s):
+		return false
 	var igniter: ItemStack = _p.inventory.slots[at]
-	striking.emit(str(igniter.def.id), _p.chest_position())
+	striking.emit(str(igniter.def.id), at_place)
 	if _p.ignition.pay(igniter, now):
 		_p.inventory.remove(at)
-	_light_one(held, now)
-	_p.inventory.changed.emit()
 	return true
 
 

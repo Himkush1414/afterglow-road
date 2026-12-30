@@ -13,6 +13,8 @@ const HONE := &"hone"
 const PLACE := &"place"
 ## Makes fire at a fireplace.
 const IGNITE := &"ignite"
+## Heard by everything around.
+const CALL := &"call"
 ## A light to carry.
 const LAMP := &"lamp"
 const TOOL := &"tool"
@@ -26,10 +28,25 @@ const FUEL := &"fuel"
 const STUFF := &"stuff"
 
 const ALL: Array[StringName] = [
-	EAT, HEAL, DRINK, WEAR, HONE, PLACE, IGNITE, LAMP, TOOL, WEAPON, SHOOT, AMMO, FISH, FUEL, STUFF
+	EAT,
+	HEAL,
+	DRINK,
+	WEAR,
+	HONE,
+	PLACE,
+	IGNITE,
+	CALL,
+	LAMP,
+	TOOL,
+	WEAPON,
+	SHOOT,
+	AMMO,
+	FISH,
+	FUEL,
+	STUFF,
 ]
 ## These happen in the bag; the others need the hands.
-const IN_THE_BAG: Array[StringName] = [EAT, HEAL, DRINK, WEAR, HONE]
+const IN_THE_BAG: Array[StringName] = [EAT, HEAL, DRINK, WEAR, HONE, CALL]
 const BY_CLASS := {
 	&"ignite": IGNITE,
 	&"light": LAMP,
@@ -54,6 +71,10 @@ static func kind(d: ItemDef) -> StringName:
 			return DRINK
 		"clothing", "bag":
 			return WEAR
+		"ignite":
+			return IGNITE
+		"call":
+			return CALL
 	if d.place_piece != &"":
 		return PLACE
 	if d.tool != null:
@@ -96,6 +117,8 @@ static func use(p: Player, i: int) -> bool:
 			return p.drink_from(s)
 		WEAR:
 			return p.equip_slot(i)
+		CALL:
+			return call_out(p, s.def)
 		HONE:
 			var dull := dull_slot(p.inventory)
 			return ToolCare.sharpen(p.inventory, dull, ToolCare.numbers(), p.message.emit)
@@ -114,6 +137,14 @@ static func use(p: Player, i: int) -> bool:
 				p.fire_use.light_in_hand()
 			return true
 	return take_in_hand(p, i)
+
+
+## `p` makes the noise `d` is for; false when it is for none.
+static func call_out(p: Player, d: ItemDef) -> bool:
+	if kind(d) != CALL:
+		return false
+	p.called.emit(String(d.id), float(d.effect.get("reach_m", 0.0)))
+	return true
 
 
 ## Takes the stack in slot `i` into the hand; from the bag it goes to the belt

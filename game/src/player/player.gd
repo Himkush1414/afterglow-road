@@ -28,6 +28,8 @@ signal fire_panel_requested(place: FirePlace)
 ## A drink (12 §6): thirst gained and the chance of stomach illness (Q-165);
 ## the player's vitals take the thirst.
 signal drank(thirst: float, illness_chance: float)
+## Something was blown or struck to be heard up to `reach_m` away.
+signal called(id: String, reach_m: float)
 ## Something was put down or set up where the ghost stood (confirm_placement).
 signal put_down
 
@@ -364,7 +366,9 @@ func _on_intent(intent: StringName, kind: StringName) -> void:
 		else:
 			confirm_placement()
 	elif intent == &"primary" and kind == &"press":
-		if not _start_use() and not _drink_held() and not fire_use.light_in_hand():
+		if _start_use() or _drink_held() or fire_use.light_in_hand():
+			return
+		if held_stack == null or not ItemUse.call_out(self, held_stack.def):
 			tools.press()
 	elif intent == &"primary" and kind == &"release":
 		_use_left_s = -1.0  # let go before the use time: nothing consumed

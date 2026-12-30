@@ -156,6 +156,17 @@ func test_a_near_noise_scares_a_far_one_alerts() -> void:
 	check_eq(a.state, Animal.State.FLEE, "it runs")
 
 
+func test_a_call_is_heard_only_so_far() -> void:
+	var all := Animals.new()
+	tree.root.add_child(all)
+	_made.append(all)
+	var near := all.add(_def(), LOOK, Vector3(0, 0, 20))
+	var far := all.add(_def(), LOOK, Vector3(0, 0, 60))
+	all.frighten(Vector3.ZERO, 40.0)
+	check_eq(near.state, Animal.State.FLEE, "the near one runs")
+	check(far.state != Animal.State.FLEE, "the far one does not")
+
+
 func test_it_runs_away_and_tells_its_group() -> void:
 	var a := _animal()
 	var b := _animal()
