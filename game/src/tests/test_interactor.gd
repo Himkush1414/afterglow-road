@@ -199,3 +199,22 @@ func test_a_part_that_goes_away_leaves_no_highlight_behind() -> void:
 	gone.free()
 	it.set_focused(false)
 	check(stays.material_overlay == null, "the other part is as before")
+
+
+## Kilometres from the origin the numbers are coarser: the sweep's touch is
+## then often still short of the face.
+func test_a_flat_face_far_out_is_found_from_every_distance() -> void:
+	check(_it.setup(_cfg(), false, 0.0))
+	var eye := Vector3(1362.0, 102.57, 6960.7)
+	var post := _box(eye, Vector3(0.5, 2.35, 0.5), 0)
+	var space := _root.get_world_3d().direct_space_state
+	var missed: Array[String] = []
+	for tilt: float in [0.0, 0.1, -0.22]:
+		var dir := Vector3(0.0, tilt, -1.0).normalized()
+		for i in 60:
+			var away := 0.75 + i * 0.022
+			post.global_position = eye + Vector3(0.0, -0.4, -away)
+			await tree.physics_frame
+			if _it.pick(space, eye, dir) == null:
+				missed.append("%.2f at %.3f" % [tilt, away])
+	check(missed.is_empty(), "%d missed: %s" % [missed.size(), ", ".join(missed.slice(0, 6))])
