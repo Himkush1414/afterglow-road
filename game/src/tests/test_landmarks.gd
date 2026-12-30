@@ -153,6 +153,13 @@ func test_a_tint_may_lighten() -> void:
 	check_near(light.g, 1.5 * Color.html("#808080").srgb_to_linear().g, 1e-3, "each share alike")
 
 
+func test_slates_can_have_a_colour_of_their_own() -> void:
+	var look := {"stonework": true, "tint": "#ffeedd", "gain": 0.9}
+	check_eq(Landmarks.roof_of(look), Landmarks.tint_of(look), "else like the stone")
+	look["roof"] = {"tint": "#8090a0"}
+	check_eq(Landmarks.roof_of(look), Landmarks.tint_of({"tint": "#8090a0"}), "their own")
+
+
 func test_entries_of_one_model_share_its_shape_and_material() -> void:
 	_slab()
 	var one := {"id": "one", "model": "slab.tscn", "map": [40.0, 60.0]}

@@ -20,6 +20,7 @@ uniform float uv_m = 2.3;
 uniform float wetness = 0.0;
 instance uniform float moss : hint_range(0.0, 1.0) = 0.4;
 instance uniform vec4 tint : source_color = vec4(1.0);
+instance uniform vec4 roof_tint : source_color = vec4(1.0);
 
 varying vec3 v_pos;
 varying vec3 v_normal;
@@ -138,6 +139,7 @@ void fragment() {
 		color = mix(vec3(0.06, 0.05, 0.045), vec3(0.19, 0.095, 0.05), middle) * mix(0.7, 1.2, a.a);
 		rough = 0.8;
 	}
+	vec3 own_tint = kind > 0.2 && kind < 0.4 ? roof_tint.rgb : tint.rgb;
 	float leaves = 0.0;
 	if (stone) {
 		// rain runs down in dark streaks, earth and damp at the foot, bleached above
@@ -190,7 +192,7 @@ void fragment() {
 	vec3 up_way = cross(n, side_way);
 	vec3 bent = normalize(n + side_way * slant.x * 1.1 - up_way * slant.y * 1.1);
 	float soak = wetness * clamp(0.45 + n.y, 0.0, 1.0);
-	ALBEDO = looked(color * tint.rgb, look) * mix(1.0, 0.55, soak);
+	ALBEDO = looked(color * own_tint, look) * mix(1.0, 0.55, soak);
 	ROUGHNESS = mix(rough, 0.3, soak * (1.0 - 0.6 * leaves));
 	SPECULAR = shine;
 	AO = ao;

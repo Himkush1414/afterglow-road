@@ -1,15 +1,15 @@
 class_name Landmarks
 extends Node3D
-## Single large models at set places, such as one very big tree: each with
-## its own three detail tiers by distance and a solid shape from its middle
-## tier, so limbs can be stood on. An entry with "looks" is a plain object,
-## such as a carved stone: all meshes of its model as they are, each surface
-## with the look named like its material; the look {"masonry": true, "moss":
-## 0..1} is the stone of ruined houses, {"stonework": true, "moss", "tint", "gain"}
-## that of very large buildings (tint_of). "far_model" is a simpler model of the
-## same shape that takes over "far_from_m" away. "plants" lets plants of the ground
-## cover grow on and around an entry, "roof_m" is how far from its middle its
-## crown keeps the rain off. Data: landmarks.json of the content.
+## Single large models at set places, such as one very big tree: each with its own
+## three detail tiers by distance and a solid shape from its middle tier, so limbs
+## can be stood on. An entry with "looks" is a plain object, such as a carved stone:
+## all meshes of its model as they are, each surface with the look named like its
+## material; the look {"masonry": true, "moss": 0..1} is the stone of ruined houses,
+## {"stonework": true, "moss", "tint", "gain"} that of very large buildings (tint_of;
+## "roof" {"tint", "gain"}: its slates). "far_model" is a simpler model of the same
+## shape that takes over "far_from_m" away. "plants" lets plants of the ground cover
+## grow on and around an entry, "roof_m" is how far from its middle its crown keeps
+## the rain off. Data: landmarks.json of the content.
 
 const FILE := "landmarks.json"
 const FOLIAGE := "res://shaders/foliage.gdshader"
@@ -79,6 +79,11 @@ static func tint_of(look: Dictionary) -> Color:
 	var own := Color.html(String(look.get("tint", "#ffffff"))).srgb_to_linear()
 	var gain := float(look.get("gain", 1.0))
 	return Color(own.r * gain, own.g * gain, own.b * gain).linear_to_srgb()
+
+
+## The colour of a look's slates: its "roof", else like its stone.
+static func roof_of(look: Dictionary) -> Color:
+	return tint_of(look.get("roof", look))
 
 
 ## Distances [from, to] in metres at which tier `k` shows; to = 0: no end.
@@ -158,6 +163,10 @@ func _show(
 					show.set_instance_shader_parameter("moss", moss)
 					if item.looks[look].has("tint"):
 						show.set_instance_shader_parameter("tint", tint_of(item.looks[look]))
+						if item.looks[look].get("stonework", false):
+							show.set_instance_shader_parameter(
+								"roof_tint", roof_of(item.looks[look])
+							)
 			else:
 				errors.append("%s: no look for the material '%s'" % [item.id, look])
 		node.add_child(show)
