@@ -17,6 +17,8 @@ const MISS_M := 1.6
 const YAW_STEP := PI / 12.0
 
 const NO_SUPPORT := "ghost.no_support"
+## What would hold it was poured and has not set yet.
+const WET := "ghost.wet"
 const UNEVEN := "ghost.uneven"
 const WATER := "ghost.water"
 const BLOCKED := "ghost.blocked"
@@ -131,7 +133,7 @@ func _spot(s: Structure, key: Vector4i, dir: int, def: PieceDef, have: Dictionar
 	if s.refusal(def, key, dir) == "full":
 		spot.reason = FULL
 	elif spot.support <= 0.0:
-		spot.reason = NO_SUPPORT
+		spot.reason = WET if Support.waits(s, key) else NO_SUPPORT
 	elif def.support_base > 0.0:
 		spot.reason = _ground_reason(spot.pose)
 	if spot.reason == "":

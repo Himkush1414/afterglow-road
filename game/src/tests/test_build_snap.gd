@@ -83,6 +83,16 @@ func test_nothing_holds_it() -> void:
 	check_eq([tile.reason, tile.key], ["", Vector4i(0, 0, 1, T.TILE)])
 
 
+func test_wet_cement_carries_nothing_yet() -> void:
+	var wall := _def("edge")
+	var poured := _s.at(Vector4i(0, 0, 0, T.TILE))
+	poured.def.stages = 2
+	poured.stage = 1
+	check_eq(_look(wall, Vector3(1.0, 0.2, 2.0)).reason, BuildSnap.WET, "it says so")
+	poured.stage = 2
+	check_eq(_look(wall, Vector3(1.0, 0.2, 2.0)).reason, "", "set")
+
+
 func test_roofs_rise_away_and_turn_by_quarters() -> void:
 	_s.put(_def("edge"), Vector4i(0, 0, 0, T.NORTH))
 	var roof := _def("cell_roof", 2.0)
