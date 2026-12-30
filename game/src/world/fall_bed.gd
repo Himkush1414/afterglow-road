@@ -32,8 +32,10 @@ var _noise := FastNoiseLite.new()
 var _heights := PackedFloat32Array()
 
 
-## `bank` gives the height of the ground over the crest at (x, run).
-func _init(wide: float, drop: float, seed_value: int, bank := Callable()) -> void:
+## `bank` gives the height of the ground over the crest at (x, run). `grain`:
+## how much enlarged this rock will be shown; the more, the fewer boulders stand
+## in the water, or a high fall looks full of holes.
+func _init(wide: float, drop: float, seed_value: int, bank := Callable(), grain := 1.0) -> void:
 	wide_m = wide
 	drop_m = drop
 	_noise.seed = seed_value
@@ -53,20 +55,20 @@ func _init(wide: float, drop: float, seed_value: int, bank := Callable()) -> voi
 		_ledges.append(Vector4(at, high, rng.randf_range(0.7, 1.5), rng.randf() * 100.0))
 		at += rng.randf_range(0.3, 0.8) + high * rng.randf_range(0.15, 0.45)
 	run_m = at
-	_lay_boulders(rng)
+	_lay_boulders(rng, 1.0 / maxf(grain, 1.0))
 	if bank.is_valid():
 		_lay_banks(rng, bank)
 	_fill()
 
 
-func _lay_boulders(rng: RandomNumberGenerator) -> void:
+func _lay_boulders(rng: RandomNumberGenerator, share: float) -> void:
 	var big := clampf(0.32 + drop_m * 0.07, 0.35, 1.0)
 	var half := wide_m * 0.5
-	for i in maxi(1, roundi(wide_m * 0.35)):  # they part the water at the crest
+	for i in maxi(1, roundi(wide_m * 0.35 * share)):  # they part the water at the crest
 		var r := big * rng.randf_range(0.5, 0.9)
 		_boulder(rng.randf_range(-half, half) * 0.9, rng.randf_range(-0.5, 0.15), r)
 	for ledge in _ledges:
-		for i in maxi(1, roundi(wide_m * 0.3)):
+		for i in maxi(1 if share >= 1.0 else 0, roundi(wide_m * 0.3 * share)):
 			var r := big * rng.randf_range(0.5, 1.15)
 			_boulder(rng.randf_range(-half, half), ledge.x + 0.45 + r * 0.5, r)
 	for i in maxi(2, roundi(wide_m * 0.6)):  # in the pool
