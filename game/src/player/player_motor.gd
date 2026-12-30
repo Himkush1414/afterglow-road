@@ -552,8 +552,7 @@ func _try_step(m: Vector3) -> float:
 		return 0.0
 	var probe := m.normalized() * maxf(m.length(), STEP_PROBE_MIN_M)
 	var t := global_transform
-	var met := KinematicCollision3D.new()
-	if not test_move(t, probe, met) or _is_slope(met):
+	if not _meets_edge(t, probe):
 		return 0.0
 	var step := float(_cfg.step_m)
 	var up := Vector3.UP * step
@@ -574,6 +573,20 @@ func _try_step(m: Vector3) -> float:
 	_carry_m = ahead
 	_carry_dir = dir
 	return rise
+
+
+## Is there something to step on ahead? Rising ground is met before what stands
+## on it, so behind a slope the look goes on along its face.
+func _meets_edge(from: Transform3D, probe: Vector3) -> bool:
+	var met := KinematicCollision3D.new()
+	if not test_move(from, probe, met):
+		return false
+	if not _is_slope(met):
+		return true
+	var along := probe.slide(met.get_normal()).normalized() * probe.length()
+	return (
+		test_move(from.translated(Vector3.UP * STEP_RISE_MIN_M), along, met) and not _is_slope(met)
+	)
 
 
 ## Did the body meet the face of a walkable slope? It walks up that; only an
