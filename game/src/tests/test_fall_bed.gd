@@ -76,3 +76,10 @@ func test_water_bursts_where_it_lands() -> void:
 		most = maxf(most, p.y)
 	check(most > 0.6, "white on the tread: %.2f" % most)
 	check(look[1].y < 0.05, "clear at the crest")
+
+
+func test_enlarged_rock_has_fewer_boulders_in_the_water() -> void:
+	var natural := FallBed.new(8.0, 20.0, 5)
+	var enlarged := FallBed.new(8.0, 20.0, 5, Callable(), 4.0)
+	check(enlarged._boulders.size() < natural._boulders.size(), "fewer than in natural size")
+	check(enlarged._boulders.size() >= 3, "but still some at the crest and in the pool")

@@ -145,7 +145,7 @@ static func _shape(work: Dictionary) -> void:
 		var k := grain_of(work.drop)
 		var bank := func(x: float, run: float) -> float:
 			return _under(x * k, -run * k, at, ground) / k
-		var bed := FallBed.new(work.wide / k, work.drop / k, key, bank)
+		var bed := FallBed.new(work.wide / k, work.drop / k, key, bank, k)
 		work.bed = bed
 		work.rock = bed.mesh(k)
 		under = _over_bed.bind(bed, k, at, ground)
