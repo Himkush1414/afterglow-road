@@ -303,6 +303,20 @@ vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light
 }
 #endif
 
+// Thin clouds of ice, 0 .. 1: long threads drawn out by the wind up there, in
+// wide fields with clear sky between them. `cover` makes the fields wider.
+float streaks(vec2 p, float cover) {
+	vec2 along = vec2(0.94, 0.34);
+	vec2 q = vec2(dot(p, along), dot(p, vec2(-along.y, along.x)));
+	vec2 warp = vec2(texture(cirrus_tex, p * 0.31).r, texture(cirrus_tex, p * 0.31 + 0.43).r) - 0.5;
+	float field = texture(cirrus_tex, p * 0.083 + 0.17).r;
+	float body = texture(cirrus_tex, vec2(q.x * 0.10, q.y * 0.55) + warp * 0.22).r;
+	float threads = texture(cirrus_tex, vec2(q.x * 0.21, q.y * 2.3) + warp * vec2(0.3, 0.9)).r;
+	float want = mix(0.56, 0.42, clamp(cover, 0.0, 1.0));
+	float here = smoothstep(want, want + 0.22, field * 0.45 + body * 0.55);
+	return here * mix(0.35, 1.0, smoothstep(0.3, 0.72, threads));
+}
+
 // Cloud colour times opacity (rgb) and opacity (a) of both layers along
 // `dir`; `in_depth` marches through the cumulus.
 vec4 clouds(vec3 dir, vec3 sun_dir, vec3 sun_colour, vec3 zenith, vec3 horizon, float cover,
@@ -322,9 +336,10 @@ vec4 clouds(vec3 dir, vec3 sun_dir, vec3 sun_colour, vec3 zenith, vec3 horizon, 
 
 	// Anchored to world XZ under the eye, so the cumulus matches its ground shadow.
 	vec2 uv_ci = (POSITION.xz + flat_dir * cirrus_height_m + drift * cirrus_drift) / cirrus_tile_m;
-	float ci = texture(cirrus_tex, uv_ci * vec2(1.0, 0.35)).r;
-	float ci_a = smoothstep(1.0 - 0.75 * cover, 1.05, ci) * 0.55 * fade;
-	vec3 ci_col = lit * 1.05 + sun_colour * toward * low_sun * 0.8;
+	float ci_a = streaks(uv_ci, cover) * 0.62 * fade;
+	// High up they still have the sun when the land has lost it.
+	float last_sun = (1.0 - smoothstep(0.05, 0.4, sun_dir.y)) * smoothstep(-0.2, -0.02, sun_dir.y);
+	vec3 ci_col = lit * 1.05 + sun_colour * last_sun * (0.35 + 0.65 * toward);
 
 #ifdef DEEP_CLOUDS
 	if (in_depth) {
