@@ -149,6 +149,20 @@ func test_an_object_wears_its_looks() -> void:
 	check(_marks.errors[0].contains("stone"), "named")
 
 
+func test_cloth_moves_in_the_wind_and_stops_nobody() -> void:
+	_slab()
+	var item := {"id": "flag", "model": "slab.tscn", "map": [40.0, 60.0]}
+	item["looks"] = {"stone": {"cloth": true, "flies": true, "long_m": 4.0}}
+	check(_marks.setup(_world, [item], DIR), ", ".join(_marks.errors))
+	var show := _marks.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var look := show.get_surface_override_material(0) as ShaderMaterial
+	check_eq(look.shader.resource_path, Landmarks.CLOTH, "its own shader")
+	check_eq(look.get_shader_parameter("flies"), true, "it flies")
+	check_eq(look.get_shader_parameter("long_m"), 4.0, "its length")
+	check(show.extra_cull_margin > 1.0, "still drawn when the wind carries it aside")
+	check_eq(_marks.find_children("*", "StaticBody3D", true, false).size(), 0, "not solid")
+
+
 func test_a_tint_may_lighten() -> void:
 	check_eq(Landmarks.tint_of({}), Color.WHITE, "as painted")
 	var light := Landmarks.tint_of({"tint": "#ff8080", "gain": 1.5}).srgb_to_linear()

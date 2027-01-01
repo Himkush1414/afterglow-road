@@ -8981,6 +8981,24 @@
 													}
 												}
 											},
+											"cloth": {
+												"type": "bool",
+												"optional": true
+											},
+											"flies": {
+												"type": "bool",
+												"optional": true
+											},
+											"long_m": {
+												"type": "number",
+												"optional": true,
+												"min": 0.1
+											},
+											"behind_m": {
+												"type": "number",
+												"optional": true,
+												"min": 0
+											},
 											"stonework": {
 												"type": "bool",
 												"optional": true
