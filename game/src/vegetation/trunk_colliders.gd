@@ -198,7 +198,9 @@ func trees_near(at: Vector2) -> Array:
 func _chunk(c: Vector2i) -> PackedFloat64Array:
 	_collect_reads()
 	if not _cache.has(c) and _tasks.has(c):
+		# The wait frees the task's id: it must not be asked about again.
 		WorkerThreadPool.wait_for_task_completion(_tasks[c])
+		_tasks.erase(c)
 		_collect_reads()
 	if not _cache.has(c):
 		_cache[c] = _read(c)
