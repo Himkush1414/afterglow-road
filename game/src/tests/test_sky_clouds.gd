@@ -21,6 +21,7 @@ func test_fair_weather_clouds_melt_away_at_night() -> void:
 	var night := SkyDome.night_cover(0.5, 0.0, -20.0)
 	check_near(night, 0.5 * SkyDome.NIGHT_CLOUD_SHARE, 1e-6, "few at night")
 	check_near(SkyDome.night_cover(1.0, 0.85, -20.0), 1.0, 1e-6, "a storm stays closed")
+	check_near(SkyDome.night_cover(0.5, 0.0, -20.0, 0.6), 0.3, 1e-6, "more where they are lit")
 
 
 ## The formulas of cloud_shape.gdshaderinc, measured on the real noise.
@@ -53,3 +54,12 @@ func test_pale_leaves_darken_with_the_dusk() -> void:
 	check_eq(SkyDome.night_at(-7.0), 1.0, "dark soon after sunset")
 	var dusk := SkyDome.night_at(-2.5)
 	check(dusk > 0.2 and dusk < 0.8, "dusk %.2f" % dusk)
+
+
+func test_far_air_turns_grey_under_dark_clouds() -> void:
+	var blue := Color(0.3, 0.5, 0.9)
+	check(SkyDome.rain_grey(blue, 0.0).is_equal_approx(blue), "fair weather leaves it")
+	var grey := SkyDome.rain_grey(blue, 0.85)
+	check(grey.s < 0.25, "little colour is left: %.2f" % grey.s)
+	var change := grey.srgb_to_linear().get_luminance() / blue.srgb_to_linear().get_luminance()
+	check_near(change, 1.0, 0.12, "about as bright as before")

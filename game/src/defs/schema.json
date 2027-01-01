@@ -1601,6 +1601,49 @@
 				"worlds": {
 					"type": "sky_worlds",
 					"optional": true
+				},
+				"clouds": {
+					"type": "sky_clouds",
+					"optional": true
+				}
+			}
+		},
+		"sky_clouds": {
+			"type": "object",
+			"fields": {
+				"volume": {
+					"type": "string"
+				},
+				"volume_m": {
+					"type": "number",
+					"min": 100
+				},
+				"thick_m": {
+					"type": "number",
+					"min": 100,
+					"max": 6000
+				},
+				"steps": {
+					"type": "int",
+					"min": 8,
+					"max": 96
+				},
+				"night_colour": {
+					"type": "string"
+				},
+				"night_light": {
+					"type": "number",
+					"min": 0
+				},
+				"night_share": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"loss": {
+					"type": "number",
+					"min": 0.001,
+					"max": 1
 				}
 			}
 		},

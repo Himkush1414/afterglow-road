@@ -122,3 +122,13 @@ func test_the_shader_gets_the_nearest_world_last() -> void:
 		check((Vector3(from[i].x, from[i].y, from[i].z)).distance_to(at_60[i].dir) < 1e-5, "from")
 		check((Vector3(to[i].x, to[i].y, to[i].z)).distance_to(at_61[i].dir) < 1e-5, "to")
 	w._clock.free()
+
+
+func test_the_largest_full_world_lights_the_night() -> void:
+	var w := _worlds([SMALL, BIG])
+	var sun := SkyLights.direction(w._clock.sun_elevation_deg(1.0), w._clock.sun_azimuth_deg(1.0))
+	var lamp := w.lamp(60.0, sun)
+	check((lamp.dir as Vector3).distance_to(w.direction(BIG, 60.0)) < 1e-5, "the big one")
+	check(lamp.light > 0.5, "it is full and high: %.2f" % lamp.light)
+	check_near(w.lamp(60.0 + 12.0 * 60.0, sun).light, 0.0, 0.05, "below the land it gives none")
+	w._clock.free()
