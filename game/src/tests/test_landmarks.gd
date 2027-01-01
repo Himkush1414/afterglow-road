@@ -149,6 +149,35 @@ func test_an_object_wears_its_looks() -> void:
 	check(_marks.errors[0].contains("stone"), "named")
 
 
+func test_a_weathered_body_gets_its_surface() -> void:
+	var look := {
+		"weathered": true,
+		"albedo": "a.tres",
+		"normal": "n.tres",
+		"map_m": 7.0,
+		"grain": 1,
+		"relief": 0.4,
+		"plain": 0.5,
+		"second": "#0000ff",
+	}
+	DirAccess.make_dir_recursive_absolute(DIR)
+	for file: String in ["a.tres", "n.tres"]:
+		ResourceSaver.save(GradientTexture2D.new(), DIR.path_join(file))
+	var made := _marks._look(look, DIR) as ShaderMaterial
+	if not check(made != null, ", ".join(_marks.errors)):
+		return
+	check_eq(made.shader.resource_path, RockKit.WEATHERED_SHADER, "its shader")
+	check(made.get_shader_parameter("albedo_height") is GradientTexture2D, "its surface")
+	check(made.get_shader_parameter("normal_rough_ao") is GradientTexture2D, "its relief")
+	check_eq(made.get_shader_parameter("map_m"), 7.0, "size of the surface")
+	check_eq(made.get_shader_parameter("grain"), 1, "way of the grain")
+	check_eq(made.get_shader_parameter("plain"), 0.5, "evenness")
+	check_eq(made.get_shader_parameter("second_colour"), Color.BLUE, "second colour")
+	RockKit.shared().set_wetness(0.75)
+	check_eq(made.get_shader_parameter("wetness"), 0.75, "rain wets it")
+	RockKit.shared().set_wetness(0.0)
+
+
 func test_cloth_moves_in_the_wind_and_stops_nobody() -> void:
 	_slab()
 	var item := {"id": "flag", "model": "slab.tscn", "map": [40.0, 60.0]}
