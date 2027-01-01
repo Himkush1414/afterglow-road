@@ -132,3 +132,20 @@ func test_far_lakes_lie_at_their_place_and_level() -> void:
 func test_the_shader_has_room_for_the_fields() -> void:
 	var code := FileAccess.get_file_as_string(OuterRing.SHADER)
 	check(code.contains("const int FIELDS = %d;" % OuterRing.MAX_FIELDS), "same number in both")
+
+
+func test_woods_reach_the_shader_with_their_colours() -> void:
+	var code := (load(OuterRing.SHADER) as Shader).code
+	check(code.contains("const int WOODS = %d;" % OuterRing.MAX_WOODS), "room for as many")
+	var world := WorldData.new()
+	var mat := ShaderMaterial.new()
+	OuterRing._plant(mat, world, {})
+	check_eq(mat.get_shader_parameter("woods_count"), 0, "none without numbers")
+	var stand := {"x": 5.0, "z": 7.0, "full_m": 10.0, "none_m": 20.0}
+	stand.merge({"dark": "#102030", "light": "#405060"})
+	OuterRing._plant(mat, world, {"share": 0.5, "stands": [stand]})
+	check_eq(mat.get_shader_parameter("woods_count"), 1)
+	var at: PackedVector4Array = mat.get_shader_parameter("woods_at")
+	check_eq(at.size(), OuterRing.MAX_WOODS, "every place of the list is filled")
+	check_eq(at[0], Vector4(5.0 - world.corner_m, 7.0 - world.corner_m, 10.0, 20.0))
+	check_eq((mat.get_shader_parameter("woods_dark") as PackedColorArray)[0], Color("#102030"))
