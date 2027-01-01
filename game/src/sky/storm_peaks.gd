@@ -71,6 +71,8 @@ func _process(delta: float) -> void:
 	if _light_s <= 0.0 and _sky != null and _sky.updates > 0:
 		_light_s = LIGHT_EVERY_S
 		light(_sky.shown_values())
+		# Nobody sees them through thick fog.
+		clouds.visible = SkyDome.thick_fog(_sky.visibility_m) < 0.5
 
 
 ## Moves `dt` seconds on for a viewer at `eye`.

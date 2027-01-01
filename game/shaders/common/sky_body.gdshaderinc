@@ -478,9 +478,11 @@ vec4 far_sky(vec3 dir) {
 	return vec4(c * deep_sky_light, clamp(dot(c, vec3(0.9)), 0.0, 1.0));
 }
 
-vec3 night(vec3 dir) {
+// The stars and, in `band`, what glows behind them.
+vec3 night(vec3 dir, out vec3 band) {
 	vec4 g = deep_sky_light > 0.0 ? far_sky(dir) : galaxy(dir);
-	vec3 out_c = g.rgb;
+	band = g.rgb;
+	vec3 out_c = vec3(0.0);
 	vec4 share = mix(star_still, vec4(1.0), view_turn) * star_intensity;
 	out_c += star_layer(dir, 13.0, 0.10, 0.0017, 0.10, 0.0) * share.x * 3.4;
 	out_c += star_layer(dir, 40.0, 0.09, 0.0011, 0.05, 31.0) * share.y * 1.3;
@@ -589,9 +591,13 @@ void sky() {
 	col += sun_colour * halo * smoothstep(-0.1, 0.05, sun_dir.y);
 
 	vec3 air = col;
+	vec3 starless = col;
 	if (!AT_CUBEMAP_PASS && star_fade > 0.0 && dir.y > -0.05) {
 		vec3 star_dir = rotate_about(dir, normalize(pole), -star_angle);
-		col += (night(star_dir) + meteor(dir)) * star_fade;
+		vec3 band;
+		vec3 stars = night(star_dir, band);
+		starless += band * star_fade;
+		col = starless + (stars + meteor(dir)) * star_fade;
 		col += air_glow * air_glow_intensity * star_fade * exp(-pow((dir.y - 0.10) / 0.13, 2.0));
 	}
 
@@ -601,7 +607,7 @@ void sky() {
 		// Clouds are not drawn down to the horizon; a closed sky hides what is there.
 		float seen = 1.0 - smoothstep(0.5, 0.9, cover) * (1.0 - smoothstep(0.08, 0.2, dir.y));
 		if (seen > 0.0) {
-			col = mix(col, with_worlds(col, air, dir, w, sun_dir, normalize(pole), star_angle, pixel), seen);
+			col = mix(col, with_worlds(col, starless, air, dir, w, sun_dir, normalize(pole), star_angle, pixel), seen);
 		}
 	} else {
 		vec4 m = moon(dir, moon_dir, sun_dir);

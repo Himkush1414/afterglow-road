@@ -63,3 +63,10 @@ func test_far_air_turns_grey_under_dark_clouds() -> void:
 	check(grey.s < 0.25, "little colour is left: %.2f" % grey.s)
 	var change := grey.srgb_to_linear().get_luminance() / blue.srgb_to_linear().get_luminance()
 	check_near(change, 1.0, 0.12, "about as bright as before")
+
+
+func test_fog_is_thick_only_when_one_sees_little() -> void:
+	check_eq(SkyDome.thick_fog(0.0), 0.0, "0 stands for no fog")
+	check_eq(SkyDome.thick_fog(14000.0), 0.0, "a clear day")
+	check_eq(SkyDome.thick_fog(150.0), 1.0, "fog")
+	check(SkyDome.thick_fog(600.0) > SkyDome.thick_fog(900.0), "between: more or less")
