@@ -13,6 +13,7 @@ const SHADER := "res://shaders/rock.gdshader"
 const CRAG_SHADER := "res://shaders/crag.gdshader"
 const RUIN_SHADER := "res://shaders/ruin.gdshader"
 const STONEWORK_SHADER := "res://shaders/stonework.gdshader"
+const WEATHERED_SHADER := "res://shaders/weathered.gdshader"
 ## Types of this name are broken walls and houses.
 const RUIN_PREFIX := "ruin_"
 ## The terrain layer whose moss grows on rocks.
@@ -33,6 +34,7 @@ var _material: ShaderMaterial
 var _crag_material: ShaderMaterial
 var _ruin_material: ShaderMaterial
 var _stonework_material: ShaderMaterial
+var _weathered: Array[ShaderMaterial] = []
 
 
 static func shared() -> RockKit:
@@ -92,6 +94,21 @@ func stonework_material() -> ShaderMaterial:
 	return _stonework_material
 
 
+## A new material for a large weathered body: `surface` and `relief` are its
+## two pictures (colour and height; normal, roughness and hollows).
+func weathered_material(surface: Texture2D, relief: Texture2D) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = load(WEATHERED_SHADER)
+	out.set_shader_parameter("albedo_height", surface)
+	out.set_shader_parameter("normal_rough_ao", relief)
+	var moss := layer_maps(MOSS_LAYER)
+	out.set_shader_parameter("mossy", not moss.is_empty())
+	if not moss.is_empty():
+		out.set_shader_parameter("moss_ah", moss[0])
+	_weathered.append(out)
+	return out
+
+
 func _mossy_rock(shader: String) -> ShaderMaterial:
 	var out := ShaderMaterial.new()
 	out.shader = load(shader)
@@ -106,7 +123,8 @@ func _mossy_rock(shader: String) -> ShaderMaterial:
 
 ## How wet the weather makes the rocks, 0..1.
 func set_wetness(value: float) -> void:
-	for m: ShaderMaterial in [crag_material(), object_material(RUIN_PREFIX), stonework_material()]:
+	var all := [crag_material(), object_material(RUIN_PREFIX), stonework_material()] + _weathered
+	for m: ShaderMaterial in all:
 		m.set_shader_parameter("wetness", clampf(value, 0.0, 1.0))
 
 

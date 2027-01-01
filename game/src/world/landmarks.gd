@@ -6,7 +6,9 @@ extends Node3D
 ## all meshes of its model as they are, each surface with the look named like its
 ## material; the look {"masonry": true, "moss": 0..1} is the stone of ruined houses,
 ## {"stonework": true, "moss", "tint", "gain"} that of very large buildings (tint_of;
-## "roof" {"tint", "gain"}: its slates), {"cloth": true, "albedo", "long_m", "flies",
+## "roof" {"tint", "gain"}: its slates), {"weathered": true, "albedo", "normal", "map_m",
+## "grain", "relief", "plain", "second", "moss", "tint", "gain"} a modelled body whose surface is
+## laid on from three sides (weathered.gdshader), {"cloth": true, "albedo", "long_m", "flies",
 ## "behind_m", "gain"} cloth in the wind (cloth.gdshader), which stops nobody, with "motion"
 ## and "motion_grid", "motion_fps", "high_m" one whose motion is recorded. "far_model" is
 ## a simpler model of the same shape that takes over "far_from_m" away; with "stream"
@@ -336,6 +338,16 @@ func _look(look: Dictionary, root: String) -> Material:
 		return RockKit.shared().object_material(RockKit.RUIN_PREFIX)
 	if look.get("stonework", false):
 		return RockKit.shared().stonework_material()
+	if look.get("weathered", false):
+		var worn_body := RockKit.shared().weathered_material(
+			_texture(look, "albedo", root), _texture(look, "normal", root)
+		)
+		for key: String in ["map_m", "grain", "relief", "plain"]:
+			if look.has(key):
+				worn_body.set_shader_parameter(key, look[key])
+		if look.has("second"):
+			worn_body.set_shader_parameter("second_colour", Color.html(String(look.second)))
+		return worn_body
 	if look.get("cloth", false):
 		var cloth := ShaderMaterial.new()
 		cloth.shader = load(CLOTH)
