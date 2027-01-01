@@ -387,6 +387,11 @@ func test_sun_rays_show_with_a_low_sun_and_a_clear_sky() -> void:
 	check_near(env.volumetric_fog_sky_affect, 0.4, 1e-6, "the sky keeps its colour")
 	check_near(env.fog_sun_scatter, 0.2, 1e-6, "the haze takes the sun's colour")
 	check_near(_lights.sun.light_volumetric_fog_energy, 3.0, 1e-6, "brighter shafts")
+	dome._env.rays.wood = 2.0
+	dome.eye_light.used_to = 1.0
+	dome.show_minute(low)
+	check_near(env.volumetric_fog_density - env.fog_density, 0.02, 1e-6, "twice under trees")
+	check_near(_lights.sun.light_volumetric_fog_energy, 6.0, 1e-6, "and twice as bright")
 	dome.show_minute(0)
 	check_near(env.volumetric_fog_density, env.fog_density, 1e-9, "none at night")
 	check_near(env.fog_sun_scatter, 0.0, 1e-9, "no warm haze at night")
