@@ -12,6 +12,7 @@ render_mode world_vertex_coords, cull_disabled;
 #include "res://shaders/common/cloud_shadow.gdshaderinc"
 #include "res://shaders/common/land_colour.gdshaderinc"
 #include "res://shaders/common/area_look.gdshaderinc"
+#include "res://shaders/common/rain_roof.gdshaderinc"
 
 uniform sampler2D height_tex : filter_nearest, repeat_disable;
 uniform sampler2D normal_tex : filter_linear, repeat_disable;
@@ -315,7 +316,8 @@ void fragment() {
 	float rough = 0.95;
 	float ao = 1.0;
 	vec3 nw = n;
-	float soaked = wetness;
+	float rain_wet = wetness > 0.0 ? wetness * rained_on(v_pos) : 0.0;
+	float soaked = rain_wet;
 	float puddle = 0.0;
 	vec4 cover = vec4(0.0);
 	vec2 blooms = vec2(0.0);
@@ -421,9 +423,9 @@ void fragment() {
 			vec3 t = normalize(vec3(1.0, 0.0, 0.0) - n * n.x);
 			vec3 bt = cross(n, t);
 			// puddles stand in the hollows of the ground and of its texture
-			if (puddle_cover * wetness > 0.0) {
+			if (puddle_cover * rain_wet > 0.0) {
 				float low = texture(ground_noise, map / 19.0).r * 0.75 + texture(ground_noise, map / 5.3).g * 0.25;
-				float cover = puddle_cover * wetness;
+				float cover = puddle_cover * rain_wet;
 				float hollow = low + (a.a / total - 0.5) * 0.12;
 				puddle = (1.0 - smoothstep(cover - 0.09, cover + 0.02, hollow)) * (1.0 - smoothstep(4.0, 9.0, slope));
 				d *= 1.0 - puddle;
