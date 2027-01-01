@@ -7,7 +7,8 @@ extends Node3D
 ## material; the look {"masonry": true, "moss": 0..1} is the stone of ruined houses,
 ## {"stonework": true, "moss", "tint", "gain"} that of very large buildings (tint_of;
 ## "roof" {"tint", "gain"}: its slates), {"cloth": true, "albedo", "long_m", "flies",
-## "behind_m"} cloth in the wind (cloth.gdshader), which stops nobody. "far_model" is
+## "behind_m", "gain"} cloth in the wind (cloth.gdshader), which stops nobody, with "motion"
+## and "motion_grid", "motion_fps", "high_m" one whose motion is recorded. "far_model" is
 ## a simpler model of the same shape that takes over "far_from_m" away; with "stream"
 ## the close-up one is only loaded while the eye is near (NearModels). "burns"
 ## [[x, y, z, size], ...] are the marks of great fires on stonework, in metres from
@@ -339,9 +340,16 @@ func _look(look: Dictionary, root: String) -> Material:
 		var cloth := ShaderMaterial.new()
 		cloth.shader = load(CLOTH)
 		cloth.set_shader_parameter("albedo_map", _texture(look, "albedo", root))
-		for key: String in ["roughness", "flies", "long_m", "behind_m"]:
+		for key: String in ["roughness", "gain", "flies", "long_m", "behind_m"]:
 			if look.has(key):
 				cloth.set_shader_parameter(key, look[key])
+		var motion := _texture(look, "motion", root)
+		if motion != null:
+			var grid: Array = look.motion_grid
+			cloth.set_shader_parameter("motion_map", motion)
+			cloth.set_shader_parameter("motion_grid", Vector2i(int(grid[0]), int(grid[1])))
+			for key: String in ["motion_fps", "high_m"]:
+				cloth.set_shader_parameter(key, float(look[key]))
 		return cloth
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color.html(String(look.get("colour", "#ffffff")))

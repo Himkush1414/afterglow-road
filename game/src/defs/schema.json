@@ -9313,6 +9313,28 @@
 												"optional": true,
 												"min": 0
 											},
+											"motion": {
+												"type": "string",
+												"optional": true
+											},
+											"motion_grid": {
+												"type": "list",
+												"of": {
+													"type": "int",
+													"min": 2
+												},
+												"optional": true
+											},
+											"motion_fps": {
+												"type": "number",
+												"optional": true,
+												"min": 0.1
+											},
+											"high_m": {
+												"type": "number",
+												"optional": true,
+												"min": 0.1
+											},
 											"stonework": {
 												"type": "bool",
 												"optional": true
