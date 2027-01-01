@@ -32,9 +32,13 @@ var _stone := (
 
 class Puddle:
 	extends RefCounted
+	var under_a_bridge := false
 
 	func depth_at(_pos: Vector3) -> float:
 		return 0.4
+
+	func surface_y(pos: Vector3) -> float:
+		return pos.y + 0.4 if not under_a_bridge else pos.y - 5.0
 
 
 func before_each() -> void:
@@ -139,6 +143,9 @@ func test_t_12_6_table_slope_water() -> void:
 	_place.water = Puddle.new()
 	await _aim(Vector3(0.0, 0.0, -1.0))
 	check_eq(_place.reason, "ghost.water", "red in water")
+	(_place.water as Puddle).under_a_bridge = true
+	await _aim(Vector3(0.0, 0.0, -1.0))
+	check(_place.valid, "green on a bridge over it")
 	_place.water = null
 	await _aim(Vector3(0.0, 0.0, -1.0))
 	check(_place.valid, "green on dry ground")

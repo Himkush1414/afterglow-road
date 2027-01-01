@@ -160,13 +160,21 @@ func update(space: PhysicsDirectSpaceState3D, origin: Vector3, dir: Vector3) -> 
 	ghost.global_transform = pose
 	if rad_to_deg(normal.angle_to(Vector3.UP)) > _slope_deg:
 		_mark(false, "ghost.steep")
-	elif water != null and float(water.call(&"depth_at", hit.position)) > 0.0:
+	elif _under_water(hit.position):
 		_mark(false, "ghost.water")
 	elif _overlaps(space):
 		_mark(false, "ghost.blocked")
 	else:
 		var why: String = refuses.call(hit.position) if refuses.is_valid() else ""
 		_mark(why == "", why)
+
+
+## Whether water stands over `at` (not over a bridge, however deep the water
+## below it).
+func _under_water(at: Vector3) -> bool:
+	if water == null or float(water.call(&"depth_at", at)) <= 0.0:
+		return false
+	return float(water.call(&"surface_y", at)) > at.y
 
 
 ## A basis whose y is `up`, turned by `yaw` about it.
