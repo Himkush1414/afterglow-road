@@ -163,6 +163,22 @@ func test_cloth_moves_in_the_wind_and_stops_nobody() -> void:
 	check_eq(_marks.find_children("*", "StaticBody3D", true, false).size(), 0, "not solid")
 
 
+func test_a_recorded_cloth_gets_its_motion() -> void:
+	_slab()
+	var image := Image.create_empty(6, 8, false, Image.FORMAT_RGBAH)
+	ResourceSaver.save(ImageTexture.create_from_image(image), DIR.path_join("motion.res"))
+	var look := {"cloth": true, "flies": true, "long_m": 4.0, "motion": "motion.res"}
+	look.merge({"motion_grid": [3, 2], "motion_fps": 20, "high_m": 2.5})
+	var item := {"id": "flag", "model": "slab.tscn", "map": [40.0, 60.0], "looks": {"stone": look}}
+	check(_marks.setup(_world, [item], DIR), ", ".join(_marks.errors))
+	var show := _marks.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var mat := show.get_surface_override_material(0) as ShaderMaterial
+	check_eq(mat.get_shader_parameter("motion_grid"), Vector2i(3, 2), "its grid")
+	check_eq((mat.get_shader_parameter("motion_map") as Texture2D).get_width(), 6, "a point each")
+	check_eq(mat.get_shader_parameter("motion_fps"), 20.0, "its pace")
+	check_eq(mat.get_shader_parameter("high_m"), 2.5, "its height")
+
+
 func test_a_tint_may_lighten() -> void:
 	check_eq(Landmarks.tint_of({}), Color.WHITE, "as painted")
 	var light := Landmarks.tint_of({"tint": "#ff8080", "gain": 1.5}).srgb_to_linear()

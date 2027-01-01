@@ -10,11 +10,28 @@ render_mode cull_disabled;
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float roughness = 0.94;
+// Brightness of the cloth: old thread is dull, however bright its colour.
+uniform float gain = 1.0;
 uniform bool flies = false;
 // How long the cloth is from what holds it to its free end (metres).
 uniform float long_m = 3.0;
+// Its height where its motion is recorded (metres).
+uniform float high_m = 2.0;
 // How far a hanging cloth may swing back before it meets a wall (metres).
 uniform float behind_m = 100.0;
+
+// Recorded motion of a flying cloth, for one that is seen large: a texel per
+// point of a grid of motion_grid points (a row holds them all, line by line
+// from the upper corner at the pole), a row per picture of a loop, and four
+// such blocks below each other: places and normals in light wind, places and
+// normals in strong wind. Places are parts of the cloth's length from the
+// middle of the pole: x with the wind, y up, z aside. Empty grid: none.
+uniform sampler2D motion_map : filter_nearest, repeat_disable;
+uniform ivec2 motion_grid = ivec2(0);
+uniform float motion_fps = 15.0;
+// Share of the full wind up to which the light one blows, and from which the
+// strong one does.
+const vec2 MOTION_WIND = vec2(0.25, 0.9);
 
 // Wind (m/s) that lifts a flying cloth flat, and that swings a hanging one by
 // SWING of its length.
@@ -22,6 +39,15 @@ const float FULL_MS = 9.0;
 const float SWING = 0.34;
 
 varying float fold;
+
+// Block `block` of the recorded motion at point `i`, between two pictures.
+vec3 recorded(int i, int block, float picture, int pictures) {
+	int a = int(picture) % pictures;
+	int b = (a + 1) % pictures;
+	int from = block * pictures;
+	return mix(texelFetch(motion_map, ivec2(i, from + a), 0).xyz,
+			texelFetch(motion_map, ivec2(i, from + b), 0).xyz, fract(picture));
+}
 
 void vertex() {
 	mat3 turn = mat3(MODEL_MATRIX);
@@ -32,7 +58,23 @@ void vertex() {
 	// no two cloths in step
 	float own = fract(dot(origin.xz, vec2(0.137, 0.291))) * TAU;
 	float t = wind_time + own;
-	if (flies) {
+	if (flies && motion_grid.x > 1) {
+		vec3 side = vec3(-along.z, 0.0, along.x);
+		ivec2 p = ivec2(round(UV * vec2(motion_grid - 1)));
+		int i = p.y * motion_grid.x + p.x;
+		int pictures = textureSize(motion_map, 0).y / 4;
+		float picture = mod(t * motion_fps, float(pictures));
+		// The whole cloth in one wind: that at its pole.
+		float strong = smoothstep(MOTION_WIND.x, MOTION_WIND.y, wind_speed_at(origin) / FULL_MS);
+		vec3 at = mix(recorded(i, 0, picture, pictures), recorded(i, 2, picture, pictures), strong);
+		vec3 n = mix(recorded(i, 1, picture, pictures), recorded(i, 3, picture, pictures), strong);
+		// y of the model at the middle of the pole side
+		float middle = VERTEX.y + (UV.y - 0.5) * high_m;
+		VERTEX = (along * at.x * long_m + side * at.z * long_m) * turn;
+		VERTEX.y += middle + at.y * long_m;
+		NORMAL = normalize((along * n.x + vec3(0.0, n.y, 0.0) + side * n.z) * turn);
+		fold = 0.0;
+	} else if (flies) {
 		vec3 side = vec3(-along.z, 0.0, along.x);
 		float lift = smoothstep(0.1, 0.9, pull);
 		float reach = VERTEX.x * mix(0.45, 1.0, lift);
@@ -66,6 +108,7 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(albedo_map, UV);
+	c.rgb *= gain;
 	ALBEDO = c.rgb;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
