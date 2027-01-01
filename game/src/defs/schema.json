@@ -2297,6 +2297,16 @@
 							"optional": true
 						}
 					}
+				},
+				"night_looks": {
+					"type": "list",
+					"min_len": 4,
+					"of": {
+						"type": "number",
+						"min": 0,
+						"max": 2
+					},
+					"optional": true
 				}
 			}
 		},

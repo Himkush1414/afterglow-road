@@ -7,13 +7,16 @@ global uniform sampler2D area_look_map : filter_linear, repeat_disable;
 // x: side of the map in metres (0: no looks), y: engine metres to metres
 // from the corner of the map.
 global uniform vec2 area_look_area;
+// The most of each channel there can be now (SkyDome): eyes see little colour
+// by night, so the gayest wood is calm then.
+global uniform vec4 area_look_most;
 
 // The look at engine x and z.
 vec4 area_look(vec2 at) {
 	if (area_look_area.x <= 0.0) {
-		return vec4(1.0);
+		return min(vec4(1.0), area_look_most);
 	}
-	return textureLod(area_look_map, (at + area_look_area.y) / area_look_area.x, 0.0) * 2.0;
+	return min(textureLod(area_look_map, (at + area_look_area.y) / area_look_area.x, 0.0) * 2.0, area_look_most);
 }
 
 // The linear colour `c` as it looks there.

@@ -250,6 +250,10 @@ area_look_map={
 "type": "sampler2D",
 "value": ""
 }
+area_look_most={
+"type": "vec4",
+"value": Vector4(2, 2, 2, 2)
+}
 area_look_area={
 "type": "vec2",
 "value": Vector2(0, 0)

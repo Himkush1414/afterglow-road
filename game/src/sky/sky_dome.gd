@@ -356,6 +356,10 @@ func show_minute(gmin: int) -> void:
 	RenderingServer.global_shader_parameter_set(
 		"plant_night", night_at(_clock.sun_elevation_deg(_hours(gmin)))
 	)
+	var most := look_most(
+		_env.get("night_looks", []), night_at(_clock.sun_elevation_deg(_hours(gmin)))
+	)
+	RenderingServer.global_shader_parameter_set("area_look_most", most)
 	material.set_shader_parameter("blend_s", _clock.gmin_real_s() / scale)
 	material.set_shader_parameter("blend_t0", t0)
 	environment.ambient_light_energy = float(now.ambient_energy)
@@ -521,6 +525,15 @@ static func saturation_at(cfg: Dictionary, sun_deg: float) -> float:
 ## How dark pale leaves are: 0 by day, 1 at night.
 static func night_at(sun_deg: float) -> float:
 	return 1.0 - smoothstep(LEAVES_DARK_DEG, LEAVES_BRIGHT_DEG, sun_deg)
+
+
+## The most light and colour of greens, and of the rest, the land has (see
+## area_look.gdshaderinc): no limit by day, `night` of the tuning in the dark.
+static func look_most(night: Array, dark: float) -> Vector4:
+	if night.size() != 4 or dark <= 0.0:
+		return Vector4(2.0, 2.0, 2.0, 2.0)
+	var full := Vector4(night[0], night[1], night[2], night[3])
+	return Vector4(1.1, 1.1, 1.1, 1.1).lerp(full, dark)
 
 
 ## Glow band strength at sun elevation `sun_deg`: 0 with the sun up, full
