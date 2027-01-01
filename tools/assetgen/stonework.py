@@ -34,6 +34,9 @@ KINDS = {"ashlar": 0.0, "rubble": 0.1, "plain": 0.17, "slate": 0.3, "wood": 0.5,
 UP = np.array([0.0, 1.0, 0.0])
 
 
+GAP_M = 0.42  # between the bars of a gate: less than the width of a person
+
+
 class Shell:
     def __init__(self, near):
         self.near = near
@@ -880,10 +883,13 @@ def fallen(s, rnd, p):
 
 def gate(s, rnd, p):
     """A gate wall between two points with one high arch: from, to, y0, y1,
-    wide_m, high_m, deep_m; it is closed by old doors behind a portcullis."""
+    wide_m, high_m, deep_m; it is closed by old doors behind a portcullis
+    whose bars nobody fits between (GAP_M). orders: so many wider arches stand
+    in front of it, one before the other; shield_m: a carved shield over it."""
     w = Flat(p["from"], p["to"], lambda y: 0.0)
     y0, sill = p["y0"], p["sill"]
     u = w.length / 2.0
+    gate_front(s, w, u, p)
     o = {"u0": u - p["wide_m"] / 2, "u1": u + p["wide_m"] / 2, "y0": sill, "spring": sill + p["high_m"] * 0.6, "y1": sill + p["high_m"], "deep": p.get("deep_m", 5.0), "back": "wood", "frame": 0.9}
     rows = rows_of(w, p.get("windows", []))
     skin(s, w, y0, p["y1"], [o, *rows], worn=0.3)
@@ -894,13 +900,50 @@ def gate(s, rnd, p):
     skin(s, Moved(back, 9.0), y0, p["y1"], worn=0.3)
     if s.near:
         deep = -p.get("deep_m", 5.0) * 0.55
-        n = int(p["wide_m"] / 0.9)
+        bar = 0.22
+        n = math.ceil(p["wide_m"] / (GAP_M + bar))
+        line = arch_line(o["u0"], o["u1"], o["spring"], o["y1"], 12)
         for i in range(1, n):  # the portcullis
             v = o["u0"] + p["wide_m"] * i / n
-            hi = o["y1"] - abs(v - u) * 1.1 - 0.2
-            beam(s, w.at(v, sill + 0.2, deep), w.at(v, hi, deep), 0.2, 0.2, "metal")
-        for y in np.arange(sill + 1.0, o["spring"] + 1.0, 1.3):
-            beam(s, w.at(o["u0"], y, deep + 0.05), w.at(o["u1"], y, deep + 0.05), 0.16, 0.16, "metal")
+            hi = float(np.interp(v, [q[0] for q in line], [q[1] for q in line]))
+            beam(s, w.at(v, sill + 0.05, deep), w.at(v, hi, deep), bar, bar, "metal")
+            tip = w.at(v, sill + 0.05, deep)
+            beam(s, tip, tip - UP * 0.35, bar * 0.6, bar * 0.6, "metal")
+        for y in np.arange(sill + 0.7, o["spring"] + 1.0, 1.1):
+            beam(s, w.at(o["u0"], y, deep + 0.09), w.at(o["u1"], y, deep + 0.09), 0.2, 0.16, "metal")
+
+
+def gate_front(s, w, u, p):
+    """What stands in front of a gate's arch (see gate)."""
+    half, high, sill = p["wide_m"] / 2.0, p["high_m"], p["sill"]
+    orders = int(p.get("orders", 0))
+    for k in range(orders):  # the outermost first
+        out, wide = 0.9 * (orders - k), 1.3 * (k + 1)
+        inner = arch_line(u - half - wide + 1.3, u + half + wide - 1.3, sill + high * 0.6, sill + high + (wide - 1.3) * 1.1, 8 if s.near else 3)
+        outer = arch_line(u - half - wide, u + half + wide, sill + high * 0.6, sill + high + wide * 1.1, 8 if s.near else 3)
+        out = 0.9 * (k + 1)
+        inner = [(inner[0][0], sill), *inner, (inner[-1][0], sill)]
+        outer = [(outer[0][0], sill), *outer, (outer[-1][0], sill)]
+        for a, b, c, d in zip(inner, inner[1:], outer, outer[1:]):
+            shade = s_rnd.random()
+            s.quad([w.at(*b, out), w.at(*d, out), w.at(*c, out), w.at(*a, out)], "ashlar", shade=shade)
+            s.quad([w.at(*a), w.at(*b), w.at(*b, out), w.at(*a, out)], "ashlar", shade=shade, light=0.75)
+            s.quad([w.at(*c, out), w.at(*d, out), w.at(*d), w.at(*c)], "ashlar", shade=shade)
+        if s.near:  # a slim column in every step, with a foot and a head
+            for x in (u - half - wide + 1.3, u + half + wide - 1.3):
+                top = sill + high * 0.6
+                pbox(s, w, x - 0.22, x + 0.22, sill, top, out, out + 0.44, "plain")
+                pbox(s, w, x - 0.42, x + 0.42, sill, sill + 1.1, out, out + 0.7, "plain")
+                pbox(s, w, x - 0.42, x + 0.42, top - 0.7, top, out, out + 0.7, "plain")
+    size = p.get("shield_m", 0.0)
+    if size:
+        y = p.get("shield_y", sill + high + 1.3 * orders * 1.1 + size * 0.75)
+        rim = [(-0.5, 0.6), (-0.5, -0.05), (-0.3, -0.42), (0.0, -0.66), (0.3, -0.42), (0.5, -0.05), (0.5, 0.6)]
+        for grow, out in ((1.16, 0.55), (1.0, 0.8)):
+            pts = [(u + a * size * grow, y + b * size * grow) for a, b in rim]
+            s.face([w.at(*q, out) for q in pts], "plain", pts, 0.8 if grow > 1.1 else 0.35)
+            for a, b in zip(pts, pts[1:] + pts[:1]):
+                s.quad([w.at(*b, out), w.at(*a, out), w.at(*a), w.at(*b)], "plain", shade=0.5)
 
 
 class Moved:
@@ -959,7 +1002,7 @@ def bridge(s, rnd, p):
             ya = deck((a + b) / 2.0 if not flip else long - (a + b) / 2.0)
             pbox(s, w, a, b, ya - 0.45, ya, -0.1, 0.4, shade=0.7)
             if rnd.random() > 0.05:
-                pbox(s, w, a, b, ya, ya + p.get("rail_m", 1.25) - (rnd.uniform(0.1, 0.6) if rnd.random() < 0.12 else 0.0), -0.75, 0.0)
+                pbox(s, w, a, b, ya, ya + p.get("rail_m", 1.25) - (rnd.uniform(0.1, 0.6) if rnd.random() < 0.12 else 0.0), -0.75, 0.0, back=True)
         if s.near:  # a ring of stones round each arch
             for o in holes:
                 line = arch_line(o["u0"], o["u1"], o["spring"], o["y1"], 9)
