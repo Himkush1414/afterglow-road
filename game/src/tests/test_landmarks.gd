@@ -286,6 +286,32 @@ func test_a_field_stands_in_rows_with_gaps() -> void:
 	check(left > full.size() * 0.35 and left < full.size() * 0.85, "gaps: %d left" % left)
 
 
+func _ball(at: Vector3, shadow: GeometryInstance3D.ShadowCastingSetting) -> MeshInstance3D:
+	var ball := MeshInstance3D.new()
+	ball.mesh = SphereMesh.new()
+	ball.position = at
+	ball.cast_shadow = shadow
+	ball.visibility_range_end = 300.0
+	return ball
+
+
+func test_a_part_far_from_the_middle_waits_for_the_far_model() -> void:
+	var node := Node3D.new()
+	var high := _ball(Vector3(0, 80, 0), GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var mid := _ball(Vector3.ZERO, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var shade := _ball(Vector3.ZERO, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	var far := _ball(Vector3.ZERO, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	for m: Node in [high, mid, shade, far]:
+		node.add_child(m)
+	Landmarks.hand_over(node, [high, mid] as Array[Node])
+	check_eq(high.get_node(high.visibility_parent), far, "the far model decides")
+	check_eq(mid.get_node(mid.visibility_parent), far)
+	check_eq(high.visibility_range_end, 380.0, "still there when the far model is not yet")
+	check_eq(mid.visibility_range_end, 300.0)
+	check(far.visibility_parent.is_empty() and shade.visibility_parent.is_empty())
+	node.free()
+
+
 func test_a_simpler_model_takes_over_from_afar() -> void:
 	_slab()
 	var file := ""

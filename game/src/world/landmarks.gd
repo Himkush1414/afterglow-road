@@ -141,20 +141,52 @@ func _object(item: Dictionary, root: String) -> Node3D:
 		far.model = item.far_model
 		var near := func(scene: PackedScene) -> void:
 			_models[root.path_join(String(item.model))] = scene
+			var there := node.get_children()
 			_show(node, item, looks, root, Vector2(0.0, from), false, false)
+			var close: Array[Node] = []
+			for m: Node in node.get_children():
+				if not there.has(m):
+					close.append(m)
+			hand_over(node, close)
 			_models.clear()
 		if item.get("stream", false):
 			found = _show(node, far, looks, root, Vector2(from, gone), true, solid)
 			_near.append([node, root.path_join(String(item.model)), from, near])
 		else:
 			found = _show(node, item, looks, root, Vector2(0.0, from), false, false)
+			var close := node.get_children()
 			found = _show(node, far, looks, root, Vector2(from, gone), true, solid) and found
+			hand_over(node, close)
 	else:
 		found = _show(node, item, looks, root, Vector2(0.0, gone), true, solid)
 	if not found:
 		node.free()
 		return null
 	return node
+
+
+## The meshes `close` of `node` are seen exactly as long as the far model's first
+## mesh is not. Each measures the distance from its own middle: a part high
+## above the rest would be gone before the far model comes.
+static func hand_over(node: Node3D, close: Array[Node]) -> void:
+	var main: MeshInstance3D = null
+	for m: Node in node.get_children():
+		var show := m as MeshInstance3D
+		if show == null or close.has(m):
+			continue
+		if show.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			main = show
+			break
+	if main == null:
+		return
+	var middle := main.transform * main.mesh.get_aabb().get_center()
+	for m: Node in close:
+		var show := m as MeshInstance3D
+		if show == null:
+			continue
+		var off := (show.transform * show.mesh.get_aabb().get_center()).distance_to(middle)
+		show.visibility_range_end += off
+		show.visibility_parent = show.get_path_to(main)
 
 
 ## Adds the meshes of the item's model to `node`, seen between the distances
