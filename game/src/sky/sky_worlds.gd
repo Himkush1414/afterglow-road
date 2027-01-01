@@ -7,6 +7,8 @@ extends RefCounted
 
 ## As many as the shader has room for.
 const MOST := 12
+## Light of a high sun on the land.
+const SUN_LUX := 96000.0
 const KINDS := {"gas": 1.0, "rock": 0.0}
 
 var errors: PackedStringArray = []
@@ -34,7 +36,10 @@ func setup(clock: GameClock, cfg: Dictionary, material: ShaderMaterial) -> bool:
 	if _list.size() > MOST:
 		errors.append("worlds: %d, but at most %d can be shown" % [_list.size(), MOST])
 		_list = _list.slice(0, MOST)
-	for pair: Array in [["world_faces", "faces"], ["world_rings", "rings"]]:
+	var pictures := [["world_faces", "faces"], ["world_rings", "rings"]]
+	if cfg.has("large"):
+		pictures.append(["world_large", "large"])
+	for pair: Array in pictures:
 		var tex: Texture = null
 		if ResourceLoader.exists(ContentDB.root + "/" + cfg[pair[1]]):
 			tex = load(ContentDB.root + "/" + cfg[pair[1]])
@@ -137,17 +142,38 @@ func show(material: ShaderMaterial, gmin: float) -> void:
 		material.set_shader_parameter("world_count", order.size())
 
 
-## The world that gives the night its light: {dir, light}, with the light 0..1
-## from how large, how full and how high it is.
-func lamp(gmin: float, sun_dir: Vector3) -> Dictionary:
-	var best := {"dir": Vector3.UP, "light": 0.0}
-	for w in at(gmin):
-		var full: float = 0.5 - 0.5 * sun_dir.dot(w.dir)
-		var wide: float = minf(rad_to_deg(w.radius) / 2.0, 1.0)
-		var light: float = full * wide * smoothstep(-0.05, 0.2, w.dir.y)
-		if light > best.light:
-			best = {"dir": w.dir, "light": light}
-	return best
+## The light each planet and the moon throw on the land, the strongest first:
+## {id, dir, lux, colour}. What reaches us is the sun's light times how much the
+## world sends back, its seen size and its phase (a ball that scatters evenly);
+## near the horizon the air takes it. Worlds round other worlds are too small.
+func lights(gmin: float, sun_dir: Vector3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for b: Dictionary in _list:
+		if b.has("round") or not b.has("albedo"):
+			continue
+		var dir := direction(b, gmin)
+		var size := sin(deg_to_rad(float(b.radius_deg)))
+		var lux := SUN_LUX * float(b.albedo) * size * size * phase(dir, sun_dir)
+		lux *= smoothstep(-0.05, 0.25, dir.y)
+		if lux > 0.0:
+			out.append({"id": b.id, "dir": dir, "lux": lux, "colour": Color.html(b.shine)})
+	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.lux > y.lux)
+	return out
+
+
+## Light of a ball in phase, as a share of when it is full (0..1): `dir` to the
+## ball, `sun_dir` to the sun far behind it.
+static func phase(dir: Vector3, sun_dir: Vector3) -> float:
+	var a := (-dir).angle_to(sun_dir)
+	return maxf((sin(a) + (PI - a) * cos(a)) / PI, 0.0)
+
+
+## Where the world `id` stands at `gmin`.
+func direction_of(id: String, gmin: float) -> Vector3:
+	for b: Dictionary in _list:
+		if b.id == id:
+			return direction(b, gmin)
+	return Vector3.UP
 
 
 func _found(b: Dictionary, dir: Vector3, gmin: float, near: float) -> Dictionary:

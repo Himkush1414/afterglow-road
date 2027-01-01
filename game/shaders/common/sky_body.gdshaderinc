@@ -33,6 +33,8 @@ uniform vec3 ambient_floor = vec3(0.0);
 // Unit vector to the celestial pole.
 uniform vec3 pole = vec3(0.0, 0.766, -0.643);
 
+// How much darker the sun is at its edge, in red, green and blue.
+const vec3 SUN_EDGE = vec3(0.50, 0.62, 0.74);
 uniform float sun_radius_deg = 0.6;
 uniform float sun_intensity = 40.0;
 uniform float sun_halo_deg = 8.0;
@@ -359,7 +361,8 @@ vec4 clouds(vec3 dir, vec3 sun_dir, vec3 sun_colour, vec3 zenith, vec3 horizon, 
 		// Far clouds take on the colour of the air before them.
 		float far = length(flat_dir) * cumulus_height_m;
 		cu.rgb = mix(horizon * cu.a, cu.rgb, exp(-far / cloud_haze_m));
-		cu *= fade;
+		// At night the last scraps of a nearly clear sky would look like stones up there.
+		cu *= fade * mix(smoothstep(0.16, 0.24, cover), 1.0, day);
 		return vec4(cu.rgb + ci_col * ci_a * (1.0 - cu.a), cu.a + ci_a * (1.0 - cu.a));
 	}
 #endif
@@ -630,21 +633,31 @@ void sky() {
 
 	// The air shines in front of the moon: its dark side hides the stars, but
 	// it is never darker than the sky around it.
+	float hidden = 0.0;
 	if (world_count > 0) {
 		// Clouds are not drawn down to the horizon; a closed sky hides what is there.
 		float seen = 1.0 - smoothstep(0.5, 0.9, cover) * (1.0 - smoothstep(0.08, 0.2, dir.y));
 		// Through the gaps of a storm they would look like fires.
 		seen *= 1.0 - smoothstep(0.35, 0.7, dark);
 		if (seen > 0.0) {
-			col = mix(col, with_worlds(col, starless, air, dir, w, sun_dir, normalize(pole), star_angle, pixel), seen);
+			col = mix(col, with_worlds(col, starless, air, dir, w, sun_dir, normalize(pole), star_angle, pixel, hidden), seen);
+			hidden *= seen;
 		}
 	} else {
 		vec4 m = moon(dir, moon_dir, sun_dir);
 		col = mix(col, air + m.rgb, m.a * step(0.0, moon_dir.y + 0.02));
 	}
 
-	float disc = smoothstep(radians(sun_radius_deg) * 1.1, radians(sun_radius_deg) * 0.9, ang);
-	col += sun_colour * sun_intensity * disc * step(-0.02, sun_dir.y);
+	float sun_r = radians(sun_radius_deg);
+	float disc = smoothstep(sun_r + pixel, sun_r - pixel, ang) * (1.0 - hidden);
+	if (disc > 0.0) {
+		// Toward its edge one looks less deep into the sun: darker and redder.
+		float mu = sqrt(max(1.0 - ang * ang / (sun_r * sun_r), 0.0));
+		vec3 face = vec3(1.0) - SUN_EDGE * (1.0 - mu);
+		// Low down the air takes so much of it that one can look at it.
+		float strong = sun_intensity * mix(0.07, 1.0, smoothstep(0.0, 0.3, sun_dir.y));
+		col += sun_colour * face * strong * disc * smoothstep(-0.03, 0.0, dir.y);
+	}
 
 #ifdef DEEP_CLOUDS
 	vec4 c = HALF_RES_COLOR;

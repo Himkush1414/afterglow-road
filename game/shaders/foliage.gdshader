@@ -37,7 +37,7 @@ const vec2 TALL_M = vec2(24.0, 50.0);
 // A card turned further from the eye than x (cosine) is not drawn at all; up
 // to y some of its leaves are missing. SPOTS: patches across the atlas.
 const vec2 EDGE_ON = vec2(0.12, 0.42);
-const float SPOTS = 72.0;
+const float SPOTS = 30.0;
 
 varying flat vec2 vis;
 varying flat float tint;
@@ -104,8 +104,9 @@ void fragment() {
 			// A card seen along its edge is a smear of squeezed leaves: as it
 			// turns away it loses one leaf after the other.
 			vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-			vec2 spot = floor(UV * SPOTS);
-			float turn = fract(52.9829189 * fract(dot(spot, vec2(0.06711056, 0.00583715))));
+			// crooked patches as large as leaves: a grid would show against the sky
+			vec2 spot = floor(UV * SPOTS + 0.7 * sin(UV.yx * vec2(97.0, 83.0)));
+			float turn = fract(sin(dot(spot, vec2(12.9898, 78.233))) * 43758.5453);
 			if (abs(dot(face, VIEW)) < mix(EDGE_ON.x, EDGE_ON.y, turn)) {
 				discard;
 			}
@@ -127,8 +128,11 @@ void fragment() {
 		if (!is_leaf && tier_fade && foot_up < 3.0) {
 			c = trunk_foot(c, foot_pos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, foot_up, a.a);
 		}
-		ALBEDO = looked(is_leaf ? plant_colour(c) * shade : c, look);
-		BACKLIGHT = is_leaf ? ALBEDO * plant_look.z : vec3(0.0);
+		ALBEDO = looked(is_leaf ? plant_colour(c) * shade : c * mix(1.0, 0.5, plant_night), look);
+		BACKLIGHT = is_leaf ? leaf_through(ALBEDO, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz) : vec3(0.0);
+		if (is_leaf) {
+			EMISSION = leaf_glow(ALBEDO, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, COLOR.a, dot(NORMAL, VIEW));
+		}
 		SPECULAR = is_leaf ? plant_look.w : 0.3;
 		vec2 d = n.rg * 2.0 - 1.0;
 		NORMAL_MAP = vec3(n.rg, sqrt(max(1.0 - dot(d, d), 0.0)) * 0.5 + 0.5);

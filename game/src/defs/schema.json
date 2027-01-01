@@ -1644,6 +1644,10 @@
 				"clouds": {
 					"type": "sky_clouds",
 					"optional": true
+				},
+				"sun": {
+					"type": "sky_sun",
+					"optional": true
 				}
 			}
 		},
@@ -1721,6 +1725,14 @@
 					"of": {
 						"type": "sky_world"
 					}
+				},
+				"planetshine": {
+					"type": "planetshine",
+					"optional": true
+				},
+				"large": {
+					"type": "string",
+					"optional": true
 				}
 			}
 		},
@@ -1739,7 +1751,7 @@
 				},
 				"face": {
 					"type": "int",
-					"min": 0
+					"min": -1
 				},
 				"radius_deg": {
 					"type": "number",
@@ -1815,6 +1827,16 @@
 					"type": "number",
 					"min": 0,
 					"max": 4,
+					"optional": true
+				},
+				"albedo": {
+					"type": "number",
+					"min": 0,
+					"max": 1,
+					"optional": true
+				},
+				"shine": {
+					"type": "string",
 					"optional": true
 				}
 			}
@@ -8783,6 +8805,64 @@
 					"min": 0,
 					"max": 2,
 					"optional": true
+				}
+			}
+		},
+		"planetshine": {
+			"type": "object",
+			"fields": {
+				"energy": {
+					"type": "number",
+					"min": 0.01
+				},
+				"eye": {
+					"type": "number",
+					"min": 0.05,
+					"max": 1
+				},
+				"colour": {
+					"type": "string"
+				},
+				"own_colour": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"sky_tint": {
+					"type": "number",
+					"min": 0,
+					"max": 1
+				},
+				"sky_least": {
+					"type": "number",
+					"min": 0
+				},
+				"sky_most": {
+					"type": "number",
+					"min": 0
+				},
+				"ground": {
+					"type": "number",
+					"min": 0
+				}
+			}
+		},
+		"sky_sun": {
+			"type": "object",
+			"fields": {
+				"radius_deg": {
+					"type": "number",
+					"min": 0.05,
+					"max": 5
+				},
+				"swing": {
+					"type": "number",
+					"min": 0,
+					"max": 0.5
+				},
+				"year_days": {
+					"type": "number",
+					"min": 1
 				}
 			}
 		}
