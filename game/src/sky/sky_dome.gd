@@ -114,6 +114,8 @@ var area_looks := AreaLooks.new()
 var mist: MistBanks = null
 ## Low clouds on far mountains (the "far" part of the "mist" tuning).
 var far_clouds: MistBanks = null
+## Planets and moons (null: content without them).
+var worlds: SkyWorlds = null
 ## Parameter updates so far (one per game minute shown).
 var updates := 0
 
@@ -189,6 +191,10 @@ func setup(
 	_drift = Vector2.ZERO
 	_drift_t0 = -1.0
 	_setup_glow(lights.sky_config().get("glow", {}))
+	worlds = SkyWorlds.new()
+	if not worlds.setup(clock, lights.sky_config().get("worlds", {}), material):
+		errors.append_array(worlds.errors)
+		worlds = null
 	if not env_cfg.is_empty():
 		_setup_environment(env_cfg)
 	_setup_birds(ContentDB.tuning("birds"))
@@ -309,6 +315,8 @@ func show_minute(gmin: int) -> void:
 		material.set_shader_parameter("prev_" + key, _next.get(key, now[key]))
 		material.set_shader_parameter("next_" + key, now[key])
 	_next = now
+	if worlds != null:
+		worlds.show(material, float(gmin))
 	var scale := maxf(_clock.time_scale, 1e-3)
 	var t0 := ShaderClock.now()
 	_advance_drift(t0)
