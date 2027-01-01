@@ -601,9 +601,12 @@ void sky() {
 #endif
 	vec2 view_h = normalize(dir.xz + vec2(1e-5));
 	vec2 sun_h = normalize(sun_dir.xz + vec2(1e-5));
-	float toward_sun = pow(max(dot(view_h, sun_h), 0.0), 4.0);
-	vec3 h_col = mix(horizon, horizon_sun, toward_sun);
 	float up = max(dir.y, 0.0);
+	// Without an end anywhere: in a dark sky one would see it as a line.
+	float toward_sun = pow(max(0.5 + 0.5 * dot(view_h, sun_h), 0.0), 8.0);
+	// The afterglow of a sun that is down lies low over the land.
+	toward_sun *= exp(-up * 7.0 * smoothstep(0.0, -0.2, sun_dir.y));
+	vec3 h_col = mix(horizon, horizon_sun, toward_sun);
 	vec3 col = mix(h_col, zenith, pow(up, 0.5));
 	if (dir.y < 0.0) {
 		col = h_col * mix(1.0, 0.35, smoothstep(0.0, 0.3, -dir.y));

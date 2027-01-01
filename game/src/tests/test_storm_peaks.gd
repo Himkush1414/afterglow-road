@@ -68,3 +68,11 @@ func test_the_clouds_take_the_light_of_the_sky() -> void:
 	var m := _s.clouds.material_override as ShaderMaterial
 	var c: Color = m.get_shader_parameter("colour")
 	check(c.b > c.r and c.b < 0.8, "dark and blue: %s" % c)
+
+
+func test_by_night_the_moons_light_them() -> void:
+	var night := {"horizon": Color.BLACK, "sun_colour": Color.WHITE, "sun_dir": Vector3.DOWN}
+	_s.light(night, Vector3(0.2, 0.2, 0.3), Vector3.RIGHT)
+	var m := _s.clouds.material_override as ShaderMaterial
+	check((m.get_shader_parameter("sun_colour") as Color).b > 0.05, "some light")
+	check_eq(m.get_shader_parameter("sun_dir"), Vector3.RIGHT, "from the moons")

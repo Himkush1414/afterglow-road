@@ -7,6 +7,10 @@ extends Node3D
 ## clouds, one quad for the bolt.
 
 const SHADER := "res://shaders/mist_far.gdshader"
+## Share of the night's light on clouds that reaches these.
+const NIGHT_LIT := 0.5
+## Share of that which they show on the side away from it.
+const NIGHT_SHADE := 0.6
 ## Seconds between two looks at the light of the sky.
 const LIGHT_EVERY_S := 1.0
 
@@ -70,7 +74,12 @@ func _process(delta: float) -> void:
 	_light_s -= delta
 	if _light_s <= 0.0 and _sky != null and _sky.updates > 0:
 		_light_s = LIGHT_EVERY_S
-		light(_sky.shown_values())
+		var lamp: Variant = _sky.material.get_shader_parameter("night_lamp")
+		var from: Variant = _sky.material.get_shader_parameter("night_lamp_dir")
+		if lamp is Vector3 and from is Vector3:
+			light(_sky.shown_values(), lamp as Vector3, from as Vector3)
+		else:
+			light(_sky.shown_values())
 		# Nobody sees them through thick fog.
 		clouds.visible = SkyDome.thick_fog(_sky.visibility_m) < 0.5
 
@@ -89,15 +98,18 @@ func advance(dt: float, eye: Vector3) -> void:
 
 
 ## The clouds take the light of the sky, darkened by "dark" and paled by "haze".
-func light(now: Dictionary) -> void:
+## `lamp` from `lamp_dir` is the light of the night on the clouds.
+func light(now: Dictionary, lamp := Vector3.ZERO, lamp_dir := Vector3.UP) -> void:
 	var day := smoothstep(-0.05, 0.15, (now.sun_dir as Vector3).y)
 	var sky: Color = now.horizon
 	var m := clouds.material_override as ShaderMaterial
 	var tint := Color(String(_cfg.colour))
 	# seen through so much air, the darkest cloud takes on some of its colour
-	m.set_shader_parameter("colour", (sky * tint * float(_cfg.dark)).lerp(sky, float(_cfg.haze)))
-	m.set_shader_parameter("sun_colour", (now.sun_colour as Color) * day * float(_cfg.lit))
-	m.set_shader_parameter("sun_dir", now.sun_dir)
+	var night := Color(lamp.x, lamp.y, lamp.z) * (1.0 - day) * NIGHT_LIT
+	var shade := (sky * tint * float(_cfg.dark)).lerp(sky, float(_cfg.haze))
+	m.set_shader_parameter("colour", (shade + night * NIGHT_SHADE).clamp())
+	m.set_shader_parameter("sun_colour", (now.sun_colour as Color) * day * float(_cfg.lit) + night)
+	m.set_shader_parameter("sun_dir", now.sun_dir if day > 0.3 else lamp_dir)
 
 
 ## Brightness `t` seconds after a strike: two blows of light, then nothing.
