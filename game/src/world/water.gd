@@ -49,8 +49,10 @@ const FALL_DROP_M := 0.6
 const HANG_M := 1.3
 const HANG_BACK_M := 24.0
 ## A river that meets a lake fades out over this way behind the shore, if
-## their levels are this near each other.
-const MOUTH_M := 40.0
+## their levels are this near each other. There its ribbon is a grid as fine as
+## MOUTH_CELL_M, or a wide one would fade along slanted lines.
+const MOUTH_M := 10.0
+const MOUTH_CELL_M := 3.0
 const MOUTH_LEVEL_M := 0.3
 
 var errors: PackedStringArray = []
@@ -532,7 +534,8 @@ func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Arra
 	for i in range(1, c.size()):
 		along.append(along[i - 1] + c[i - 1].distance_to(c[i]))
 	var out: Array[ArrayMesh] = []
-	var mouths := [_lake_around(c[0], level[0]), _lake_around(c[-1], level[-1])]
+	var lakes_here := _lakes_along(c, width, bank_m)
+	var ends: Array[Vector2] = [c[0], c[-1]]
 	var start := 0
 	while start < c.size() - 1:
 		var region := _region(c[start])
@@ -544,7 +547,6 @@ func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Arra
 		var verts: Array[Vector3] = []
 		var uvs: Array[Vector2] = []
 		var halves: Array[float] = []
-		var shown: Array[float] = []
 		for i in range(start, end + 1):
 			var t := (c[mini(i + 1, c.size() - 1)] - c[maxi(i - 1, 0)]).normalized()
 			var half := width[i] * 0.5
@@ -558,38 +560,114 @@ func _river_pieces(index: int, speed: PackedFloat32Array, bank_m: float) -> Arra
 				var p := _world.map_to_world(Vector3(m.x, 0.0, m.y))
 				verts.append(Vector3(p.x, level[i], p.z))
 				uvs.append(Vector2(side * half, along[i]))
-				shown.append(
-					minf(mouth_share(m, c[0], mouths[0]), mouth_share(m, c[-1], mouths[1]))
-				)
-			if (i == 0 and mouths[0]) or (last and mouths[1]):
-				shown[-1] = 0.0
-				shown[-2] = 0.0
 		for q in end - start:
 			if is_fall(
 				level[start + q] - level[start + q + 1], along[start + q + 1] - along[start + q]
 			):
 				continue  # Falls draws the water there
-			for k: int in [0, 2, 1, 1, 2, 3]:
-				var v := q * 2 + k
-				st.set_normal(Vector3.UP)
-				st.set_uv(uvs[v])
-				st.set_uv2(Vector2(speed[start + q + (k >> 1)], halves[q + (k >> 1)]))
-				st.set_color(Color(1.0, 1.0, 1.0, shown[v]))
-				st.add_vertex(verts[v])
-		out.append(st.commit())
+			var v := q * 2
+			var corners: Array[Dictionary] = []
+			for k in 4:
+				var flow := Vector2(speed[start + q + (k >> 1)], halves[q + (k >> 1)])
+				corners.append({"at": verts[v + k], "uv": uvs[v + k], "flow": flow})
+			_ribbon_quad(st, corners, lakes_here, ends)
+		var mesh := st.commit()
+		if mesh.get_surface_count() > 0:  # not all of it inside a lake
+			out.append(mesh)
 		start = end
 	return out
 
 
-## The outline of the lake that holds `at` at about `level`; empty: none.
-func _lake_around(at: Vector2, level: float) -> PackedVector2Array:
+## The lakes a river with points `c` and these widths touches: {level,
+## outline, deep: the part farther than MOUTH_M behind the shore}.
+func _lakes_along(c: PackedVector2Array, width: PackedFloat32Array, bank_m: float) -> Array:
+	var box := Rect2(c[0], Vector2.ZERO)
+	var wide := 0.0
+	for i in c.size():
+		box = box.expand(c[i])
+		wide = maxf(wide, width[i])
+	box = box.grow(wide * 0.5 + bank_m)
+	var out := []
 	for lake in _lakes:
-		if (
-			absf(float(lake.level) - level) < MOUTH_LEVEL_M
-			and Geometry2D.is_point_in_polygon(at, lake.polygon)
-		):
-			return lake.polygon
-	return PackedVector2Array()
+		var around := Rect2(lake.polygon[0], Vector2.ZERO)
+		for p: Vector2 in lake.polygon:
+			around = around.expand(p)
+		if box.intersects(around):
+			var deep := Geometry2D.offset_polygon(lake.polygon, -MOUTH_M)
+			out.append(
+				{"level": float(lake.level), "outline": lake.polygon, "deep": deep, "box": around}
+			)
+	return out
+
+
+## One stretch of a ribbon between its `corners` {at, uv, flow}: left and right
+## here, then there. By a lake it is cut into a grid; what the lake covers
+## anyway is left out.
+func _ribbon_quad(
+	st: SurfaceTool, corners: Array[Dictionary], lakes_here: Array, ends: Array[Vector2]
+) -> void:
+	var box := Rect2(_on_map(corners[0].at), Vector2.ZERO)
+	for k in range(1, 4):
+		box = box.expand(_on_map(corners[k].at))
+	var near := lakes_here.filter(
+		func(l: Dictionary) -> bool:
+			return box.intersects(l.box) and absf(float(l.level) - corners[0].at.y) < MOUTH_LEVEL_M
+	)
+	var across := 1
+	var down := 1
+	if not near.is_empty():
+		across = ceili((corners[0].at as Vector3).distance_to(corners[1].at) / MOUTH_CELL_M)
+		down = ceili((corners[0].at as Vector3).distance_to(corners[2].at) / MOUTH_CELL_M)
+	var points: Array[Dictionary] = []
+	for y in down + 1:
+		for x in across + 1:
+			var p := _between(corners, float(x) / across, float(y) / down)
+			p.shown = 1.0
+			for l: Dictionary in near:
+				p.shown = minf(p.shown, _share_by(_on_map(p.at), l, ends))
+			points.append(p)
+	for y in down:
+		for x in across:
+			var a := y * (across + 1) + x
+			var quad := [a, a + across + 1, a + 1, a + 1, a + across + 1, a + across + 2]
+			if quad.all(func(k: int) -> bool: return points[k].shown <= 0.0):
+				continue
+			for k: int in quad:
+				st.set_normal(Vector3.UP)
+				st.set_uv(points[k].uv)
+				st.set_uv2(points[k].flow)
+				st.set_color(Color(1.0, 1.0, 1.0, points[k].shown))
+				st.add_vertex(points[k].at)
+
+
+func _on_map(p: Vector3) -> Vector2:
+	var m := _world.world_to_map(p)
+	return Vector2(m.x, m.z)
+
+
+## The point `x` of the way across and `y` of the way down a stretch.
+static func _between(corners: Array[Dictionary], x: float, y: float) -> Dictionary:
+	var out := {}
+	for key: String in ["at", "uv", "flow"]:
+		var here: Variant = lerp(corners[0][key], corners[1][key], x)
+		out[key] = lerp(here, lerp(corners[2][key], corners[3][key], x), y)
+	return out
+
+
+## How much of a river shows at `m` beside the lake `l`; `ends`: of the river.
+func _share_by(m: Vector2, l: Dictionary, ends: Array[Vector2]) -> float:
+	for part: PackedVector2Array in l.deep:
+		if Geometry2D.is_point_in_polygon(m, part):
+			return 0.0
+	var share := 1.0
+	for end in ends:
+		if Geometry2D.is_point_in_polygon(end, l.outline):
+			share = minf(share, mouth_share(m, end, l.outline))
+			if m.distance_to(end) < 0.05:
+				return 0.0
+	if share >= 1.0 and Geometry2D.is_point_in_polygon(m, l.outline):
+		share = 1.0 - smoothstep(0.0, MOUTH_M, _shore_distance(m, l.outline))
+	return share
 
 
 ## 0..1: how much of a river that ends at `end` inside the lake `outline`

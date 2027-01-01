@@ -218,7 +218,9 @@ func test_build_makes_sea_lake_and_river_surfaces() -> void:
 	for dir: String in [WorldData.default_dir(), ContentDB.SAMPLE_ROOT + "/world"]:
 		if not _load(dir):
 			continue
+		var t0 := Time.get_ticks_msec()
 		_water.build(ImageTexture.new())
+		print("       %s: surfaces built in %d ms" % [dir, Time.get_ticks_msec() - t0])
 		check_eq(_water.sea.get_child_count(), 2, "sea grid and far ring")
 		check_eq(_water.lake_meshes.size(), _water.lakes().size(), "one mesh per lake")
 		check(_water.river_meshes.size() >= _water.rivers().size(), "river pieces")
@@ -232,7 +234,13 @@ func test_build_makes_sea_lake_and_river_surfaces() -> void:
 			var arr := node.mesh.surface_get_arrays(0)
 			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
+			var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			var seen := {}
 			for k in verts.size():
+				# the grid at a mouth has points inside the ribbon and many on its edge
+				if absf(absf(uv[k].x) - uv2[k].y) > 1e-3 or seen.has(verts[k].snappedf(2.0)):
+					continue
+				seen[verts[k].snappedf(2.0)] = true
 				if _at_a_crest(verts[k]) or _at_a_join(verts[k]):
 					continue  # no banks there, or those of another stream
 				points += 1
@@ -247,6 +255,9 @@ func test_build_makes_sea_lake_and_river_surfaces() -> void:
 				var allowed := maxf(0.05, 0.35 * _fall_at(v))
 				if inward != -INF and absf(inward - v.y) > allowed:
 					off_level += 1
+					print(
+						"       off level at %s: %.2f, %.2f" % [_world.world_to_map(v), inward, v.y]
+					)
 				if _water.kind_at(v.lerp(_ribbon_centre(v), 0.05)) == &"":
 					off_ribbon += 1 if inward != -INF else 0
 				var sp := uv2[k].x
@@ -276,25 +287,27 @@ func test_a_river_fades_out_inside_the_lake_it_meets() -> void:
 		if not _load(dir):
 			continue
 		_water.build(ImageTexture.new())
-		var bank := float(ContentDB.tuning("water").get("bank_m", 0.0))
-		var hard := 0
-		for r in _water.rivers():
-			for i: int in [0, r.centre.size() - 1]:
-				if _water._lake_around(r.centre[i], r.level[i]).is_empty():
+		var twice := 0
+		var inside := 0
+		for node in _water.river_meshes:
+			var arr := node.mesh.surface_get_arrays(0)
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var colours: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+			for k in verts.size():
+				var m := _world.world_to_map(verts[k])
+				var at := Vector2(m.x, m.z)
+				if not _in_a_lake(at, verts[k].y):
 					continue
-				var most := 0.0
-				var found := 0
-				var at := _world.map_to_world(Vector3(r.centre[i].x, 0.0, r.centre[i].y))
-				for node in _water.river_meshes:
-					var arr := node.mesh.surface_get_arrays(0)
-					var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-					for k in verts.size():
-						var off := Vector2(verts[k].x - at.x, verts[k].z - at.z).length()
-						if absf(off - r.width[i] * 0.5 - bank) < 0.01:
-							found += 1
-							most = maxf(most, (arr[Mesh.ARRAY_COLOR] as PackedColorArray)[k].a)
-				hard += int(most > 0.01 or found == 0)
-		check_eq(hard, 0, "%s: rivers that end in a lake with an edge" % dir)
+				inside += 1
+				for l: Dictionary in _water.lakes():
+					if (
+						Geometry2D.is_point_in_polygon(at, l.polygon)
+						and Water._shore_distance(at, l.polygon) > Water.MOUTH_M + 0.5
+					):
+						twice += int(colours[k].a > 0.01)
+		if dir == WorldData.default_dir():
+			check(inside > 0, "%s: some river runs into a lake" % dir)
+		check_eq(twice, 0, "%s: river drawn on top of a lake" % dir)
 
 
 func test_the_sea_follows_the_camera_in_quad_steps() -> void:
