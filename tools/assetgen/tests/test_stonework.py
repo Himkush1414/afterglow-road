@@ -110,6 +110,19 @@ class Stonework(unittest.TestCase):
         ways = [[0.1 * k, -0.08, side] for k in range(-5, 6) for side in (-1, 1)]
         self.assertTrue(all(first_faces_look_back(shell, [0, 10.6, 0], ways)))
 
+    def test_a_bridge_can_be_broken_at_its_edge_and_still_be_crossed(self):
+        part = {"kind": "bridge", "length_m": 60, "wide_m": 12, "deck": 9, "ends": 6, "foot": -2, "arches": [[15, 9, 1], [45, 9, 1]],
+                "bites": [[30, 1, 4, 3]], "rail_gone": [[10, 20, -1]]}
+        for near in (True, False):
+            shell = stonework.build(model(part), near)["all"]
+            down = lambda x, z, shell=shell: 20 - hits(shell, [x, 20, z], [0, -1, 0])[0]  # noqa: E731
+            whole = down(0, 0)
+            self.assertAlmostEqual(whole, 9, delta=0.1)
+            self.assertLess(down(0.1, 5.0), whole - 1.0)  # torn out on this side
+            self.assertGreater(down(0.1, -5.0), whole - 0.1)  # not on the other
+            self.assertTrue(all(first_faces_look_back(shell, [x, 20, z], [[0.01, -1, 0.01]])[0] for x in np.arange(-4, 4, 0.37) for z in (2.3, 3.4, 4.6, 5.8)))
+        self.assertLess(down(-15.0, -5.7), 9.1)  # no rail here
+
     def test_one_can_walk_and_look_under_a_bridge(self):
         for near in (True, False):
             shell = stonework.build(model(BRIDGE), near)["all"]
