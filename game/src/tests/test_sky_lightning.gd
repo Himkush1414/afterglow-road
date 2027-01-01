@@ -125,3 +125,17 @@ func test_bad_ranges_refused() -> void:
 func _run(seconds: float) -> void:
 	for i in int(seconds / DT):
 		_l.advance(DT)
+
+
+func test_clouds_light_up_and_go_dark_again() -> void:
+	_l.sky = ShaderMaterial.new()
+	_l.strike(90.0, float(CFG.distance_min_m))
+	_l.advance(0.001)
+	var near := float(_l.sky.get_shader_parameter("flash"))
+	check(near > 0.5, "a strike close by: %.2f" % near)
+	check((_l.sky.get_shader_parameter("flash_dir") as Vector3).x > 0.5, "in the east")
+	_l.advance(10.0)
+	check_eq(_l.sky.get_shader_parameter("flash"), 0.0, "dark again")
+	_l.strike(90.0, float(CFG.distance_max_m))
+	_l.advance(0.001)
+	check(float(_l.sky.get_shader_parameter("flash")) < near, "a far one is weaker")
