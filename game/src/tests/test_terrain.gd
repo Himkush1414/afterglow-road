@@ -225,3 +225,12 @@ func test_far_plants_start_where_the_near_ones_end() -> void:
 	check_eq(cover[0], Vector4.ZERO, "a layer without plants stays bare")
 	check(absf(cover[1].w - 0.6) < 0.001, "the share of the second: %s" % cover[1])
 	check_eq(Terrain.cover_params(["a"], {}, 40).cover_to_m, 0.0, "off without data")
+
+
+func test_a_picture_with_mipmaps_is_used_as_it_is() -> void:
+	var img := Image.create_empty(16, 16, false, Image.FORMAT_RGB8)
+	var plain := ImageTexture.create_from_image(img)
+	var made := Terrain.with_mipmaps(plain)
+	check(made != plain, "a copy")
+	check(made.get_image().has_mipmaps(), "that has them")
+	check_eq(Terrain.with_mipmaps(made), made, "no second copy")
