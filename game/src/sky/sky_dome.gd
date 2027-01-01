@@ -27,6 +27,10 @@ const MIST_EDGE_M := 60.0
 ## clouds.
 const OVERCAST_GREY := 0.85
 const OVERCAST_DIM := 0.2
+## Seeing no farther than this (metres) is thick fog; from the second on none.
+const FOG_BRIGHT := 0.8
+const FOG_FULL_M := 250.0
+const FOG_NONE_M := 1200.0
 ## Values blended by the shader, without their prev_/next_ prefix.
 ## Sky brightness (linear) at which bounced light starts to have its own
 ## colour, and from which it has all of it.
@@ -352,6 +356,8 @@ func show_minute(gmin: int) -> void:
 		mist.light(_hours(gmin), cloud_cover, mist_allowed, now)
 	if far_clouds != null:
 		far_clouds.light(_hours(gmin), cloud_cover, false, now)
+		# Nobody sees them through thick fog.
+		far_clouds.visible = far_clouds.visible and thick_fog(visibility_m) < 0.5
 	updates += 1
 	if gmin % MEASURE_EVERY_GMIN == 0:
 		_measure_time.call_deferred()
@@ -515,6 +521,13 @@ static func haze_colour(horizon: Color, zenith: Color) -> Color:
 	return horizon.lerp(zenith, HAZE_SKY)
 
 
+## How thick the fog is, 0 .. 1: none when one sees FOG_NONE_M far.
+static func thick_fog(visibility: float) -> float:
+	if visibility <= 0.0:
+		return 0.0
+	return 1.0 - smoothstep(FOG_FULL_M, FOG_NONE_M, visibility)
+
+
 ## The colour `c` of far air under clouds as dark as `darkness`: the cool grey
 ## of the clouds, as bright as before.
 static func rain_grey(c: Color, darkness: float) -> Color:
@@ -576,7 +589,12 @@ func _apply_fog(now: Dictionary, hours: float) -> void:
 	var air := haze_colour(now.horizon, now.zenith)
 	if _air.has("haze"):
 		air = AreaLooks.tinted(air, _air.haze, float(_air.haze_tint), float(_air.haze_gain))
-	air = rain_grey(air, cloud_darkness)
+	var thick := thick_fog(visibility_m)
+	air = rain_grey(air, maxf(cloud_darkness, thick))
+	# Light wanders about in fog: by day it is brighter than far hills.
+	if thick > 0.0:
+		var day := smoothstep(0.0, 0.4, (now.sun_dir as Vector3).y)
+		air = (air.srgb_to_linear() * (1.0 + FOG_BRIGHT * thick * day)).linear_to_srgb()
 	environment.fog_light_color = place_haze.colour(air)
 	environment.fog_light_energy = 1.0
 	environment.fog_aerial_perspective = 0.0

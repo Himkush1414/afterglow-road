@@ -26,7 +26,7 @@ uniform float ring_from = 1.24;
 uniform float world_day = 0.4;
 uniform float world_night = 0.55;
 // How much the air low over the land hides of them, and how it reddens them.
-uniform float world_haze = 0.03;
+uniform float world_haze = 0.09;
 uniform vec3 world_redden = vec3(0.75, 1.0, 1.45);
 
 float ring_lod(float pixel, float size, float slant, float outer) {
@@ -35,8 +35,11 @@ float ring_lod(float pixel, float size, float slant, float outer) {
 }
 
 // The world `i` along `dir`: colour times opacity, and opacity. `pixel` is the
-// angle one pixel covers.
-vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turned, float pixel) {
+// angle one pixel covers. `hides`: how much of the sky behind is gone; a little
+// more than the ball, or stars at its rim would look like bumps.
+vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turned, float pixel,
+		out float hides) {
+	hides = 0.0;
 	vec3 c = normalize(mix(prev_worlds[i].xyz, next_worlds[i].xyz, w));
 	float s = world_shape[i].x;
 	float outer = world_air[i].w;
@@ -51,6 +54,7 @@ vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turne
 	vec3 col = vec3(0.0);
 	float a = clamp((s - ang) / pixel + 0.5, 0.0, 1.0);
 	float b = dot(dir, c);
+	hides = clamp((s - ang) / pixel + 3.0, 0.0, 1.0);
 	float hit = b - sqrt(max(b * b - (1.0 - size * size), 0.0));
 	float sunny_side = dot(c, sun_dir);
 	if (a > 0.0) {
@@ -124,21 +128,27 @@ vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turne
 			a = mix(a, 1.0, ring.a);
 		}
 	}
+	hides = max(hides, a);
 	return vec4(col * world_shape[i].w, a);
 }
 
-// Puts all worlds before `col`, which already has the stars; `air` is the sky
-// without them: it shines in front of a world as it does in front of the moon.
-vec3 with_worlds(vec3 col, vec3 air, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turned,
+// Puts all worlds before `col`, which already has the stars; `starless` is the
+// same without them, and `air` the sky alone: it shines in front of a world as
+// it does in front of the moon.
+vec3 with_worlds(vec3 col, vec3 starless, vec3 air, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turned,
 		float pixel) {
 	if (dir.y < -0.05) {
 		return col;
 	}
 	float strength = mix(world_night, world_day, smoothstep(-0.14, 0.12, sun_dir.y));
-	vec3 clear = exp(-world_redden * world_haze / (max(dir.y, 0.0) + 0.012)) * strength;
+	vec3 clear = exp(-world_redden * world_haze / (max(dir.y, 0.0) + 0.03)) * strength;
+	float taken = 0.0;
 	for (int i = 0; i < world_count; i++) {
-		vec4 b = world_at(i, dir, w, sun_dir, pole_dir, turned, pixel);
-		col = mix(col, air, b.a) + b.rgb * clear;
+		float hides;
+		vec4 b = world_at(i, dir, w, sun_dir, pole_dir, turned, pixel, hides);
+		// Before another world there are no stars to hide.
+		col = mix(mix(col, starless, hides * (1.0 - taken)), air, b.a) + b.rgb * clear;
+		taken = max(taken, b.a);
 	}
 	return col;
 }
