@@ -151,6 +151,9 @@ var _glow := {}
 var _looked := Vector3.ZERO
 var _turn := 0.0
 var _turn_shown := 0.0
+## Strength of the sun rays now, and the density of the fog without them.
+var _rays := 0.0
+var _fog_density := 0.0
 var _glow_azimuth := -1000.0
 var _glow_end := -1000.0
 
@@ -273,6 +276,8 @@ func _adapt(delta: float, eye: Vector3) -> void:
 	var factor := eye_light.factor(delta, eye, smoothstep(0.03, 0.25, sun.y))
 	if place_haze.follow(delta, eye):
 		_apply_fog(_next, _hours(_shown_gmin))
+	if environment.volumetric_fog_enabled and _rays > 0.0:
+		_rays_in_wood()
 	environment.tonemap_exposure = (
 		float(_env.exposure) * factor * place_haze.light() * float(_air.exposure)
 	)
@@ -687,7 +692,8 @@ func _apply_rays(sun_dir: Vector3) -> void:
 	environment.fog_sun_scatter = k * float(cfg.get("scatter", 0.0))
 	if not environment.volumetric_fog_enabled or cfg.is_empty():
 		return
-	environment.volumetric_fog_density += k * float(cfg.density)
+	_rays = k
+	_fog_density = environment.volumetric_fog_density
 	environment.volumetric_fog_albedo = environment.volumetric_fog_albedo.lerp(
 		Color.html(cfg.colour), k
 	)
@@ -695,7 +701,16 @@ func _apply_rays(sun_dir: Vector3) -> void:
 	environment.volumetric_fog_length = float(cfg.length_m)
 	environment.volumetric_fog_ambient_inject = k * float(cfg.sky_energy)
 	environment.volumetric_fog_sky_affect = float(cfg.get("sky_affect", 1.0))
-	_lights.sun.light_volumetric_fog_energy = lerpf(1.0, float(cfg.sun_energy), k)
+	_rays_in_wood()
+
+
+## Under trees the rays are "wood" times as strong: between trunks one sees them
+## as shafts, on open land they would only wash out the view.
+func _rays_in_wood() -> void:
+	var cfg: Dictionary = _env.get("rays", {})
+	var wood := lerpf(1.0, float(cfg.get("wood", 1.0)), eye_light.used_to)
+	environment.volumetric_fog_density = _fog_density + _rays * float(cfg.density) * wood
+	_lights.sun.light_volumetric_fog_energy = lerpf(1.0, float(cfg.sun_energy) * wood, _rays)
 
 
 ## Tone mapping AgX, exposure and white, glow, and the ambient floor

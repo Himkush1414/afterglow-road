@@ -2290,6 +2290,11 @@
 						"scatter": {
 							"type": "number",
 							"min": 0
+						},
+						"wood": {
+							"type": "number",
+							"min": 0,
+							"optional": true
 						}
 					}
 				}
