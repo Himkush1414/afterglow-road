@@ -13,6 +13,9 @@ extends Node3D
 ## The strongest world has its full shadows when it is so many times as bright
 ## as the second.
 const CLEAR_LEAD := 1.5
+## A planet is wide: what shines mirrors it as a soft patch, not as a hot spot
+## like the sun.
+const PLANET_GLINT := 0.12
 
 var errors: PackedStringArray = []
 var sun: DirectionalLight3D
@@ -136,6 +139,8 @@ func _apply_worlds(gmin: float, sun_dir: Vector3, sun_e: float) -> void:
 	moon.light_energy = float(night.first) * open
 	moon.light_color = night.colours[0]
 	moon.shadow_opacity = night.shadow
+	moon.light_specular = PLANET_GLINT
+	second.light_specular = 0.0
 	second.light_energy = float(night.second) * open
 	second.light_color = night.colours[1]
 	moon.visible = moon.light_energy > 0.0 or not sun.shadow_enabled
