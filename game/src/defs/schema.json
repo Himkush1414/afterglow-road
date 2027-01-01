@@ -5560,6 +5560,41 @@
 							"min": 0,
 							"max": 1,
 							"optional": true
+						},
+						"beds": {
+							"type": "list",
+							"optional": true,
+							"of": {
+								"type": "object",
+								"fields": {
+									"at": {
+										"type": "list",
+										"min_len": 2,
+										"of": {
+											"type": "number"
+										}
+									},
+									"r_m": {
+										"type": "number",
+										"min": 1
+									},
+									"from": {
+										"type": "number",
+										"min": 0,
+										"max": 1
+									},
+									"to": {
+										"type": "number",
+										"min": 0,
+										"max": 1
+									},
+									"more": {
+										"type": "number",
+										"min": 0,
+										"optional": true
+									}
+								}
+							}
 						}
 					}
 				},

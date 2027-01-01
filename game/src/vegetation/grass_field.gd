@@ -29,6 +29,8 @@ extends Node3D
 ## freed (FREED). A change of the holes rebuilds the cells it touches and
 ## swaps them in when done, so they never go bare.
 
+## How far the kinds of a bed of flowers run into each other.
+const BED_MIX := 0.7
 ## Sub-cell side in metres (one mask texel, 04 §2).
 const SUB_M := 4.0
 ## 16 floats per instance: a 3 x 4 transform, then custom data
@@ -214,7 +216,7 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 		)
 	_seed = int(cfg.get("seed", 0))
 	_far_m = float(cfg.get("far_m", INF))
-	_drifts = FlowerDrifts.create(cfg.get("drifts", {}))
+	_drifts = FlowerDrifts.create(cfg.get("drifts", {}), world.corner_m)
 	var params: Dictionary = cfg.get("shader", {})
 	_fade_band = maxf(float(params.fade_band), 0.0) if params.has("fade_band") else -1.0
 	var stretches: Dictionary = cfg.get("patches", {})
@@ -425,10 +427,15 @@ func _build_cell(
 			var weight_sum := expect
 			expect *= area * _mult * lushness(origin.x + x0, origin.z + z0)
 			var drift := 0.0
+			var bed := []
 			if _drifts != null:
 				var on_map := _world.world_to_grid(origin + Vector3(x0 + 1.0, 0.0, z0 + 1.0))
 				drift = _drifts.at(on_map.x, on_map.z)
-				expect *= _drifts.grown(on_map.x, on_map.z)
+				var grown := _drifts.grown(on_map.x, on_map.z)
+				bed = _drifts.bed_at(on_map.x, on_map.z)
+				if not bed.is_empty():
+					grown = lerpf(grown, float(bed[1].get("more", 1.0)), bed[0])
+				expect *= grown
 			var n := floori(expect)
 			if rng.randf() < expect - n:
 				n += 1
@@ -452,7 +459,10 @@ func _build_cell(
 				var sums := _share_sum[li]
 				if sums.is_empty():
 					continue
-				if _drifts != null:
+				if not bed.is_empty():
+					share = fposmod(drift + (share - 0.5) * BED_MIX, 1.0)
+					share = lerpf(float(bed[1].from), float(bed[1].to), share)
+				elif _drifts != null:
 					share = fposmod(drift + (share - 0.5) * _drifts.mix, 1.0)
 				share *= sums[sums.size() - 1]
 				var e := 0

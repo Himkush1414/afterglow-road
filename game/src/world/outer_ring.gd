@@ -99,7 +99,7 @@ func _paint(mat: ShaderMaterial, world: WorldData, cfg: Dictionary) -> void:
 	if fields.is_empty():
 		return
 	var sets := FlowerDrifts.shader_sets(
-		[ContentDB.tuning("bloom"), ContentDB.tuning("field_bloom")]
+		[ContentDB.tuning("bloom"), ContentDB.tuning("field_bloom")], world.corner_m
 	)
 	for key: String in sets:
 		mat.set_shader_parameter(key, sets[key])
