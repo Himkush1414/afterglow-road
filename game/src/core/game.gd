@@ -611,6 +611,7 @@ func _begin(new_slot: String) -> void:
 	if not lightning.configure(ContentDB.tuning("lightning")):
 		Log.error("lightning", "; ".join(lightning.errors))
 	weather.lightning = lightning
+	lightning.sky = sky_dome.material
 	SaveGame.register_section("ids", func() -> Variant: return {"next": Ids.counter()}, _load_ids)
 	SaveGame.register_section("weather", weather.save_data, weather.load_data)
 	SaveGame.meta_source = _meta

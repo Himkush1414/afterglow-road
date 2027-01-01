@@ -101,6 +101,10 @@ uniform float cloud_volume_m = 0.0;
 // At night: where the brightest world stands, and its light on the clouds.
 uniform vec3 night_lamp_dir = vec3(0.0, 1.0, 0.0);
 uniform vec3 night_lamp = vec3(0.0);
+// Lightning inside the clouds: where it strikes, and how bright it is now.
+uniform vec3 flash_dir = vec3(0.0, 1.0, 0.0);
+uniform float flash = 0.0;
+uniform vec3 flash_colour : source_color = vec3(0.72, 0.80, 1.0);
 // How much of a cloud's middle the big billows fill, how deep the small ones
 // eat into its surface, and how firm it is.
 uniform float cloud_fill = 1.0;
@@ -242,6 +246,9 @@ vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light
 	// Far clouds need less: nobody can see the folds.
 	bool sharp = lod < 3.2;
 	int taps = sharp ? 3 : 2;
+	// Brightest round the strike; a little of it goes through all clouds.
+	float near_strike = max(dot(dir, normalize(flash_dir)), 0.0);
+	vec3 struck = flash_colour * flash * (0.9 * pow(near_strike, 40.0) + 0.35 * pow(near_strike, 7.0) + 0.05);
 	vec3 light = vec3(0.0);
 	float through = 1.0;
 	bool inside = false;
@@ -282,6 +289,8 @@ vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light
 		// The light of the sky reaches less far into the folds.
 		float open = cloud_volume_m > 0.0 ? 0.55 + 0.45 * deep.y : 1.0;
 		vec3 here = sun_light * direct + mix(low_light, sky_light, 0.35 + 0.65 * h) * open;
+		// Thin parts let the glow out, thick ones stand dark before it.
+		here += struck * (1.15 - 0.85 * smoothstep(0.1, 1.0, d)) * (0.4 + 0.6 * deep.y);
 		float stays = exp(-d * cloud_loss * way);
 		light += through * (1.0 - stays) * here;
 		through *= stays;
@@ -606,6 +615,8 @@ void sky() {
 	if (world_count > 0) {
 		// Clouds are not drawn down to the horizon; a closed sky hides what is there.
 		float seen = 1.0 - smoothstep(0.5, 0.9, cover) * (1.0 - smoothstep(0.08, 0.2, dir.y));
+		// Through the gaps of a storm they would look like fires.
+		seen *= 1.0 - smoothstep(0.35, 0.7, dark);
 		if (seen > 0.0) {
 			col = mix(col, with_worlds(col, starless, air, dir, w, sun_dir, normalize(pole), star_angle, pixel), seen);
 		}

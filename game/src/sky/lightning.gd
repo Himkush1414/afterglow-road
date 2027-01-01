@@ -12,6 +12,8 @@ signal flashed(azimuth_deg: float, distance_m: float)
 ## The strike's sound arrives now.
 signal thunder(distance_m: float)
 
+## Light of a strike close by on the clouds round it.
+const CLOUD_GLOW := 1.6
 const BOLT_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
@@ -76,7 +78,10 @@ var next_strike_s := INF
 var azimuth_deg := 0.0
 var distance_m := 0.0
 
+## The material of the sky whose clouds light up (null: none).
+var sky: ShaderMaterial = null
 var _cfg := {}
+var _clouds_lit := false
 var _flash_start := -INF
 ## [due time, distance] of thunder still on its way.
 var _thunder: Array[Vector2] = []
@@ -208,6 +213,7 @@ func _show() -> void:
 	light.visible = e > 0.0
 	var shine := bolt_glow(time_s - _flash_start)
 	bolt.visible = shine > 0.0
+	_light_clouds(shine)
 	if e <= 0.0 and shine <= 0.0:
 		return
 	(bolt.material_override as ShaderMaterial).set_shader_parameter("glow", shine)
@@ -227,6 +233,16 @@ func _show() -> void:
 		bolt.global_transform = xf
 	else:
 		bolt.transform = xf
+
+
+## The clouds of the sky glow round the strike, stronger the nearer it is.
+func _light_clouds(shine: float) -> void:
+	if sky == null or (shine <= 0.0 and not _clouds_lit):
+		return
+	_clouds_lit = shine > 0.0
+	var near := 1.0 - 0.7 * clampf(distance_m / maxf(float(_cfg.distance_max_m), 1.0), 0.0, 1.0)
+	sky.set_shader_parameter("flash_dir", toward_flash())
+	sky.set_shader_parameter("flash", CLOUD_GLOW * shine * near)
 
 
 func _interval() -> float:
