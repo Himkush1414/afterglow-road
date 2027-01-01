@@ -231,7 +231,8 @@ func _setup_surface(world: WorldData) -> bool:
 	}
 	p.merge(patch_params(layers, cfg.get("patches", [])))
 	p.merge(cover_params(layers, cfg.get("cover", {}), Quality.value("grass_radius_m")))
-	p.merge(FlowerDrifts.shader_sets([ContentDB.tuning("bloom"), ContentDB.tuning("field_bloom")]))
+	var flowers: Array[Dictionary] = [ContentDB.tuning("bloom"), ContentDB.tuning("field_bloom")]
+	p.merge(FlowerDrifts.shader_sets(flowers, world.corner_m))
 	for key: String in p:
 		_material.set_shader_parameter(key, p[key])
 	if not arrays.is_empty():

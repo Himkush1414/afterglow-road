@@ -75,6 +75,25 @@ func test_two_fields_lie_side_by_side_for_the_shader() -> void:
 	check_near((p.drift_far as Vector2).y, 0.3, 1e-6, "as before unless it is set")
 
 
+func test_a_bed_lies_where_the_map_says_and_fades_at_its_edge() -> void:
+	var bed := {"at": [100.0, 200.0], "r_m": 50.0, "from": 0.2, "to": 0.6, "more": 2.0}
+	var cfg := {"biomes": [1], "size_m": 400.0, "mix": 0.1, "ground_share": 0.5, "beds": [bed]}
+	var d := FlowerDrifts.create(cfg, -1000.0)
+	var mid: Array = d.bed_at(1100.0, 1200.0)
+	if check_eq(mid.size(), 2, "positions are counted from the corner"):
+		check_near(mid[0], 1.0, 0.001, "all of it in the middle")
+		check_eq(mid[1].more, 2.0)
+	check(d.bed_at(1100.0, 1246.0)[0] < 0.5, "less at the edge")
+	check(d.bed_at(1100.0, 1251.0).is_empty(), "none outside")
+	check(d.bed_at(100.0, 200.0).is_empty(), "not where the corner is left out")
+	check_eq(cfg.beds[0].at, [100.0, 200.0], "the data stays as it is")
+	var sets: Array[Dictionary] = [{}, {"drifts": cfg, "types": {}, "layers": {}}]
+	var p := FlowerDrifts.shader_sets(sets, -1000.0)
+	check_eq(p.drift_beds[0], Vector4(1100.0, 1200.0, 50.0, 1.0), "the ground has it at the place")
+	check_eq(p.drift_bed_kinds[0], Vector2(0.2, 0.6))
+	check_eq(p.drift_beds.size(), FlowerDrifts.BEDS, "room for all")
+
+
 func test_a_field_grows_in_its_biome_only_and_one_kind_to_a_patch() -> void:
 	var world := WorldData.new()
 	check(world.load_dir(ContentDB.SAMPLE_ROOT + "/world"))

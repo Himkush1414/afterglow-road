@@ -18,6 +18,9 @@ const FINE_SIZE := 0.37
 const OPEN_SIZES := Vector2(0.71, 0.13)
 const OPEN_ROUGH := 0.3
 const OPEN_EDGE := 0.09
+## Beds the shaders have room for, and the share of its radius in which one ends.
+const BEDS := 4
+const BED_EDGE := 0.3
 
 static var _noise := PackedByteArray()
 
@@ -29,10 +32,14 @@ var size_m := 400.0
 var mix := 0.1
 ## About this share of the land has no flowers.
 var open := 0.0
+## Places with flowers of their own choice: {"at" [x, z], "r_m", "from", "to"
+## (the kinds whose share lies between them), "more" times as many}.
+var beds: Array = []
 
 
 ## From the "drifts" object of a ground-cover tuning; null without one.
-static func create(cfg: Dictionary) -> FlowerDrifts:
+## `corner_m`: map coordinate of the corner positions are counted from.
+static func create(cfg: Dictionary, corner_m := 0.0) -> FlowerDrifts:
 	if cfg.is_empty():
 		return null
 	var d := FlowerDrifts.new()
@@ -40,6 +47,10 @@ static func create(cfg: Dictionary) -> FlowerDrifts:
 	d.size_m = float(cfg.size_m)
 	d.mix = float(cfg.mix)
 	d.open = float(cfg.get("open_share", 0.0))
+	for bed: Dictionary in cfg.get("beds", []):
+		var moved := bed.duplicate()
+		moved.at = [float(bed.at[0]) - corner_m, float(bed.at[1]) - corner_m]
+		d.beds.append(moved)
 	if _noise.is_empty():
 		var image := Terrain.noise_image()
 		image.clear_mipmaps()
@@ -63,6 +74,15 @@ func grown(x: float, z: float) -> float:
 	return smoothstep(open - OPEN_EDGE, open + OPEN_EDGE, lerpf(broad, rough, OPEN_ROUGH))
 
 
+## The bed at map position (x, z): [how much of it, 0..1, the bed], or [].
+func bed_at(x: float, z: float) -> Array:
+	for bed: Dictionary in beds:
+		var off := Vector2(x - float(bed.at[0]), z - float(bed.at[1])).length() / float(bed.r_m)
+		if off < 1.0:
+			return [smoothstep(1.0, 1.0 - BED_EDGE, off), bed]
+	return []
+
+
 ## The noise as a texture unit reads it: linear between texels, repeating.
 static func _sample(u: float, v: float, channel: int) -> float:
 	var px := Terrain.NOISE_PX
@@ -82,7 +102,7 @@ static func _sample(u: float, v: float, channel: int) -> float:
 
 
 ## Numbers for the terrain shader from up to SETS tuning groups, side by side.
-static func shader_sets(cfgs: Array[Dictionary]) -> Dictionary:
+static func shader_sets(cfgs: Array[Dictionary], corner_m := 0.0) -> Dictionary:
 	var sets: Array[Dictionary] = []
 	for i in SETS:
 		sets.append(shader_params(cfgs[i] if i < cfgs.size() else {}))
@@ -94,6 +114,17 @@ static func shader_sets(cfgs: Array[Dictionary]) -> Dictionary:
 		out[key] = Vector2i(int(sets[0][key]), int(sets[1][key]))
 	for key: String in ["drift_size_m", "drift_mix", "drift_share", "drift_far"]:
 		out[key] = Vector2(float(sets[0].get(key, 1.0)), float(sets[1].get(key, 1.0)))
+	var places := PackedVector4Array()
+	var ends := PackedVector2Array()
+	for i in mini(cfgs.size(), SETS):
+		for bed: Dictionary in cfgs[i].get("drifts", {}).get("beds", []):
+			var at := Vector2(float(bed.at[0]), float(bed.at[1])) - Vector2.ONE * corner_m
+			places.append(Vector4(at.x, at.y, float(bed.r_m), i))
+			ends.append(Vector2(float(bed.from), float(bed.to)))
+	places.resize(BEDS)
+	ends.resize(BEDS)
+	out.drift_beds = places
+	out.drift_bed_kinds = ends
 	out.drift_open = Vector2(sets[0].get("drift_open", 0.0), sets[1].get("drift_open", 0.0))
 	return out
 
