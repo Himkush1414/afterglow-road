@@ -56,6 +56,10 @@ vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turne
 	float b = dot(dir, c);
 	hides = clamp((s - ang) / pixel + 3.0, 0.0, 1.0);
 	float hit = b - sqrt(max(b * b - (1.0 - size * size), 0.0));
+	// A ball lit straight from behind us looks flat. Large worlds are then lit a
+	// little from the side, so that one sees how round they are.
+	vec3 side = normalize(cross(pole_dir, c));
+	sun_dir = normalize(sun_dir + side * gas * 1.15 * smoothstep(0.2, -0.8, dot(c, sun_dir)));
 	float sunny_side = dot(c, sun_dir);
 	if (a > 0.0) {
 		vec3 n = normalize(dir * hit - c);
@@ -85,7 +89,7 @@ vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turne
 		// Ground goes dark at once where the sun sets; clouds fade slowly.
 		float rock = pow(max(dot(ground, sun_dir), 0.0), 0.75) * smoothstep(-0.03, 0.04, straight);
 		float soft = pow(clamp((straight + 0.16) / 1.16, 0.0, 1.0), 1.35);
-		float light = mix(rock, soft * mix(0.38, 1.0, pow(mu, 0.5)), gas);
+		float light = mix(rock, soft * mix(0.30, 1.0, pow(mu, 0.6)), gas);
 		if (outer > 0.0) {
 			// The rings throw their shadow on the ball.
 			float down = dot(sun_dir, axis);
@@ -101,14 +105,14 @@ vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turne
 		col = face.rgb * light;
 		// Its own air: a thin bright seam where one looks along it.
 		float seam = pow(1.0 - mu, 3.5) * smoothstep(-0.25, 0.55, straight);
-		col += world_air[i].rgb * seam * 0.55;
+		col += world_air[i].rgb * seam * mix(0.55, 1.0, gas);
 		col *= a;
 	}
 	// The glow of its air just outside the ball.
 	if (a < 1.0 && gas > 0.0) {
 		vec3 n = normalize(dir - c * b);
 		float over = max(ang - s, 0.0) / s;
-		col += world_air[i].rgb * (1.0 - a) * gas * 0.16 * exp(-over * 70.0)
+		col += world_air[i].rgb * (1.0 - a) * gas * 0.30 * exp(-over * 45.0)
 				* smoothstep(-0.2, 0.7, dot(n, sun_dir) + 0.4 * max(-sunny_side, 0.0));
 	}
 	if (outer > 0.0) {
