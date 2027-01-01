@@ -122,6 +122,13 @@ func moon_azimuth_deg(hours: float, p: float) -> float:
 	return _azimuth(_sun_hour_angle(hours) - 360.0 * p, float(_cfg.moon_declination_deg))
 
 
+## Unit vector toward a body that stands `elongation_deg` behind the sun on its
+## daily way (180: opposite the sun) at declination `dec_deg`.
+func body_direction(hours: float, elongation_deg: float, dec_deg: float) -> Vector3:
+	var h := _sun_hour_angle(hours) - elongation_deg
+	return SkyLights.direction(_elevation(h, dec_deg), _azimuth(h, dec_deg))
+
+
 ## Lit fraction of the moon's disc at phase `p`.
 static func moon_illumination(p: float) -> float:
 	return 0.5 * (1.0 - cos(TAU * p))

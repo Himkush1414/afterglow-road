@@ -57,6 +57,10 @@ uniform float meteor_chance = 0.55;
 uniform vec3 milky_normal = vec3(0.35, 0.2, 0.915);
 // Where along the band its bright heart lies, radians.
 uniform float milky_heart = 1.2;
+// A map of the far sky in star space instead of that band, and its light; the
+// stars gather where it is bright. 0: no map.
+uniform sampler2D deep_sky : source_color, filter_linear_mipmap, repeat_enable;
+uniform float deep_sky_light = 0.0;
 
 // Compass azimuth (radians) of the band's bright end.
 uniform float glow_azimuth = 0.785;
@@ -286,6 +290,8 @@ float noise3(vec3 p) {
 	return mix(a, b, f.z);
 }
 
+#include "res://shaders/common/sky_worlds.gdshaderinc"
+
 // One layer of stars: a candidate per cell of a 3-D grid, kept with the
 // probability `share`, moved onto the sphere; `size` is the radius in radians
 // of a middling one, never below about a pixel, or it would flicker. Most are
@@ -368,8 +374,14 @@ vec3 meteor(vec3 dir) {
 			* sin(PI * t / life) * 1.6;
 }
 
+vec4 far_sky(vec3 dir) {
+	vec2 at = vec2(atan(dir.x, dir.z) / (2.0 * PI) + 0.5, acos(clamp(dir.y, -1.0, 1.0)) / PI);
+	vec3 c = textureLod(deep_sky, at, 0.0).rgb;
+	return vec4(c * deep_sky_light, clamp(dot(c, vec3(0.9)), 0.0, 1.0));
+}
+
 vec3 night(vec3 dir) {
-	vec4 g = galaxy(dir);
+	vec4 g = deep_sky_light > 0.0 ? far_sky(dir) : galaxy(dir);
 	vec3 out_c = g.rgb;
 	vec4 share = mix(star_still, vec4(1.0), view_turn) * star_intensity;
 	out_c += star_layer(dir, 13.0, 0.10, 0.0017, 0.10, 0.0) * share.x * 3.4;
@@ -454,6 +466,7 @@ void sky() {
 	float glow_strength = mix(prev_glow, next_glow, w);
 
 	vec3 dir = EYEDIR;
+	float pixel = max(length(fwidth(dir)) * 0.6, 1e-5);
 #ifdef DEEP_CLOUDS
 	if (AT_HALF_RES_PASS) {
 		vec4 half_c = clouds(dir, sun_dir, sun_colour, zenith, horizon, cover, dark, FRAGCOORD.xy,
@@ -484,10 +497,14 @@ void sky() {
 		col += air_glow * air_glow_intensity * star_fade * exp(-pow((dir.y - 0.10) / 0.13, 2.0));
 	}
 
-	vec4 m = moon(dir, moon_dir, sun_dir);
 	// The air shines in front of the moon: its dark side hides the stars, but
 	// it is never darker than the sky around it.
-	col = mix(col, air + m.rgb, m.a * step(0.0, moon_dir.y + 0.02));
+	if (world_count > 0) {
+		col = with_worlds(col, air, dir, w, sun_dir, normalize(pole), star_angle, pixel);
+	} else {
+		vec4 m = moon(dir, moon_dir, sun_dir);
+		col = mix(col, air + m.rgb, m.a * step(0.0, moon_dir.y + 0.02));
+	}
 
 	float disc = smoothstep(radians(sun_radius_deg) * 1.1, radians(sun_radius_deg) * 0.9, ang);
 	col += sun_colour * sun_intensity * disc * step(-0.02, sun_dir.y);
