@@ -6,15 +6,18 @@ extends Node3D
 ## all meshes of its model as they are, each surface with the look named like its
 ## material; the look {"masonry": true, "moss": 0..1} is the stone of ruined houses,
 ## {"stonework": true, "moss", "tint", "gain"} that of very large buildings (tint_of;
-## "roof" {"tint", "gain"}: its slates). "far_model" is a simpler model of the same
-## shape that takes over "far_from_m" away; with "stream" the close-up one is only
-## loaded while the eye is near (NearModels). "burns" [[x, y, z, size], ...] are the
-## marks of great fires on stonework, in metres from its middle. "plants" lets plants
-## of the ground cover grow on and around an entry, "roof_m" is how far from its
-## middle its crown keeps the rain off. Data: landmarks.json of the content.
+## "roof" {"tint", "gain"}: its slates), {"cloth": true, "albedo", "long_m", "flies",
+## "behind_m"} cloth in the wind (cloth.gdshader), which stops nobody. "far_model" is
+## a simpler model of the same shape that takes over "far_from_m" away; with "stream"
+## the close-up one is only loaded while the eye is near (NearModels). "burns"
+## [[x, y, z, size], ...] are the marks of great fires on stonework, in metres from
+## its middle. "plants" lets plants of the ground cover grow on and around an entry,
+## "roof_m" is how far from its middle its crown keeps the rain off. Data:
+## landmarks.json of the content.
 
 const FILE := "landmarks.json"
 const FOLIAGE := "res://shaders/foliage.gdshader"
+const CLOTH := "res://shaders/cloth.gdshader"
 const TIERS := 3
 const TREE_KEYS := ["bark", "leaf", "height_m", "flex", "tiers_m"]
 ## So many marks of fire one mesh can show.
@@ -176,12 +179,17 @@ func _show(
 		if not shadow:
 			show.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			show.visibility_range_end_margin = seen.y * HOLD
+		var cloth := false
 		for k in found.mesh.get_surface_count():
 			var own := found.mesh.surface_get_material(k)
 			var look := own.resource_name if own != null else ""
 			if looks.has(look):
 				show.set_surface_override_material(k, looks[look])
-				if looks[look] is ShaderMaterial:
+				if item.looks[look].get("cloth", false):
+					cloth = true
+					# the wind carries it out of its own box
+					show.extra_cull_margin = found.mesh.get_aabb().size.length()
+				elif looks[look] is ShaderMaterial:
 					var moss := float(item.looks[look].get("moss", 0.0))
 					show.set_instance_shader_parameter("moss", moss)
 					if item.looks[look].has("tint"):
@@ -201,7 +209,7 @@ func _show(
 			shade.visibility_range_begin_margin = 0.0
 			shade.visibility_range_end = seen.x
 			node.add_child(shade)
-		if solid:
+		if solid and not cloth:
 			var body := StaticBody3D.new()
 			body.collision_layer |= Region.CLIFF_LAYERS  # it keeps rain and wind off too
 			var shape := CollisionShape3D.new()
@@ -327,6 +335,14 @@ func _look(look: Dictionary, root: String) -> Material:
 		return RockKit.shared().object_material(RockKit.RUIN_PREFIX)
 	if look.get("stonework", false):
 		return RockKit.shared().stonework_material()
+	if look.get("cloth", false):
+		var cloth := ShaderMaterial.new()
+		cloth.shader = load(CLOTH)
+		cloth.set_shader_parameter("albedo_map", _texture(look, "albedo", root))
+		for key: String in ["roughness", "flies", "long_m", "behind_m"]:
+			if look.has(key):
+				cloth.set_shader_parameter(key, look[key])
+		return cloth
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color.html(String(look.get("colour", "#ffffff")))
 	m.roughness = float(look.get("roughness", 0.9))
