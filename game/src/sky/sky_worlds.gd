@@ -137,6 +137,19 @@ func show(material: ShaderMaterial, gmin: float) -> void:
 		material.set_shader_parameter("world_count", order.size())
 
 
+## The world that gives the night its light: {dir, light}, with the light 0..1
+## from how large, how full and how high it is.
+func lamp(gmin: float, sun_dir: Vector3) -> Dictionary:
+	var best := {"dir": Vector3.UP, "light": 0.0}
+	for w in at(gmin):
+		var full: float = 0.5 - 0.5 * sun_dir.dot(w.dir)
+		var wide: float = minf(rad_to_deg(w.radius) / 2.0, 1.0)
+		var light: float = full * wide * smoothstep(-0.05, 0.2, w.dir.y)
+		if light > best.light:
+			best = {"dir": w.dir, "light": light}
+	return best
+
+
 func _found(b: Dictionary, dir: Vector3, gmin: float, near: float) -> Dictionary:
 	var spin := TAU * gmin / 60.0 / float(b.turns_in_h) if b.has("turns_in_h") else 0.0
 	return {

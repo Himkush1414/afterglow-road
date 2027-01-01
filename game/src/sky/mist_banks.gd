@@ -115,9 +115,13 @@ func light(hours: float, cover: float, misty: bool, now: Dictionary) -> void:
 	var m := material_override as ShaderMaterial
 	var sky: Color = now.horizon
 	var day := smoothstep(-0.05, 0.15, (now.sun_dir as Vector3).y)
-	var sunny: Color = (now.sun_colour as Color) * (0.75 * day) + sky * 0.4
+	# Under dark clouds no sun reaches them.
+	var open := 1.0 - float(now.get("cloud_darkness", 0.0))
+	var sunny: Color = (now.sun_colour as Color) * (0.75 * day * open * open)
+	sky = SkyDome.rain_grey(sky, 1.0 - open)
+	sunny += sky * lerpf(0.62, 0.4, open)
 	m.set_shader_parameter("colour", sky.lerp(sunny, float(_cfg.get("lit", 0.0))))
-	var up := day * (1.0 - cover * 0.8)
+	var up := day * (1.0 - cover * 0.8) * open
 	m.set_shader_parameter("sun_colour", (now.sun_colour as Color) * up)
 	m.set_shader_parameter("sun_dir", now.sun_dir)
 	visible = hollow_strength > 0.0 or height_strength > 0.0

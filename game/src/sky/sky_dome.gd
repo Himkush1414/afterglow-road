@@ -132,6 +132,9 @@ var _eye := Vector3.ZERO
 var _drift := Vector2.ZERO
 var _drift_t0 := -1.0
 var _drift_wind := Vector2.ZERO
+## Light of a full, large world on the clouds at night (linear).
+var _cloud_lamp := Color.BLACK
+var _night_share := NIGHT_CLOUD_SHARE
 var _env := {}
 var _glow := {}
 ## Where the view looked in the last frame, how fast it turns (0..1), and what
@@ -185,6 +188,7 @@ func setup(
 	material.set_shader_parameter("cumulus_tile_m", CUMULUS_TILE_M)
 	if deep:
 		material.set_shader_parameter("puff_tex", puff_texture(PUFF_NOISE))
+		_setup_clouds(lights.sky_config().get("clouds", {}))
 	RenderingServer.global_shader_parameter_set("cloud_shadow_tex", cumulus_texture)
 	RenderingServer.global_shader_parameter_set("cloud_shadow_tile_m", CUMULUS_TILE_M)
 	RenderingServer.global_shader_parameter_set("cloud_time_rollover_s", rollover)
@@ -317,6 +321,11 @@ func show_minute(gmin: int) -> void:
 	_next = now
 	if worlds != null:
 		worlds.show(material, float(gmin))
+		if not _cloud_lamp.is_equal_approx(Color.BLACK):
+			var lamp := worlds.lamp(float(gmin), now.sun_dir)
+			var c: Color = _cloud_lamp * float(lamp.light)
+			material.set_shader_parameter("night_lamp_dir", lamp.dir)
+			material.set_shader_parameter("night_lamp", Vector3(c.r, c.g, c.b))
 	var scale := maxf(_clock.time_scale, 1e-3)
 	var t0 := ShaderClock.now()
 	_advance_drift(t0)
@@ -355,10 +364,13 @@ func shown_values() -> Dictionary:
 
 ## Fair weather clouds melt away after sunset; those of bad weather
 ## (`darkness`) stay. `sun_deg`: height of the sun.
-static func night_cover(cover: float, darkness: float, sun_deg: float) -> float:
+## `share` of them stays where the night has light for them.
+static func night_cover(
+	cover: float, darkness: float, sun_deg: float, share := NIGHT_CLOUD_SHARE
+) -> float:
 	var night := 1.0 - smoothstep(NIGHT_CLOUDS_DEG, 0.0, sun_deg)
 	var fair := 1.0 - smoothstep(0.25, 0.6, darkness)
-	return cover * (1.0 - (1.0 - NIGHT_CLOUD_SHARE) * night * fair)
+	return cover * (1.0 - (1.0 - share) * night * fair)
 
 
 ## Sky values at `gmin` game minutes since day 1, 00:00.
@@ -368,6 +380,7 @@ func values_at(gmin: float) -> Dictionary:
 	var r := _ramp.at(e)
 	var p := _clock.moon_phase(gmin)
 	var fade := clampf((STARS_FROM_DEG - e) / (STARS_FROM_DEG - STARS_FULL_DEG), 0.0, 1.0)
+	var cover := night_cover(cloud_cover, cloud_darkness, e, _night_share)
 	return {
 		"zenith": overcast(_aired(r.zenith, "zenith"), cloud_darkness),
 		"horizon": overcast(_aired(r.horizon, "horizon"), cloud_darkness),
@@ -376,9 +389,9 @@ func values_at(gmin: float) -> Dictionary:
 		"sun_dir": SkyLights.direction(e, _clock.sun_azimuth_deg(hours)),
 		"moon_dir":
 		SkyLights.direction(_clock.moon_elevation_deg(hours, p), _clock.moon_azimuth_deg(hours, p)),
-		"stars": fade * (1.0 - night_cover(cloud_cover, cloud_darkness, e)),
+		"stars": fade * (1.0 - cover),
 		"star_angle": star_angle(gmin),
-		"cloud_cover": night_cover(cloud_cover, cloud_darkness, e),
+		"cloud_cover": cover,
 		"cloud_darkness": cloud_darkness,
 		"glow": glow_strength(e),
 		"ambient_energy": r.ambient_energy,
@@ -502,6 +515,14 @@ static func haze_colour(horizon: Color, zenith: Color) -> Color:
 	return horizon.lerp(zenith, HAZE_SKY)
 
 
+## The colour `c` of far air under clouds as dark as `darkness`: the cool grey
+## of the clouds, as bright as before.
+static func rain_grey(c: Color, darkness: float) -> Color:
+	var bright := c.srgb_to_linear().get_luminance()
+	var grey := Color(bright * 0.90, bright * 1.0, bright * 1.14).linear_to_srgb()
+	return c.lerp(grey, clampf(darkness * 1.25, 0.0, 0.92))
+
+
 ## How much the fog covers the sky: 0 at clear_m and beyond, 1 at full_m
 ## and nearer, falling with the logarithm of the visibility between.
 static func sky_affect(visibility: float, clear_m: float, full_m: float) -> float:
@@ -555,6 +576,7 @@ func _apply_fog(now: Dictionary, hours: float) -> void:
 	var air := haze_colour(now.horizon, now.zenith)
 	if _air.has("haze"):
 		air = AreaLooks.tinted(air, _air.haze, float(_air.haze_tint), float(_air.haze_gain))
+	air = rain_grey(air, cloud_darkness)
 	environment.fog_light_color = place_haze.colour(air)
 	environment.fog_light_energy = 1.0
 	environment.fog_aerial_perspective = 0.0
@@ -617,6 +639,23 @@ func _setup_environment(cfg: Dictionary) -> void:
 		material.set_shader_parameter("ambient_floor", Vector3(lin.r, lin.g, lin.b))
 	else:
 		errors.append("ambient_floor_colour: '%s' is not a #RRGGBB colour" % [c])
+
+
+## The cube of cloud and the numbers of the cumulus ("clouds" of the tuning).
+func _setup_clouds(cfg: Dictionary) -> void:
+	if cfg.is_empty():
+		return
+	var tex: Texture3D = load(ContentDB.root + "/" + cfg.volume)
+	if tex == null:
+		errors.append("clouds: no volume '%s'" % cfg.volume)
+		return
+	material.set_shader_parameter("cloud_volume", tex)
+	material.set_shader_parameter("cloud_volume_m", float(cfg.volume_m))
+	material.set_shader_parameter("cumulus_thick_m", float(cfg.thick_m))
+	material.set_shader_parameter("cloud_steps", int(cfg.steps))
+	material.set_shader_parameter("cloud_loss", float(cfg.loss))
+	_cloud_lamp = Color.html(cfg.night_colour).srgb_to_linear() * float(cfg.night_light)
+	_night_share = float(cfg.night_share)
 
 
 func _setup_glow(cfg: Dictionary) -> void:
