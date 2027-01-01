@@ -978,7 +978,9 @@ def bridge(s, rnd, p):
     """Arches in a row along x: length_m, wide_m, deck (y in the middle), ends
     (y at both ends, or
     [y at -x, y at +x]), arches [[middle u, half width, spring y]], water (y of
-    the piers' foot), rail_m; u runs from 0 at -x."""
+    the piers' foot), rail_m; u runs from 0 at -x. Broken places: bites
+    [[u, side, half length, deep_m], ...] are torn out of the edge of the deck
+    on the side 1 (+z) or -1, over a pier; rail_gone [[u0, u1, side], ...]."""
     long, wide = p["length_m"], p["wide_m"]
     foot = p["foot"]
     low, high = p["ends"] if isinstance(p["ends"], list) else (p["ends"], p["ends"])
@@ -987,6 +989,20 @@ def bridge(s, rnd, p):
         t = 2.0 * u / long - 1.0
         return low + (high - low) * u / long + (p["deck"] - (low + high) / 2.0) * (1.0 - t * t)
 
+    bites = p.get("bites", [])
+
+    def lost(u, side):  # how far the deck's edge is torn back
+        out = 0.0
+        for m, z, half, deep in bites:
+            if z == side and abs(u - m) < half:
+                rag = 0.5 + 0.5 * math.sin(u * 5.3 + m) * math.sin(u * 2.1)
+                out = max(out, deep * min(1.0, 2.5 * (1.0 - abs(u - m) / half)) * (0.7 + 0.3 * rag))
+        return out
+
+    def drop(u, side):  # and how far the wall below it is gone
+        return min(2.8, 0.9 * lost(u, side))
+
+    deepest = max([b[3] for b in bites], default=0.0)
     front = Flat((-long / 2, wide / 2), (long / 2, wide / 2))
     back = Flat((long / 2, -wide / 2), (-long / 2, -wide / 2))
     for w, flip in ((front, False), (back, True)):
@@ -995,13 +1011,22 @@ def bridge(s, rnd, p):
             u = long - m if flip else m
             apex = min(spring + half * 1.02, deck(m) - 1.5)
             holes.append({"u0": u - half, "u1": u + half, "y0": foot, "spring": spring, "y1": apex, "deep": wide if not flip else 0.02, "through": True})
-        skin(s, w, foot, 0.0, holes, top=lambda u, flip=flip: deck(long - u if flip else u), step=4.0, ivy=0.55, worn=0.5)
+        side = -1 if flip else 1
+        along = (lambda u: long - u) if flip else (lambda u: u)
+        if bites:  # its top is a ledge that runs in under the deck
+            skin(s, w, foot, 0.0, holes, top=lambda u, at=along, z=side: deck(at(u)) - 0.04 - drop(at(u), z), step=1.0, ivy=0.55, worn=0.5, thick=deepest + 0.8)
+        else:
+            skin(s, w, foot, 0.0, holes, top=lambda u, at=along: deck(at(u)), step=4.0, ivy=0.55, worn=0.5)
         n = int(long / (2.4 if s.near else 9.0))
         for i in range(n):
             a, b = long * i / n, long * (i + 1) / n
-            ya = deck((a + b) / 2.0 if not flip else long - (a + b) / 2.0)
+            mid = along((a + b) / 2.0)
+            ya = deck(mid)
+            if max(lost(mid + k * (b - a) / 2.0, side) for k in (-1, 0, 1)) > 0.05:
+                continue
             pbox(s, w, a, b, ya - 0.45, ya, -0.1, 0.4, shade=0.7)
-            if rnd.random() > 0.05:
+            bare = any(z == side and u0 <= mid <= u1 for u0, u1, z in p.get("rail_gone", []))
+            if rnd.random() > 0.05 and not bare:
                 pbox(s, w, a, b, ya, ya + p.get("rail_m", 1.25) - (rnd.uniform(0.1, 0.6) if rnd.random() < 0.12 else 0.0), -0.75, 0.0, back=True)
         if s.near:  # a ring of stones round each arch
             for o in holes:
@@ -1029,9 +1054,18 @@ def bridge(s, rnd, p):
             s.face([a + r, t + r, peak], "ashlar", [(0, 0), (3, 0), (3, 3)], 0.6)
             s.face([t + r, b + r, peak], "ashlar", [(0, 0), (3, 0), (0, 3)], 0.6)
     n = int(long / (3.0 if s.near else 8.0))
-    for i in range(n):
-        a, b = long * i / n, long * (i + 1) / n
-        s.face([front.at(a, deck(a)), front.at(b, deck(b)), back.at(long - b, deck(b)), back.at(long - a, deck(a))], "paving", [(a, 0), (b, 0), (b, wide), (a, wide)], 0.5)
+    us = {long * i / n for i in range(n + 1)}
+    for m, _, half, _ in bites:
+        us |= {m + half * k / 8.0 for k in range(-8, 9)}
+    us = sorted(us)
+    for a, b in zip(us, us[1:]):
+        (fa, fb), (ba, bb) = ((lost(a, z), lost(b, z)) for z in (1, -1))
+        s.face([front.at(a, deck(a), -fa), front.at(b, deck(b), -fb), back.at(long - b, deck(b), -bb), back.at(long - a, deck(a), -ba)], "paving", [(a, fa), (b, fb), (b, wide - bb), (a, wide - ba)], 0.5)
+        for w, x0, x1, y0, y1, d0, d1, z in ((front, a, b, deck(a), deck(b), fa, fb, 1), (back, long - b, long - a, deck(b), deck(a), bb, ba, -1)):
+            if max(d0, d1) > 0.0:  # the torn edge, down to the ledge
+                u0, u1 = (a, b) if z == 1 else (b, a)
+                low0, low1 = y0 - drop(u0, z) - 0.3, y1 - drop(u1, z) - 0.3
+                s.face([w.at(x0, low0, -d0), w.at(x1, low1, -d1), w.at(x1, y1, -d1), w.at(x0, y0, -d0)], "rubble", [(x0, low0), (x1, low1), (x1, y1), (x0, y0)], 0.4)
 
 
 def slabs(s, rnd, p):
