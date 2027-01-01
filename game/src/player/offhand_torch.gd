@@ -49,7 +49,7 @@ func toggle(right: ItemStack, right_slot: int, now: float) -> String:
 	var pick := -1
 	for i in inventory.belt_slots:
 		var s: ItemStack = inventory.slots[i]
-		if i == right_slot or s == null or not rules.is_torch(s.def):
+		if i == right_slot or s == null or not rules.is_torch(s.def) or rules.struck(s.def) != "":
 			continue
 		if TorchRules.is_lit(s, now):
 			pick = i

@@ -251,6 +251,9 @@ func _use_row() -> void:
 		_add_button(row, &"unequip", tr("action.unequip"), bag.take_off_slot.bind(worn), false)
 		return
 	var way := String(ItemUse.kind(thing.item))
+	var s: ItemStack = bag.inventory.slots[slot] if slot >= 0 else null
+	if way == String(ItemUse.DRINK) and (s == null or s.liters <= 0.0):
+		way = String(ItemUse.TOOL)  # into the hand, to be filled
 	var use := func() -> void: use_wanted.emit(thing, slot)
 	_add_button(row, &"use", tr("book.do." + way), use, use_reason() != "")
 	var can := bag.shown_actions(slot)

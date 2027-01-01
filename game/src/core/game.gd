@@ -413,17 +413,14 @@ func spawn_player() -> void:
 	var info := func() -> Dictionary:
 		return player.fire_use.info() if player.fire_use.lighting() else player.tools.target_info()
 	prompt.follow(player.interactor, player.tools.can_strike, info)
-	if toasts == null:
-		toasts = Toasts.new()
-		toasts.name = "Toasts"
-		$UI.add_child(toasts)
-		$UI.move_child(toasts, 0)
+	toasts = Toasts.add_to($UI)
 	player.message.connect(toasts.show_key)
 	DevTools.add_to(self)
 	PlaceNotice.add_to($UI, world, func() -> Vector3: return player.motor.global_position)
 	ReliefMap.add_to(self)
 	touch_controls = TouchControls.add_to($UI, player)
 	ControlLabels.add_to($UI, player, crafting.rules)
+	HeldHints.add_to($UI, player)
 	if book == null:
 		book = BookUi.new()
 		book.name = "BookUi"

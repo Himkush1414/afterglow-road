@@ -248,9 +248,9 @@ func variant_meshes(type: int, tier := T1) -> Array[Mesh]:
 func chunk_records(chunk: Vector2i) -> PackedByteArray:
 	var name := "%d_%d.bin" % [chunk.x, chunk.y]
 	var entry: Dictionary = _world.index_of(FOLDER).get("files", {}).get(name, {})
-	if entry.is_empty():
+	var size := int(entry.get("count", 0)) * RECORD_BYTES
+	if size == 0:  # none, or all of them were taken away
 		return PackedByteArray()
-	var size := int(entry.count) * RECORD_BYTES
 	var raw := _world.read_indexed_bytes(FOLDER, name).decompress(size, FileAccess.COMPRESSION_ZSTD)
 	_mutex.lock()
 	var gone := _removed  # replaced, never changed in place

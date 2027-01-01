@@ -81,7 +81,8 @@ static func _is_done(cooking: FireCooking, slot: Dictionary) -> bool:
 
 ## One lighting attempt on `f` with the igniter `held`, wind `w_eff`, rain
 ## `rain_load` on the lay, at game minute `now`; `uid` seeds the roll. The
-## igniter pays its cost (a used-up igniter leaves `held`: n = 0). Key:
+## igniter pays its cost (a used-up igniter leaves `held`: n = 0). With `sure`
+## it costs nothing and works. Key:
 ## fire.caught, fire.failed, fire.needs_tinder, or "" when nothing lit.
 static func light(
 	f: FireSource,
@@ -90,17 +91,20 @@ static func light(
 	w_eff: float,
 	rain_load: float,
 	now: float,
-	uid: int
+	uid: int,
+	sure := false
 ) -> Dictionary:
 	var igniter := ignition.igniter_of(held, now)
 	if igniter == "" or f.state != FireSource.State.LAID:
 		return _result("", false)
-	if f.tinder.is_empty():
+	var bare := ignition.bare(igniter)
+	var tinder := str(f.tinder[0]) if not f.tinder.is_empty() else ""
+	if tinder == "" and not (bare and not f.kindling.is_empty()):
 		return _result("fire.needs_tinder", false)
-	var pct := ignition.chance(igniter, w_eff, f.wetness, rain_load, str(f.tinder[0]))
-	if ignition.pay(held, now):
+	var pct := ignition.chance(igniter, w_eff, f.wetness, rain_load, tinder)
+	if not sure and ignition.pay(held, now):
 		held.n = 0
-	var key := f.try_light(pct, ignition.tinder_loss(), now, uid)
+	var key := f.try_light(100.0 if sure else pct, ignition.tinder_loss(), now, uid, bare)
 	return _result(key, key == "fire.caught")
 
 

@@ -5,6 +5,7 @@ extends RefCounted
 ## wind_points off per m/s above wind_free_ms), a wet lay (× (1 − wet·
 ## wetness), the tinder's own wet factor), rain on the lay above rain_above
 ## (− rain_points) and the tinder's points; clamped to min..max_chance.
+## An igniter with "bare" needs no tinder, at bare_points less.
 ## The carried flame: a carry_item held to a burning fire for carry_hold_s
 ## burns for carry_gmin game minutes and is the igniter `flame`.
 
@@ -77,6 +78,13 @@ func igniter_of(s: ItemStack, now: float) -> String:
 	if id != flame() and is_igniter(id) and s.dur != 0:
 		return id
 	return ""
+
+
+## Whether igniter `id` has a flame that lights thin wood without any tinder.
+func bare(id: String) -> bool:
+	return bool(
+		((_cfg.get("igniters", {}) as Dictionary).get(id, {}) as Dictionary).get("bare", false)
+	)
 
 
 ## Pays one attempt with the held igniter `s` (09 §3.2): one durability (a
@@ -152,7 +160,7 @@ func chance(
 	c *= 1.0 - float(t.get("wet", _cfg.wet)) * clampf(wetness, 0.0, 1.0)
 	if rain_load > float(_cfg.rain_above):
 		c -= float(_cfg.rain_points)
-	c += float(t.get("points", 0.0))
+	c += float(t.get("points", 0.0)) if tinder != "" else -float(_cfg.get("bare_points", 0.0))
 	return clampf(c, float(_cfg.min_chance), float(_cfg.max_chance))
 
 

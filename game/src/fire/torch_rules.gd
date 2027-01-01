@@ -10,6 +10,8 @@ extends RefCounted
 ## a lamp's durability is its fuel in game minutes. It falls while the lamp
 ## burns, one `fuel_item` fills it again, and it can be put out and lit
 ## again with what is left.
+## Its optional "strikes" (item id -> item id) are things that make their own
+## flame when they are struck in the hand.
 
 const KEYS: Array[String] = [
 	"item", "burn_gmin", "out_gmin", "rain_above", "level", "ground_reach_m"
@@ -54,9 +56,20 @@ func is_torch(def: ItemDef) -> bool:
 	return not numbers(def).is_empty()
 
 
+## The rain load above which an open flame in the hand lights nothing.
+func numbers_wet() -> float:
+	return float(_cfg.get("rain_above", 1.0))
+
+
 ## The item that fills lamp `def` ("" for a torch and anything else).
 func fuel_of(def: ItemDef) -> String:
 	return str(numbers(def).get("fuel_item", ""))
+
+
+## What striking `def` in the hand gives: the id of the thing that then burns
+## (a box of matches gives a match), or "".
+func struck(def: ItemDef) -> String:
+	return str((_cfg.get("strikes", {}) as Dictionary).get(str(def.id), "")) if def != null else ""
 
 
 ## The igniters that light it in the hands, away from a fire.
@@ -95,7 +108,7 @@ func light(s: ItemStack, now: float) -> bool:
 	var lamp := fuel_of(s.def) != ""
 	if lamp and s.dur <= 0:
 		return false
-	s.lit_until = now + (float(s.dur) if lamp else float(_cfg.burn_gmin))
+	s.lit_until = now + (float(s.dur) if lamp else float(numbers(s.def).burn_gmin))
 	wet_gmin = 0.0
 	return true
 

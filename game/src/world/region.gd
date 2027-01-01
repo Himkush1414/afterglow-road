@@ -180,8 +180,15 @@ func add_item(w: WorldItem) -> void:
 	var xf := w.global_transform if w.is_inside_tree() else w.transform
 	if w.get_parent() != null:
 		w.get_parent().remove_child(w)
+	_know_ground(w)
 	items_root.add_child(w)
 	w.global_transform = xf
+
+
+## Loose things that fall through the ground come back to its height.
+func _know_ground(w: WorldItem) -> void:
+	if _world != null:
+		w.ground_at = _world.height_at
 
 
 func _apply_delta() -> void:
@@ -191,6 +198,7 @@ func _apply_delta() -> void:
 			continue
 		var w := WorldItem.from_save(e, item_lookup)
 		if w != null:
+			_know_ground(w)
 			items_root.add_child(w)
 			w.global_transform = WorldItem.transform_of(e, _to_node)
 	_had_items = _delta.has("items")
