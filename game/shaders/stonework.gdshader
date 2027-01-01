@@ -22,6 +22,14 @@ instance uniform float moss : hint_range(0.0, 1.0) = 0.4;
 instance uniform vec4 tint : source_color = vec4(1.0);
 instance uniform vec4 roof_tint : source_color = vec4(1.0);
 
+// Where a great fire once struck this mesh: middle and size (m), size 0: none.
+instance uniform vec4 burn_0 = vec4(0.0);
+instance uniform vec4 burn_1 = vec4(0.0);
+instance uniform vec4 burn_2 = vec4(0.0);
+instance uniform vec4 burn_3 = vec4(0.0);
+instance uniform vec4 burn_4 = vec4(0.0);
+instance uniform vec4 burn_5 = vec4(0.0);
+
 varying vec3 v_pos;
 varying vec3 v_normal;
 varying flat vec4 look;
@@ -61,6 +69,14 @@ void laid(vec2 at, float size, float wobble, out vec2 rim, out float own, out ve
 	rim = min(f, 1.0 - f) * vec2(wide, 0.66 * size);
 	own = hash(vec2(col, row) + 0.5);
 	side = f * 2.0 - 1.0;
+}
+
+// How much of the fire `b` is seen at `p`, 0..1.2: soot rises, so the mark is
+// long upwards; `rag` tears its edge.
+float burnt(vec4 b, vec3 p, float rag) {
+	vec3 d = p - b.xyz;
+	d.y *= d.y > 0.0 ? 0.5 : 1.25;
+	return clamp(1.35 - length(d) / max(b.w, 0.01) - rag, 0.0, 1.2) * step(0.01, b.w);
 }
 
 void fragment() {
@@ -187,6 +203,21 @@ void fragment() {
 			ao = mix(ao, COLOR.b * mix(0.8, 0.55 + 0.5 * leaf, fine), leaves);
 			rough = mix(rough, 0.62, leaves);
 		}
+	}
+	if (burn_0.w > 0.0) {
+		float rag = noise(vec2(at.x * 0.42, at.y * 0.11) + COLOR.g) * 0.55 + noise(at * 1.3) * 0.22 + 0.12 * a.a;
+		float fire = max(max(burnt(burn_0, v_pos, rag), burnt(burn_1, v_pos, rag)), max(burnt(burn_2, v_pos, rag), burnt(burn_3, v_pos, rag)));
+		fire = max(fire, max(burnt(burn_4, v_pos, rag), burnt(burn_5, v_pos, rag)));
+		// at the rim the heat has turned the stone red, inside lies soot, and
+		// in the very middle the stone is split and pale
+		float red = smoothstep(0.0, 0.16, fire) * (1.0 - smoothstep(0.16, 0.42, fire));
+		float soot = smoothstep(0.08, 0.5, fire);
+		float split = smoothstep(0.72, 0.95, fire) * smoothstep(0.52, 0.72, noise(at * 0.9 + 7.0));
+		color = mix(color, color * vec3(1.18, 0.74, 0.60), 0.75 * red);
+		color = mix(color, color * 0.16 + vec3(0.010, 0.009, 0.009), 0.93 * soot);
+		color = mix(color, vec3(0.20, 0.175, 0.16) * mix(0.7, 1.2, a.a), 0.6 * split);
+		rough = mix(rough, 0.97, soot);
+		leaves *= 1.0 - soot;
 	}
 	vec3 side_way = abs(n.y) < 0.92 ? normalize(cross(vec3(0.0, 1.0, 0.0), n)) : vec3(1.0, 0.0, 0.0);
 	vec3 up_way = cross(n, side_way);

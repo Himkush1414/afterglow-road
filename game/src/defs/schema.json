@@ -8939,6 +8939,17 @@
 									"optional": true,
 									"min": 1
 								},
+								"burns": {
+									"type": "list",
+									"optional": true,
+									"of": {
+										"type": "list",
+										"of": {
+											"type": "number"
+										},
+										"min_len": 4
+									}
+								},
 								"stream": {
 									"type": "bool",
 									"optional": true

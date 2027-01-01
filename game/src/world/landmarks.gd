@@ -8,14 +8,17 @@ extends Node3D
 ## {"stonework": true, "moss", "tint", "gain"} that of very large buildings (tint_of;
 ## "roof" {"tint", "gain"}: its slates). "far_model" is a simpler model of the same
 ## shape that takes over "far_from_m" away; with "stream" the close-up one is only
-## loaded while the eye is near (NearModels). "plants" lets plants of the ground cover
-## grow on and around an entry, "roof_m" is how far from its middle its crown keeps
-## the rain off. Data: landmarks.json of the content.
+## loaded while the eye is near (NearModels). "burns" [[x, y, z, size], ...] are the
+## marks of great fires on stonework, in metres from its middle. "plants" lets plants
+## of the ground cover grow on and around an entry, "roof_m" is how far from its
+## middle its crown keeps the rain off. Data: landmarks.json of the content.
 
 const FILE := "landmarks.json"
 const FOLIAGE := "res://shaders/foliage.gdshader"
 const TIERS := 3
 const TREE_KEYS := ["bark", "leaf", "height_m", "flex", "tiers_m"]
+## So many marks of fire one mesh can show.
+const BURNS := 6
 ## Share of a tier's distance by which it holds on, against flicker.
 const HOLD := 0.04
 
@@ -187,6 +190,7 @@ func _show(
 							show.set_instance_shader_parameter(
 								"roof_tint", roof_of(item.looks[look])
 							)
+							_burn(show, item.get("burns", []))
 			else:
 				errors.append("%s: no look for the material '%s'" % [item.id, look])
 		node.add_child(show)
@@ -209,6 +213,24 @@ func _show(
 			node.add_child(body)
 	scene.free()
 	return true
+
+
+## Gives `show` the marks of fire that reach its mesh.
+func _burn(show: MeshInstance3D, burns: Array) -> void:
+	var marks := burns_on(show.mesh.get_aabb(), burns)
+	for i in marks.size():
+		show.set_instance_shader_parameter("burn_%d" % i, marks[i])
+
+
+## Those of `burns` that reach into `box`, at most BURNS, the largest first.
+static func burns_on(box: AABB, burns: Array) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	for b: Array in burns:
+		var at := Vector3(b[0], b[1], b[2])
+		if at.distance_to(at.clamp(box.position, box.end)) < float(b[3]) * 2.0:
+			out.append(Vector4(at.x, at.y, at.z, float(b[3])))
+	out.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.w > b.w)
+	return out.slice(0, BURNS)
 
 
 ## The plants of `bed` on `node`: "type" of the ground cover "of" (a tuning

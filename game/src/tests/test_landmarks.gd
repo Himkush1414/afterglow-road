@@ -163,6 +163,15 @@ func test_slates_can_have_a_colour_of_their_own() -> void:
 	check_eq(Landmarks.roof_of(look), Landmarks.tint_of({"tint": "#8090a0"}), "their own")
 
 
+func test_a_mesh_gets_the_marks_of_fire_that_reach_it() -> void:
+	var box := AABB(Vector3.ZERO, Vector3(10.0, 10.0, 10.0))
+	var found := Landmarks.burns_on(box, [[14, 5, 5, 3], [40, 5, 5, 8], [5, 5, 5, 6]])
+	check_eq(found, [Vector4(5, 5, 5, 6), Vector4(14, 5, 5, 3)], "near ones, the largest first")
+	var many := range(20).map(func(i: int) -> Array: return [5, 5, 5, 1 + i])
+	check_eq(Landmarks.burns_on(box, many).size(), Landmarks.BURNS, "no more than it can show")
+	check_eq(Landmarks.burns_on(box, []).size(), 0, "none")
+
+
 func test_entries_of_one_model_share_its_shape_and_material() -> void:
 	_slab()
 	var one := {"id": "one", "model": "slab.tscn", "map": [40.0, 60.0]}
