@@ -10,7 +10,7 @@ uniform int world_count = 0;
 // radians), for the last and the coming game minute.
 uniform vec4 prev_worlds[WORLDS_MOST];
 uniform vec4 next_worlds[WORLDS_MOST];
-// Seen radius (radians), layer of its face, how much of a gas ball it is
+// Seen radius (radians), layer of its face (-1: the large one), how much of a gas ball it is
 // (0 rock .. 1 gas), and how much light it sends back.
 uniform vec4 world_shape[WORLDS_MOST];
 // Its axis in star space (xyz) and how rough the ground is (w).
@@ -19,6 +19,8 @@ uniform vec4 world_axis[WORLDS_MOST];
 // no rings).
 uniform vec4 world_air[WORLDS_MOST];
 uniform sampler2DArray world_faces : source_color, filter_linear_mipmap, repeat_enable;
+// The face of the one large world (layer below 0), finer than the others.
+uniform sampler2D world_large : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D world_rings : source_color, filter_linear_mipmap, repeat_disable;
 // Where the rings begin, in radii.
 uniform float ring_from = 1.24;
@@ -28,6 +30,11 @@ uniform float world_night = 0.55;
 // How much the air low over the land hides of them, and how it reddens them.
 uniform float world_haze = 0.09;
 uniform vec3 world_redden = vec3(0.75, 1.0, 1.45);
+
+// Face number `layer` at `uv`.
+vec4 world_face(vec2 uv, float layer, float lod) {
+	return layer < 0.0 ? textureLod(world_large, uv, lod) : textureLod(world_faces, vec3(uv, layer), lod);
+}
 
 float ring_lod(float pixel, float size, float slant, float outer) {
 	float across = pixel / (size * max(slant, 0.05)) / (outer - ring_from);
@@ -71,16 +78,17 @@ vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turne
 		float spin = mix(prev_worlds[i].w, next_worlds[i].w, w);
 		vec2 uv = vec2(atan(dot(n, x0), dot(n, z0)) / (2.0 * PI) + 0.5 - spin / (2.0 * PI),
 				acos(clamp(dot(n, axis), -1.0, 1.0)) / PI);
-		// 2048 points round the ball; toward the rim they crowd together.
-		float lod = max(log2(pixel / size * 2048.0 / (2.0 * PI)) - 0.5 * log2(mu) - 0.35, 0.0);
-		vec4 face = textureLod(world_faces, vec3(uv, world_shape[i].y), lod);
+		// So many points round the ball; toward the rim they crowd together.
+		float across = world_shape[i].y < 0.0 ? 2048.0 : 1024.0;
+		float lod = max(log2(pixel / size * across / (2.0 * PI)) - 0.5 * log2(mu) - 0.35, 0.0);
+		vec4 face = world_face(uv, world_shape[i].y, lod);
 		vec3 ground = n;
 		float rough = world_axis[i].w;
 		if (rough > 0.0) {
-			float step_uv = exp2(lod) / 2048.0;
+			float step_uv = exp2(lod) / across;
 			float cosl = max(sqrt(1.0 - pow(dot(n, axis), 2.0)), 0.08);
-			float e = textureLod(world_faces, vec3(uv + vec2(step_uv, 0.0), world_shape[i].y), lod).a;
-			float u = textureLod(world_faces, vec3(uv - vec2(0.0, step_uv), world_shape[i].y), lod).a;
+			float e = world_face(uv + vec2(step_uv, 0.0), world_shape[i].y, lod).a;
+			float u = world_face(uv - vec2(0.0, step_uv), world_shape[i].y, lod).a;
 			float run = step_uv * 2.0 * PI;
 			ground = normalize(n - rough * 0.06 * (east * (e - face.a) / (run * cosl)
 					+ north * (u - face.a) / run));
@@ -138,15 +146,15 @@ vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turne
 
 // Puts all worlds before `col`, which already has the stars; `starless` is the
 // same without them, and `air` the sky alone: it shines in front of a world as
-// it does in front of the moon.
+// it does in front of the moon. `taken`: how much of what is behind is hidden.
 vec3 with_worlds(vec3 col, vec3 starless, vec3 air, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turned,
-		float pixel) {
+		float pixel, out float taken) {
+	taken = 0.0;
 	if (dir.y < -0.05) {
 		return col;
 	}
 	float strength = mix(world_night, world_day, smoothstep(-0.14, 0.12, sun_dir.y));
 	vec3 clear = exp(-world_redden * world_haze / (max(dir.y, 0.0) + 0.03)) * strength;
-	float taken = 0.0;
 	for (int i = 0; i < world_count; i++) {
 		float hides;
 		vec4 b = world_at(i, dir, w, sun_dir, pole_dir, turned, pixel, hides);

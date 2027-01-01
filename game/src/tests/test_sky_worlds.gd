@@ -125,10 +125,52 @@ func test_the_shader_gets_the_nearest_world_last() -> void:
 
 
 func test_the_largest_full_world_lights_the_night() -> void:
-	var w := _worlds([SMALL, BIG])
+	var big := BIG.duplicate()
+	big.merge({"albedo": 0.5, "shine": "#FF8000"})
+	var near := {
+		"id": "near",
+		"kind": "rock",
+		"face": 1,
+		"radius_deg": 2,
+		"period_days": 20,
+		"start_deg": 150,
+		"declination_deg": 0,
+		"albedo": 0.2,
+		"shine": "#808080",
+	}
+	var w := _worlds([SMALL, near, big])
 	var sun := SkyLights.direction(w._clock.sun_elevation_deg(1.0), w._clock.sun_azimuth_deg(1.0))
-	var lamp := w.lamp(60.0, sun)
-	check((lamp.dir as Vector3).distance_to(w.direction(BIG, 60.0)) < 1e-5, "the big one")
-	check(lamp.light > 0.5, "it is full and high: %.2f" % lamp.light)
-	check_near(w.lamp(60.0 + 12.0 * 60.0, sun).light, 0.0, 0.05, "below the land it gives none")
+	var all := w.lights(60.0, sun)
+	check_eq(all.size(), 2, "the one that goes round another is too small")
+	check_eq(all[0].id, "big", "the strongest first")
+	check((all[0].dir as Vector3).distance_to(w.direction_of("big", 60.0)) < 1e-5, "where it is")
+	check(all[0].lux > 50.0 * all[1].lux, "a hundred times the disc, and it sends more back")
+	check_eq(w.lights(60.0 + 12.0 * 60.0, -sun).size(), 0, "below the land they give none")
 	w._clock.free()
+
+
+func test_phases_give_the_light_of_a_ball() -> void:
+	check_near(SkyWorlds.phase(Vector3.UP, Vector3.DOWN), 1.0, 1e-5, "full")
+	check_near(SkyWorlds.phase(Vector3.UP, Vector3.RIGHT), 1.0 / PI, 1e-5, "half: a third")
+	check_near(SkyWorlds.phase(Vector3.UP, Vector3.UP), 0.0, 1e-5, "new")
+	# our own moon: 0.26 degrees, sends back 0.12: about a quarter of a lux
+	check_near(SkyWorlds.SUN_LUX * 0.12 * pow(sin(deg_to_rad(0.26)), 2.0), 0.24, 0.01, "moon")
+
+
+func test_planets_light_the_night_sky() -> void:
+	var cfg := {"energy": 2.0, "sky_least": 0.8, "sky_most": 1.6, "sky_tint": 0.5}
+	var c := Color(0.1, 0.1, 0.2)
+	var full := {"strength": 4.0, "colour": Color(1.0, 0.5, 0.5)}
+	check_eq(SkyDome.planet_lit(c, full, cfg, 0.0), c, "not by day")
+	check_eq(SkyDome.planet_lit(c, {}, cfg, 1.0), c, "not without planets")
+	var lit := SkyDome.planet_lit(c, full, cfg, 1.0)
+	check_near(lit.r, 0.16, 1e-5, "brighter")
+	check_near(lit.g, 0.12, 1e-5, "and tinted by them")
+	var none := SkyDome.planet_lit(c, {"strength": 0.0, "colour": Color.RED}, cfg, 1.0)
+	check_near(none.r, 0.08, 1e-5, "darker while none is up")
+
+
+func test_the_sun_grows_and_shrinks_over_the_year() -> void:
+	var cfg := {"radius_deg": 0.6, "swing": 0.1, "year_days": 20}
+	check_near(SkyDome.sun_radius(0.0, cfg), 0.66, 1e-5, "nearest")
+	check_near(SkyDome.sun_radius(10.0 * GameClock.GMIN_PER_DAY, cfg), 0.54, 1e-5, "farthest")

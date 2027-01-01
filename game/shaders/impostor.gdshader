@@ -58,7 +58,7 @@ void fragment() {
 	vec4 c = texture(atlas_ca, cell_uv);
 	vec3 leaf = land_coloured(c.rgb, vec4(land.rgb, land.a * leaf_part(c.rgb)));
 	ALBEDO = looked(plant_colour(tree_tinted(leaf, tint)), look);
-	BACKLIGHT = ALBEDO * plant_look.z;
+	BACKLIGHT = leaf_through(ALBEDO, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	SPECULAR = plant_look.w;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;

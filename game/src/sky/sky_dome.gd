@@ -39,6 +39,9 @@ const BOUNCE_DAY := 0.2
 ## Sun elevations between which colours fade to those of the night.
 const COLOUR_FULL_DEG := -2.0
 const COLOUR_NONE_DEG := -11.0
+## Strength of the planets' light, in "energy" of the planetshine tuning, at
+## which the night sky is as bright as it gets.
+const FULL_SHINE := 1.7
 const KEYS: Array[String] = [
 	"zenith",
 	"horizon",
@@ -139,6 +142,8 @@ var _drift_wind := Vector2.ZERO
 ## Light of a full, large world on the clouds at night (linear).
 var _cloud_lamp := Color.BLACK
 var _night_share := NIGHT_CLOUD_SHARE
+## Light of the planets in the shown minute (SkyLights.share and its `dir`).
+var _shine := {}
 var _env := {}
 var _glow := {}
 ## Where the view looked in the last frame, how fast it turns (0..1), and what
@@ -203,6 +208,7 @@ func setup(
 	if not worlds.setup(clock, lights.sky_config().get("worlds", {}), material):
 		errors.append_array(worlds.errors)
 		worlds = null
+	lights.worlds = worlds
 	if not env_cfg.is_empty():
 		_setup_environment(env_cfg)
 	_setup_birds(ContentDB.tuning("birds"))
@@ -317,7 +323,9 @@ func _banks(
 func show_minute(gmin: int) -> void:
 	_shown_gmin = gmin
 	_air = area_looks.air_at(_eye)
+	_shine = shine_at(float(gmin))
 	var now := values_at(float(gmin))
+	_show_sun(float(gmin), now)
 	material.set_shader_parameter("pole", pole(_clock.latitude_deg()))
 	for key in KEYS:
 		material.set_shader_parameter("prev_" + key, _next.get(key, now[key]))
@@ -326,9 +334,10 @@ func show_minute(gmin: int) -> void:
 	if worlds != null:
 		worlds.show(material, float(gmin))
 		if not _cloud_lamp.is_equal_approx(Color.BLACK):
-			var lamp := worlds.lamp(float(gmin), now.sun_dir)
-			var c: Color = _cloud_lamp * float(lamp.light)
-			material.set_shader_parameter("night_lamp_dir", lamp.dir)
+			var c: Color = _cloud_lamp * float(_shine.get("strength", 0.0))
+			c *= (_shine.get("colour", Color.WHITE) as Color).srgb_to_linear()
+			var from: Vector3 = _shine.get("dir", Vector3.UP)
+			material.set_shader_parameter("night_lamp_dir", from)
 			material.set_shader_parameter("night_lamp", Vector3(c.r, c.g, c.b))
 	var scale := maxf(_clock.time_scale, 1e-3)
 	var t0 := ShaderClock.now()
@@ -379,6 +388,60 @@ static func night_cover(
 	return cover * (1.0 - (1.0 - share) * night * fair)
 
 
+## The light of the planets at `gmin` and where the strongest stands; empty
+## without planets that shine.
+func shine_at(gmin: float) -> Dictionary:
+	if worlds == null or _lights.shine().is_empty():
+		return {}
+	var hours := _hours(gmin)
+	var e := _clock.sun_elevation_deg(hours)
+	var all := worlds.lights(gmin, SkyLights.direction(e, _clock.sun_azimuth_deg(hours)))
+	var out := SkyLights.share(all, _lights.shine())
+	out["dir"] = all[0].dir if not all.is_empty() else Vector3.UP
+	return out
+
+
+## The colour `c` of a night sky in which the planets `shine`: the air takes
+## some of their colour, and is brighter the more light they send. `dark`: 0 by
+## day .. 1 at night.
+static func planet_lit(c: Color, shine: Dictionary, cfg: Dictionary, dark: float) -> Color:
+	if shine.is_empty() or dark <= 0.0:
+		return c
+	var k := sent(shine, cfg)
+	var gain := lerpf(float(cfg.sky_least), float(cfg.sky_most), k)
+	var tint := Color.WHITE.lerp(shine.colour, float(cfg.sky_tint) * k)
+	return c.lerp(Color(c.r * tint.r * gain, c.g * tint.g * gain, c.b * tint.b * gain, c.a), dark)
+
+
+## How much light the planets send, 0..1.
+static func sent(shine: Dictionary, cfg: Dictionary) -> float:
+	return clampf(float(shine.strength) / float(cfg.energy) / FULL_SHINE, 0.0, 1.0)
+
+
+## The sun's disc: its path is an oval, so it grows and shrinks over the year.
+## Plants learn where it stands, for the light that comes through their leaves.
+func _show_sun(gmin: float, now: Dictionary) -> void:
+	var cfg: Dictionary = _lights.sky_config().get("sun", {})
+	if not cfg.is_empty():
+		material.set_shader_parameter("sun_radius_deg", sun_radius(gmin, cfg))
+	# By day the sun, at night the brightest planet.
+	var lamp := _lights.sun
+	var d: Vector3 = now.sun_dir
+	if d.y < -0.03 and not _shine.is_empty():
+		lamp = _lights.moon
+		d = _shine.dir
+	var open := smoothstep(0.0, 0.12, d.y) * (1.0 - cloud_cover)
+	RenderingServer.global_shader_parameter_set("plant_sun", Vector4(d.x, d.y, d.z, open))
+	var c := lamp.light_color.srgb_to_linear() * lamp.light_energy
+	RenderingServer.global_shader_parameter_set("plant_sun_light", Vector3(c.r, c.g, c.b))
+
+
+## Seen radius of the sun in degrees at `gmin`.
+static func sun_radius(gmin: float, cfg: Dictionary) -> float:
+	var year := gmin / GameClock.GMIN_PER_DAY / float(cfg.year_days)
+	return float(cfg.radius_deg) * (1.0 + float(cfg.swing) * cos(TAU * year))
+
+
 ## Sky values at `gmin` game minutes since day 1, 00:00.
 func values_at(gmin: float) -> Dictionary:
 	var hours := fmod(gmin, GameClock.GMIN_PER_DAY) / 60.0
@@ -387,9 +450,15 @@ func values_at(gmin: float) -> Dictionary:
 	var p := _clock.moon_phase(gmin)
 	var fade := clampf((STARS_FROM_DEG - e) / (STARS_FROM_DEG - STARS_FULL_DEG), 0.0, 1.0)
 	var cover := night_cover(cloud_cover, cloud_darkness, e, _night_share)
+	var dark := 1.0 - smoothstep(-10.0, -2.0, e)
+	var shine := shine_at(gmin)
+	var lit := planet_lit.bind(shine, _lights.shine(), dark)
+	var ground := 1.0
+	if not shine.is_empty():
+		ground = lerpf(1.0, float(_lights.shine().ground), dark * sent(shine, _lights.shine()))
 	return {
-		"zenith": overcast(_aired(r.zenith, "zenith"), cloud_darkness),
-		"horizon": overcast(_aired(r.horizon, "horizon"), cloud_darkness),
+		"zenith": overcast(lit.call(_aired(r.zenith, "zenith")), cloud_darkness),
+		"horizon": overcast(lit.call(_aired(r.horizon, "horizon")), cloud_darkness),
 		"horizon_sun": overcast(r.horizon_sun, cloud_darkness),
 		"sun_colour": r.sun_colour,
 		"sun_dir": SkyLights.direction(e, _clock.sun_azimuth_deg(hours)),
@@ -400,7 +469,7 @@ func values_at(gmin: float) -> Dictionary:
 		"cloud_cover": cover,
 		"cloud_darkness": cloud_darkness,
 		"glow": glow_strength(e),
-		"ambient_energy": r.ambient_energy,
+		"ambient_energy": float(r.ambient_energy) * ground,
 	}
 
 

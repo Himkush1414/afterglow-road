@@ -157,6 +157,6 @@ void fragment() {
 	ALPHA = alpha;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ROUGHNESS = 0.9;
-	BACKLIGHT = solid ? vec3(0.0) : ALBEDO * plant_look.z * (blades ? 0.5 : 1.0);
+	BACKLIGHT = solid ? vec3(0.0) : leaf_through(ALBEDO, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz) * (blades ? 0.5 : 1.0);
 	SPECULAR = plant_look.w;
 }

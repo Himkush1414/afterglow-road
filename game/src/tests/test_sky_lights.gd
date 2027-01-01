@@ -115,7 +115,7 @@ func test_directions() -> void:
 	check(SkyLights.direction(90.0, 123.0).is_equal_approx(Vector3.UP), "zenith")
 	var lights := _rig(CLOCK, SKY)
 	lights.apply(9.0 * 60.0)
-	var clock: GameClock = lights.get_child(2)
+	var clock: GameClock = lights.get_child(3)
 	var toward := SkyLights.direction(clock.sun_elevation_deg(9.0), clock.sun_azimuth_deg(9.0))
 	check(lights.sun.basis.z.is_equal_approx(toward), "sun light shines away from the sun")
 	check(toward.x > 0.0 and toward.y > 0.0, "morning sun is east and up")
@@ -124,7 +124,7 @@ func test_directions() -> void:
 
 func test_energies_and_colours() -> void:
 	var lights := _rig(CLOCK, SKY)
-	var clock: GameClock = lights.get_child(2)
+	var clock: GameClock = lights.get_child(3)
 	lights.apply(12.0 * 60.0)
 	var r := lights.ramp.at(clock.sun_elevation_deg(12.0))
 	check_near(lights.sun.light_energy, float(r.sun_energy), 1e-6, "noon sun energy from the ramp")
@@ -224,4 +224,48 @@ func test_cascade_splits_follow_the_shadow_settings() -> void:
 	check_eq(s.size(), 3, "four cascades: three splits")
 	check_near(s[2], lights.sun.directional_shadow_split_3 * 200.0, 1e-4, "last split")
 	check(s[0] < s[1] and s[1] < s[2], "ascending")
+	lights.free()
+
+
+func test_the_strongest_worlds_light_the_night() -> void:
+	var cfg := {"energy": 1.0, "eye": 0.3, "colour": "#8080FF", "own_colour": 0.5}
+	var of := func(lux: Array) -> Dictionary:
+		var all: Array[Dictionary] = []
+		for l: float in lux:
+			all.append({"id": "w", "dir": Vector3.UP, "lux": l, "colour": Color.RED})
+		return SkyLights.share(all, cfg)
+	var s: Dictionary = of.call([1000.0])
+	check_near(s.first, 1.0, 1e-5, "one world: all its light from one side")
+	check_near(s.shadow, 1.0, 1e-5, "with full shadows")
+	s = of.call([100000.0, 1.0])
+	check(s.strength > 3.5 and s.strength < 4.5, "a hundred times the light: four times as bright")
+	s = of.call([500.0, 499.9, 100.0])
+	check_near(s.first, s.second, 1e-3, "two as strong as each other")
+	check(s.shadow < 1e-3, "no shadows while they change places")
+	check_near(s.first + s.second + s.rest, s.strength, 1e-5, "no light is lost")
+	s = of.call([])
+	check_eq(s.first, 0.0, "nobody up there")
+	check((s.colours[0] as Color).is_equal_approx(Color.html("#8080FF")), "the night's own colour")
+
+
+func test_with_worlds_the_night_light_comes_from_them() -> void:
+	var sky := SKY.duplicate()
+	var shine := {"energy": 1.0, "eye": 0.3, "colour": "#8080FF", "own_colour": 0.5}
+	var big := {"id": "big", "radius_deg": 10, "period_days": 90, "start_deg": 180}
+	big.merge({"declination_deg": 5, "albedo": 0.5, "shine": "#FF8000"})
+	sky["worlds"] = {"planetshine": shine, "list": [big]}
+	var lights := _rig(CLOCK, sky)
+	var w := SkyWorlds.new()
+	w._clock = lights._clock
+	w._list = [big]
+	lights.worlds = w
+	lights.apply(0.0)
+	check(
+		lights.moon.light_energy > 0.9, "a full world at midnight: %.2f" % lights.moon.light_energy
+	)
+	check(lights.moon.basis.z.is_equal_approx(w.direction(big, 0.0)), "from where it stands")
+	check(lights.moon.light_color.r > lights.moon.light_color.b * 0.9, "in its colour")
+	lights.apply(720.0)
+	check_eq(lights.moon.light_energy, 0.0, "by day nobody sees it")
+	check(not lights.second.visible, "and it costs nothing")
 	lights.free()
