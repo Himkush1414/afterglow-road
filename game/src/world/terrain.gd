@@ -174,9 +174,7 @@ func _setup_surface(world: WorldData) -> bool:
 	var use_macro := ResourceLoader.exists(macro_path)
 	_material.set_shader_parameter("use_macro", use_macro)
 	if use_macro:
-		var macro := (load(macro_path) as Texture2D).get_image()
-		macro.generate_mipmaps()
-		macro_texture = ImageTexture.create_from_image(macro)
+		macro_texture = with_mipmaps(load(macro_path))
 		_material.set_shader_parameter("macro_tex", macro_texture)
 	var layers: Array = cfg.get("layers", [])
 	var index := {}
@@ -374,6 +372,18 @@ static func _layer_arrays(layers: Array, means: Array[Color] = []) -> Array[Text
 		arr.create_from_images(images)
 		out.append(arr)
 	return out
+
+
+## The picture `tex` with mipmaps: as it is when it was imported compressed (a
+## quarter of the video memory), otherwise a copy that has them.
+static func with_mipmaps(tex: Texture2D) -> Texture2D:
+	var img := tex.get_image()
+	if img.has_mipmaps():
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 ## Images of one array must share a format. Imported with block compression
