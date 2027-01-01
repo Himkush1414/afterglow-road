@@ -19,6 +19,8 @@ const SECTORS := 12
 const FAR_GROUP := &"far_scenery"
 ## Fields of flowers the shader has room for.
 const MAX_FIELDS := 6
+## Stretches of land with woods of their own colours the shader has room for.
+const MAX_WOODS := 4
 ## Colour of a layer without a texture (sample content).
 const FALLBACK := Color(0.45, 0.45, 0.42)
 
@@ -93,6 +95,7 @@ func _paint(mat: ShaderMaterial, world: WorldData, cfg: Dictionary) -> void:
 	mat.set_shader_parameter("origin_offset", world.grid_offset_m)
 	mat.set_shader_parameter("ground_noise", ImageTexture.create_from_image(Terrain.noise_image()))
 	mat.set_shader_parameter("snow_from_m", float(cfg.get("outer_snow_m", 0.0)))
+	_plant(mat, world, cfg.get("outer_woods", {}))
 	if fields.is_empty():
 		return
 	var sets := FlowerDrifts.shader_sets(
@@ -100,6 +103,35 @@ func _paint(mat: ShaderMaterial, world: WorldData, cfg: Dictionary) -> void:
 	)
 	for key: String in sets:
 		mat.set_shader_parameter(key, sets[key])
+
+
+## Woods beyond the map (tuning terrain.outer_woods: "share" of the land, and
+## "stands" {x, z, full_m, none_m, dark, light}; the first one is everywhere).
+static func _plant(mat: ShaderMaterial, world: WorldData, cfg: Dictionary) -> void:
+	var stands: Array = cfg.get("stands", [])
+	var n := mini(stands.size(), MAX_WOODS)
+	mat.set_shader_parameter("woods_count", n)
+	if n == 0:
+		return
+	var at := PackedVector4Array()
+	var dark := PackedColorArray()
+	var light := PackedColorArray()
+	for i in MAX_WOODS:
+		var s: Dictionary = stands[mini(i, n - 1)]
+		at.append(
+			Vector4(
+				float(s.x) - world.corner_m,
+				float(s.z) - world.corner_m,
+				float(s.full_m),
+				float(s.none_m)
+			)
+		)
+		dark.append(Color(String(s.dark)))
+		light.append(Color(String(s.light)))
+	mat.set_shader_parameter("woods_share", float(cfg.share))
+	mat.set_shader_parameter("woods_at", at)
+	mat.set_shader_parameter("woods_dark", dark)
+	mat.set_shader_parameter("woods_light", light)
 
 
 ## A sheet of still water outside the map (tuning terrain.outer_lakes): too far
