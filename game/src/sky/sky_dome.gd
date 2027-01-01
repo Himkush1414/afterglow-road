@@ -57,6 +57,11 @@ const NIGHT_CLOUDS_DEG := -9.0
 ## The film curves a "tonemap" may name. AgX greys strong colours and is calm;
 ## "filmic" keeps them pure, for a rich picture.
 const TONE_CURVES := {"agx": Environment.TONE_MAPPER_AGX, "filmic": Environment.TONE_MAPPER_FILMIC}
+## The view turns from the first to the second speed (degrees a second); the
+## stars follow within this time (s), as the smoothing of the picture does.
+const TURN_MIN := 1.0
+const TURN_FULL := 14.0
+const TURN_S := 0.09
 ## Pale leaves lose their glow while the sun sinks between these heights:
 ## the light of the dusk makes them white against the dark ground.
 const LEAVES_BRIGHT_DEG := 1.0
@@ -127,6 +132,11 @@ var _drift_t0 := -1.0
 var _drift_wind := Vector2.ZERO
 var _env := {}
 var _glow := {}
+## Where the view looked in the last frame, how fast it turns (0..1), and what
+## the shader knows of it.
+var _looked := Vector3.ZERO
+var _turn := 0.0
+var _turn_shown := 0.0
 var _glow_azimuth := -1000.0
 var _glow_end := -1000.0
 
@@ -203,6 +213,7 @@ func _process(delta: float) -> void:
 	if cam != null:
 		follow_glow(cam.global_position)
 		_adapt(delta, cam.global_position)
+		_follow_turn(delta, -cam.global_basis.z)
 		if birds != null:
 			var sun: Vector3 = _next.sun_dir
 			birds.fly(delta, cam.global_position, sun.y, visibility_m)
@@ -220,6 +231,19 @@ func know_land(world: WorldData) -> void:
 	place_haze.cover_at = world.tree_cover_at
 	place_haze.biome_at = world.biome_at
 	place_haze.ground_at = world.height_at
+
+
+## Tells the stars how fast the view turns (see view_turn in the shader).
+func _follow_turn(delta: float, looks: Vector3) -> void:
+	if delta <= 0.0:
+		return
+	var speed := rad_to_deg(_looked.angle_to(looks)) / delta if _looked != Vector3.ZERO else 0.0
+	_looked = looks
+	var turn := lerpf(_turn, smoothstep(TURN_MIN, TURN_FULL, speed), 1.0 - exp(-delta / TURN_S))
+	if absf(turn - _turn_shown) > 0.01 or (turn < 0.001 and _turn_shown > 0.0):
+		_turn_shown = 0.0 if turn < 0.001 else turn
+		material.set_shader_parameter("view_turn", _turn_shown)
+	_turn = turn
 
 
 func _adapt(delta: float, eye: Vector3) -> void:

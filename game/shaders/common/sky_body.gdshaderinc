@@ -40,7 +40,19 @@ uniform float moon_radius_deg = 1.0;
 uniform vec3 moon_albedo : source_color = vec3(0.8, 0.8, 0.78);
 uniform float moon_intensity = 2.0;
 uniform float star_intensity = 3.0;
-uniform float milky_intensity = 0.085;
+uniform float milky_intensity = 0.105;
+// How fast the view turns, 0 (still) .. 1. Temporal smoothing takes most of
+// the light of a point that moves over the picture; a still one keeps it all.
+uniform float view_turn = 0.0;
+// Share of a star's light that is shown while the view is still, so that it
+// looks the same as in a turning one: bright stars, then ever fainter ones.
+uniform vec4 star_still = vec4(0.5, 0.3, 0.2, 0.17);
+// Light of the air itself, low over the horizon at night.
+uniform vec3 air_glow : source_color = vec3(0.16, 0.34, 0.33);
+uniform float air_glow_intensity = 0.05;
+// Real seconds between two chances of a shooting star, and the chance.
+uniform float meteor_every_s = 9.0;
+uniform float meteor_chance = 0.55;
 // The milky band: the great circle whose plane has this normal (in star space).
 uniform vec3 milky_normal = vec3(0.35, 0.2, 0.915);
 // Where along the band its bright heart lies, radians.
@@ -310,7 +322,7 @@ vec4 galaxy(vec3 dir) {
 	// 2 and 5 repeats round the sky, so that the ends meet.
 	float turn = along / (2.0 * PI);
 	float broad = textureLod(cirrus_tex, vec2(turn * 2.0, off * 0.55 + 0.2), 1.0).r;
-	float fine = textureLod(cumulus_tex, vec2(turn * 5.0, off * 1.1 + 0.6), 0.0).r;
+	float fine = textureLod(cumulus_tex, vec2(turn * 5.0 + off * 0.5, off * 1.0 - turn * 3.0 + 0.6), 0.0).r;
 	off += (broad - 0.5) * 0.16;
 	float heart = 0.5 + 0.5 * cos(along - milky_heart);
 	float wide = exp(-off * off / mix(0.022, 0.05, heart));
@@ -318,18 +330,52 @@ vec4 galaxy(vec3 dir) {
 	float glow = (wide * 0.42 + core * mix(0.35, 0.95, heart * heart)) * (0.45 + 1.1 * fine);
 	float lane = smoothstep(0.44, 0.70, broad * 0.45 + fine * 0.5 + 0.20 * exp(-off * off / 0.002));
 	glow *= 1.0 - 0.82 * lane * smoothstep(0.0, 0.35, wide);
-	vec3 tint = mix(vec3(0.26, 0.42, 1.0), vec3(0.95, 0.62, 0.60), clamp(core * (0.35 + 0.75 * heart), 0.0, 1.0));
-	tint = mix(tint, vec3(1.0, 0.45, 0.68), 0.4 * smoothstep(0.52, 0.72, fine) * core);
+	// Knots and threads inside the clouds of stars.
+	float knots = textureLod(cumulus_tex, vec2(turn * 11.0 + off * 1.5, off * 1.7 - turn * 8.0 + 0.3), 0.0).r;
+	glow *= 0.62 + 0.95 * smoothstep(0.25, 0.8, knots);
+	glow += 0.16 * exp(-off * off / 0.09) * (0.6 + 0.8 * broad);  // a wide faint veil
+	// Blue at the edges, violet inside, gold at the heart.
+	vec3 tint = mix(vec3(0.16, 0.34, 1.0), vec3(0.62, 0.42, 1.0), smoothstep(0.1, 0.7, wide));
+	tint = mix(tint, vec3(1.0, 0.66, 0.42), clamp(core * (0.25 + 0.9 * heart), 0.0, 1.0));
+	// Glowing gas: rose near the heart, teal farther out.
+	float gas = smoothstep(0.42, 0.68, broad * 0.35 + knots * 0.65) * wide;
+	tint = mix(tint, mix(vec3(0.10, 0.80, 0.85), vec3(1.0, 0.22, 0.50), heart), 0.6 * gas);
 	return vec4(tint * glow * milky_intensity, glow);
+}
+
+// A shooting star now and then: a bright head that draws a thin tail.
+vec3 meteor(vec3 dir) {
+	float slot = floor(TIME / meteor_every_s);
+	vec3 h = hash33(vec3(slot, 7.0, 3.0));
+	vec3 k = hash33(vec3(slot, 19.0, 11.0));
+	float t = TIME - slot * meteor_every_s - k.x * meteor_every_s * 0.7;
+	float life = 0.45 + 0.6 * k.y;
+	if (h.x > meteor_chance || t < 0.0 || t > life) {
+		return vec3(0.0);
+	}
+	float az = h.y * 2.0 * PI;
+	vec3 from = normalize(vec3(cos(az), 0.45 + 0.9 * h.z, sin(az)));
+	vec3 way = normalize(cross(from, normalize(vec3(k.z - 0.5, 0.35, h.x - 0.3))));
+	way *= way.y > 0.0 ? -1.0 : 1.0;
+	vec3 head = normalize(from + way * t * 0.55);
+	vec3 off = dir - head;
+	float behind = -dot(off, way);
+	float side = length(off + way * behind);
+	float tail = 0.05 + 0.13 * smoothstep(0.0, 0.3, t);
+	float line = exp(-pow(side / 0.0011, 2.0)) * step(0.0, behind) * pow(max(1.0 - behind / tail, 0.0), 2.0);
+	float spark = exp(-dot(off, off) / (0.0022 * 0.0022));
+	return mix(vec3(0.75, 0.95, 0.9), vec3(1.0, 0.85, 0.65), k.z) * (line + spark)
+			* sin(PI * t / life) * 1.6;
 }
 
 vec3 night(vec3 dir) {
 	vec4 g = galaxy(dir);
 	vec3 out_c = g.rgb;
-	out_c += star_layer(dir, 13.0, 0.10, 0.0017, 0.10, 0.0) * star_intensity * 3.4;
-	out_c += star_layer(dir, 40.0, 0.09, 0.0011, 0.05, 31.0) * star_intensity * 1.3;
-	out_c += star_layer(dir, 95.0, 0.16, 0.0009, 0.0, 53.0) * star_intensity * 0.55;
-	out_c += star_layer(dir, 190.0, 0.06 + 0.75 * g.a, 0.0008, 0.0, 67.0) * star_intensity * 0.34;
+	vec4 share = mix(star_still, vec4(1.0), view_turn) * star_intensity;
+	out_c += star_layer(dir, 13.0, 0.10, 0.0017, 0.10, 0.0) * share.x * 3.4;
+	out_c += star_layer(dir, 40.0, 0.09, 0.0011, 0.05, 31.0) * share.y * 1.3;
+	out_c += star_layer(dir, 95.0, 0.16, 0.0009, 0.0, 53.0) * share.z * 0.55;
+	out_c += star_layer(dir, 190.0, 0.06 + 0.75 * g.a, 0.0008, 0.0, 67.0) * share.w * 0.34;
 	return out_c;
 }
 
@@ -434,7 +480,8 @@ void sky() {
 	vec3 air = col;
 	if (!AT_CUBEMAP_PASS && star_fade > 0.0 && dir.y > -0.05) {
 		vec3 star_dir = rotate_about(dir, normalize(pole), -star_angle);
-		col += night(star_dir) * star_fade;
+		col += (night(star_dir) + meteor(dir)) * star_fade;
+		col += air_glow * air_glow_intensity * star_fade * exp(-pow((dir.y - 0.10) / 0.13, 2.0));
 	}
 
 	vec4 m = moon(dir, moon_dir, sun_dir);
