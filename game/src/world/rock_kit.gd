@@ -51,7 +51,7 @@ func mesh(type_id: String) -> Mesh:
 
 func shape(type_id: String) -> Shape3D:
 	if not _shapes.has(type_id):
-		_shapes[type_id] = mesh(type_id).create_trimesh_shape()
+		_shapes[type_id] = SolidShape.of(mesh(type_id))
 	return _shapes[type_id]
 
 
