@@ -243,6 +243,16 @@ func _leaning_mesh() -> ArrayMesh:
 	return mesh
 
 
+func test_a_read_that_was_waited_for_is_forgotten() -> void:
+	if not _setup():
+		return
+	var trunks := _field.trunks
+	var c := Vector2i(0, 0)
+	trunks._tasks[c] = WorkerThreadPool.add_task(trunks._read_task.bind(c), false, "trunk chunk")
+	check(not trunks._chunk(c).is_empty(), "the trees of the read")
+	check(trunks._tasks.is_empty(), "no finished task is asked about again")
+
+
 func test_the_trunk_line_of_a_leaning_model() -> void:
 	var line := TrunkColliders.trunk_line(_leaning_mesh())
 	if not check_eq(line.size(), 2, "lean and radius"):
