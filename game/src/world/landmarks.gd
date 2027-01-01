@@ -217,7 +217,7 @@ func _show(
 			body.collision_layer |= Region.CLIFF_LAYERS  # it keeps rain and wind off too
 			var shape := CollisionShape3D.new()
 			if not _solids.has(found.mesh):
-				_solids[found.mesh] = found.mesh.create_trimesh_shape()
+				_solids[found.mesh] = SolidShape.of(found.mesh)
 			shape.shape = _solids[found.mesh]
 			body.add_child(shape)
 			body.transform = found.transform

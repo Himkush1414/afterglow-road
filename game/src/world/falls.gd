@@ -197,7 +197,7 @@ func _lay_bed(node: Node3D, mesh: Mesh, drop_m: float) -> void:
 	node.add_child(rock)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
-	shape.shape = mesh.create_trimesh_shape()
+	shape.shape = SolidShape.of(mesh)
 	body.add_child(shape)
 	node.add_child(body)
 
