@@ -641,6 +641,7 @@ func climate_at(pos: Vector3) -> Dictionary:
 		"weather_offset_c": offset,
 		"height_m": pos.y - (water.sea_level if water != null else 0.0),
 		"wind_eff_ms": wr[0],
+		"wind_dir": wind.dir,
 		"rain_on": wr[1],
 	}
 

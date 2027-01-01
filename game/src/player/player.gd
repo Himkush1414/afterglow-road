@@ -913,6 +913,8 @@ func _feed_thermal() -> void:
 	c.weather_offset_c = float(e.weather_offset_c)
 	c.height_m = float(e.height_m)
 	c.wind_eff_ms = float(e.wind_eff_ms)
+	if breath != null:
+		breath.carry(Vector2(e.get("wind_dir", Vector2.ZERO)) * float(e.wind_eff_ms))
 	c.garment_c = equipment.warmth_c()
 	var shelter: Array = shelter_at.call(pos)
 	c.shelter = String(shelter[0])

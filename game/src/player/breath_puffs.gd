@@ -10,6 +10,12 @@ const KEYS: Array[String] = [
 	"below_c", "every_s", "life_s", "amount", "size_m", "alpha", "forward_m", "down_m", "drift_ms"
 ]
 
+## Pixels of the picture of one puff, each way.
+const WISP_PX := 48
+## Pull of the wind (m/s² for each m/s), up to this wind.
+const WIND_PULL := 0.8
+const MAX_WIND_MS := 8.0
+
 ## Whether the air is cold enough, set each vitals tick.
 var cold := false
 ## Puffs started so far (tests).
@@ -41,6 +47,10 @@ func setup(cfg: Dictionary) -> bool:
 	pm.initial_velocity_min = float(cfg.drift_ms) * 0.7
 	pm.initial_velocity_max = float(cfg.drift_ms)
 	pm.gravity = Vector3.ZERO
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.scale_min = 0.5
+	pm.scale_max = 1.0
 	pm.damping_min = float(cfg.drift_ms)
 	pm.damping_max = float(cfg.drift_ms)
 	var grow := Curve.new()
@@ -67,17 +77,33 @@ func setup(cfg: Dictionary) -> bool:
 	mat.backlight = Color(0.6, 0.6, 0.6)
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
-	var soft := GradientTexture2D.new()
-	soft.fill = GradientTexture2D.FILL_RADIAL
-	soft.fill_from = Vector2(0.5, 0.5)
-	soft.fill_to = Vector2(1.0, 0.5)
-	soft.gradient = Gradient.new()
-	soft.gradient.set_color(0, Color(0.9, 0.92, 0.95, 1.0))
-	soft.gradient.set_color(1, Color(0.9, 0.92, 0.95, 0.0))
-	mat.albedo_texture = soft
+	mat.albedo_texture = ImageTexture.create_from_image(wisp())
 	quad.material = mat
 	draw_pass_1 = quad
 	return true
+
+
+## Torn vapour: thick and thin places that end in nothing toward the rim.
+static func wisp() -> Image:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.045
+	noise.fractal_octaves = 4
+	var img := Image.create(WISP_PX, WISP_PX, false, Image.FORMAT_RGBA8)
+	for y in WISP_PX:
+		for x in WISP_PX:
+			var off := Vector2(x + 0.5, y + 0.5) / (WISP_PX * 0.5) - Vector2.ONE
+			var soft := 1.0 - smoothstep(0.0, 1.0, off.length())
+			var torn := smoothstep(-0.3, 0.35, noise.get_noise_2d(x, y))
+			img.set_pixel(x, y, Color(0.9, 0.92, 0.95, soft * torn))
+	return img
+
+
+## The wind (metres per second, flat) takes the breath along.
+func carry(wind: Vector2) -> void:
+	var pm := process_material as ParticleProcessMaterial
+	if pm != null:
+		pm.gravity = Vector3(wind.x, 0.0, wind.y).limit_length(MAX_WIND_MS) * WIND_PULL
 
 
 ## Whether the air at `air_c` °C shows breath.
