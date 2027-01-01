@@ -362,7 +362,7 @@ vec4 clouds(vec3 dir, vec3 sun_dir, vec3 sun_colour, vec3 zenith, vec3 horizon, 
 		float far = length(flat_dir) * cumulus_height_m;
 		cu.rgb = mix(horizon * cu.a, cu.rgb, exp(-far / cloud_haze_m));
 		// At night the last scraps of a nearly clear sky would look like stones up there.
-		cu *= fade * mix(smoothstep(0.16, 0.24, cover), 1.0, day);
+		cu *= fade * mix(smoothstep(0.16, 0.24, cover), 1.0, smoothstep(0.0, 0.06, day));
 		return vec4(cu.rgb + ci_col * ci_a * (1.0 - cu.a), cu.a + ci_a * (1.0 - cu.a));
 	}
 #endif

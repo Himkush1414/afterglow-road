@@ -265,6 +265,7 @@ func test_with_worlds_the_night_light_comes_from_them() -> void:
 	)
 	check(lights.moon.basis.z.is_equal_approx(w.direction(big, 0.0)), "from where it stands")
 	check(lights.moon.light_color.r > lights.moon.light_color.b * 0.9, "in its colour")
+	check(lights.moon.light_specular < 0.5, "without a hot spot on water")
 	lights.apply(720.0)
 	check_eq(lights.moon.light_energy, 0.0, "by day nobody sees it")
 	check(not lights.second.visible, "and it costs nothing")
