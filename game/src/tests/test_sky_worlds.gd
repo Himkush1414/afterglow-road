@@ -174,3 +174,10 @@ func test_the_sun_grows_and_shrinks_over_the_year() -> void:
 	var cfg := {"radius_deg": 0.6, "swing": 0.1, "year_days": 20}
 	check_near(SkyDome.sun_radius(0.0, cfg), 0.66, 1e-5, "nearest")
 	check_near(SkyDome.sun_radius(10.0 * GameClock.GMIN_PER_DAY, cfg), 0.54, 1e-5, "farthest")
+
+
+func test_the_land_is_calm_at_night() -> void:
+	check_eq(SkyDome.look_most([0.5, 0.8, 0.7, 0.6], 0.0).x, 2.0, "no limit by day")
+	check_eq(SkyDome.look_most([], 1.0).x, 2.0, "none without the numbers")
+	var most := SkyDome.look_most([0.5, 0.8, 0.7, 0.6], 1.0)
+	check(most.is_equal_approx(Vector4(0.5, 0.8, 0.7, 0.6)), "the numbers at night")
