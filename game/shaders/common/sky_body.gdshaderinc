@@ -19,6 +19,11 @@ uniform float prev_star_angle = 0.0;
 uniform float next_star_angle = 0.0;
 uniform float prev_cloud_cover = 0.0;
 uniform float next_cloud_cover = 0.0;
+// What kind of clouds: how tall the heaps grow (x), how much thin ice cloud
+// there is (y) and how many small cells high up (z), 0 .. 1 each; and how
+// strong a rainbow (w).
+uniform vec4 prev_cloud_kind = vec4(1.0, 0.5, 0.0, 0.0);
+uniform vec4 next_cloud_kind = vec4(1.0, 0.5, 0.0, 0.0);
 uniform float prev_cloud_darkness = 0.0;
 uniform float next_cloud_darkness = 0.0;
 // Glow band strength: sun and cloud fade times the story gain.
@@ -96,6 +101,7 @@ uniform float cirrus_drift = 0.3;
 // Billows that break the cumulus up: 1 in the middle of each, 0 between.
 uniform sampler3D puff_tex : filter_linear, repeat_enable;
 uniform float cumulus_thick_m = 900.0;
+uniform float cells_height_m = 5200.0;
 // A cube of cloud that repeats (red: big billows, green: small ones) instead
 // of puff_tex, and metres per repeat. 0: none.
 uniform sampler3D cloud_volume : filter_linear_mipmap, repeat_enable;
@@ -107,11 +113,14 @@ uniform vec3 night_lamp = vec3(0.0);
 uniform vec3 flash_dir = vec3(0.0, 1.0, 0.0);
 uniform float flash = 0.0;
 uniform vec3 flash_colour : source_color = vec3(0.72, 0.80, 1.0);
-// How much of a cloud's middle the big billows fill, how deep the small ones
-// eat into its surface, and how firm it is.
-uniform float cloud_fill = 1.0;
-uniform float cloud_eat = 0.4;
-uniform float cloud_firm = 6.0;
+// How much of a cloud's middle the billows fill, the share of the small ones
+// in its surface, and how firm it is.
+uniform float cloud_fill = 0.71;
+uniform float cloud_eat = 0.30;
+uniform float cloud_firm = 9.0;
+// Light of the sun and of the sky on them.
+uniform float cloud_sun = 1.0;
+uniform float cloud_sky = 1.0;
 uniform float puff_tile_m = 1500.0;
 // Share of the light lost per metre of the thickest cloud.
 uniform float cloud_loss = 0.022;
@@ -171,46 +180,53 @@ float cumulus_density(vec2 xz, float h, float edge, float lod) {
 }
 
 // The same from the cube of cloud: the noise on the map says where clouds stand
-// and how tall they grow, the cube gives them their billows. `fine`: with the
-// small ones that eat into the surface.
-float volume_density(vec2 xz, float h, float edge, float lod, bool fine) {
+// and how tall they grow. Large, middling and small billows together are cut by
+// what is left of the cloud toward its rim and its top, so that its outline has
+// folds of every size. `fine`: with the small ones; `tall` 0 .. 1: how high the
+// heaps grow.
+float volume_density(vec2 xz, float h, float edge, float tall, float lod, bool fine) {
 	float n = cloud_noise(cumulus_tex, xz / cumulus_tile_m, max(lod, 3.0));
-	float column = clamp((n - edge + 0.07) / 0.24, 0.0, 1.0);
+	float column = clamp((n - edge + 0.05) / 0.20, 0.0, 1.0);
 	if (column <= 0.0) {
 		return 0.0;
 	}
+	// A heap needs moist air all round it: no crumbs alone in the blue.
+	column *= smoothstep(edge - 0.16, edge - 0.04, cloud_noise(cumulus_tex, xz / cumulus_tile_m, 5.5));
 	float grown = textureLod(cumulus_tex, xz / (cumulus_tile_m * 0.61) + 0.43, 3.0).r;
-	// Only broad clouds grow tall: small ones would stand there like pillars.
-	float top = mix(0.30, 1.0, smoothstep(0.38, 0.62, grown)) * mix(0.45, 1.0, smoothstep(0.1, 0.8, column));
+	// Low clouds of fair weather are flat; the towers stand on broad feet only.
+	float top = mix(0.20, mix(0.45, 1.0, smoothstep(0.36, 0.62, grown)), tall);
+	top *= mix(0.40, 1.0, smoothstep(0.0, 0.75, column));
 	if (h >= top) {
 		return 0.0;
 	}
 	float up = h / top;
-	// Full in the middle, less toward the rim and the top: there the billows
-	// stand alone and make the outline. Flat below.
-	float here = smoothstep(0.0, 0.5, column) * smoothstep(0.0, 0.05, h) * (1.0 - up * up);
+	float here = smoothstep(0.0, 0.62, column) * smoothstep(0.0, 0.035, h) * (1.0 - up * up * up);
 	vec3 at = vec3(xz.x, h * cumulus_thick_m, xz.y) / cloud_volume_m;
 	float big = textureLod(cloud_volume, at, max(lod - 1.0, 0.0)).r;
+	// Nothing the small ones add could fill it: done.
 	float need = 1.0 - here * cloud_fill;
-	float shape = (big - need) / max(1.0 - need, 0.05);
-	if (shape <= 0.0) {
+	if (big * 0.5 + 0.5 <= need) {
 		return 0.0;
 	}
+	float billow = 0.5;
 	if (fine) {
-		vec3 on = at * 3.1 + vec3(0.13, 0.57, 0.31);
-		float small = textureLod(cloud_volume, on, lod).g;
-		float near = clamp(1.6 - 0.45 * lod, 0.0, 1.0);
-		small = mix(small, textureLod(cloud_volume, on * 3.3 + 0.2, lod + 0.5).g, 0.40 * near);
-		// Torn and thin below, firm balls above.
-		float eat = mix(small, 1.0 - small, smoothstep(0.02, 0.22, h)) * cloud_eat;
-		shape = (shape - eat) / (1.0 - eat);
+		// The air curls the small ones about, or they would stand in rows.
+		vec3 on = at * 3.3 + vec3(0.13, 0.57, 0.31) + (big - 0.5) * vec3(0.16, 0.0, -0.13);
+		float mid = textureLod(cloud_volume, on, lod).g;
+		float small = textureLod(cloud_volume, on * 3.1 + 0.2, lod + 0.3).g;
+		float near = clamp(1.5 - 0.5 * lod, 0.0, 1.0);
+		billow = mix(mid, mid * 0.62 + small * 0.38, near);
+		// Torn and thin below, round heads above.
+		billow = mix(1.0 - billow, billow, smoothstep(0.0, 0.16, up));
 	}
-	return clamp(shape * cloud_firm * mix(0.5, 1.0, smoothstep(0.1, 0.7, up)), 0.0, 1.0);
+	float all = mix(big, billow, cloud_eat);
+	return clamp((all - need) * cloud_firm * mix(0.55, 1.0, smoothstep(0.0, 0.5, up)), 0.0, 1.0);
 }
 
-float cloud_density(vec2 xz, float h, float edge, float lod, bool fine) {
-	return cloud_volume_m > 0.0 ? volume_density(xz, h, edge, lod, fine)
-			: cumulus_density(xz, h, edge, lod);
+// `want`: where the noise becomes cloud, and how high the heaps grow.
+float cloud_density(vec2 xz, float h, vec2 want, float lod, bool fine) {
+	return cloud_volume_m > 0.0 ? volume_density(xz, h, want.x, want.y, lod, fine)
+			: cumulus_density(xz, h, want.x, lod);
 }
 
 // How strongly light is sent on at an angle with the cosine `c`, 1 on average.
@@ -220,9 +236,10 @@ float scatter(float c, float g) {
 
 // The cumulus along `dir`, colour times opacity and opacity.
 vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light, vec3 sky_light,
-		vec3 low_light, float cover, float dark) {
+		vec3 low_light, float cover, float dark, float tall) {
 	// Dark clouds close up into one heavy ceiling.
-	float edge = cloud_edge(cover) - (cloud_volume_m > 0.0 ? 0.30 * smoothstep(0.3, 0.8, dark) : 0.0);
+	vec2 want = vec2(cloud_edge(cover), tall);
+	want.x -= cloud_volume_m > 0.0 ? 0.30 * smoothstep(0.3, 0.8, dark) : 0.0;
 	vec2 slope = dir.xz / (dir.y + 0.05);
 	vec2 start = POSITION.xz + drift;
 	// Under a closed sky fewer steps do.
@@ -261,14 +278,14 @@ vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light
 		if (!inside && i % 2 == 0) {
 			// Empty air goes by in double steps, without the small billows.
 			float ahead = h + 1.0 / float(steps);
-			if (cloud_density(xz, h, edge, lod, false) <= 0.0 && cloud_density(
-					start + slope * (cumulus_height_m + ahead * cumulus_thick_m), ahead, edge, lod, false) <= 0.0) {
+			if (cloud_density(xz, h, want, lod, false) <= 0.0 && cloud_density(
+					start + slope * (cumulus_height_m + ahead * cumulus_thick_m), ahead, want, lod, false) <= 0.0) {
 				i += 2;
 				continue;
 			}
 		}
 		i++;
-		float d = cloud_density(xz, h, edge, lod, sharp);
+		float d = cloud_density(xz, h, want, lod, sharp);
 		inside = d > 0.004;
 		if (!inside) {
 			continue;
@@ -278,7 +295,7 @@ vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light
 			vec3 on = to_sun * (reach * float(k * k) * (0.7 + 0.6 * jitter));
 			float hk = h + on.y / cumulus_thick_m;
 			if (hk < 1.0) {
-				veil += cloud_density(xz + on.xz, hk, edge, lod + 0.5 * float(k), sharp && k < 3)
+				veil += cloud_density(xz + on.xz, hk, want, lod + 0.5 * float(k), sharp && k < 3)
 						* reach * float(2 * k - 1);
 			}
 		}
@@ -290,7 +307,7 @@ vec4 cumulus_deep(vec3 dir, vec2 drift, vec2 pixel, vec3 sun_dir, vec3 sun_light
 		float direct = dot(shares * ways * deep, vec3(body, 1.0, 1.0));
 		// The light of the sky reaches less far into the folds.
 		float open = cloud_volume_m > 0.0 ? 0.55 + 0.45 * deep.y : 1.0;
-		vec3 here = sun_light * direct + mix(low_light, sky_light, 0.35 + 0.65 * h) * open;
+		vec3 here = sun_light * cloud_sun * direct + mix(low_light, sky_light, 0.35 + 0.65 * h) * open * cloud_sky;
 		// Thin parts let the glow out, thick ones stand dark before it.
 		here += struck * (1.15 - 0.85 * smoothstep(0.1, 1.0, d)) * (0.4 + 0.6 * deep.y);
 		float stays = exp(-d * cloud_loss * way);
@@ -319,11 +336,28 @@ float streaks(vec2 p, float cover) {
 	return here * mix(0.35, 1.0, smoothstep(0.3, 0.72, threads));
 }
 
+#ifdef DEEP_CLOUDS
+// Small heaps side by side high up, as sand under shallow water, 0 .. 1:
+// fields of them with open sky between.
+float cells(vec2 at, float share, float lod) {
+	vec2 q = at / 2600.0;
+	float wave = textureLod(cirrus_tex, q * 0.21, 1.0).r - 0.5;
+	float field = textureLod(cirrus_tex, q * 0.13 + 0.37, 1.0).r;
+	q += wave * vec2(0.55, -0.35);
+	vec2 along = vec2(q.x * 0.82 + q.y * 0.57, (q.y * 0.82 - q.x * 0.57) * 0.62);
+	float heaps = textureLod(cloud_volume, vec3(along.x, 0.31, along.y), lod).g;
+	heaps = heaps * 0.7 + 0.3 * textureLod(cloud_volume, vec3(along.x, 0.13, along.y) * 3.1, lod + 1.0).g;
+	float want = mix(0.66, 0.36, share);
+	float here = smoothstep(want, want + 0.16, field);
+	return here * smoothstep(0.62 - 0.34 * here, 0.86 - 0.26 * here, heaps);
+}
+#endif
+
 // Cloud colour times opacity (rgb) and opacity (a) of both layers along
 // `dir`; `in_depth` marches through the cumulus.
 vec4 clouds(vec3 dir, vec3 sun_dir, vec3 sun_colour, vec3 zenith, vec3 horizon, float cover,
-		float dark, vec2 pixel, bool in_depth) {
-	if (dir.y <= 0.0 || cover <= 0.0) {
+		float dark, vec4 kind, vec2 pixel, bool in_depth) {
+	if (dir.y <= 0.0 || cover + kind.y + kind.z <= 0.0) {
 		return vec4(0.0);
 	}
 	vec2 drift = cloud_offset + cloud_wind * since_t0();
@@ -338,7 +372,7 @@ vec4 clouds(vec3 dir, vec3 sun_dir, vec3 sun_colour, vec3 zenith, vec3 horizon, 
 
 	// Anchored to world XZ under the eye, so the cumulus matches its ground shadow.
 	vec2 uv_ci = (POSITION.xz + flat_dir * cirrus_height_m + drift * cirrus_drift) / cirrus_tile_m;
-	float ci_a = streaks(uv_ci, cover) * 0.62 * fade;
+	float ci_a = kind.y > 0.0 ? streaks(uv_ci, kind.y) * (0.25 + 0.6 * kind.y) * smoothstep(0.0, 0.15, kind.y) * fade : 0.0;
 	// High up they still have the sun when the land has lost it.
 	float last_sun = (1.0 - smoothstep(0.05, 0.4, sun_dir.y)) * smoothstep(-0.2, -0.02, sun_dir.y);
 	vec3 ci_col = lit * 1.05 + sun_colour * last_sun * (0.35 + 0.65 * toward);
@@ -357,7 +391,15 @@ vec4 clouds(vec3 dir, vec3 sun_dir, vec3 sun_colour, vec3 zenith, vec3 horizon, 
 		}
 		// A sun at the horizon shines on the clouds from below.
 		vec3 below = above * 0.35 + sun_colour * low_sun * (0.10 + 0.55 * toward) * (1.0 - 0.7 * dark);
-		vec4 cu = cumulus_deep(dir, drift, pixel, lamp_dir, sun_light, above, below, cover, dark);
+		if (kind.z > 0.0 && cloud_volume_m > 0.0) {
+			vec2 on = POSITION.xz + flat_dir * cells_height_m + drift * 0.6;
+			float ce = cells(on, kind.z, max(log2(length(flat_dir) * 1.4), 0.0)) * 0.85 * fade;
+			// Thin enough that the sun shines through them; the thick of each greyer.
+			vec3 ce_col = lit * mix(1.12, 0.86, ce) + sun_colour * (last_sun * 0.6 + 0.9 * pow(max(dot(dir, sun_dir), 0.0), 24.0) * day);
+			ci_col = mix(ci_col * ci_a, ce_col, ce) / max(ci_a + ce - ci_a * ce, 1e-4);
+			ci_a = ci_a + ce - ci_a * ce;
+		}
+		vec4 cu = cover > 0.0 ? cumulus_deep(dir, drift, pixel, lamp_dir, sun_light, above, below, cover, dark, kind.x) : vec4(0.0);
 		// Far clouds take on the colour of the air before them.
 		float far = length(flat_dir) * cumulus_height_m;
 		cu.rgb = mix(horizon * cu.a, cu.rgb, exp(-far / cloud_haze_m));
@@ -555,6 +597,21 @@ vec3 glow(vec3 dir, float strength) {
 	return colour * body * gain * glow_intensity * strength * cut;
 }
 
+// Light of the sun sent back by falling drops: red outside, violet inside, the
+// sky inside it a little brighter; a second bow farther out, the other way round.
+vec3 bow(float x) {
+	vec3 c = exp(-pow((vec3(x) - vec3(0.86, 0.52, 0.20)) / vec3(0.20, 0.19, 0.21), vec3(2.0)));
+	return c + vec3(0.30, 0.0, 0.0) * exp(-pow((x - 0.02) / 0.10, 2.0));
+}
+
+vec3 rainbow(vec3 dir, vec3 sun_dir) {
+	float a = degrees(acos(clamp(-dot(dir, sun_dir), -1.0, 1.0)));
+	vec3 c = bow((a - 40.0) / 2.6) * smoothstep(39.0, 40.4, a) * smoothstep(43.4, 42.2, a);
+	c += bow((54.6 - a) / 4.2) * 0.32 * smoothstep(49.6, 51.0, a) * smoothstep(55.4, 53.8, a);
+	c += vec3(0.05) * smoothstep(41.0, 30.0, a);
+	return c * 0.46 * smoothstep(0.0, 0.10, sun_dir.y);
+}
+
 // The moon: a sphere seen as a disc, lit from the sun's direction.
 vec4 moon(vec3 dir, vec3 moon_dir, vec3 sun_dir) {
 	float r = radians(moon_radius_deg);
@@ -591,13 +648,14 @@ void sky() {
 	float cover = mix(prev_cloud_cover, next_cloud_cover, w);
 	float dark = mix(prev_cloud_darkness, next_cloud_darkness, w);
 	float glow_strength = mix(prev_glow, next_glow, w);
+	vec4 kind = mix(prev_cloud_kind, next_cloud_kind, w);
 
 	vec3 dir = EYEDIR;
 	float pixel = max(length(fwidth(dir)) * 0.6, 1e-5);
 #ifdef DEEP_CLOUDS
 	if (AT_HALF_RES_PASS) {
-		vec4 half_c = clouds(dir, sun_dir, sun_colour, zenith, horizon, cover, dark, FRAGCOORD.xy,
-				!AT_CUBEMAP_PASS);
+		vec4 half_c = clouds(dir, sun_dir, sun_colour, zenith, horizon, cover, dark, kind,
+				FRAGCOORD.xy, !AT_CUBEMAP_PASS);
 		COLOR = half_c.rgb;
 		ALPHA = half_c.a;
 	} else {
@@ -662,9 +720,12 @@ void sky() {
 #ifdef DEEP_CLOUDS
 	vec4 c = HALF_RES_COLOR;
 #else
-	vec4 c = clouds(dir, sun_dir, sun_colour, zenith, horizon, cover, dark, vec2(0.0), false);
+	vec4 c = clouds(dir, sun_dir, sun_colour, zenith, horizon, cover, dark, kind, vec2(0.0), false);
 #endif
 	col = col * (1.0 - c.a) + c.rgb;
+	if (kind.w > 0.0 && dir.y > -0.02) {
+		col += rainbow(dir, sun_dir) * sun_colour * kind.w * (1.0 - dark * 0.6);
+	}
 	// Clouds drift in front of it, but it still glows through an overcast.
 	if (!AT_CUBEMAP_PASS && glow_strength > 0.0) {
 		col += glow(dir, glow_strength) * (1.0 - glow_cloud_loss * c.a);

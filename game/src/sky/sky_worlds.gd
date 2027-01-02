@@ -47,12 +47,18 @@ func setup(clock: GameClock, cfg: Dictionary, material: ShaderMaterial) -> bool:
 			errors.append("worlds: no picture '%s'" % cfg[pair[1]])
 			return false
 		material.set_shader_parameter(pair[0], tex)
+		if pair[1] == "large":
+			material.set_shader_parameter(
+				"world_large_across", float((tex as TextureLayered).get_width())
+			)
 	if cfg.has("deep_sky"):
 		material.set_shader_parameter("deep_sky", load(ContentDB.root + "/" + cfg.deep_sky))
 		material.set_shader_parameter("deep_sky_light", float(cfg.deep_sky_light))
 	material.set_shader_parameter("world_day", float(cfg.day_light))
 	material.set_shader_parameter("world_night", float(cfg.night_light))
 	material.set_shader_parameter("world_haze", float(cfg.haze))
+	material.set_shader_parameter("world_near_day", float(cfg.get("near_day_light", 1.0)))
+	material.set_shader_parameter("world_near_clear", float(cfg.get("near_clear", 0.7)))
 	return true
 
 
@@ -94,7 +100,11 @@ func direction(b: Dictionary, gmin: float) -> Vector3:
 			_clock.moon_elevation_deg(hours, p), _clock.moon_azimuth_deg(hours, p)
 		)
 	var days := gmin / GameClock.GMIN_PER_DAY
-	var behind := float(b.start_deg) + 360.0 * days / float(b.period_days)
+	var behind := float(b.start_deg)
+	if b.has("sway_days"):  # goes round the sun beside us: always about as far from it
+		behind += float(b.sway_deg) * sin(TAU * days / float(b.sway_days))
+	else:
+		behind += 360.0 * days / float(b.period_days)
 	var swing := float(b.get("swing_deg", 0.0)) * sin(deg_to_rad(behind))
 	return _clock.body_direction(hours, behind, float(b.declination_deg) + swing)
 
@@ -116,6 +126,7 @@ func show(material: ShaderMaterial, gmin: float) -> void:
 	var to: Array[Vector4] = []
 	var shape: Array[Vector4] = []
 	var axes: Array[Vector4] = []
+	var near: PackedFloat32Array = []
 	var air: Array[Vector4] = []
 	var order: Array[String] = []
 	for w in at(gmin):
@@ -128,6 +139,7 @@ func show(material: ShaderMaterial, gmin: float) -> void:
 		shape.append(
 			Vector4(w.radius, float(b.face), KINDS.get(b.kind, 0.0), float(b.get("light", 1.0)))
 		)
+		near.append(float(b.get("near", 0.0)))
 		var axis: Vector3 = _axes[b.id]
 		axes.append(Vector4(axis.x, axis.y, axis.z, float(b.get("rough", 0.0))))
 		var c := Color.html(b.get("air", "#000000")).srgb_to_linear()
@@ -139,6 +151,7 @@ func show(material: ShaderMaterial, gmin: float) -> void:
 		_order = order
 		material.set_shader_parameter("world_axis", axes)
 		material.set_shader_parameter("world_air", air)
+		material.set_shader_parameter("world_near", near)
 		material.set_shader_parameter("world_count", order.size())
 
 
