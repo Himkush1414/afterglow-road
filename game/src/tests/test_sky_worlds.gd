@@ -181,3 +181,34 @@ func test_the_land_is_calm_at_night() -> void:
 	check_eq(SkyDome.look_most([], 1.0).x, 2.0, "none without the numbers")
 	var most := SkyDome.look_most([0.5, 0.8, 0.7, 0.6], 1.0)
 	check(most.is_equal_approx(Vector4(0.5, 0.8, 0.7, 0.6)), "the numbers at night")
+
+
+func test_a_world_beside_ours_rises_and_sets_but_keeps_its_place_by_the_sun() -> void:
+	var near := {
+		"id": "near",
+		"kind": "gas",
+		"face": -2,
+		"radius_deg": 27,
+		"near": 1.0,
+		"start_deg": 284,
+		"sway_deg": 8,
+		"sway_days": 50,
+		"declination_deg": -3,
+	}
+	var w := _worlds([near])
+	for day: int in [0, 9, 200]:
+		var up := 0
+		var highest := -1.0
+		var at_h := 0.0
+		for h in 24:
+			var y: float = w.at(day * DAY + h * 60.0)[0].dir.y
+			up += int(y > 0.0)
+			if y > highest:
+				highest = y
+				at_h = float(h)
+		check(up > 9 and up < 14, "day %d: up for %d hours, then it sets" % [day, up])
+		check(at_h >= 6.0 and at_h <= 10.0, "day %d: highest in the morning, %d h" % [day, at_h])
+	var m := ShaderMaterial.new()
+	w.show(m, 0.0)
+	check_eq(m.get_shader_parameter("world_near"), PackedFloat32Array([1.0]), "told how near")
+	w._clock.free()

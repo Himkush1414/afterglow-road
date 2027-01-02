@@ -261,3 +261,51 @@ func test_push_drives_the_sky_and_force_switches() -> void:
 	wind.free()
 	lights.free()
 	dome.free()
+
+
+func test_days_differ_in_character() -> void:
+	var t := _table()
+	t.days = [
+		{"id": "fine", "share": 2.0, "gain": {"sun": 6.0, "other": 0.2}},
+		{"id": "dull", "share": 1.0, "gain": {"grey": 6.0, "wet": 3.0, "other": 0.2}},
+		{"id": "soft", "share": 1.0, "gain": {"mist": 5.0}},
+	]
+	check(_w.configure(t, _clock), "configure: %s" % [_w.errors])
+	var seen := {}
+	var last := ""
+	for day in 200:
+		var id: String = _w.day_kind(day * 1440.0 + 700.0).id
+		check(id != last, "day %d is not like the day before" % day)
+		seen[id] = seen.get(id, 0) + 1
+		last = id
+	check_eq(seen.size(), 3, "all kinds of days come: %s" % seen)
+	check_eq(
+		_w.day_kind(30.0).id, _w.day_kind(1400.0).id, "one character from midnight to midnight"
+	)
+	t.days[0].gain = {"hail": 2.0}
+	check(not _w.configure(t, _clock), "a day that names an unknown state")
+
+
+func test_a_day_never_allows_what_the_table_forbids() -> void:
+	var t := _table()
+	t.days = [
+		{"id": "a", "share": 1.0, "gain": {"wet": 50.0}},
+		{"id": "b", "share": 1.0, "gain": {"wet": 90.0}},
+	]
+	_w.configure(t, _clock)
+	for day in range(2, 30):
+		check(_w.roll_target(day * 1440.0 + 720.0, "sun") != "wet", "no rain out of the blue")
+
+
+func test_kinds_of_cloud_reach_the_sky() -> void:
+	var t := _table()
+	t.states[1].merge({"cloud_tall": 0.2, "cloud_cells": 0.8, "rainbow": 1.0})
+	_w.configure(t, _clock)
+	_w.sky_dome = SkyDome.new()
+	_w.new_game(0.0)
+	_w.push(0.0)
+	check_eq(_w.sky_dome.cloud_kind, Vector4(1.0, 0.5, 0.0, 0.0), "what a state leaves out")
+	_w.force("grey", 0.0)
+	_w.push(5.0)
+	check(_w.sky_dome.cloud_kind.is_equal_approx(Vector4(0.6, 0.5, 0.4, 0.5)), "half way")
+	_w.sky_dome.free()

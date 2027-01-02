@@ -5,8 +5,15 @@ extends Node
 ## window, the grace period and the no-rain start; parameters blend over
 ## blend_gmin after a change; each change picks a new wind; ground wetness
 ## grows with rain and dries in sun or shade. All numbers come from the
-## "weather" tuning group. `update` applies every change that fell due, in
+## "weather" tuning group. With "days" each day has a character of its own,
+## never that of the day before: it makes some changes likelier than the table
+## says, but none that the table forbids. `update` applies every change that fell due, in
 ## order, so sleeping through weather works.
+
+## What a state may leave out, and what then holds: see SkyDome.cloud_kind.
+const KIND := {"cloud_tall": 1.0, "cloud_high": 0.5, "cloud_cells": 0.0, "rainbow": 0.0}
+## Stream of the days' characters, apart from that of the changes.
+const DAYS_KEY := 7_310_000
 
 var errors: PackedStringArray = []
 ## What the weather drives, once per game minute (each may be null).
@@ -34,6 +41,9 @@ var _prev_wind_speed := 0.0
 var _blend_from := -INF
 var _last_gmin := -1.0
 var _pushed_gmin := -1
+## Character (index) of every day asked for so far, and the save they are of.
+var _days: Array[int] = []
+var _days_of := -1
 
 
 ## Takes the "weather" tuning group and the clock (sun height for drying).
@@ -61,6 +71,11 @@ func configure(cfg: Dictionary, clock: GameClock) -> bool:
 		elif absf(p.reduce(func(a: float, b: float) -> float: return a + b, 0.0) - 1.0) > 1e-6:
 			errors.append("weather: row %s does not sum to 1" % row.from)
 		_rows[row.from] = p
+	_days.clear()
+	for d: Dictionary in cfg.get("days", []):
+		for id: String in d.gain:
+			if id != "other" and not _states.has(id):
+				errors.append("weather: day %s names unknown state %s" % [d.id, id])
 	for id: String in _order:
 		if not _rows.has(id):
 			errors.append("weather: no transitions from %s" % id)
@@ -134,6 +149,7 @@ func push(gmin: float) -> void:
 	if sky_dome != null:
 		sky_dome.cloud_cover = float(p.cloud_cover)
 		sky_dome.cloud_darkness = float(p.cloud_darkness)
+		sky_dome.cloud_kind = Vector4(p.cloud_tall, p.cloud_high, p.cloud_cells, p.rainbow)
 		sky_dome.visibility_m = float(p.visibility_m)
 		sky_dome.mist_allowed = state == _cfg.mist_state
 		sky_dome.wind = wind_vector(p)
@@ -195,6 +211,8 @@ func params(gmin: float) -> Dictionary:
 		"visibility_m"
 	]:
 		out[key] = lerpf(float(a[key]), float(b[key]), w)
+	for key: String in KIND:
+		out[key] = lerpf(float(a.get(key, KIND[key])), float(b.get(key, KIND[key])), w)
 	out.wind_speed = lerpf(_prev_wind_speed, wind_speed, w)
 	out.wind_from_deg = fposmod(
 		rad_to_deg(lerp_angle(deg_to_rad(_prev_wind_dir), deg_to_rad(wind_dir_deg), w)), 360.0
@@ -255,7 +273,7 @@ func _change_at(t: float) -> void:
 
 
 func _target(t: float, from: String, roll: float) -> String:
-	var row: Array = _rows[from]
+	var row := _row(t, from)
 	var to: String = _order[-1]
 	var acc := 0.0
 	for i in _order.size():
@@ -278,6 +296,48 @@ func _target(t: float, from: String, roll: float) -> String:
 	elif t < grace + float(_cfg.roll_every_gmin):
 		to = _cfg.grace_then_state
 	return to
+
+
+## The character of the day at `t`: one of "days", never that of the day before.
+func day_kind(t: float) -> Dictionary:
+	var kinds: Array = _cfg.get("days", [])
+	if kinds.is_empty():
+		return {}
+	if _days_of != Rng.save_seed:
+		_days_of = Rng.save_seed
+		_days.clear()
+	var day := maxi(int(t / GameClock.GMIN_PER_DAY), 0)
+	while _days.size() <= day:
+		var last := _days[-1] if _days else -1
+		var all := 0.0
+		for i in kinds.size():
+			all += float(kinds[i].share) if i != last else 0.0
+		var roll := Rng.for_save_key(DAYS_KEY + _days.size()).randf() * all
+		var pick := 0
+		for i in kinds.size():
+			if i == last:
+				continue
+			pick = i
+			roll -= float(kinds[i].share)
+			if roll < 0.0:
+				break
+		_days.append(pick)
+	return kinds[_days[day]]
+
+
+## Chances of each state after `from` at `t`: the table's, as the day bends them.
+func _row(t: float, from: String) -> Array:
+	var gain: Dictionary = day_kind(t).get("gain", {})
+	if gain.is_empty():
+		return _rows[from]
+	var out := []
+	var all := 0.0
+	for i in _order.size():
+		out.append(float(_rows[from][i]) * float(gain.get(_order[i], gain.get("other", 1.0))))
+		all += out[i]
+	if all <= 0.0:
+		return _rows[from]
+	return out.map(func(p: float) -> float: return p / all)
 
 
 func _p(from: String, to: String) -> float:

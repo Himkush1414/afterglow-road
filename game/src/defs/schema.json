@@ -1733,6 +1733,17 @@
 				"large": {
 					"type": "string",
 					"optional": true
+				},
+				"near_day_light": {
+					"type": "number",
+					"min": 0,
+					"optional": true
+				},
+				"near_clear": {
+					"type": "number",
+					"min": 0,
+					"max": 1,
+					"optional": true
 				}
 			}
 		},
@@ -1751,7 +1762,7 @@
 				},
 				"face": {
 					"type": "int",
-					"min": -1
+					"min": -8
 				},
 				"radius_deg": {
 					"type": "number",
@@ -1815,7 +1826,7 @@
 				},
 				"rough": {
 					"type": "number",
-					"min": 0,
+					"min": -2,
 					"max": 4,
 					"optional": true
 				},
@@ -1837,6 +1848,23 @@
 				},
 				"shine": {
 					"type": "string",
+					"optional": true
+				},
+				"near": {
+					"type": "number",
+					"min": 0,
+					"max": 1,
+					"optional": true
+				},
+				"sway_deg": {
+					"type": "number",
+					"min": 0,
+					"max": 40,
+					"optional": true
+				},
+				"sway_days": {
+					"type": "number",
+					"min": 0.1,
 					"optional": true
 				}
 			}
@@ -1887,6 +1915,30 @@
 				},
 				"lightning": {
 					"type": "bool"
+				},
+				"cloud_tall": {
+					"type": "number",
+					"min": 0,
+					"max": 1,
+					"optional": true
+				},
+				"cloud_high": {
+					"type": "number",
+					"min": 0,
+					"max": 1,
+					"optional": true
+				},
+				"cloud_cells": {
+					"type": "number",
+					"min": 0,
+					"max": 1,
+					"optional": true
+				},
+				"rainbow": {
+					"type": "number",
+					"min": 0,
+					"max": 1,
+					"optional": true
 				}
 			}
 		},
@@ -2003,6 +2055,13 @@
 				},
 				"mist_state": {
 					"type": "id"
+				},
+				"days": {
+					"type": "list",
+					"of": {
+						"type": "weather_day"
+					},
+					"optional": true
 				}
 			}
 		},
@@ -8913,6 +8972,25 @@
 				"year_days": {
 					"type": "number",
 					"min": 1
+				}
+			}
+		},
+		"weather_day": {
+			"type": "object",
+			"fields": {
+				"id": {
+					"type": "id"
+				},
+				"share": {
+					"type": "number",
+					"min": 0
+				},
+				"gain": {
+					"type": "map",
+					"values": {
+						"type": "number",
+						"min": 0
+					}
 				}
 			}
 		}

@@ -10,30 +10,38 @@ uniform int world_count = 0;
 // radians), for the last and the coming game minute.
 uniform vec4 prev_worlds[WORLDS_MOST];
 uniform vec4 next_worlds[WORLDS_MOST];
-// Seen radius (radians), layer of its face (-1: the large one), how much of a gas ball it is
+// Seen radius (radians), layer of its face (-1, -2 ..: a large one), how much of a gas ball it is
 // (0 rock .. 1 gas), and how much light it sends back.
 uniform vec4 world_shape[WORLDS_MOST];
-// Its axis in star space (xyz) and how rough the ground is (w).
+// Its axis in star space (xyz) and how rough the ground is (w; below 0: open
+// water on it shines that much, where its face is opaque).
 uniform vec4 world_axis[WORLDS_MOST];
 // Colour of its air (linear), and the outer edge of its rings in radii (w; 0:
 // no rings).
 uniform vec4 world_air[WORLDS_MOST];
+// How near it is, 0..1: a near world stands before the blue of the day and
+// turns more of its lit side to us.
+uniform float world_near[WORLDS_MOST];
 uniform sampler2DArray world_faces : source_color, filter_linear_mipmap, repeat_enable;
-// The face of the one large world (layer below 0), finer than the others.
-uniform sampler2D world_large : source_color, filter_linear_mipmap, repeat_enable;
+// Faces of the large worlds (layers below 0), finer than the others.
+uniform sampler2DArray world_large : source_color, filter_linear_mipmap, repeat_enable;
+uniform float world_large_across = 2048.0;
 uniform sampler2D world_rings : source_color, filter_linear_mipmap, repeat_disable;
 // Where the rings begin, in radii.
 uniform float ring_from = 1.24;
 // Strength of their light by day and at night, when eyes are used to the dark.
 uniform float world_day = 0.4;
 uniform float world_night = 0.55;
+// The same by day for a near one, and how much of the blue before it goes.
+uniform float world_near_day = 1.0;
+uniform float world_near_clear = 0.7;
 // How much the air low over the land hides of them, and how it reddens them.
 uniform float world_haze = 0.09;
 uniform vec3 world_redden = vec3(0.75, 1.0, 1.45);
 
 // Face number `layer` at `uv`.
 vec4 world_face(vec2 uv, float layer, float lod) {
-	return layer < 0.0 ? textureLod(world_large, uv, lod) : textureLod(world_faces, vec3(uv, layer), lod);
+	return layer < 0.0 ? textureLod(world_large, vec3(uv, -1.0 - layer), lod) : textureLod(world_faces, vec3(uv, layer), lod);
 }
 
 float ring_lod(float pixel, float size, float slant, float outer) {
@@ -43,10 +51,12 @@ float ring_lod(float pixel, float size, float slant, float outer) {
 
 // The world `i` along `dir`: colour times opacity, and opacity. `pixel` is the
 // angle one pixel covers. `hides`: how much of the sky behind is gone; a little
-// more than the ball, or stars at its rim would look like bumps.
+// more than the ball, or stars at its rim would look like bumps. `sunlit`: how
+// much of the sun this spot of it has.
 vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turned, float pixel,
-		out float hides) {
+		out float hides, out float sunlit) {
 	hides = 0.0;
+	sunlit = 0.0;
 	vec3 c = normalize(mix(prev_worlds[i].xyz, next_worlds[i].xyz, w));
 	float s = world_shape[i].x;
 	float outer = world_air[i].w;
@@ -67,6 +77,8 @@ vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turne
 	// little from the side, so that one sees how round they are.
 	vec3 side = normalize(cross(pole_dir, c));
 	sun_dir = normalize(sun_dir + side * gas * 1.15 * smoothstep(0.2, -0.8, dot(c, sun_dir)));
+	// Seen from so near, the sun would often show only a sickle of it.
+	sun_dir = normalize(sun_dir - c * 0.75 * world_near[i]);
 	float sunny_side = dot(c, sun_dir);
 	if (a > 0.0) {
 		vec3 n = normalize(dir * hit - c);
@@ -79,7 +91,7 @@ vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turne
 		vec2 uv = vec2(atan(dot(n, x0), dot(n, z0)) / (2.0 * PI) + 0.5 - spin / (2.0 * PI),
 				acos(clamp(dot(n, axis), -1.0, 1.0)) / PI);
 		// So many points round the ball; toward the rim they crowd together.
-		float across = world_shape[i].y < 0.0 ? 2048.0 : 1024.0;
+		float across = world_shape[i].y < 0.0 ? world_large_across : 1024.0;
 		float lod = max(log2(pixel / size * across / (2.0 * PI)) - 0.5 * log2(mu) - 0.35, 0.0);
 		vec4 face = world_face(uv, world_shape[i].y, lod);
 		vec3 ground = n;
@@ -110,7 +122,14 @@ vec4 world_at(int i, vec3 dir, float w, vec3 sun_dir, vec3 pole_dir, float turne
 				}
 			}
 		}
+		sunlit = smoothstep(0.0, 0.30, light) * a;
 		col = face.rgb * light;
+		if (rough < 0.0) {
+			// The sun on its seas.
+			float glint = max(dot(reflect(dir, n), sun_dir), 0.0);
+			col += vec3(1.0, 0.94, 0.84) * (pow(glint, 90.0) * 0.55 + pow(glint, 14.0) * 0.10)
+					* -rough * face.a * smoothstep(0.0, 0.2, straight);
+		}
 		// Its own air: a thin bright seam where one looks along it.
 		float seam = pow(1.0 - mu, 3.5) * smoothstep(-0.25, 0.55, straight);
 		col += world_air[i].rgb * seam * mix(0.55, 1.0, gas);
@@ -153,13 +172,17 @@ vec3 with_worlds(vec3 col, vec3 starless, vec3 air, vec3 dir, float w, vec3 sun_
 	if (dir.y < -0.05) {
 		return col;
 	}
-	float strength = mix(world_night, world_day, smoothstep(-0.14, 0.12, sun_dir.y));
-	vec3 clear = exp(-world_redden * world_haze / (max(dir.y, 0.0) + 0.03)) * strength;
+	float day = smoothstep(-0.14, 0.12, sun_dir.y);
+	vec3 clear = exp(-world_redden * world_haze / (max(dir.y, 0.0) + 0.03));
 	for (int i = 0; i < world_count; i++) {
 		float hides;
-		vec4 b = world_at(i, dir, w, sun_dir, pole_dir, turned, pixel, hides);
+		float sunlit;
+		vec4 b = world_at(i, dir, w, sun_dir, pole_dir, turned, pixel, hides, sunlit);
 		// Before another world there are no stars to hide.
-		col = mix(mix(col, starless, hides * (1.0 - taken)), air, b.a) + b.rgb * clear;
+		float strength = mix(world_night, mix(world_day, world_near_day, world_near[i]), day);
+		// Only the lit side keeps the blue of the day back: no dark hole in the sky.
+		vec3 before = air * (1.0 - world_near_clear * world_near[i] * day * sunlit * clear.g);
+		col = mix(mix(col, starless, hides * (1.0 - taken)), before, b.a) + b.rgb * clear * strength;
 		taken = max(taken, b.a);
 	}
 	return col;

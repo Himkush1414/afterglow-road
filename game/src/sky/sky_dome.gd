@@ -53,6 +53,7 @@ const KEYS: Array[String] = [
 	"star_angle",
 	"cloud_cover",
 	"cloud_darkness",
+	"cloud_kind",
 	"glow",
 ]
 ## The glow band's azimuth and end are handed to the shader again only
@@ -91,6 +92,8 @@ var sky: Sky
 ## y south) that the clouds drift with.
 var cloud_cover := 0.0
 var cloud_darkness := 0.0
+## How tall the heaps grow, thin ice cloud, small cells high up, rainbow: 0 .. 1.
+var cloud_kind := Vector4(1.0, 0.5, 0.0, 0.0)
 var wind := Vector2.ZERO
 ## Set by the weather: visibility in metres (0 = no fog) and whether the
 ## dawn mist may form (clear weather).
@@ -477,6 +480,7 @@ func values_at(gmin: float) -> Dictionary:
 		"star_angle": star_angle(gmin),
 		"cloud_cover": cover,
 		"cloud_darkness": cloud_darkness,
+		"cloud_kind": cloud_kind,
 		"glow": glow_strength(e),
 		"ambient_energy": float(r.ambient_energy) * ground,
 	}
