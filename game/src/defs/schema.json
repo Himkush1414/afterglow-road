@@ -1468,6 +1468,21 @@
 					},
 					"optional": true
 				},
+				"snow_biome": {
+					"type": "int",
+					"min": 0,
+					"max": 31,
+					"optional": true
+				},
+				"bare_biomes": {
+					"type": "list",
+					"of": {
+						"type": "int",
+						"min": 0,
+						"max": 31
+					},
+					"optional": true
+				},
 				"outer_snow_m": {
 					"type": "number",
 					"min": 0,

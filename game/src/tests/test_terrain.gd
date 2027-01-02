@@ -128,6 +128,7 @@ func test_surface_rules_follow_the_tuning() -> void:
 		var slope: PackedInt32Array = mat.get_shader_parameter("slope_layer")
 		check_eq(slope[0], layers.find(cfg.slope_layers[0].layer), "first slope layer")
 		check_eq(mat.get_shader_parameter("dirt_layer"), layers.find(cfg.dirt_layer))
+		check_eq(mat.get_shader_parameter("snow_biome"), int(cfg.get("snow_biome", -1)))
 		var have_all := true
 		for name: String in layers:
 			for kind: String in ["ah", "nra"]:
@@ -196,8 +197,11 @@ func test_patch_rules_name_layers_and_leave_unused_slots_off() -> void:
 		["floor", "moss"],
 		[{"in": "floor", "layer": "moss", "size_m": 4.0, "cover": 0.25, "edge": 0.1}]
 	)
-	check_eq(p.patch_in, PackedInt32Array([0, -1, -1, -1, -1, -1, -1, -1]))
-	check_eq(p.patch_layer, PackedInt32Array([1, -1, -1, -1, -1, -1, -1, -1]))
+	var unused := PackedInt32Array()
+	unused.resize(Terrain.MAX_PATCHES - 1)
+	unused.fill(-1)
+	check_eq(p.patch_in, PackedInt32Array([0]) + unused)
+	check_eq(p.patch_layer, PackedInt32Array([1]) + unused)
 	check((p.patch_shape[0] as Vector3).is_equal_approx(Vector3(4.0, 0.25, 0.1)), "patch shape")
 
 

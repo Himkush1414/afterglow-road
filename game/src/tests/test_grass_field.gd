@@ -426,3 +426,19 @@ func test_a_small_field_has_small_cells() -> void:
 	check_eq(GrassField.cell_for(16.0, 7.0), 8.0, "half")
 	check_eq(GrassField.cell_for(16.0, 5.0), 4.0, "a quarter")
 	check_eq(GrassField.cell_for(16.0, 1.0), 4.0, "not less than a sub-cell")
+
+
+func test_nothing_grows_on_a_bare_biome() -> void:
+	if not check(_world.load_dir(ContentDB.SAMPLE_ROOT + "/world")):
+		return
+	var all := []
+	for id in 10:
+		all.append(float(id))
+	var at := Vector3(100, 0, 100)
+	for bare: Array in [[], all]:
+		var f := GrassField.new()
+		_fields.append(f)
+		var ground := TERRAIN.duplicate()
+		ground["bare_biomes"] = bare
+		check(f.configure(_world, CFG, ground, 1.0), ", ".join(f.errors))
+		check_eq(f.main_layer(at), &"ground" if bare.is_empty() else &"", "%s bare" % [bare.size()])
