@@ -2938,6 +2938,28 @@
 					"type": "number",
 					"min": 0.01
 				},
+				"clip_ms": {
+					"type": "object",
+					"optional": true,
+					"fields": {
+						"walk": {
+							"type": "number",
+							"min": 0.01
+						},
+						"jog": {
+							"type": "number",
+							"min": 0.01
+						},
+						"sprint": {
+							"type": "number",
+							"min": 0.01
+						},
+						"crouch": {
+							"type": "number",
+							"min": 0.01
+						}
+					}
+				},
 				"walk_ms": {
 					"type": "number",
 					"min": 0.01

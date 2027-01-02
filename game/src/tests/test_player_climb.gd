@@ -98,6 +98,8 @@ func test_climbing_starts_from_the_floor_and_ends_on_top() -> void:
 	for i in roundi(6.0 / DT):
 		_motor.tick(DT)
 		climbed += int(_motor.climbing)
+		if _motor.is_on_floor() and _motor.global_position.y > 2.9:
+			break  # a fast body would run off the far end
 	check(climbed > 60, "%d ticks on hands and feet" % climbed)
 	check(_motor.is_on_floor() and _motor.global_position.y > 2.9, "stands on top")
 

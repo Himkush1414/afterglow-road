@@ -36,6 +36,7 @@ const HOLD_ELSE := "tool_2h"
 const HELD_CLOSE := "hold_held_close"
 ## First bone of the upper-body layer: the second spine bone (`spine_02`).
 const UPPER_ROOT := "Chest"
+const PACE_SHARE := 0.6
 const KEYS: Array[String] = [
 	"walk_ms",
 	"jog_ms",
@@ -259,7 +260,8 @@ func _build(cfg: Dictionary) -> AnimationNodeStateMachine:
 			"jog_l": Vector2(-jog * side, 0),
 			"walk_r": Vector2(walk * side, 0),
 			"jog_r": Vector2(jog * side, 0),
-		}
+		},
+		_made(cfg)
 	)
 	var low := _space(
 		{
@@ -268,7 +270,8 @@ func _build(cfg: Dictionary) -> AnimationNodeStateMachine:
 			"crouch_walk_b": Vector2(0, -crouch * back),
 			"crouch_walk_l": Vector2(-crouch * side, 0),
 			"crouch_walk_r": Vector2(crouch * side, 0),
-		}
+		},
+		_made(cfg)
 	)
 	var sm := AnimationNodeStateMachine.new()
 	sm.add_node(STAND, stand)
@@ -344,7 +347,31 @@ func _build(cfg: Dictionary) -> AnimationNodeStateMachine:
 	return sm
 
 
-func _space(points: Dictionary) -> AnimationNodeBlendSpace2D:
+## Clip -> the speed it was made for, from "clip_ms" of the movement tuning
+## (walk, jog, sprint, crouch).
+static func _made(cfg: Dictionary) -> Dictionary:
+	var ms: Dictionary = cfg.get("clip_ms", {})
+	var back := float(cfg.back_mult)
+	var side := float(cfg.strafe_mult)
+	var made := {"sprint": float(ms.get("sprint", 0.0))}
+	for clip: Array in [["walk", "walk"], ["jog", "jog"], ["crouch", "crouch_walk"]]:
+		var speed := float(ms.get(clip[0], 0.0))
+		made[clip[1] + "_f"] = speed
+		made[clip[1] + "_b"] = speed * back
+		made[clip[1] + "_l"] = speed * side
+		made[clip[1] + "_r"] = speed * side
+	return made
+
+
+## How much quicker a clip made for `made_ms` plays at `speed`: less than in
+## step with the ground, since a faster runner also takes longer steps.
+static func pace(speed: float, made_ms: float) -> float:
+	return pow(speed / made_ms, PACE_SHARE) if made_ms > 0.0 else 1.0
+
+
+## `points`: clip -> its place; `made`: clip -> the speed it was made for
+## (m/s), where that is known.
+func _space(points: Dictionary, made: Dictionary = {}) -> AnimationNodeBlendSpace2D:
 	var space := AnimationNodeBlendSpace2D.new()
 	var reach := 0.0
 	for p: Vector2 in points.values():
@@ -352,7 +379,15 @@ func _space(points: Dictionary) -> AnimationNodeBlendSpace2D:
 	space.min_space = Vector2(-reach, -reach)
 	space.max_space = Vector2(reach, reach)
 	for clip: String in points:
-		space.add_blend_point(_clip(clip), points[clip], -1, StringName(clip))
+		var node := _clip(clip)
+		var at: Vector2 = points[clip]
+		var quick := pace(at.length(), float(made.get(clip, 0.0)))
+		if not is_equal_approx(quick, 1.0):
+			node.use_custom_timeline = true
+			node.stretch_time_scale = true
+			node.timeline_length = get_animation(clip).length / quick
+			node.loop_mode = Animation.LOOP_LINEAR
+		space.add_blend_point(node, at, -1, StringName(clip))
 	return space
 
 

@@ -226,3 +226,10 @@ func test_carry_states_follow_the_motor() -> void:
 	_motor.carry_mode = PlayerMotor.Carry.NONE
 	_run(0.5)
 	check_eq(_anim.current_state(), PlayerAnimator.STAND, "back to stand")
+
+
+func test_steps_keep_up_with_a_higher_speed() -> void:
+	check_near(PlayerAnimator.pace(4.0, 4.0), 1.0, 1e-6, "as it was made")
+	check_near(PlayerAnimator.pace(4.0, 0.0), 1.0, 1e-6, "not known: as it is")
+	var quick := PlayerAnimator.pace(8.0, 4.0)
+	check(quick > 1.2 and quick < 2.0, "quicker, but longer steps too: %.2f" % quick)
