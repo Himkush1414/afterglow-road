@@ -124,6 +124,21 @@ float height_at_idx(vec2 idx) {
 // The biome with snow on everything that is not too steep (-1: none).
 uniform int snow_biome = -1;
 
+// Openings in the ground, as rectangles on the map (Caves); near the eye only,
+// farther away the ground is too coarse to cut them out.
+const int MAX_HOLES = 4;
+uniform vec4 holes[MAX_HOLES];
+uniform int hole_count = 0;
+
+bool is_open(vec2 map) {
+	for (int i = 0; i < hole_count; i++) {
+		if (all(greaterThanEqual(map, holes[i].xy)) && all(lessThanEqual(map, holes[i].zw))) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void vertex() {
 	vec2 origin_idx = round((INSTANCE_CUSTOM.xy + origin_offset) / sample_m);
 	float level = floor(INSTANCE_CUSTOM.w);
@@ -146,6 +161,10 @@ void vertex() {
 	v_pos = VERTEX;
 	vec2 n = textureLod(normal_tex, idx * sample_m / size_m, 0.0).rg * 2.0 - 1.0;
 	NORMAL = normalize(vec3(n.x, sqrt(max(1.0 - dot(n, n), 0.0)), n.y));
+	if (hole_count > 0 && level < 1.0 && is_open(idx * sample_m)) {
+		// No number at all: every triangle with this corner is left out.
+		VERTEX = vec3(sqrt(-1.0 - d * d));
+	}
 }
 
 // Height of the ground at v_pos above the water beside it; 1000 when there is

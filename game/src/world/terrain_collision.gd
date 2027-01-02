@@ -16,6 +16,9 @@ const LAYER := 1
 ## Chunks filled so far (for tests and the perf overlay).
 var fills := 0
 
+## The hollow places under the land, or null.
+var caves: Caves
+
 var _world: WorldData
 var _samples_per_chunk := 0
 var _chunks := 0
@@ -88,7 +91,10 @@ func lift_if_below(body: Node3D) -> bool:
 	var ground := _world.height_at(p.x, p.z)
 	if p.y >= ground - GUARD_M:
 		return false
-	body.global_position = Vector3(p.x, ground, p.z)
+	var home := caves.home(p) if caves != null else Vector3.INF
+	if home == p:
+		return false
+	body.global_position = home if home.is_finite() else Vector3(p.x, ground, p.z)
 	if body is RigidBody3D:
 		var rb := body as RigidBody3D
 		rb.linear_velocity.y = maxf(rb.linear_velocity.y, 0.0)
@@ -148,6 +154,19 @@ func _new_body() -> StaticBody3D:
 	return b
 
 
+## Takes the samples out of `data` where the ground is open.
+func _open(data: PackedFloat32Array, n: int, i0: int, j0: int) -> void:
+	var from := Vector2(i0, j0) * _world.sample_m + Vector2.ONE * _world.corner_m
+	var here := Rect2(from, Vector2.ONE * CHUNK_M)
+	for hole in caves.holes:
+		if not hole.intersects(here, true):
+			continue
+		for j in n:
+			for i in n:
+				if caves.is_open(from.x + i * _world.sample_m, from.y + j * _world.sample_m):
+					data[j * n + i] = NAN
+
+
 ## Fills `b` with the samples of map chunk `chunk` (its far edge included)
 ## and centres it on the chunk.
 func _fill(b: StaticBody3D, chunk: Vector2i) -> void:
@@ -159,6 +178,8 @@ func _fill(b: StaticBody3D, chunk: Vector2i) -> void:
 	for j in n:
 		for i in n:
 			data[j * n + i] = _world.sample(i0 + i, j0 + j)
+	if caves != null:
+		_open(data, n, i0, j0)
 	var shape := (b.get_child(0) as CollisionShape3D).shape as HeightMapShape3D
 	shape.map_data = data
 	var centre := Vector3((chunk.x + 0.5) * CHUNK_M, 0.0, (chunk.y + 0.5) * CHUNK_M)

@@ -6,6 +6,10 @@ extends WorldEnvironment
 ## change on the shaders' clock (ShaderClock), so the shader blends them
 ## over the minute's real length without any per-frame parameter change.
 
+## What is left of the light from all sides deep in a cave, and how wide the eye
+## opens there.
+const CAVE_AMBIENT := 0.05
+const CAVE_EXPOSURE := 1.45
 const SHADER := "res://shaders/sky.gdshader"
 ## The same with clouds one looks into (not on the mobile renderer).
 const DEEP_SHADER := "res://shaders/sky_deep.gdshader"
@@ -116,6 +120,10 @@ var cirrus_texture: NoiseTexture2D
 var birds: Birds = null
 ## Gets used to shade and light ("adapt" of the environment tuning).
 var eye_light := EyeLight.new()
+## The hollow places under the land, or null, and how deep 0..1 the viewer is in
+## one: there the day goes out.
+var caves: Caves
+var under := 0.0
 ## The air of the land the viewer is in ("place_haze" of the environment tuning).
 var place_haze := PlaceHaze.new()
 ## The colours of the stretch of land the viewer is in ("area_looks" tuning).
@@ -157,6 +165,7 @@ var _turn_shown := 0.0
 ## Strength of the sun rays now, and the density of the fog without them.
 var _rays := 0.0
 var _fog_density := 0.0
+var _ambient := 1.0
 var _glow_azimuth := -1000.0
 var _glow_end := -1000.0
 
@@ -238,6 +247,7 @@ func _process(delta: float) -> void:
 		show_minute(g)
 	if cam != null:
 		follow_glow(cam.global_position)
+		_go_under(cam.global_position)
 		_adapt(delta, cam.global_position)
 		_follow_turn(delta, -cam.global_basis.z)
 		if birds != null:
@@ -272,6 +282,23 @@ func _follow_turn(delta: float, looks: Vector3) -> void:
 	_turn = turn
 
 
+## The day fails for a viewer who goes into a cave.
+func _go_under(eye: Vector3) -> void:
+	if caves == null or environment == null:
+		return
+	var now := caves.deep(eye)
+	if is_equal_approx(now, under):
+		return
+	under = now
+	_dim()
+
+
+func _dim() -> void:
+	environment.ambient_light_energy = _ambient * lerpf(1.0, CAVE_AMBIENT, under)
+	environment.fog_light_energy = 1.0 - under
+	_lights.visible = under < 1.0
+
+
 func _adapt(delta: float, eye: Vector3) -> void:
 	if environment == null or eye_light.cfg.is_empty():
 		return
@@ -282,7 +309,10 @@ func _adapt(delta: float, eye: Vector3) -> void:
 	if environment.volumetric_fog_enabled and _rays > 0.0:
 		_rays_in_wood()
 	environment.tonemap_exposure = (
-		float(_env.exposure) * factor * place_haze.light() * float(_air.exposure)
+		float(_env.exposure)
+		* factor
+		* place_haze.light()
+		* lerpf(float(_air.exposure), CAVE_EXPOSURE, under)
 	)
 
 
@@ -365,9 +395,15 @@ func show_minute(gmin: int) -> void:
 	RenderingServer.global_shader_parameter_set("area_look_most", most)
 	material.set_shader_parameter("blend_s", _clock.gmin_real_s() / scale)
 	material.set_shader_parameter("blend_t0", t0)
-	environment.ambient_light_energy = float(now.ambient_energy)
+	_ambient = float(now.ambient_energy)
+	environment.ambient_light_energy = _ambient * lerpf(1.0, CAVE_AMBIENT, under)
 	if _env.has("bounce"):
-		environment.ambient_light_color = bounce_colour(_env.bounce, now.zenith, now.horizon)
+		var bounce := bounce_colour(_env.bounce, now.zenith, now.horizon)
+		environment.ambient_light_color = bounce
+		var in_cave := bounce.srgb_to_linear() * _ambient
+		RenderingServer.global_shader_parameter_set(
+			"cave_day", Vector4(in_cave.r, in_cave.g, in_cave.b, 1.0)
+		)
 	if _env.has("saturation"):
 		environment.adjustment_saturation = saturation_at(
 			_env, _clock.sun_elevation_deg(_hours(gmin))
@@ -687,7 +723,7 @@ func _apply_fog(now: Dictionary, hours: float) -> void:
 		var day := smoothstep(0.0, 0.4, (now.sun_dir as Vector3).y)
 		air = (air.srgb_to_linear() * (1.0 + FOG_BRIGHT * thick * day)).linear_to_srgb()
 	environment.fog_light_color = place_haze.colour(air)
-	environment.fog_light_energy = 1.0
+	environment.fog_light_energy = 1.0 - under
 	environment.fog_aerial_perspective = 0.0
 	environment.fog_sky_affect = sky_affect(
 		visibility_m, float(_env.sky_fog_clear_m), float(_env.sky_fog_full_m)

@@ -156,6 +156,9 @@ var climb_steep := 0.0
 var grade := 0.0
 ## Height of the land at engine x, z, or unset: the body never stays under it.
 var land_at := Callable()
+## The hollow places under the land, where that does not hold, and land nobody
+## can climb; or null.
+var caves: Caves
 ## Height the recent steps added that the view has not caught up with yet:
 ## camera and rig subtract it; it returns to 0 at step_return_ms (10 §4.2).
 var step_offset_m := 0.0
@@ -284,12 +287,13 @@ func tick(delta: float) -> void:
 	_jump_buffer_s = maxf(0.0, _jump_buffer_s - delta)
 	var grounded := is_grounded()
 	_coyote_s = float(_cfg.coyote_s) if grounded else maxf(0.0, _coyote_s - delta)
-	var may_mantle := carry_mode == Carry.NONE
+	var grip := caves == null or not caves.is_steep(global_position)
+	var may_mantle := carry_mode == Carry.NONE and grip
 	if may_mantle and (_jump_buffer_s > 0.0 or (jump_held and not grounded)) and _start_mantle():
 		return
 	var jump := (
 		_jump_buffer_s > 0.0
-		and (grounded or _coyote_s > 0.0 or _slope_normal != Vector3.ZERO)
+		and (grounded or _coyote_s > 0.0 or (_slope_normal != Vector3.ZERO and grip))
 		and not crouched
 		and can_jump()
 	)
@@ -381,9 +385,13 @@ func _grade_ahead() -> float:
 func _stay_on_land() -> void:
 	if not land_at.is_valid():
 		return
-	var top := float(land_at.call(global_position.x, global_position.z))
-	if global_position.y < top - SUNK_M:
-		put(Vector3(global_position.x, top + STEP_LIFT_M, global_position.z))
+	var at := global_position
+	var top := float(land_at.call(at.x, at.z))
+	if at.y >= top - SUNK_M:
+		return
+	var home := caves.home(at) if caves != null else Vector3.INF
+	if home != at:
+		put(home if home.is_finite() else Vector3(at.x, top + STEP_LIFT_M, at.z))
 
 
 ## Is the body swimming?
@@ -700,6 +708,8 @@ func _sliding_normal() -> Vector3:
 ## hands free, not crouched, not overloaded, not exhausted?
 func _pushes_up(n: Vector3) -> bool:
 	if carry_mode != Carry.NONE or crouched or not can_jump():
+		return false
+	if caves != null and caves.is_steep(global_position):
 		return false
 	var up := Vector2(-n.x, -n.z).normalized()
 	return move.length() > 0.1 and move.normalized().rotated(-yaw).dot(up) > CLIMB_CONE

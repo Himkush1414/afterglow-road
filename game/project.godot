@@ -250,6 +250,10 @@ area_look_map={
 "type": "sampler2D",
 "value": ""
 }
+cave_day={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
 area_look_most={
 "type": "vec4",
 "value": Vector4(2, 2, 2, 2)

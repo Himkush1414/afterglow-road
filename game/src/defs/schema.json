@@ -9306,6 +9306,95 @@
 				}
 			}
 		},
+		"caves.json": {
+			"required": false,
+			"spec": {
+				"type": "object",
+				"fields": {
+					"caves": {
+						"type": "list",
+						"of": {
+							"type": "object",
+							"fields": {
+								"id": {
+									"type": "string"
+								},
+								"rooms": {
+									"type": "list",
+									"min_len": 1,
+									"of": {
+										"type": "list",
+										"min_len": 4,
+										"of": {
+											"type": "number"
+										}
+									}
+								},
+								"mouths": {
+									"type": "list",
+									"min_len": 1,
+									"of": {
+										"type": "list",
+										"min_len": 3,
+										"of": {
+											"type": "number"
+										}
+									}
+								},
+								"holes": {
+									"type": "list",
+									"of": {
+										"type": "list",
+										"min_len": 4,
+										"of": {
+											"type": "number"
+										}
+									}
+								},
+								"lights": {
+									"type": "list",
+									"optional": true,
+									"of": {
+										"type": "object",
+										"fields": {
+											"at": {
+												"type": "list",
+												"min_len": 3,
+												"of": {
+													"type": "number"
+												}
+											},
+											"colour": {
+												"type": "string"
+											},
+											"energy": {
+												"type": "number",
+												"min": 0
+											},
+											"range_m": {
+												"type": "number",
+												"min": 0.1
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"steeps": {
+						"type": "list",
+						"optional": true,
+						"of": {
+							"type": "list",
+							"min_len": 5,
+							"of": {
+								"type": "number"
+							}
+						}
+					}
+				}
+			}
+		},
 		"left_things.json": {
 			"required": false,
 			"spec": {
@@ -9553,6 +9642,14 @@
 												"type": "number",
 												"optional": true,
 												"min": 0
+											},
+											"cave": {
+												"type": "bool",
+												"optional": true
+											},
+											"crystal": {
+												"type": "bool",
+												"optional": true
 											},
 											"weathered": {
 												"type": "bool",

@@ -67,6 +67,8 @@ var river_meshes: Array[MeshInstance3D] = []
 ## Where streams fall: [{at (engine position at the crest), dir, drop_m,
 ## width_m}].
 var falls: Array[Dictionary] = []
+## The hollow places under the land, or null: no lake above reaches into them.
+var caves: Caves
 
 var _world: WorldData
 var _lakes: Array[Dictionary] = []
@@ -344,6 +346,8 @@ func wave_m(pos: Vector3) -> float:
 ## the sea. A river that begins or ends in a lake at the lake's own level is
 ## lake there.
 func _query(pos: Vector3) -> Array:
+	if caves != null and caves.holds(pos):
+		return [-INF, &"", 0.0]
 	var m3 := _world.world_to_map(pos)
 	var m := Vector2(m3.x, m3.z)
 	var bed := _world.height_at(pos.x, pos.z)
