@@ -149,6 +149,8 @@ var _last_eye := Vector3(INF, INF, INF)
 ## Eye (map) at the last cut of the cells' drawn prefixes.
 var _cut_eye := Vector3(INF, INF, INF)
 var _biome_layer := PackedInt32Array()
+## Biomes where nothing grows or lies, not even on their steep parts.
+var _bare := []
 var _slope_layer := PackedInt32Array()
 var _slope_deg := PackedFloat32Array()
 var _slope_half := 0.001
@@ -304,6 +306,7 @@ func configure(world: WorldData, cfg: Dictionary, terrain: Dictionary, density_m
 			for k in range(old, id + 1):
 				_biome_layer[k] = -1
 		_biome_layer[id] = index.get(biome_layer[key], -1)
+	_bare = terrain.get("bare_biomes", [])
 	_slope_layer = PackedInt32Array()
 	_slope_deg = PackedFloat32Array()
 	for s: Dictionary in terrain.get("slope_layers", []):
@@ -612,7 +615,7 @@ func main_layer(pos: Vector3) -> StringName:
 	for i in w.size():
 		if w[i] > w[best]:
 			best = i
-	return StringName(_layer_names[best])
+	return StringName(_layer_names[best]) if w[best] > 0.0 else &""
 
 
 ## Fills `w` with the terrain layer weights at engine `pos` and returns the
@@ -621,6 +624,7 @@ func _weights(pos: Vector3, w: PackedFloat32Array) -> Vector2:
 	w.fill(0.0)
 	var m := _world.world_to_grid(pos)
 	var grown := 1.0 if _drifts == null else 0.0  # share of the biomes that count
+	var bare := 0.0
 	var c := Vector2(m.x, m.z) / WorldData.BIOME_CELL_M - Vector2(0.5, 0.5)
 	var c0 := Vector2i(floori(c.x), floori(c.y))
 	var f := c - Vector2(c0)
@@ -640,7 +644,9 @@ func _weights(pos: Vector3, w: PackedFloat32Array) -> Vector2:
 			w[layer] += share
 		if _drifts != null and _drifts.biomes.has(id):
 			grown += share
-	if grown <= 0.0:
+		if _bare.has(float(id)):
+			bare += share
+	if grown <= 0.0 or bare >= 0.4:
 		w.fill(0.0)
 		return Vector2.ZERO
 	if grown < 1.0:

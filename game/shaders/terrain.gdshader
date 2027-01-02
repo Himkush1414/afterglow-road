@@ -58,7 +58,7 @@ uniform float layer_tile[12];
 // Layers that lie in patches inside another one (litter and moss in the
 // forest, pebbles on the bank): patch_in, patch_layer; patch_shape = (size of
 // a patch in metres, share of the ground covered, width of the edge 0..1).
-const int MAX_PATCHES = 8;
+const int MAX_PATCHES = 10;
 uniform int patch_in[8];
 uniform int patch_layer[8];
 uniform vec3 patch_shape[8];
@@ -120,6 +120,9 @@ float height_at_idx(vec2 idx) {
 	float b = mix(h_at(i + ivec2(0, 1)), h_at(i + ivec2(1, 1)), f.x);
 	return mix(a, b, f.y);
 }
+
+// The biome with snow on everything that is not too steep (-1: none).
+uniform int snow_biome = -1;
 
 void vertex() {
 	vec2 origin_idx = round((INSTANCE_CUSTOM.xy + origin_offset) / sample_m);
@@ -321,6 +324,7 @@ void fragment() {
 	float puddle = 0.0;
 	vec4 cover = vec4(0.0);
 	vec2 blooms = vec2(0.0);
+	float snow = 0.0;
 	if (layer_count > 0) {
 		float w[MAX_LAYERS];
 		for (int i = 0; i < MAX_LAYERS; i++) {
@@ -343,6 +347,7 @@ void fragment() {
 				w[layer] += bw;
 			}
 			blooms += vec2(equal(ivec2(id), drift_biome)) * bw;
+			snow += id == snow_biome ? bw : 0.0;
 		}
 		// uneven, because the normals have cells wider than a bank
 		float slope = degrees(acos(clamp(n.y, -1.0, 1.0))) + (wander.x + wander.y) * 9.0;
@@ -483,6 +488,19 @@ void fragment() {
 	ALBEDO = looked(albedo, area_look(v_pos.xz)) * dark * (1.0 - 0.45 * puddle);
 	ROUGHNESS = mix(mix(rough, wet_roughness, soaked), 0.08, puddle);
 	ROUGHNESS = mix(ROUGHNESS, 0.52, film);  // smoother would glitter
+	if (snow > 0.0) {
+		// It lies on ledges, thins out on steep rock and is blown into long ripples.
+		float worn = texture(ground_noise, map / 37.0).r + texture(ground_noise, map / 7.3).g * 0.5 - 0.75;
+		float lies = smoothstep(0.66, 0.8, n.y + worn * 0.3) * smoothstep(0.25, 0.7, snow + worn * 0.4);
+		vec2 wind = vec2(map.x * 0.8 + map.y * 0.6, (map.y * 0.8 - map.x * 0.6) * 0.22);
+		vec2 drift = texture(ground_noise, wind / 9.0).rg + texture(ground_noise, wind / 2.3).gr * 0.35 - 0.67;
+		float near = 1.0 - smoothstep(25.0, 90.0, distance(v_pos, CAMERA_POSITION_WORLD));
+		vec3 white = mix(vec3(0.38, 0.46, 0.58), vec3(0.58, 0.63, 0.69), clamp(0.55 + drift.x, 0.0, 1.0));
+		ALBEDO = mix(ALBEDO, white, lies);
+		ROUGHNESS = mix(ROUGHNESS, 0.62, lies);
+		ao = mix(ao, 1.0, lies);
+		nw = normalize(mix(nw, n + vec3(drift.x, 0.0, drift.y) * 0.45 * near, lies));
+	}
 	// the sky map knows no trees: a puddle under them must not shine white
 	// dry earth is rough inside its pores: next to no shine, even at a low angle
 	SPECULAR = mix(mix(0.08, 0.2, soaked), 0.28, puddle);

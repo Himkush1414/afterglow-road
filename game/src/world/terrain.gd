@@ -17,7 +17,7 @@ const BIOME_IDS := 32
 const SLOPE_SLOTS := 2
 ## Layer slots of the shader.
 const MAX_LAYERS := 12
-const MAX_PATCHES := 8
+const MAX_PATCHES := 10
 ## Side of the tiling noise image behind wandering borders and patches.
 const NOISE_PX := 256
 ## Texel size of the normal and mask layers (04 §2).
@@ -207,6 +207,7 @@ func _setup_surface(world: WorldData) -> bool:
 		layer_means.clear()
 	var p := {
 		"biome_layer": table,
+		"snow_biome": int(cfg.get("snow_biome", -1)),
 		"slope_layer": slope_layer,
 		"slope_deg": slope_deg,
 		"slope_blend_deg": float(cfg.get("slope_blend_deg", 0.0)),
