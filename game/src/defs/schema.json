@@ -1488,6 +1488,30 @@
 					"min": 0,
 					"optional": true
 				},
+				"outer_snow_low": {
+					"type": "object",
+					"fields": {
+						"x": {
+							"type": "number"
+						},
+						"z": {
+							"type": "number"
+						},
+						"full_m": {
+							"type": "number",
+							"min": 0
+						},
+						"none_m": {
+							"type": "number",
+							"min": 1
+						},
+						"lower_m": {
+							"type": "number",
+							"min": 0
+						}
+					},
+					"optional": true
+				},
 				"outer_skirt_m": {
 					"type": "number",
 					"min": 0,

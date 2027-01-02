@@ -201,6 +201,7 @@ func test_patch_rules_name_layers_and_leave_unused_slots_off() -> void:
 	unused.resize(Terrain.MAX_PATCHES - 1)
 	unused.fill(-1)
 	check_eq(p.patch_in, PackedInt32Array([0]) + unused)
+	check_eq(p.patch_count, 1, "the shader looks at no empty slot")
 	check_eq(p.patch_layer, PackedInt32Array([1]) + unused)
 	check((p.patch_shape[0] as Vector3).is_equal_approx(Vector3(4.0, 0.25, 0.1)), "patch shape")
 

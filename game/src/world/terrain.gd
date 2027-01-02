@@ -325,7 +325,10 @@ static func patch_params(layers: Array, patches: Array) -> Dictionary:
 		from[i] = layers.find(p["in"])
 		to[i] = layers.find(p.layer)
 		shape[i] = Vector3(float(p.size_m), float(p.cover), float(p.edge))
-	return {"patch_in": from, "patch_layer": to, "patch_shape": shape}
+	# An empty slot must not even be looked at: some graphics cards then read
+	# the layer numbered -1 all the same, and the ground turns white.
+	var count := mini(patches.size(), MAX_PATCHES)
+	return {"patch_count": count, "patch_in": from, "patch_layer": to, "patch_shape": shape}
 
 
 ## Two tiling noise fields (r, g) whose values are spread evenly over 0..1,

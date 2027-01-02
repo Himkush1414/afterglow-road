@@ -59,6 +59,7 @@ uniform float layer_tile[12];
 // forest, pebbles on the bank): patch_in, patch_layer; patch_shape = (size of
 // a patch in metres, share of the ground covered, width of the edge 0..1).
 const int MAX_PATCHES = 10;
+uniform int patch_count = 0;
 uniform int patch_in[8];
 uniform int patch_layer[8];
 uniform vec3 patch_shape[8];
@@ -386,7 +387,7 @@ void fragment() {
 			blooms *= (1.0 - m.r) * (1.0 - m.g);
 			soaked = max(soaked, shore_wet * smoothstep(0.1, 0.7, m.g));
 		}
-		for (int p = 0; p < MAX_PATCHES; p++) {
+		for (int p = 0; p < min(patch_count, MAX_PATCHES); p++) {
 			int from = patch_in[p];
 			int to = patch_layer[p];
 			if (from < 0 || to < 0 || w[from] <= 0.001) {
@@ -514,11 +515,14 @@ void fragment() {
 		vec2 wind = vec2(map.x * 0.8 + map.y * 0.6, (map.y * 0.8 - map.x * 0.6) * 0.22);
 		vec2 drift = texture(ground_noise, wind / 9.0).rg + texture(ground_noise, wind / 2.3).gr * 0.35 - 0.67;
 		float near = 1.0 - smoothstep(25.0, 90.0, distance(v_pos, CAMERA_POSITION_WORLD));
-		vec3 white = mix(vec3(0.38, 0.46, 0.58), vec3(0.58, 0.63, 0.69), clamp(0.55 + drift.x, 0.0, 1.0));
+		// Grains close up, so that it is not one blur under the feet.
+		float grain = texture(ground_noise, map / 0.37).r * 0.6 + texture(ground_noise, map / 0.11).g * 0.4 - 0.5;
+		grain *= 1.0 - smoothstep(6.0, 30.0, distance(v_pos, CAMERA_POSITION_WORLD));
+		vec3 white = mix(vec3(0.24, 0.31, 0.42), vec3(0.42, 0.46, 0.51), clamp(0.55 + drift.x * 1.4 + grain * 0.7, 0.0, 1.0));
 		ALBEDO = mix(ALBEDO, white, lies);
 		ROUGHNESS = mix(ROUGHNESS, 0.62, lies);
 		ao = mix(ao, 1.0, lies);
-		nw = normalize(mix(nw, n + vec3(drift.x, 0.0, drift.y) * 0.45 * near, lies));
+		nw = normalize(mix(nw, n + vec3(drift.x + grain * 0.5, 0.0, drift.y - grain * 0.5) * 0.6 * near, lies));
 	}
 	// the sky map knows no trees: a puddle under them must not shine white
 	// dry earth is rough inside its pores: next to no shine, even at a low angle
