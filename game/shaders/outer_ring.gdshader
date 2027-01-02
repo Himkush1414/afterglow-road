@@ -15,6 +15,10 @@ uniform vec3 field_green : source_color = vec3(0.37, 0.40, 0.20);
 uniform float origin_offset = 0.0;
 // Snow lies from about this height on where it is not too steep (0: none).
 uniform float snow_from_m = 0.0;
+// A stretch of land where it starts lower: map x and z, the radius with the
+// whole effect and the one without, and by how many metres.
+uniform vec4 snow_low = vec4(0.0);
+uniform float snow_lower_m = 0.0;
 
 // Woods on gentle ground: the share of the land they cover, and up to WOODS
 // stretches of land with two colours each (xy map, z full within, w none
@@ -98,8 +102,15 @@ void fragment() {
 	colour *= mix(1.0, 0.70 + 0.6 * worn, steep);
 	colour = looked(colour, area_look(v_pos.xz));
 	if (snow_from_m > 0.0) {
-		float lies = smoothstep(-60.0, 160.0, v_pos.y - snow_from_m - (worn - 0.5) * 420.0);
-		colour = mix(colour, vec3(0.80, 0.84, 0.90), lies * smoothstep(0.42, 0.66, n.y));
+		float low = snow_lower_m > 0.0 ? 1.0 - smoothstep(snow_low.z, snow_low.w, distance(map, snow_low.xy)) : 0.0;
+		float from = snow_from_m - snow_lower_m * low;
+		float lies = smoothstep(-60.0, 160.0, v_pos.y - from - (worn - 0.5) * 420.0);
+		// There it holds on steeper rock too, and is as white as the land inside.
+		lies *= smoothstep(0.42 - 0.27 * low, 0.66 - 0.12 * low, n.y + (worn - 0.5) * 0.25 * low);
+		// The skirt at the foot is upright and would show as a bare strip.
+		vec3 face = normalize(cross(dFdx(v_pos), dFdy(v_pos)));
+		lies = mix(lies, 1.0, low * (1.0 - smoothstep(0.02, 0.08, abs(face.y))));
+		colour = mix(colour, mix(vec3(0.80, 0.84, 0.90), vec3(0.40, 0.45, 0.52), low), lies);
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = colour;

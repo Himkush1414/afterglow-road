@@ -149,3 +149,18 @@ func test_woods_reach_the_shader_with_their_colours() -> void:
 	check_eq(at.size(), OuterRing.MAX_WOODS, "every place of the list is filled")
 	check_eq(at[0], Vector4(5.0 - world.corner_m, 7.0 - world.corner_m, 10.0, 20.0))
 	check_eq((mat.get_shader_parameter("woods_dark") as PackedColorArray)[0], Color("#102030"))
+
+
+func test_snow_lies_lower_in_one_stretch() -> void:
+	var ring := OuterRing.new()
+	var world := WorldData.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = load(OuterRing.SHADER)
+	ring._paint(mat, world, {})
+	check(mat.get_shader_parameter("snow_lower_m") == null, "nowhere without numbers")
+	var low := {"x": 5.0, "z": 7.0, "full_m": 10.0, "none_m": 20.0, "lower_m": 300.0}
+	ring._paint(mat, world, {"outer_snow_low": low})
+	var at := Vector4(5.0 - world.corner_m, 7.0 - world.corner_m, 10.0, 20.0)
+	check_eq(mat.get_shader_parameter("snow_low"), at)
+	check_eq(mat.get_shader_parameter("snow_lower_m"), 300.0)
+	ring.free()

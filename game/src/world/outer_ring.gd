@@ -95,6 +95,13 @@ func _paint(mat: ShaderMaterial, world: WorldData, cfg: Dictionary) -> void:
 	mat.set_shader_parameter("origin_offset", world.grid_offset_m)
 	mat.set_shader_parameter("ground_noise", ImageTexture.create_from_image(Terrain.noise_image()))
 	mat.set_shader_parameter("snow_from_m", float(cfg.get("outer_snow_m", 0.0)))
+	var low: Dictionary = cfg.get("outer_snow_low", {})
+	if not low.is_empty():
+		var at := Vector2(float(low.x), float(low.z)) - Vector2.ONE * world.corner_m
+		mat.set_shader_parameter(
+			"snow_low", Vector4(at.x, at.y, float(low.full_m), float(low.none_m))
+		)
+		mat.set_shader_parameter("snow_lower_m", float(low.lower_m))
 	_plant(mat, world, cfg.get("outer_woods", {}))
 	if fields.is_empty():
 		return
