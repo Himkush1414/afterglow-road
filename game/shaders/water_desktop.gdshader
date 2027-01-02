@@ -124,4 +124,7 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = WATER_SPECULAR * sky_mirror * mix(0.35, 1.0, sky_share(view, vec3(0.0, 1.0, 0.0))) * (1.0 - shore.a);
 	ALPHA = COLOR.a * water_presence(UV, depth);
+	if (!FRONT_FACING) {
+		ALPHA = 0.0;  // from below it is drawn by the view from under water
+	}
 }
