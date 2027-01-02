@@ -3864,6 +3864,16 @@
 									"min": 1,
 									"optional": true
 								},
+								"umbel": {
+									"type": "int",
+									"optional": true,
+									"min": 1
+								},
+								"threads_m": {
+									"type": "number",
+									"optional": true,
+									"min": 0.001
+								},
 								"spire_m": {
 									"type": "number",
 									"min": 0.01,
@@ -4030,6 +4040,16 @@
 											"type": "int",
 											"min": 1,
 											"optional": true
+										},
+										"umbel": {
+											"type": "int",
+											"optional": true,
+											"min": 1
+										},
+										"threads_m": {
+											"type": "number",
+											"optional": true,
+											"min": 0.001
 										},
 										"spire_m": {
 											"type": "number",
@@ -5537,6 +5557,16 @@
 							"type": "int",
 							"min": 1,
 							"optional": true
+						},
+						"umbel": {
+							"type": "int",
+							"optional": true,
+							"min": 1
+						},
+						"threads_m": {
+							"type": "number",
+							"optional": true,
+							"min": 0.001
 						},
 						"spire_m": {
 							"type": "number",
@@ -9557,6 +9587,11 @@
 											},
 											"type": {
 												"type": "string"
+											},
+											"near_m": {
+												"type": "number",
+												"optional": true,
+												"min": 1
 											},
 											"gone_m": {
 												"type": "number",

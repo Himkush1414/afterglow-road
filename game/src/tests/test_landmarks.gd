@@ -270,6 +270,27 @@ func test_plants_grow_on_and_round_an_object() -> void:
 	check_eq(Landmarks.plant_spot(slab, [0.0, 0.0, 2.5], _world), Vector3(0, 2.5, 0), "on it")
 
 
+func test_plants_far_away_are_shown_in_their_simpler_form() -> void:
+	_slab()
+	var item := {"id": "slab", "model": "slab.tscn", "map": [40.0, 60.0], "looks": {"stone": {}}}
+	var at := [[1.0, 1.0], [2.0, 1.0], [30.0, 1.0]]
+	item["plants"] = [{"of": "cover", "type": "tuft", "near_m": 10, "gone_m": 50, "at": at}]
+	var blades := {"count": 8, "height_m": [0.1, 0.2], "width_m": 0.01, "spread_m": 0.1}
+	blades.merge({"bend": 0.5, "colour": "#405020", "dry_colour": "#605020"})
+	_marks.covers = {"cover": {"types": {"tuft": {"variants": 1, "blades": blades}}}}
+	check(_marks.setup(_world, [item], DIR), ", ".join(_marks.errors))
+	var shown := _marks.find_children("*", "MultiMeshInstance3D", true, false)
+	if not check_eq(shown.size(), 4, "two patches, each near and far"):
+		return
+	var near := shown[0] as MultiMeshInstance3D
+	var far := shown[1] as MultiMeshInstance3D
+	check_eq(near.visibility_range_end, 10.0)
+	check_eq(far.visibility_range_begin, 10.0, "one takes over from the other")
+	check_eq(far.visibility_range_end, 50.0)
+	check_eq(far.multimesh.instance_count, near.multimesh.instance_count, "the same plants")
+	check(far.multimesh.mesh != near.multimesh.mesh, "in a lighter mesh")
+
+
 func test_a_field_stands_in_rows_with_gaps() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5

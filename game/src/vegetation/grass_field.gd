@@ -853,7 +853,9 @@ func _process(_delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
+	if what == NOTIFICATION_EXIT_TREE:
+		wait_for_builds()  # they ask the world, which goes too
+	elif what == NOTIFICATION_PREDELETE:
 		if not _assembly.is_empty():
 			(_assembly[1] as Node3D).free()
 		for c: Vector2i in _pending:

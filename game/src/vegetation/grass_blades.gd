@@ -38,6 +38,11 @@ const PETAL_SHAPE: Array[Vector3] = [
 const CENTRE_SIDES := 6
 ## Flowers whose own number is above this are still buds.
 const BUD_FROM := 0.86
+## Where a petal of an umbel leaves its flower and where its tip looks: the
+## angles to the flower's own direction.
+const UMBEL_ROLL := Vector2(0.3, 3.9)
+## Parts of such a petal.
+const UMBEL_PARTS := 4
 ## Seen from afar: every how many-th blade is kept, how much wider it is, and
 ## how much larger the fewer bells of a spire and leaflets of a frond are.
 const FAR_EVERY := 2
@@ -57,7 +62,9 @@ const TURN := 2.39996
 ## a head_width is a round club of that thickness with a thin tip on top.
 ## cup (0..1) gives a flower broad petals that rise to a bowl; stem_leaves (a
 ## number) puts leaves of leaf_m on its stem; florets (a number) makes a spire
-## of small bells round the upper spire_m of the stem.
+## of small bells round the upper spire_m of the stem; umbel (a number) puts that
+## many flowers in a ring on top, each of `petals` narrow petals that roll
+## back and as many threads of threads_m that bend upward.
 ## `segments`: parts a blade is bent in. The same `seed_value` gives the
 ## same plant. `far`: the same plant for a look from afar, with about a
 ## third of the triangles (twigs with broad leaves stay as they are).
@@ -105,6 +112,8 @@ static func mesh(cfg: Dictionary, seed_value: int, segments: int = 3, far := fal
 				_club(st, blade, float(cfg.head_m), float(cfg.head_width) * 0.5)
 			elif cfg.has("florets"):
 				_spire(st, blade, int(cfg.florets), float(cfg.head_m), float(cfg.spire_m))
+			elif cfg.has("umbel"):
+				_umbel(st, blade, cfg, false)
 			elif int(cfg.get("petals", 0)) > 0:
 				_flower(st, blade, int(cfg.petals), float(cfg.head_m), float(cfg.get("cup", 0.0)))
 			else:
@@ -187,6 +196,8 @@ static func _far_blade(st: SurfaceTool, b: Blade, cfg: Dictionary, i: int) -> vo
 		elif cfg.has("florets"):
 			var florets := ceili(int(cfg.florets) / 3.0)
 			_spire(st, b, florets, size * FAR_LARGE, float(cfg.spire_m))
+		elif cfg.has("umbel"):
+			_umbel(st, b, cfg, true)
 		elif int(cfg.get("petals", 0)) == 0:
 			_spike(st, b, size)
 		else:
@@ -367,6 +378,85 @@ static func _flower(st: SurfaceTool, b: Blade, petals: int, radius: float, cup: 
 			_vertex(
 				st, b, top + (u * cos(a) + v * sin(a)) * heart + face * heart * 0.2, 1.0, CENTRE
 			)
+
+
+## A ring of cfg.umbel flowers that look outward from the top of the stem. Each
+## petal is a narrow band that leaves the flower forward and rolls back on
+## itself; the threads between them rise in a bow. `far`: with about a fifth
+## of the triangles.
+static func _umbel(st: SurfaceTool, b: Blade, cfg: Dictionary, far: bool) -> void:
+	var flowers := int(cfg.umbel)
+	var petals := int(cfg.petals)
+	var top := b.at(1.0)
+	for f in flowers:
+		var own := fposmod(b.shade * 9.7 + f * 0.618, 1.0)
+		var size := float(cfg.head_m) * lerpf(0.85, 1.12, own)
+		var aside := b.side.rotated(Vector3.UP, TAU * (f + 0.35 * own) / flowers)
+		var face := (aside + Vector3.UP * lerpf(0.15, 0.5, own)).normalized()
+		var heart := top + face * size * 0.55
+		var u := face.cross(Vector3.UP).normalized()
+		var v := u.cross(face)
+		_band(st, b, [top, heart], [u, u], [size * 0.05, size * 0.06], [0.0, 0.0], 0.0)
+		for k in petals:
+			var a := TAU * (k + 0.2 * sin(k * 2.4 + own * 9.0)) / petals
+			var away := u * cos(a) + v * sin(a)
+			var across := v * cos(a) - u * sin(a)
+			if far:
+				var bow := heart + (face * 0.45 + away * 0.7) * size
+				var tip := heart + (away * 1.1 - face * 0.3) * size
+				var half := across * size * 0.11
+				for p: Vector3 in [heart, bow - half, bow + half, bow - half, tip, bow + half]:
+					_vertex(st, b, p, 1.0, PETAL)
+				if k % 2 == 0:
+					var end := heart + (face * 0.9 + Vector3.UP * 0.5) * float(cfg.threads_m)
+					for p: Vector3 in [heart - half * 0.15, end, heart + half * 0.15]:
+						_vertex(st, b, p, 1.0, PETAL)
+				continue
+			var spine := [heart]
+			var sides := [across]
+			var wide := [size * 0.05]
+			var light := [0.1]
+			for q in UMBEL_PARTS:
+				var t := (q + 1.0) / UMBEL_PARTS
+				var roll := lerpf(UMBEL_ROLL.x, UMBEL_ROLL.y, (q + 0.5) / UMBEL_PARTS)
+				var step := face * cos(roll) + away * sin(roll)
+				spine.append(spine[q] + step * size * 1.7 / UMBEL_PARTS)
+				# a little wavy along its edge
+				sides.append(across + away * 0.5 * sin(q * 2.2 + k + own * 6.0))
+				wide.append(size * 0.085 * (1.0 - pow(absf(t - 0.45) * 1.8, 2.5)) + 0.0006)
+				light.append(lerpf(0.15, 0.75, sin(t * PI)) + 0.15 * (k % 2))
+			_band(st, b, spine, sides, wide, light, PETAL)
+			var go := (face + away.rotated(face, PI / petals) * 0.3).normalized()
+			var long := float(cfg.threads_m) * lerpf(0.85, 1.1, fposmod(own + k * 0.37, 1.0))
+			var bend := heart + go * long * 0.5
+			go = (go + Vector3.UP * 0.8).normalized()
+			var end := bend + go * long * 0.5
+			var thin := size * 0.018
+			_band(st, b, [heart, bend, end], [u, u, u], [thin, thin, thin], [0.6, 0.7, 0.9], PETAL)
+			for p: Vector3 in [
+				end - u * size * 0.05, end + go * size * 0.16, end + u * size * 0.05
+			]:
+				_vertex(st, b, p, 1.0, CENTRE)
+
+
+## A band through `spine`, half as wide as `wide` to each of `sides`, with the
+## brightness `light` along it.
+static func _band(
+	st: SurfaceTool, b: Blade, spine: Array, sides: Array, wide: Array, light: Array, kind: float
+) -> void:
+	for q in spine.size() - 1:
+		var w0: Vector3 = sides[q] * wide[q]
+		var w1: Vector3 = sides[q + 1] * wide[q + 1]
+		var along: Vector3 = spine[q + 1] - spine[q]
+		var normal := along.cross(w0 + w1).normalized()
+		if normal.y < 0.0:
+			normal = -normal
+		for corner: Array in [[q, -w0], [q, w0], [q + 1, w1], [q, -w0], [q + 1, w1], [q + 1, -w1]]:
+			var i: int = corner[0]
+			st.set_color(Color(1.0, kind, light[i] if kind > 0.0 else b.shade))
+			st.set_normal((normal + b.normal()).normalized())
+			st.set_uv(Vector2.ZERO)
+			st.add_vertex(spine[i] + corner[1])
 
 
 ## A narrow leaf that stands off the stem and bends down.
