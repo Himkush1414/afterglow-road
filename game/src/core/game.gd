@@ -52,6 +52,7 @@ var packs: Array[DroppedPack] = []
 ## The player's sleep (13 §6); ticked each physics frame.
 var sleep := SleepSession.new()
 var terrain_collision: TerrainCollision
+var caves: Caves
 var trunk_colliders: TrunkColliders
 var tree_cutting: TreeCutting
 var stumps: Stumps
@@ -154,6 +155,7 @@ func _ready() -> void:
 		terrain_collision = TerrainCollision.new()
 		terrain_collision.name = "TerrainCollision"
 		add_child(terrain_collision)
+		caves = Caves.add_to(self)
 		terrain_collision.setup(world)
 		trunk_colliders = TrunkColliders.new()
 		trunk_colliders.name = "TrunkColliders"
@@ -376,8 +378,7 @@ func spawn_player() -> void:
 	if off >= 0:
 		player.offhand.hold_slot(off, player.held_stack, player.held_slot)
 	player.motor.water = water
-	player.motor.land_at = world.height_at
-	player.cam.land_at = world.height_at
+	Caves.guide(player, world, caves)
 	player.place_item = streamer.place_item
 	var camp := get_node_or_null("Camp") as Camp
 	if camp != null:

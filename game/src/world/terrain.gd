@@ -126,6 +126,18 @@ func set_wetness(value: float) -> void:
 	_material.set_shader_parameter("wetness", clampf(value, 0.0, 1.0))
 
 
+## Opens the ground near the viewer at `holes` (map metres, see Caves).
+func open_ground(holes: Array[Rect2], corner_m: float) -> void:
+	var boxes: Array[Vector4] = []
+	for h: Rect2 in holes.slice(0, Caves.MAX_HOLES):
+		var from := h.position - Vector2.ONE * corner_m
+		boxes.append(Vector4(from.x, from.y, from.x + h.size.x, from.y + h.size.y))
+	var count := boxes.size()
+	boxes.resize(Caves.MAX_HOLES)
+	_material.set_shader_parameter("holes", boxes)
+	_material.set_shader_parameter("hole_count", count)
+
+
 ## Wets the ground beside water by its height above it: `levels` from
 ## Water.levels_image. Nothing without a "wet_band" in the tuning.
 func set_water_levels(levels: Image, sea_level: float) -> void:

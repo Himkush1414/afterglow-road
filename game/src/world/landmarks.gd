@@ -10,7 +10,9 @@ extends Node3D
 ## "grain", "relief", "plain", "second", "moss", "tint", "gain"} a modelled body whose surface is
 ## laid on from three sides (weathered.gdshader), {"cloth": true, "albedo", "long_m", "flies",
 ## "behind_m", "gain"} cloth in the wind (cloth.gdshader), which stops nobody, with "motion"
-## and "motion_grid", "motion_fps", "high_m" one whose motion is recorded. "far_model" is
+## and "motion_grid", "motion_fps", "high_m" one whose motion is recorded, {"cave": true,
+## "albedo", "normal", "tint", "map_m", "gain"} the rock inside a cave (Caves) and
+## {"crystal": true, "gain"} what shines in it. "far_model" is
 ## a simpler model of the same shape that takes over "far_from_m" away; with "stream"
 ## the close-up one is only loaded while the eye is near (NearModels). "burns"
 ## [[x, y, z, size], ...] are the marks of great fires on stonework, in metres from
@@ -21,6 +23,8 @@ extends Node3D
 const FILE := "landmarks.json"
 const FOLIAGE := "res://shaders/foliage.gdshader"
 const CLOTH := "res://shaders/cloth.gdshader"
+const CAVE := "res://shaders/cave.gdshader"
+const CRYSTAL := "res://shaders/crystal.gdshader"
 const TIERS := 3
 const TREE_KEYS := ["bark", "leaf", "height_m", "flex", "tiers_m"]
 ## So many marks of fire one mesh can show.
@@ -226,7 +230,7 @@ func _show(
 					cloth = true
 					# the wind carries it out of its own box
 					show.extra_cull_margin = found.mesh.get_aabb().size.length()
-				elif looks[look] is ShaderMaterial:
+				elif looks[look] is ShaderMaterial and not _is_glowing(item.looks[look]):
 					var moss := float(item.looks[look].get("moss", 0.0))
 					show.set_instance_shader_parameter("moss", moss)
 					if item.looks[look].has("tint"):
@@ -393,6 +397,8 @@ func _look(look: Dictionary, root: String) -> Material:
 		return RockKit.shared().object_material(RockKit.RUIN_PREFIX)
 	if look.get("stonework", false):
 		return RockKit.shared().stonework_material()
+	if _is_glowing(look):
+		return _glowing(look, root)
 	if look.get("weathered", false):
 		var worn_body := RockKit.shared().weathered_material(
 			_texture(look, "albedo", root), _texture(look, "normal", root)
@@ -436,6 +442,24 @@ func _look(look: Dictionary, root: String) -> Material:
 		m.metallic_texture = worn
 		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 	return m
+
+
+static func _is_glowing(look: Dictionary) -> bool:
+	return look.get("cave", false) or look.get("crystal", false)
+
+
+## The rock of a cave, or the crystals in it.
+func _glowing(look: Dictionary, root: String) -> Material:
+	var out := ShaderMaterial.new()
+	out.shader = load(CAVE if look.get("cave", false) else CRYSTAL)
+	if look.get("cave", false):
+		out.set_shader_parameter("albedo_height", _texture(look, "albedo", root))
+		out.set_shader_parameter("normal_rough_ao", _texture(look, "normal", root))
+		out.set_shader_parameter("tint", Color.html(String(look.get("tint", "#a0a8bc"))))
+	for key: String in ["map_m", "gain"]:
+		if look.has(key):
+			out.set_shader_parameter(key, look[key])
+	return out
 
 
 func _texture(look: Dictionary, key: String, root: String) -> Texture2D:

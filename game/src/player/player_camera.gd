@@ -64,6 +64,8 @@ var aim := Vector2.INF
 
 ## Height of the land at engine x, z, or unset: the eye stays over it.
 var land_at := Callable()
+## The hollow places under the land, or null.
+var caves: Caves
 
 ## Eye height while the player rests on the ground, metres; 0: on their feet.
 var rest_eye_m := 0.0
@@ -203,7 +205,7 @@ func _lean_with_slope(delta: float) -> float:
 
 ## How much higher an eye at `eye` must be to stay over the land around it.
 func _lift_over_land(eye: Vector3, flat: Basis) -> float:
-	if not land_at.is_valid():
+	if not land_at.is_valid() or (caves != null and caves.home(eye) == eye):
 		return 0.0
 	var need := 0.0
 	for off: Vector3 in LAND_LOOK:
