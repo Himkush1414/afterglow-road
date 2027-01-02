@@ -47,14 +47,19 @@ jolt_physics_3d/simulation/penetration_slop=0.005
 
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
+; Desktop drivers keep a store of finished shaders of their own. A second one
+; only costs memory: it is read as a whole and keeps what older versions left.
+rendering_device/pipeline_cache/enable.pc=false
 rendering_device/fallback_to_opengl3=false
+; What the buffer for uploads once took it keeps.
+rendering_device/staging_buffer/max_size_mb=32
 textures/vram_compression/import_etc2_astc=true
 
 [threading]
 
 ; The graphics driver keeps memory for every thread that compiles shaders: with
 ; as many threads as a large processor has, 0.2 GB more for no faster loading.
-worker_pool/max_threads=6
+worker_pool/max_threads=4
 
 [internationalization]
 

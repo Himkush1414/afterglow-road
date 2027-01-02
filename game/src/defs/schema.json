@@ -1022,7 +1022,10 @@
 					"type": "string",
 					"enum": [
 						"fxaa",
+						"smaa",
 						"msaa2_fxaa",
+						"msaa2_smaa",
+						"msaa4_smaa",
 						"taa"
 					]
 				},

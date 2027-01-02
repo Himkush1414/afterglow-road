@@ -13,6 +13,18 @@ const SCALING := {
 	"fsr2": Viewport.SCALING_3D_MODE_FSR2,
 }
 
+## How edges are smoothed: [samples per pixel, pass over the finished picture].
+## "taa" smooths over time, but with it the engine builds a second, larger set
+## of shaders: 1.3 GB more memory on a desktop card and twice the loading time.
+const SMOOTHING := {
+	"fxaa": [Viewport.MSAA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA],
+	"smaa": [Viewport.MSAA_DISABLED, Viewport.SCREEN_SPACE_AA_SMAA],
+	"msaa2_fxaa": [Viewport.MSAA_2X, Viewport.SCREEN_SPACE_AA_FXAA],
+	"msaa2_smaa": [Viewport.MSAA_2X, Viewport.SCREEN_SPACE_AA_SMAA],
+	"msaa4_smaa": [Viewport.MSAA_4X, Viewport.SCREEN_SPACE_AA_SMAA],
+	"taa": [Viewport.MSAA_DISABLED, Viewport.SCREEN_SPACE_AA_DISABLED],
+}
+
 ## Values of the applied preset with the player's overrides.
 static var current: Dictionary = {}
 static var preset_id := ""
@@ -48,10 +60,8 @@ static func apply(preset: String, viewport: Viewport) -> bool:
 	viewport.mesh_lod_threshold = float(v.get("mesh_lod_px", 1.0))
 	viewport.scaling_3d_mode = SCALING[v.scaling_filter]
 	viewport.use_taa = v.aa == "taa"
-	viewport.msaa_3d = Viewport.MSAA_2X if v.aa == "msaa2_fxaa" else Viewport.MSAA_DISABLED
-	viewport.screen_space_aa = (
-		Viewport.SCREEN_SPACE_AA_DISABLED if v.aa == "taa" else Viewport.SCREEN_SPACE_AA_FXAA
-	)
+	viewport.msaa_3d = SMOOTHING[v.aa][0]
+	viewport.screen_space_aa = SMOOTHING[v.aa][1]
 	Engine.max_fps = int(v.frame_cap)
 	var vsync: bool = Settings.get_value("video", "vsync")
 	DisplayServer.window_set_vsync_mode(
