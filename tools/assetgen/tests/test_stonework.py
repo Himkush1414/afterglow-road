@@ -104,6 +104,21 @@ class Stonework(unittest.TestCase):
         ways = [[x * 0.02, 0.05, -1] for x in range(-12, 13)]
         self.assertTrue(all(first_faces_look_back(shell, [0, 1.2, 30.0], ways)))
 
+    def test_nobody_has_room_between_the_bars_and_the_doors(self):
+        part = {"kind": "gate", "from": [-20, 0], "to": [20, 0], "y0": -3, "y1": 40, "sill": 0, "wide_m": 17, "high_m": 28, "deep_m": 8}
+        shell = stonework.build(model(part))["all"]
+        ahead = [hits(shell, [x, 1.2, 9.0], [0, 0, -1])[0] for x in np.arange(-8.0, 8.0, 0.05)]
+        self.assertLess(max(ahead) - min(ahead), 0.6)
+
+    def test_a_wide_window_over_a_narrow_one_leaves_no_gap(self):
+        shell = stonework.Shell(True)
+        holes = [{"u0": 9.4, "u1": 10.6, "y0": 3, "spring": 5, "y1": 6, "deep": 0.6, "back": "dark", "frame": 0.2},
+                 {"u0": 8.6, "u1": 11.4, "y0": 9, "spring": 11, "y1": 12.5, "deep": 0.6, "back": "dark", "frame": 0.2}]
+        stonework.skin(shell, stonework.Flat([-10, 0], [10, 0], lambda _: 0.0), 0, 16, holes)
+        for x in np.arange(-3.0, 3.0, 0.11):
+            for y in np.arange(2.0, 14.0, 0.23):
+                self.assertTrue(np.isfinite(hits(shell, [x, y, 9.0], [0, 0, -1])[0]), (x, y))
+
     def test_the_rail_of_a_bridge_is_seen_from_its_deck(self):
         part = {"kind": "bridge", "length_m": 60, "wide_m": 12, "deck": 9, "ends": 6, "foot": -2, "arches": [[30, 12, 1]]}
         shell = stonework.build(model(part))["all"]

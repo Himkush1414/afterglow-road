@@ -35,6 +35,7 @@ UP = np.array([0.0, 1.0, 0.0])
 
 
 GAP_M = 0.42  # between the bars of a gate: less than the width of a person
+DOOR_M = 0.3  # from those bars to the doors behind them: less than that too
 
 
 class Shell:
@@ -147,8 +148,11 @@ def skin(s, w, y0, y1, openings=(), kind="ashlar", top=None, ivy=0.0, foot=None,
         n = max(1, int(round(w.length / (step if s.near else step * 3.0))))
         cuts |= {w.length * i / n for i in range(n + 1)}
     holes = [o for o in openings if s.near or o.get("through") or (o["u1"] - o["u0"]) > 2.4]
+    # First away with the wall's own cuts, then in with the edges of all holes: of
+    # two holes above each other the wider one must not take those of the other.
+    cuts = {c for c in cuts if c in (0.0, w.length) or not any(o["u0"] - 0.05 < c < o["u1"] + 0.05 for o in holes)}
     for o in holes:
-        cuts = {c for c in cuts if not o["u0"] - 0.05 < c < o["u1"] + 0.05 or c in (0.0, w.length)} | {o["u0"], o["u1"]}
+        cuts |= {o["u0"], o["u1"]}
         if w.smooth and o["u1"] - o["u0"] > 3.0:
             cuts |= {(o["u0"] + o["u1"]) / 2.0}
     cuts = sorted(cuts)
@@ -883,14 +887,15 @@ def fallen(s, rnd, p):
 
 def gate(s, rnd, p):
     """A gate wall between two points with one high arch: from, to, y0, y1,
-    wide_m, high_m, deep_m; it is closed by old doors behind a portcullis
-    whose bars nobody fits between (GAP_M). orders: so many wider arches stand
+    wide_m, high_m, deep_m; it is closed by a portcullis whose bars nobody
+    fits between (GAP_M) and old doors right behind it, so that nobody has room there
+    (DOOR_M). orders: so many wider arches stand
     in front of it, one before the other; shield_m: a carved shield over it."""
     w = Flat(p["from"], p["to"], lambda y: 0.0)
     y0, sill = p["y0"], p["sill"]
     u = w.length / 2.0
     gate_front(s, w, u, p)
-    o = {"u0": u - p["wide_m"] / 2, "u1": u + p["wide_m"] / 2, "y0": sill, "spring": sill + p["high_m"] * 0.6, "y1": sill + p["high_m"], "deep": p.get("deep_m", 5.0), "back": "wood", "frame": 0.9}
+    o = {"u0": u - p["wide_m"] / 2, "u1": u + p["wide_m"] / 2, "y0": sill, "spring": sill + p["high_m"] * 0.6, "y1": sill + p["high_m"], "deep": p.get("deep_m", 5.0) * 0.55 + DOOR_M, "back": "wood", "frame": 0.9}
     rows = rows_of(w, p.get("windows", []))
     skin(s, w, y0, p["y1"], [o, *rows], worn=0.3)
     crown(s, w, p["y1"], 1.1)
