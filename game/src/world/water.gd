@@ -9,6 +9,8 @@ extends Node3D
 
 ## A river this near to the level of a lake it runs into is part of the lake.
 const SAME_LEVEL_M := 0.02
+## So far below the surface of its bed one is under a river that is held up.
+const UNDER_BED_M := 0.5
 const SEA := &"sea"
 const LAKE := &"lake"
 ## Size of the lookup cells for river segments, metres.
@@ -117,7 +119,8 @@ func setup(world: WorldData) -> bool:
 				"kind": StringName(river.kind),
 				"centre": centre,
 				"level": level,
-				"width": width
+				"width": width,
+				"held_m": float(river.get("held_m", 0.0))
 			}
 		)
 		_index_river(_rivers.size() - 1)
@@ -129,7 +132,8 @@ func setup(world: WorldData) -> bool:
 					"at": at,
 					"dir": Vector2(float(f.dir[0]), float(f.dir[1])),
 					"drop_m": float(f.top) - float(f.bottom),
-					"width_m": float(f.width)
+					"width_m": float(f.width),
+					"free": bool(f.get("free", false))
 				}
 			)
 	return true
@@ -261,7 +265,7 @@ func levels_image() -> Image:
 	return WaterLevels.bake(
 		int(round(_world.size_m / WaterLevels.CELL_M)),
 		_on_grid(_lakes, "polygon"),
-		_on_grid(_rivers, "centre"),
+		_on_grid(_rivers.filter(func(r: Dictionary) -> bool: return r.held_m <= 0.0), "centre"),
 		float(ContentDB.tuning("water").get("bank_m", 0.0)),
 		func(level: float) -> int: return clampi(roundi((level - low) / step), 0, 65535)
 	)
@@ -309,7 +313,9 @@ func surface_y(pos: Vector3) -> float:
 ## Water depth above the ground at `pos` (0 when dry).
 func depth_at(pos: Vector3) -> float:
 	var q := _query(pos)
-	return q[0] - _world.height_at(pos.x, pos.z) if q[0] > -INF else 0.0
+	if q[0] == -INF:
+		return 0.0
+	return minf(q[0] - _world.height_at(pos.x, pos.z), q[2])
 
 
 ## Kind of water at `pos`: &"sea", &"lake", a river's kind (&"river",
@@ -334,36 +340,41 @@ func wave_m(pos: Vector3) -> float:
 	return _wave_amplitude() * share
 
 
-## [surface, kind]: rivers first (their ribbon), then lakes, then the sea. A
-## river that begins or ends in a lake at the lake's own level is lake there.
+## [surface, kind, most depth]: rivers first (their ribbon), then lakes, then
+## the sea. A river that begins or ends in a lake at the lake's own level is
+## lake there.
 func _query(pos: Vector3) -> Array:
 	var m3 := _world.world_to_map(pos)
 	var m := Vector2(m3.x, m3.z)
 	var bed := _world.height_at(pos.x, pos.z)
 	var surface := -INF
 	var kind := &""
-	var river := _river_at(m)
+	var most := INF
+	var river := _river_at(m, pos.y)
 	if not river.is_empty():
 		surface = river[0]
 		kind = river[1]
+		most = river[2]
 	for lake in _lakes:
 		if not river.is_empty() and absf(surface - float(lake.level)) > SAME_LEVEL_M:
 			continue
 		if Geometry2D.is_point_in_polygon(m, lake.polygon):
 			surface = lake.level
 			kind = LAKE
+			most = INF
 			break
 	if kind == &"" and bed < sea_level:
 		surface = sea_level
 		kind = SEA
 	if surface <= bed:
-		return [-INF, &""]
-	return [surface, kind]
+		return [-INF, &"", 0.0]
+	return [surface, kind, most]
 
 
-## [level, kind] of the nearest river segment whose ribbon holds map point
-## `m`, or [].
-func _river_at(m: Vector2) -> Array:
+## [level, kind, most depth] of the nearest river segment whose ribbon holds
+## map point `m`, or []. A river with "held_m" runs on a built bed that many
+## metres below its surface: whoever is at height `y` under that is not in it.
+func _river_at(m: Vector2, y: float) -> Array:
 	var key := Vector2i(floori(m.x / CELL_M), floori(m.y / CELL_M))
 	var best := INF
 	var out := []
@@ -376,9 +387,14 @@ func _river_at(m: Vector2) -> Array:
 		var t := clampf((m - a).dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0)
 		var d := m.distance_to(a + ab * t)
 		var half := lerpf(r.width[i], r.width[i + 1], t) * 0.5 + _bank_reach
-		if d <= half and d < best:
-			best = d
-			out = [lerpf(r.level[i], r.level[i + 1], t), r.kind]
+		if d > half or d >= best:
+			continue
+		var level := lerpf(r.level[i], r.level[i + 1], t)
+		var held: float = r.held_m
+		if held > 0.0 and y < level - held - UNDER_BED_M:
+			continue
+		best = d
+		out = [level, r.kind, held if held > 0.0 else INF]
 	return out
 
 

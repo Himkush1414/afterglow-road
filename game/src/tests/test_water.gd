@@ -43,6 +43,7 @@ func test_every_river_point_reports_its_level() -> void:
 				if level[i] <= _world.height_at(p.x, p.z):
 					continue
 				wet += 1
+				p.y = level[i]  # one under a stream that is held up is not in it
 				var kind: StringName = Water.LAKE if _in_a_lake(centre[i], level[i]) else r.kind
 				check_eq(_water.kind_at(p), kind, "%s point %d" % [r.id, i])
 				worst = maxf(worst, absf(_water.surface_y(p) - level[i]))
@@ -196,9 +197,11 @@ func test_the_game_sets_up_its_water() -> void:
 
 
 func _at_a_crest(p: Vector3) -> bool:
+	var bank := float(ContentDB.tuning("water").get("bank_m", 0.0))
 	for f: Dictionary in _water.falls:
 		var at: Vector3 = f.at
-		if Vector2(p.x - at.x, p.z - at.z).length() < float(f.width_m):
+		# its banks are drawn beyond its water
+		if Vector2(p.x - at.x, p.z - at.z).length() < float(f.width_m) + bank:
 			return true
 	return false
 

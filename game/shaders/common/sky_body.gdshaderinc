@@ -700,6 +700,11 @@ void sky() {
 		if (seen > 0.0) {
 			col = mix(col, with_worlds(col, starless, air, dir, w, sun_dir, normalize(pole), star_angle, pixel, hidden), seen);
 			hidden *= seen;
+			if (AT_CUBEMAP_PASS) {
+				// The land gets its light from the whole sky: a world that stands
+				// large in it takes none of that away.
+				col = max(col, air);
+			}
 		}
 	} else {
 		vec4 m = moon(dir, moon_dir, sun_dir);

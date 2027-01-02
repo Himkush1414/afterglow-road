@@ -125,3 +125,21 @@ func test_strands_beside_the_pool_end_with_the_others() -> void:
 		check(
 			-path[-1].z < middle + 1.0, "ends at %.1f, the middle at %.1f" % [-path[-1].z, middle]
 		)
+
+
+func test_a_free_fall_has_open_space_behind_it() -> void:
+	var wall := func(_x: float, z: float) -> float: return 49.0 if z < 0.0 else 48.0
+	var one := {"at": Vector3(0, 50, 0), "dir": Vector2(0, 1), "drop_m": 40.0, "width_m": 20.0}
+	one["free"] = true
+	_falls.build([one], wall)
+	_falls.make_near(Vector3(0, 50, 30))
+	while _falls.get_child(0).get_child_count() == 0:
+		await tree.process_frame
+		_falls.make_near(Vector3(0, 50, 30))
+	var sheets := 0
+	for part: Node in _falls.get_child(0).get_children():
+		var mesh := part as MeshInstance3D
+		if mesh != null and mesh.get_aabb().size.y > 30.0:
+			sheets += 1
+			check_near(mesh.get_aabb().position.y, -40.0 - Falls.SINK_M, 0.1, "down to the pool")
+	check_eq(sheets, Falls.FREE_SHEETS.size(), "one sheet behind the other")
