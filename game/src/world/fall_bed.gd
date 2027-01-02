@@ -160,12 +160,12 @@ func height(x: float, run: float) -> float:
 	return lerpf(near, far, v - j)
 
 
-## The rock as a mesh of flat facets, crest at the origin, falling to -Z,
+## The rock as a mesh, rounded by running water, crest at the origin, falling to -Z,
 ## `size` times as large as it was worked out.
 func mesh(size := 1.0) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
+	st.set_smooth_group(0)
 	for j in rows - 1:
 		for i in columns - 1:
 			var a := _point(i, j)
