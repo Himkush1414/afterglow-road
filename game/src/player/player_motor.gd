@@ -563,7 +563,8 @@ func _try_step(m: Vector3) -> float:
 		return 0.0
 	var probe := m.normalized() * maxf(m.length(), STEP_PROBE_MIN_M)
 	var t := global_transform
-	if not _meets_edge(t, probe):
+	var gap := _gap_to_edge(t, probe)
+	if gap < 0.0:
 		return 0.0
 	var step := float(_cfg.step_m)
 	var up := Vector3.UP * step
@@ -572,7 +573,8 @@ func _try_step(m: Vector3) -> float:
 	if test_move(t.translated(up), probe):
 		return 0.0
 	var dir := probe.normalized()
-	var ahead := _shape.radius + STEP_PROBE_MIN_M
+	# A fast body is still a good way from the edge: look beyond the edge.
+	var ahead := _shape.radius + STEP_PROBE_MIN_M + gap
 	var hit := _ray_down(t.origin + up + dir * ahead, step + STEP_DOWN_EXTRA_M)
 	var rise := -1.0
 	if not hit.is_empty() and (hit.normal as Vector3).angle_to(Vector3.UP) <= floor_max_angle:
@@ -586,18 +588,20 @@ func _try_step(m: Vector3) -> float:
 	return rise
 
 
-## Is there something to step on ahead? Rising ground is met before what stands
-## on it, so behind a slope the look goes on along its face.
-func _meets_edge(from: Transform3D, probe: Vector3) -> bool:
+## Metres the body can still move before it meets something to step on, -1 when
+## nothing is ahead. Rising ground is met before what stands on it, so behind a
+## slope the look goes on along its face.
+func _gap_to_edge(from: Transform3D, probe: Vector3) -> float:
 	var met := KinematicCollision3D.new()
 	if not test_move(from, probe, met):
-		return false
-	if not _is_slope(met):
-		return true
-	var along := probe.slide(met.get_normal()).normalized() * probe.length()
-	return (
-		test_move(from.translated(Vector3.UP * STEP_RISE_MIN_M), along, met) and not _is_slope(met)
-	)
+		return -1.0
+	if _is_slope(met):
+		var along := probe.slide(met.get_normal()).normalized() * probe.length()
+		var higher := from.translated(Vector3.UP * STEP_RISE_MIN_M)
+		if not test_move(higher, along, met) or _is_slope(met):
+			return -1.0
+	var way := met.get_travel()
+	return Vector2(way.x, way.z).length()
 
 
 ## Did the body meet the face of a walkable slope? It walks up that; only an
