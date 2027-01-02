@@ -11,6 +11,12 @@ const COLUMNS := 16
 const ROWS := 28
 ## Speed of the water over the crest, m/s.
 const LEAP_MS := 1.7
+## A free fall leaps farther, in several sheets one behind the other: for each
+## the share of the speed over the crest and how coarse its strands are.
+const FREE_LEAP_MS := 2.6
+const FREE_SHEETS: Array[Vector2] = [Vector2(1.0, 1.0), Vector2(0.78, 0.6), Vector2(0.56, 1.3)]
+## It hardly spreads on its way.
+const FREE_SPREAD := 0.008
 ## It runs this high over the ground, and is followed this far at most, and
 ## as much farther as half its drop.
 const OVER_M := 0.09
@@ -64,7 +70,8 @@ static func add_to(parent: Node, water: Water, ground := Callable()) -> void:
 
 
 ## Draws `falls`: [{at (engine position at the crest), dir, drop_m, width_m}].
-## `ground`: height at engine x, z; unset, they fall freely.
+## `ground`: height at engine x, z; unset, they fall freely. One with "free"
+## does in any case: there is open space behind its water.
 func build(falls: Array[Dictionary], ground := Callable()) -> void:
 	_exit_tree()
 	_waiting.clear()
@@ -79,6 +86,7 @@ func build(falls: Array[Dictionary], ground := Callable()) -> void:
 		add_child(node)
 		var at := node.transform
 		var work := {"node": node, "at": at, "wide": f.width_m, "drop": f.drop_m, "ground": ground}
+		work.free = bool(f.get("free", false))
 		if ground.is_valid():
 			_waiting.append(work)
 		else:
@@ -132,7 +140,7 @@ func _exit_tree() -> void:
 
 
 ## Works out the rock and the water of one fall: adds "bed" (null without
-## ground) with its "rock", the "sheet" and where the water "land"s.
+## ground) with its "rock", the "sheets" and where the water "land"s.
 static func _shape(work: Dictionary) -> void:
 	var at: Transform3D = work.at
 	var ground: Callable = work.ground
@@ -140,6 +148,9 @@ static func _shape(work: Dictionary) -> void:
 	var columns := COLUMNS
 	var rows := ROWS
 	work.bed = null
+	if work.free:
+		_shape_free(work)
+		return
 	if ground.is_valid():
 		var key := int(absf(at.origin.x) * 7.0 + absf(at.origin.z))
 		var k := grain_of(work.drop)
@@ -155,8 +166,19 @@ static func _shape(work: Dictionary) -> void:
 	var land := Vector3.ZERO
 	for path in paths:
 		land += path[-1] / paths.size()
-	work.sheet = sheet(paths, rows)
+	work.sheets = [sheet(paths, rows)]
 	work.land = land
+
+
+## The sheets of a fall with open space behind it.
+static func _shape_free(work: Dictionary) -> void:
+	work.sheets = []
+	for s in FREE_SHEETS:
+		var columns := clampi(roundi(work.wide * 0.5), 8, 44)
+		var paths := paths_of(work.wide, work.drop, Callable(), columns, FREE_LEAP_MS * s.x)
+		work.sheets.append(sheet(paths, clampi(roundi(work.drop * 0.5), ROWS, 160)))
+		if work.sheets.size() == 1:
+			work.land = paths[columns / 2][-1]
 
 
 func _place(work: Dictionary) -> void:
@@ -167,7 +189,13 @@ func _place(work: Dictionary) -> void:
 		_lay_bed(node, work.rock, drop)
 	var speed := minf(sqrt(2.0 * GRAVITY * drop) + 1.0, TOP_MS)
 	var gone := gone_m(drop)
-	node.add_child(_shown(work.sheet, {"speed": speed, "grain": sqrt(grain_of(drop))}, gone))
+	for i: int in work.sheets.size():
+		var look := {"speed": speed, "grain": sqrt(grain_of(drop)), "shift": 37.0 * i}
+		if work.free:
+			look.grain *= FREE_SHEETS[i].y
+			look.back = i > 0
+			look.full = 1.0
+		node.add_child(_shown(work.sheets[i], look, gone))
 	var radius := foam_radius(wide, drop)
 	var foam := _shown(_disc(radius), {"pool": true, "radius": radius}, gone)
 	foam.position = Vector3(work.land.x, 0.04 - drop, work.land.z - 0.2)
@@ -232,8 +260,9 @@ static func _under(x: float, z: float, at: Transform3D, ground: Callable) -> flo
 ## towards -Z: it leaps, and slides on wherever `under` (height at x, z) is in
 ## its way, aside from what stands in it, to SINK_M under the pool.
 static func paths_of(
-	wide_m: float, drop_m: float, under := Callable(), columns := COLUMNS
+	wide_m: float, drop_m: float, under := Callable(), columns := COLUMNS, leap_ms := LEAP_MS
 ) -> Array[PackedVector3Array]:
+	var spread := SPREAD if leap_ms == LEAP_MS else FREE_SPREAD
 	var out: Array[PackedVector3Array] = []
 	for c in columns + 1:
 		var u := float(c) / columns
@@ -241,7 +270,7 @@ static func paths_of(
 		var x := (u - 0.5) * wide_m
 		# a crest is never straight: here the water leaps further, there less
 		var ragged := sin(u * 11.0) * 0.16 + sin(u * 23.0 + 1.7) * 0.1 - side * side * 0.3
-		var speed := LEAP_MS * (1.0 + ragged)
+		var speed := leap_ms * (1.0 + ragged)
 		var path := PackedVector3Array([Vector3(x, 0.03, LEAD_M), Vector3(x, 0.03, 0.0)])
 		var y := 0.03
 		var fall_ms := 0.0
@@ -252,7 +281,7 @@ static func paths_of(
 			var t := STEP_M / speed
 			var free := y - fall_ms * t - 0.5 * GRAVITY * t * t
 			fall_ms = minf(fall_ms + GRAVITY * t, TOP_MS)
-			x += side_ms * t + (u - 0.5) * wide_m * SPREAD * STEP_M
+			x += side_ms * t + (u - 0.5) * wide_m * spread * STEP_M
 			if under.is_valid():
 				var bed := float(under.call(x, -gone)) + OVER_M
 				if bed > free:
@@ -265,6 +294,8 @@ static func paths_of(
 			y = free
 			path.append(Vector3(x, maxf(y, -drop_m - SINK_M), -gone))
 		out.append(path)
+	if not under.is_valid():
+		return out
 	# At the sides the ground may keep the water from the pool: there it ends
 	# where the middle has landed.
 	var reach := -out[columns / 2][-1].z + 0.6

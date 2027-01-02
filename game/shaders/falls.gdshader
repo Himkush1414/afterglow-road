@@ -13,6 +13,12 @@ uniform float speed = 5.0;
 uniform float radius = 3.0;
 // How much coarser than natural the strands of a high fall are.
 uniform float grain = 1.0;
+// Sheets one behind the other do not show the same strands: metres aside.
+uniform float shift = 0.0;
+// A sheet behind another: darker, it stands in its shade.
+uniform bool back = false;
+// More water than there is rock below to see: 0..1.
+uniform float full : hint_range(0.0, 1.0) = 0.0;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -90,7 +96,7 @@ void fragment() {
 		float hit = COLOR.a;
 		float g = grain * grain;
 		float gone = sqrt(2.0 * (UV.y + 0.12 * g) / 9.8 / g);
-		float across = UV.x / grain;
+		float across = (UV.x + shift) / grain;
 		float way = gone - TIME / grain;
 		float sway = (value(vec2(across * 1.3, way * 2.0)) - 0.5) * 0.5 * gone;
 		float x = across + sway;
@@ -103,7 +109,7 @@ void fragment() {
 		float side = smoothstep(0.0, 0.5, COLOR.r + (strands - 0.5) * 0.5);
 		// Where it strikes the rock it bursts.
 		float burst = hit * smoothstep(0.3, 0.75, strands * 0.5 + drops * 0.5 + hit * 0.35);
-		float open = mix(0.16, 0.50, age) + (1.0 - side) * 0.35 - hit * 0.15;
+		float open = mix(0.16, mix(0.50, 0.38, full), age) + (1.0 - side) * 0.35 - hit * 0.15;
 		float cover = smoothstep(open - 0.06, open + 0.20, body + (drops - 0.5) * 0.20 * age);
 		white = smoothstep(0.38, 0.80, body + 0.12 * age) * smoothstep(0.02, 0.42, gone + strands * 0.25 - 0.10);
 		white = clamp(max(white, burst), 0.0, 1.0);
@@ -112,6 +118,7 @@ void fragment() {
 		thick *= smoothstep(0.0, 0.05, COLOR.g);  // it leaves the stream unseen
 		thick *= smoothstep(0.15, 0.7, wet + (threads - 0.5) * 0.5);  // it parts round what stands in it
 		shade = mix(0.30, 1.0, smoothstep(0.25, 0.72, strands * 0.55 + threads * 0.45)) * mix(1.0, 1.15, burst);
+		shade *= back ? 0.72 : 1.0;
 		tilt = vec2(strands - 0.5, threads - 0.5) * 1.3;
 	}
 	ALBEDO = mix(water, foam * shade, white);
