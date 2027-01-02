@@ -187,3 +187,17 @@ func test_the_plant_for_afar_is_lighter_and_as_tall() -> void:
 		)
 		check_near(far.get_aabb().end.y, near.get_aabb().end.y, 0.06)
 		check_near(far.get_aabb().size.x, near.get_aabb().size.x, 0.25)
+
+
+func test_a_ring_of_flowers_has_rolled_petals_and_long_threads() -> void:
+	var ring := {"heads": 8, "umbel": 6, "petals": 6, "head_m": 0.08, "threads_m": 0.16}
+	ring.merge({"head_colour": "#801018", "centre_colour": "#B5502E", "height_m": [0.4, 0.5]})
+	var mesh := GrassBlades.mesh(_with(ring), 5)
+	check(_count_kind(mesh, GrassBlades.PETAL) > 8 * 6 * 6 * 3, "petals and threads")
+	check(_count_kind(mesh, GrassBlades.CENTRE) > 0, "something at the ends of the threads")
+	var box := mesh.get_aabb()
+	check(box.end.y > 0.5 and box.end.y < 0.8, "threads rise over the stems: %.2f" % box.end.y)
+	check(box.position.y > -0.01, "nothing hangs to the ground")
+	var far := GrassBlades.mesh(_with(ring), 5, 2, true)
+	check(_triangles(far) < _triangles(mesh) * 0.35, "lighter from afar")
+	check_near(far.get_aabb().size.x, box.size.x, 0.12, "and as large")

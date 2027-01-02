@@ -27,6 +27,8 @@ const TREE_KEYS := ["bark", "leaf", "height_m", "flex", "tiers_m"]
 const BURNS := 6
 ## Share of a tier's distance by which it holds on, against flicker.
 const HOLD := 0.04
+## Side of the patches plants with a near and a far form are seen in (m).
+const PATCH_M := 8.0
 
 var errors: PackedStringArray = []
 ## Ground-cover groups by name that stand in for the tuning's.
@@ -279,7 +281,7 @@ static func burns_on(box: AABB, burns: Array) -> Array[Vector4]:
 ## The plants of `bed` on `node`: "type" of the ground cover "of" (a tuning
 ## group) at every [x, z] on the ground or [x, z, y] on the model, metres
 ## from the entry's middle, or in "rows" (see row_spots), not farther than
-## "gone_m" from the eye.
+## "gone_m" from the eye; farther than "near_m" in their simpler form.
 func _plant(node: Node3D, bed: Dictionary, world: WorldData, root: String) -> void:
 	var cfg: Dictionary = covers.get(bed.of, {})
 	if cfg.is_empty():
@@ -301,8 +303,10 @@ func _plant(node: Node3D, bed: Dictionary, world: WorldData, root: String) -> vo
 	rng.seed = hash(String(node.name) + type)
 	var low: float = cfg.types[type].get("scale", [1.0, 1.0])[0]
 	var high: float = cfg.types[type].get("scale", [1.0, 1.0])[1]
-	var parts: Array[Array] = []
-	parts.resize(meshes.size())
+	var near := float(bed.get("near_m", 0.0))
+	var simple := make.far_of(draws, meshes) if near > 0.0 else meshes
+	# seen by distance in patches: [patch, variant] -> places
+	var parts := {}
 	var spots: Array = bed.get("at", [])
 	if bed.has("rows"):
 		spots = spots + row_spots(bed.rows, rng)
@@ -311,23 +315,42 @@ func _plant(node: Node3D, bed: Dictionary, world: WorldData, root: String) -> vo
 		var turned := Basis(Vector3.UP, rng.randf() * TAU).scaled(
 			Vector3.ONE * rng.randf_range(low, high) * float(bed.get("scale", 1.0))
 		)
-		parts[rng.randi() % parts.size()].append(Transform3D(turned, spot))
-	for v in parts.size():
-		if meshes[v] == null or parts[v].is_empty():
+		var patch := (
+			Vector2i((Vector2(spot.x, spot.z) / PATCH_M).floor()) if near > 0.0 else Vector2i.ZERO
+		)
+		var key := [patch, rng.randi() % meshes.size()]
+		if not parts.has(key):
+			parts[key] = []
+		parts[key].append(Transform3D(turned, spot))
+	for key: Array in parts:
+		if meshes[key[1]] == null:
 			continue
-		var many := MultiMesh.new()
-		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.use_custom_data = true
-		many.mesh = meshes[v]
-		many.instance_count = parts[v].size()
-		for i in parts[v].size():
-			many.set_instance_transform(i, parts[v][i])
-			many.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0.0, 0.0))
-		var show := MultiMeshInstance3D.new()
-		show.multimesh = many
-		show.visibility_range_end = make.radius_m
-		show.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.add_child(show)
+		var places: Array = parts[key]
+		var own := places.map(
+			func(_at: Transform3D) -> Color: return Color(rng.randf(), rng.randf(), 0)
+		)
+		var shown := [[meshes[key[1]], 0.0, make.radius_m]]
+		if near > 0.0:
+			shown = [[meshes[key[1]], 0.0, near], [simple[key[1]], near, make.radius_m]]
+		for form: Array in shown:
+			var show := MultiMeshInstance3D.new()
+			show.multimesh = _sown(form[0], places, own)
+			show.visibility_range_begin = form[1]
+			show.visibility_range_end = form[2]
+			show.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(show)
+
+
+static func _sown(mesh: Mesh, places: Array, own: Array) -> MultiMesh:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = mesh
+	many.instance_count = places.size()
+	for i in places.size():
+		many.set_instance_transform(i, places[i])
+		many.set_instance_custom_data(i, own[i])
+	return many
 
 
 ## The places [x, z] of the plants of a field around the middle: rows "row_m"
